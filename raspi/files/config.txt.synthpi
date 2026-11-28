@@ -16,4 +16,7 @@ dtoverlay=vc4-kms-dsi-7inch,invx,invy
 # Needs a solid 2.5 A supply — the old install logged under-voltage.
 force_turbo=1
 disable_splash=1
+# No on-screen under-voltage warning (it's still logged: vcgencmd get_throttled,
+# journalctl -k). Doesn't change throttling; fix the power supply instead.
+avoid_warnings=1
 # --- SynthPi end ---

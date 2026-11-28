@@ -43,6 +43,10 @@ else
 fi
 java -version
 
+echo "== no journald broadcasts (e.g. under-voltage) onto the kiosk's tty"
+mkdir -p /etc/systemd/journald.conf.d
+printf '[Journal]\nForwardToWall=no\n' > /etc/systemd/journald.conf.d/synthpi.conf
+
 echo "== cloud-init: only needed for the Imager's first boot"
 [ -d /etc/cloud ] && touch /etc/cloud/cloud-init.disabled
 
@@ -53,6 +57,9 @@ done
 
 echo "== boot config ($BOOT)"
 CFG="$BOOT/config.txt"
+if grep -q 'SynthPi begin' "$CFG" && ! grep -q '^avoid_warnings=' "$CFG"; then
+  sed -i 's/^# --- SynthPi end ---/avoid_warnings=1\n# --- SynthPi end ---/' "$CFG"   # older installs
+fi
 if ! grep -q 'SynthPi begin' "$CFG"; then
   cp "$CFG" "$CFG.pre-synthpi"
   # disable stock lines that conflict with ours
