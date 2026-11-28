@@ -2,7 +2,8 @@
 //
 // <div class="xypad" data-x="/path" data-y="/path" data-xlabel data-ylabel>
 //   Absolute: the point jumps to the finger (a performance control) — e.g.
-//   filter cutoff (x) and resonance (y).
+//   filter resonance (x) and cutoff (y): the pad is taller than wide, and
+//   cutoff needs the finer control. The value row lists y first.
 // <div class="knob" data-osc="/path" data-label="Drive">
 //   Compact control for parameters that are set rather than played: a 270°
 //   arc with the value inside; vertical drag, 160 px for the full range.
@@ -53,7 +54,7 @@ class XYPad {
 				<div class="xy-grid"></div>
 				<div class="xy-h"></div><div class="xy-v"></div><div class="xy-dot"></div>
 			</div>
-			<div class="xy-values"><span><b>${el.dataset.xlabel}</b> <span class="xy-xv"></span></span><span><b>${el.dataset.ylabel}</b> <span class="xy-yv"></span></span></div>`;
+			<div class="xy-values"><span><b>${el.dataset.ylabel}</b> <span class="xy-yv"></span></span><span><b>${el.dataset.xlabel}</b> <span class="xy-xv"></span></span></div>`;
 		this.field = el.querySelector(".xy-field");
 		socket.onParam(this.px, (v) => {
 			if (!this.dragging) this.set(v, this.v[1]);
