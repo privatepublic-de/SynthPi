@@ -74,6 +74,13 @@ if ! grep -q 'systemd.show_status=false' "$CMD"; then
   sed -i -e 's/console=tty1/console=tty3/' \
          -e 's/$/ systemd.show_status=false rd.systemd.show_status=false udev.log_level=3 rd.udev.log_level=3/' "$CMD"
 fi
+# No text console on the panel at all (fbcon mapped to a non-existent
+# framebuffer): Plymouth and cage draw via DRM and don't need it, and it keeps
+# stray messages (e.g. under-voltage, released by Plymouth on hand-over to the
+# kiosk) off the screen. Diagnose over SSH / journalctl instead.
+if ! grep -q 'fbcon=map:9' "$CMD"; then
+  sed -i -e 's/$/ fbcon=map:9/' "$CMD"
+fi
 if ! grep -q 'plymouth.ignore-serial-consoles' "$CMD"; then
   sed -i -e 's/$/ splash plymouth.ignore-serial-consoles/' "$CMD"
 fi
