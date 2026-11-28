@@ -237,6 +237,33 @@ document.addEventListener("pointerdown", (e) => {
 	window.addEventListener("pointercancel", up, true);
 }, { capture: true, passive: true });
 
+/** Out strip: output level meter, limiter gain reduction, MIDI note LED. */
+function initOutStrip() {
+	const meters = [document.getElementById("meter-l"), document.getElementById("meter-r")];
+	// linear peak -> % of a -48..0 dBFS scale
+	const toPct = (v) => (v > 0 ? Math.max(0, Math.min(100, ((20 * Math.log10(v) + 48) / 48) * 100)) : 0);
+	socket.onCommand("/meter/out", (_p, value) => {
+		const peaks = value.split(",");
+		for (let c = 0; c < 2; c++) meters[c].style.height = `${100 - toPct(parseFloat(peaks[c]))}%`;
+	});
+	const lim = document.getElementById("limiter");
+	socket.onCommand("/label/limiter/reduction", (_p, value) => {
+		// server sends (envelope - 1) * 0.2 + 1 while the limiter reduces
+		const env = (parseFloat(value) - 1) / 0.2 + 1;
+		const db = env > 1 ? 20 * Math.log10(env) : 0;
+		lim.classList.toggle("active", db >= 0.1);
+		lim.textContent = db >= 0.1 ? `−${db.toFixed(1)}` : "LIM";
+	});
+	const led = document.getElementById("midi-led");
+	let ledTimer = null;
+	socket.onPrefix("/play/note/", (_p, value) => {
+		if (value.trim() !== "1") return;
+		led.classList.add("on");
+		clearTimeout(ledTimer);
+		ledTimer = setTimeout(() => led.classList.remove("on"), 120);
+	});
+}
+
 /** MTX page: source segment + one module per target group, per source. */
 function buildMatrix() {
 	const page = document.querySelector('.page[data-page="mtx"]');
@@ -316,5 +343,6 @@ document.addEventListener("DOMContentLoaded", () => {
 	initPatches();
 	initSettings();
 	initSelectSheets();
+	initOutStrip();
 	wireModes(faders);
 });

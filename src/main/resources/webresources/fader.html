@@ -39,6 +39,7 @@
       <span class="connstate"></span>
     </div>
 
+    <div id="main">
     <!-- OSC: Engine 1 | OSC 1 2 | OSC 2 2 | Sub 2 | Pitch 3 -->
     <section class="page cat3" data-page="osc">
       <div class="mod" style="--span: 1">
@@ -118,7 +119,7 @@
       </div>
     </section>
 
-    <!-- AMP: Mix 5 | Envelope 4 | Out 1 -->
+    <!-- AMP: Mix 5 | Envelope 4 (volume lives in the Out strip) -->
     <section class="page cat4" data-page="amp">
       <div class="mod" style="--span: 5">
         <header><span class="t">Mix</span></header>
@@ -134,10 +135,6 @@
         <div class="tf" style="grid-column: 2" data-osc="/amp/env/2" data-label="Decay"></div>
         <div class="tf" style="grid-column: 3" data-osc="/amp/env/3" data-label="Sustain"></div>
         <div class="tf" style="grid-column: 4" data-osc="/amp/env/4" data-label="Release"></div>
-      </div>
-      <div class="mod" style="--span: 1">
-        <header><span class="t">Out</span></header>
-        <div class="tf" style="grid-column: 1" data-osc="/amp/volume" data-label="Volume"></div>
       </div>
     </section>
 
@@ -190,6 +187,20 @@
     <section class="page catv mtx" data-page="mtx">
       <div class="sources seg" data-group="mtx"></div>
     </section>
+
+    <!-- Out strip on every page: master volume, output level, limiter, MIDI -->
+    <aside id="outstrip" class="cat4">
+      <header><span class="t">Out</span><span class="sp"></span><span id="midi-led" title="MIDI note received"></span></header>
+      <div class="out-body">
+        <div class="tf" data-osc="/amp/volume" data-label="Volume"></div>
+        <div class="meter" title="Output level">
+          <div class="meter-ch"><i id="meter-l"></i></div>
+          <div class="meter-ch"><i id="meter-r"></i></div>
+        </div>
+      </div>
+      <div id="limiter" title="Output limiter gain reduction">LIM</div>
+    </aside>
+    </div>
 
     <!-- Modal overlay + dialogs (patches.js / settings.js). -->
     <div id="dimmer"></div>

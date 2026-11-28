@@ -802,9 +802,18 @@ public class P {
 		Timer timer = new Timer("LimiterState", true);
 		timer.schedule(new TimerTask() {
 			private boolean lastWasGood = false;
+			private boolean meterWasSilent = false;
 			@Override
 			public void run() {
 				if (HTTP_SEND_PERFORMACE_DATA) {
+					// output level meter: per-channel peak since the last tick
+					final float l = SynthPiAudioClient.METER_PEAK[0], r = SynthPiAudioClient.METER_PEAK[1];
+					SynthPiAudioClient.METER_PEAK[0] = SynthPiAudioClient.METER_PEAK[1] = 0;
+					final boolean silent = l < 0.0005f && r < 0.0005f;
+					if (!silent || !meterWasSilent) {
+						ControlMessageDispatcher.INSTANCE.sendToAll(String.format(java.util.Locale.ROOT, "/meter/out=%.4f,%.4f\n", l, r));
+					}
+					meterWasSilent = silent;
 					float val = limiterReductionValue;
 					if (val>1) {
 						val = (val-1)*.2f+1;

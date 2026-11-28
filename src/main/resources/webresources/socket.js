@@ -11,6 +11,7 @@ class Socket {
 		this.outbox = [];
 		this.paramSubs = new Map();    // path -> array of callbacks
 		this.commandSubs = new Map();  // path -> single callback (exact match)
+		this.prefixSubs = [];          // [prefix, callback]: e.g. /play/note/
 	}
 
 	connect() {
@@ -90,6 +91,15 @@ class Socket {
 		this.commandSubs.set(path, cb);
 	}
 
+	/**
+	 * Subscribe to every inbound message whose path starts with `prefix`
+	 * (e.g. "/play/note/" for all notes). Called in addition to exact-path
+	 * subscribers, with (path, valueString).
+	 */
+	onPrefix(prefix, cb) {
+		this.prefixSubs.push([prefix, cb]);
+	}
+
 	_dispatch(text) {
 		// Server frames may contain multiple newline-separated messages.
 		const lines = text.split("\n");
@@ -100,6 +110,9 @@ class Socket {
 			if (eq < 0) continue;
 			const path = msg.slice(0, eq);
 			const value = msg.slice(eq + 1);
+			for (let k = 0; k < this.prefixSubs.length; k++) {
+				if (path.startsWith(this.prefixSubs[k][0])) this.prefixSubs[k][1](path, value);
+			}
 
 			// Command-style exact-path subscribers win over numeric-parameter
 			// subscribers, so e.g. /label/osc/1/wave doesn't fall through

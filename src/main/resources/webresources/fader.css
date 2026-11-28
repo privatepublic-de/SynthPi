@@ -11,7 +11,7 @@
   --ink: #e6e1dc;
   --ink-dim: #8f8983;
   --gap: 6px;
-  --head: 30px;
+  --head: 40px;
   --font-cond: "DejaVu Sans Condensed", "Barlow Semi Condensed", "Avenir Next Condensed",
     "Arial Narrow", sans-serif;
 }
@@ -171,7 +171,7 @@ body.connected #topbar .connstate {
 }
 .mod > header .t {
   color: var(--color);
-  font-size: 14px;
+  font-size: 16px;
   white-space: nowrap;
 }
 .mod > header .sp {
@@ -187,14 +187,15 @@ body.connected #topbar .connstate {
 .fui .seg button,
 .fui .seg-select .option,
 .fui .pick > button {
-  height: 22px;
-  min-width: 0;
+  height: 30px;
+  min-width: 34px;
   margin: 0;
-  padding: 0 7px;
+  padding: 0 10px;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 12px;
+  justify-content: center;
+  gap: 5px;
+  font-size: 14px;
   line-height: 1;
   white-space: nowrap;
   color: var(--ink-dim);
@@ -247,7 +248,7 @@ body.connected #topbar .connstate {
   display: flex;
 }
 .pick-menu button {
-  height: 36px;
+  height: 44px;
   padding: 0 12px;
   text-align: left;
   color: var(--ink);
@@ -452,11 +453,44 @@ body:not([data-osc-mode="blep"]) .va-dim {
 .fui .modal .patch-row,
 .fui .modal .listcontent > div {
   content-visibility: auto;
-  contain-intrinsic-size: auto 32px;
+  contain-intrinsic-size: auto 46px;
 }
-.fui .modal .listcontent div,
-.fui .modal .existing-patches div {
-  min-height: 34px;
+/* patch browser: two columns of large rows */
+.fui #patchlistwindow {
+  width: 660px;
+}
+.fui #patchlistwindow .listcontent {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 6px;
+}
+.fui #patchlistwindow .listcontent > .headline,
+.fui #patchlistwindow .listcontent > .patch-sep,
+.fui #patchlistwindow .listcontent > .empty {
+  grid-column: 1 / -1;
+}
+.fui #patchlistwindow .listcontent > .patch-sep {
+  height: 2px;
+}
+.fui .modal .patch-row {
+  margin: 0;
+  min-height: 46px;
+}
+.fui .modal .patch-entry {
+  align-self: stretch;
+  min-width: 0;
+  font-size: 16px;
+  padding: 4px 10px;
+}
+.fui .modal .patch-entry .category {
+  min-width: 58px;
+  font-size: 11px;
+}
+.fui .modal .patch-delete {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
 }
 
 /* ---- instant press feedback (fader.js sets .pressed on pointerdown) ------- */
@@ -658,4 +692,105 @@ body.osk-open #savepatchwindow {
 }
 body.osk-open #savepatchwindow .modal-section {
   display: none;
+}
+
+/* ---- Out strip (every page): volume, level meter, limiter, MIDI ----------- */
+#main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+#main > .page {
+  flex: 1;
+  min-width: 0;
+}
+.page[data-page="amp"] {
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+}
+#outstrip {
+  flex: 0 0 76px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 var(--gap) var(--gap) 0;
+  padding-bottom: 6px;
+  background: var(--surface);
+  border-radius: 8px;
+}
+#outstrip > header {
+  flex: 0 0 var(--head);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 9px 0 10px;
+  border-radius: 8px 8px 0 0;
+  background: color-mix(in srgb, var(--color) 14%, var(--surface));
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--color) 55%, transparent);
+}
+#outstrip > header .t {
+  color: var(--color);
+  font-size: 16px;
+}
+#outstrip > header .sp {
+  flex: 1;
+}
+#midi-led {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #3a3531;
+  transition: background 0.2s;
+}
+#midi-led.on {
+  background: #6fd36f;
+  transition: none;
+}
+.out-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 3px;
+  padding: 0 6px 0 2px;
+}
+.out-body .tf {
+  flex: 1;
+}
+.meter {
+  display: flex;
+  gap: 2px;
+  padding-top: 20px; /* start level with the fader track, below its label */
+}
+.meter-ch {
+  position: relative;
+  width: 5px;
+  border-radius: 2px;
+  overflow: hidden;
+  /* -48..0 dBFS: green to -12 dB (75%), amber to -3 dB (93.75%), red above */
+  background: linear-gradient(to top, #5fbf5f 0%, #5fbf5f 75%, #e9a84a 75%, #e9a84a 93.75%, #e05a4f 93.75%);
+}
+.meter-ch i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100%; /* unlit part, set by fader.js */
+  background: var(--track);
+  transition: height 0.09s linear;
+}
+#limiter {
+  margin: 0 6px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  color: var(--ink-dim);
+  border: 1px solid #3d3834;
+  border-radius: 5px;
+  font-variant-numeric: tabular-nums;
+}
+#limiter.active {
+  background: #e05a4f;
+  border-color: #e05a4f;
+  color: #1a1715;
 }
