@@ -5,10 +5,14 @@
 SYNTHPI_JAVA_OPTS="-Xms96m -Xmx256m -Djava.awt.headless=true"
 
 # SynthPi options (see: java -jar SynthPi.jar -help).
-# Start safe on the Pi 3B; lower the buffer once it runs dropout-free.
+# The audio buffer size is NOT set here, so it can be changed in the UI's
+# Settings dialog (stored in ~/synthpi/settings.json; default 128). Adding
+# -audiobuffersize N here would override the UI setting.
+# The journal logs audio load and missed deadlines once a minute:
+#   journalctl -u synthpi -f | grep "Audio load"
 # -dimdisplay N dims the touchscreen backlight after N idle seconds
 # (no MIDI notes/CCs, no touches); the next note or touch wakes it.
-SYNTHPI_OPTS="-audiobuffersize 256 -lowbudgetadditive -dimdisplay 120"
+SYNTHPI_OPTS="-lowbudgetadditive -dimdisplay 120"
 
 # Page the kiosk browser opens.
 SYNTHPI_KIOSK_URL="http://localhost:31415/fader.html?kiosk"

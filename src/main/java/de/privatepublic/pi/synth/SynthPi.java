@@ -84,6 +84,31 @@ public class SynthPi {
 					pos = ++pos%5;
 				}}, 1000, 50);
 			}
+			else {
+				// Headless (e.g. Raspberry Pi): log audio load and missed buffer
+				// deadlines once a minute so buffer-size tuning can be judged
+				// from the journal.
+				Timer timer = new Timer("LoadLog", true);
+				timer.schedule(new TimerTask() {
+					private float sum = 0, peak = 0;
+					private int samples = 0, lastMissed = 0;
+					@Override
+					public void run() {
+						final float load = SynthPiAudioClient.LOAD;
+						sum += load;
+						peak = Math.max(peak, load);
+						if (++samples < 600) {
+							return;
+						}
+						final int missed = SynthPiAudioClient.MISSED_DEADLINES;
+						logger.info("Audio load avg {}% peak {}%, missed deadlines +{} (total {}), buffer {}",
+								Math.round(100 * sum / samples), Math.round(100 * peak),
+								missed - lastMissed, missed, P.SAMPLE_BUFFER_SIZE);
+						lastMissed = missed;
+						sum = peak = 0;
+						samples = 0;
+					}}, 5000, 100);
+			}
 		} catch (Exception e1) {
 			logger.error(e1.getMessage(),e1);
 		}
