@@ -12,50 +12,49 @@ The two features below come after that.
 
 ---
 
-## A) Bluetooth MIDI to the Mac
+## A) Wireless MIDI to the Mac
 
-**Goal:** the Mac connects to the SynthPi wirelessly in *Audio MIDI Setup → MIDI Studio → Configure Bluetooth*. Then any DAW on the Mac can play the synth, and knob movements on the Pi can go back to the Mac.
+**Decided (2026-11-28): RTP-MIDI (network MIDI over Wi-Fi/Ethernet) is the default.** Bluetooth LE MIDI is an optional later extra.
 
-### What makes it harder than it sounds
+**Goal:** the Mac connects to the SynthPi in *Audio MIDI Setup → MIDI Studio → Network*, with no pairing and no extra software on the Mac. Then any DAW on the Mac can play the synth.
 
-1. **The Pi has to act as the BLE MIDI *peripheral*.**
-   - The Mac is the "central" and connects to the Pi.
-   - Stock BlueZ on Raspberry Pi OS is built without MIDI support, and when it has it, it only acts as the *central* (it connects to BLE keyboards).
-   - The Pi needs a BLE MIDI GATT *server* that advertises the MIDI service (`03B80E5A-EDE8-4B33-A751-6CE34EC4C700`). Candidates:
-     - `btmidi-server` from a BlueZ build with `--enable-midi`
-     - BlueALSA built with `--enable-midi`
-     - PyMIDIGATT, a small Python peripheral written for the Pi Zero W
-   - All of them expose the connection as an **ALSA sequencer port**.
-2. **Java's MIDI on Linux only sees raw MIDI devices (`/dev/snd/midiC*`), not ALSA sequencer ports.**
-   - The usual bridge is the kernel module `snd-virmidi`. It provides raw devices that Java sees, plus matching sequencer ports.
-   - `aconnect` then connects *BLE port ↔ VirMIDI port*.
-   - This bridge applies to anything sequencer-based, so it also matters for RTP-MIDI.
-3. **The Pi 3B's onboard Bluetooth shares a chip with Wi-Fi.**
-   - BLE MIDI latency is typically 7.5–15 ms with some jitter. That's fine for playing, but not tight.
-   - `setup.sh` currently **disables** `bluetooth` and `hciuart`, so this feature turns them back on.
+### Why RTP-MIDI first
+- macOS supports RTP-MIDI natively, and the Pi shows up automatically through Bonjour, which avahi already runs on the Pi.
+- On the Pi, `rtpmidid` provides the service and creates an **ALSA sequencer port** for each connected session.
+- Timing over local Wi-Fi is usually steadier than Bluetooth LE. Ethernet is better still.
+- Bluetooth can stay **disabled**, as `setup.sh` already does. That avoids the Bluetooth/Wi-Fi chip sharing on the Pi 3B.
+- The `raveloxmidi` experiment in the old install's `~/build` went in the same direction.
+
+### The Java snag (applies to both RTP-MIDI and BLE)
+- Java's MIDI on Linux only sees raw MIDI devices (`/dev/snd/midiC*`), not ALSA sequencer ports.
+- The bridge is the kernel module `snd-virmidi`. It provides raw devices that Java sees, plus matching sequencer ports.
+- `aconnect` then connects *rtpmidid port ↔ VirMIDI port*.
+- The sources for this are old, so confirm in the spike whether the current JDK still behaves this way.
 
 ### Plan
-
-1. **Spike, half a day, on the new install:**
-   - Load `snd-virmidi` and check that the running synth lists the VirMIDI port (Settings → MIDI ports).
-   - Build or install a BLE MIDI peripheral, starting with BlueALSA `--enable-midi` because it's maintained and packaged. Get the Mac to connect to it in Audio MIDI Setup.
-   - Measure note latency and jitter, and watch for audio dropouts while BLE and Wi-Fi are both busy.
-2. **Decide BLE vs. network MIDI:**
-   - If BLE is flaky on the 3B, use **RTP-MIDI over Wi-Fi** (`rtpmidid`) instead.
-   - macOS supports it natively (*Audio MIDI Setup → Network*).
-   - The Pi shows up automatically through Bonjour, needs no pairing, and usually has lower jitter.
-   - The `raveloxmidi` experiment in the old install's `~/build` went in this direction.
-   - The same VirMIDI bridge applies.
-3. **Productise:**
-   - `setup.sh` gets an optional step (`--bt-midi` or `--rtp-midi`) that installs the daemon and loads `snd-virmidi` at boot (`/etc/modules-load.d`).
-   - A small `synthpi-midi-bridge.service` re-runs `aconnect` whenever a client connects.
+1. **Spike, about half a day, on the new install:**
+   - Install `rtpmidid`: the Debian package if Raspberry Pi OS has one, otherwise the arm64 `.deb` from its GitHub releases.
+   - Check that the Mac sees "SynthPi" under Audio MIDI Setup → Network and can connect.
+   - Load `snd-virmidi`, connect it with `aconnect`, and check that the synth lists and plays from the VirMIDI port.
+   - Measure note latency and jitter over Wi-Fi, and watch for audio dropouts while MIDI is busy.
+2. **Productise:**
+   - `setup.sh` gets an optional step (`--rtp-midi`) that installs `rtpmidid` and loads `snd-virmidi` at boot (`/etc/modules-load.d`).
+   - A small `synthpi-midi-bridge` unit (or an `rtpmidid` connect hook) connects new sessions to the VirMIDI port automatically.
    - The advertised name is "SynthPi".
    - Settings shows the bridge port like any other MIDI port, so the existing per-port channel filter works.
-4. **Optional, MIDI back to the Mac:**
+3. **Optional, MIDI back to the Mac:**
    - Send parameter changes out as CC through the same port, which needs a MIDI *output* path in `MidiHandler`.
    - That lets the Mac DAW record knob moves made on the touchscreen.
+4. **Later, optional: Bluetooth LE MIDI.**
+   - The Pi has to act as the BLE MIDI *peripheral*, with the Mac as the central.
+   - Stock BlueZ on Raspberry Pi OS is built without MIDI support and only acts as the central even with it.
+   - Candidates for the GATT server, which advertises the service `03B80E5A-EDE8-4B33-A751-6CE34EC4C700`:
+     - BlueALSA `--enable-midi`
+     - `btmidi-server` from a BlueZ build with `--enable-midi`
+     - PyMIDIGATT
+   - It uses the same VirMIDI bridge, and Bluetooth has to be turned back on.
 
-**Open questions:** BLE or RTP-MIDI as the default? Is MIDI back to the Mac wanted?
+**Open question:** is MIDI back to the Mac wanted?
 
 ---
 
@@ -71,7 +70,7 @@ The two features below come after that.
 2. **Releases:**
    - A GitHub Actions workflow runs on tags `v*`.
    - It runs `mvn package` and attaches `SynthPi.jar` plus a `SHA256SUMS` file to the GitHub Release of `privatepublic-de/SynthPi`.
-   - If the repository stays private, the Pi needs a read-only token. Public releases avoid that.
+   - The repository is public, so the Pi downloads releases anonymously and needs no token. Unauthenticated GitHub API calls allow 60 requests per hour, plenty for a manual "check for update".
 3. **A side-by-side install with rollback on the Pi:**
    ```
    /opt/synthpi/releases/1.2.0/SynthPi.jar
@@ -105,7 +104,7 @@ The two features below come after that.
 4. The UI button with the polkit rule.
 5. USB stick install.
 
-**Open questions:** will the repository and its releases be public? Should the Settings dialog also offer rollback to the previous version?
+**Open question:** should the Settings dialog also offer rollback to the previous version?
 
 ---
 

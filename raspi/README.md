@@ -64,4 +64,4 @@ To add the patches to an existing `user-patches.json`, use `--merge <file>` inst
 
 `legacy-backup/` (git-ignored) holds the files copied from the old Jessie install.
 
-Planned next features (Bluetooth MIDI to the Mac, easy updates): see [ROADMAP.md](ROADMAP.md).
+Planned next features (network MIDI to the Mac, easy updates): see [ROADMAP.md](ROADMAP.md).
