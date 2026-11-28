@@ -106,6 +106,16 @@ install -m 644 "$F/90-synthpi-backlight.rules" /etc/udev/rules.d/90-synthpi-back
 # the rule above; the synth manages the backlight instead.
 systemctl mask systemd-backlight@.service
 
+# The kiosk's PAM session waits for the user manager, which waits for
+# systemd-user-sessions, which waits for network.target. NetworkManager only
+# gets there after ~35 s on the Pi 3B (it runs the netplan generator several
+# times), which held the touchscreen UI back by ~25 s. The network ordering
+# only matters for remote/NFS logins at shutdown, so drop it.
+sed -e '/^After=/s/ network\.target//' \
+  /usr/lib/systemd/system/systemd-user-sessions.service \
+  > /etc/systemd/system/systemd-user-sessions.service
+systemctl daemon-reload
+
 echo "== synthpi files"
 install -d -o "$SYNTH_USER" -g "$SYNTH_USER" /opt/synthpi
 [ -f /etc/default/synthpi ] || install -m 644 "$F/synthpi.default" /etc/default/synthpi
