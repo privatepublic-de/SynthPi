@@ -264,14 +264,13 @@ body.connected #topbar .connstate {
 .fui .col {
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 5px;
   padding: 0 3px;
 }
-/* same bottom label line as the faders */
-.fui .col[data-label]::after {
+/* label line right under the module header, like the faders */
+.fui .col[data-label]::before {
   content: attr(data-label);
-  margin-top: 0;
   font-size: 13px;
   line-height: 15px;
   text-align: center;
@@ -359,6 +358,7 @@ body.connected #topbar .connstate {
   font-variant-numeric: tabular-nums;
 }
 .tf label {
+  order: -1; /* label above the track, right under the module header */
   max-width: 100%;
   font-size: 13px;
   line-height: 15px;
@@ -377,6 +377,9 @@ body.connected #topbar .connstate {
   gap: 5px;
   color: #5a544f;
   font-size: 13px;
+}
+.na > span {
+  order: -1;
 }
 .na::before {
   content: "";
