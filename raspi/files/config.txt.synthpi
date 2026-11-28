@@ -2,7 +2,9 @@
 # Onboard audio and HDMI audio off, so the HiFiBerry is the only sound card.
 dtparam=audio=off
 dtoverlay=vc4-kms-v3d,noaudio
-dtoverlay=hifiberry-dacplus
+# The HiFiBerry DAC+ has a HAT EEPROM and loads its overlay automatically
+# (verified on the Pi 3B, 2026-11-28). Without an EEPROM, add:
+#   dtoverlay=hifiberry-dacplus
 
 # Official 7" DSI touchscreen. invx,invy flip the touch axes to match the
 # 180° display rotation set in cmdline.txt (video=DSI-1:...,rotate=180).

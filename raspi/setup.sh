@@ -19,9 +19,10 @@ apt-get install -y --no-install-recommends cage curl alsa-utils fonts-dejavu-cor
 apt-get install -y --no-install-recommends chromium || apt-get install -y --no-install-recommends chromium-browser
 
 echo "== java 21"
-if java -version 2>&1 | grep -qE 'version "(2[1-9]|[3-9][0-9])'; then
+# (grep without -q: with pipefail, -q closing the pipe early fails the pipeline)
+if java -version 2>&1 | grep -E 'version "(2[1-9]|[3-9][0-9])' >/dev/null; then
   echo "java already present"
-elif apt-cache policy openjdk-21-jre-headless | grep -q 'Candidate: [0-9]'; then
+elif apt-cache policy openjdk-21-jre-headless | grep 'Candidate: [0-9]' >/dev/null; then
   apt-get install -y --no-install-recommends openjdk-21-jre-headless
 else
   echo "openjdk-21 not in apt for $VERSION_CODENAME, installing Temurin 21 JRE to /opt/jre21"
@@ -75,6 +76,13 @@ install -m 644 "$F/pam-cage" /etc/pam.d/cage
 sed "s/^User=pi/User=$SYNTH_USER/" "$F/synthpi.service" > /etc/systemd/system/synthpi.service
 sed "s/^User=pi/User=$SYNTH_USER/" "$F/synthpi-kiosk.service" > /etc/systemd/system/synthpi-kiosk.service
 sed -i "s#WorkingDirectory=/home/pi#WorkingDirectory=/home/$SYNTH_USER#" /etc/systemd/system/synthpi.service
+
+# deploy.sh restarts the services over non-interactive ssh
+cat > /etc/sudoers.d/090_synthpi <<EOF
+$SYNTH_USER ALL=(root) NOPASSWD: /usr/bin/systemctl start synthpi.service, /usr/bin/systemctl stop synthpi.service, /usr/bin/systemctl restart synthpi.service, /usr/bin/systemctl start synthpi-kiosk.service, /usr/bin/systemctl stop synthpi-kiosk.service, /usr/bin/systemctl restart synthpi-kiosk.service
+EOF
+chmod 440 /etc/sudoers.d/090_synthpi
+visudo -cf /etc/sudoers.d/090_synthpi
 
 systemctl daemon-reload
 systemctl set-default graphical.target
