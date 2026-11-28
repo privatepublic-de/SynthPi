@@ -18,6 +18,9 @@ fi
 
 if [ $BUILD = 1 ]; then (cd "$ROOT" && mvn -q package); fi
 JAR="$ROOT/target/SynthPi-1.0.0-SNAPSHOT-boxed.jar"
+# Stop browser and synth first: the transfer then runs on an idle Pi, and the
+# restarts below happen one after the other (no under-voltage seen this way).
+ssh "$HOST" 'sudo systemctl stop synthpi-kiosk.service; sudo systemctl stop synthpi.service; true'
 scp "$JAR" "$HOST:/opt/synthpi/SynthPi.jar.new"
 # kiosk launcher and loading page (pi-owned, no sudo needed)
 # (via .new + mv: overwriting the script in place breaks a running shell)

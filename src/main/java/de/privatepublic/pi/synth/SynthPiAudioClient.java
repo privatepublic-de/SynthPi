@@ -161,6 +161,9 @@ public class SynthPiAudioClient implements AudioClient {
 		log.info("JIT warmup...");
 		final long t0 = System.nanoTime();
 		final float[] snapshot = P.VAL.clone();
+		// Randomizer also renames the patch: keep the loaded patch's name
+		final String patchName = P.LAST_LOADED_PATCH_NAME;
+		final PresetHandler.PatchCategory patchCategory = P.LAST_LOADED_PATCH_CATEGORY;
 		try {
 			runWarmup();
 		} catch (Throwable t) {
@@ -171,6 +174,8 @@ public class SynthPiAudioClient implements AudioClient {
 			P.setDirectly(i, snapshot[i]);
 			P.set(i, snapshot[i]); // target = value: nothing left to interpolate
 		}
+		P.LAST_LOADED_PATCH_NAME = patchName;
+		P.LAST_LOADED_PATCH_CATEGORY = patchCategory;
 		log.info("JIT warmup complete in {} ms.", (System.nanoTime() - t0) / 1000000);
 	}
 
