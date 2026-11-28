@@ -41,7 +41,12 @@ ExecStart=
 ExecStart=/usr/bin/rtpmidid --ini=/etc/rtpmidid/synthpi.ini
 EOF2
 systemctl daemon-reload
-systemctl enable rtpmidid
+# The package installs rtpmidid as WantedBy=network.target. A target is
+# ordered after what it pulls in, so together with our After=network-online
+# that is an ordering cycle; systemd then drops the network wait at boot and
+# rtpmidid announces too early again. Pull it in from multi-user.target.
+systemctl disable rtpmidid 2>/dev/null || true
+systemctl add-wants multi-user.target rtpmidid.service
 systemctl restart rtpmidid
 
 echo "== snd-virmidi (one raw MIDI device for Java)"
