@@ -63,3 +63,5 @@ To add the patches to an existing `user-patches.json`, use `--merge <file>` inst
 - Memory: run `free -h` with Chromium and the synth both running.
 
 `legacy-backup/` (git-ignored) holds the files copied from the old Jessie install.
+
+Planned next features (Bluetooth MIDI to the Mac, easy updates): see [ROADMAP.md](ROADMAP.md).
