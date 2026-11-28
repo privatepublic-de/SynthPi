@@ -19,6 +19,9 @@ fi
 if [ $BUILD = 1 ]; then (cd "$ROOT" && mvn -q package); fi
 JAR="$ROOT/target/SynthPi-1.0.0-SNAPSHOT-boxed.jar"
 scp "$JAR" "$HOST:/opt/synthpi/SynthPi.jar.new"
+# kiosk launcher and loading page (pi-owned, no sudo needed)
+scp -q "$ROOT/raspi/files/synthpi-browser" "$HOST:/opt/synthpi/synthpi-browser"
+scp -q "$ROOT/raspi/files/splash/splash.html" "$ROOT/raspi/files/splash/logo.png" "$ROOT/raspi/files/splash/splash-800x480.png" "$HOST:/opt/synthpi/splash/" 2>/dev/null || true
 ssh "$HOST" 'mv /opt/synthpi/SynthPi.jar.new /opt/synthpi/SynthPi.jar &&
   sudo systemctl restart synthpi.service &&
   sudo systemctl restart synthpi-kiosk.service &&

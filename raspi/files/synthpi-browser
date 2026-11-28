@@ -1,5 +1,6 @@
 #!/bin/sh
-# Launched by cage inside synthpi-kiosk.service.
+# Launched by cage inside synthpi-kiosk.service. Lives in /opt/synthpi (owned
+# by pi) so deploy.sh can update it without sudo.
 [ -f /etc/default/synthpi ] && . /etc/default/synthpi
 URL="${SYNTHPI_KIOSK_URL:-http://localhost:31415/fader.html?kiosk}"
 BROWSER=$(command -v chromium || command -v chromium-browser)
@@ -9,9 +10,23 @@ NEXT=$(printf '%s' "$URL" | sed -e 's/%/%25/g' -e 's/?/%3F/g' -e 's/&/%26/g' -e 
 START="file:///opt/synthpi/splash/splash.html?next=$NEXT"
 [ -f /opt/synthpi/splash/splash.html ] || START="$URL"
 
+# Chromium needs up to ~45 s to show its first window on a cold Pi 3B boot.
+# Meanwhile show the full-screen splash image with a tiny viewer (up within
+# a second); cage always displays the newest window, so Chromium simply
+# covers it. The viewer is closed once Chromium surely runs.
+SPLASH=/opt/synthpi/splash/splash-800x480.png
+IMV=$(command -v imv-wayland || command -v imv)   # Debian ships imv-wayland
+VIEWER=""
+if [ -n "$IMV" ] && [ -f "$SPLASH" ]; then
+  "$IMV" -f -s none -b 211e1c "$SPLASH" &
+  VIEWER=$!
+  ( sleep 120; kill "$VIEWER" 2>/dev/null ) &
+fi
+trap '[ -n "$VIEWER" ] && kill "$VIEWER" 2>/dev/null' EXIT
+
 # --force-dark-mode / --default-background-color: avoid the white window
 # while Chromium starts (colour = UI background #211e1c, RRGGBBAA).
-exec "$BROWSER" \
+"$BROWSER" \
   --kiosk "$START" \
   --force-dark-mode --default-background-color=211e1cff \
   --ozone-platform=wayland \

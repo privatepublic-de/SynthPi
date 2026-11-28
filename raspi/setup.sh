@@ -19,11 +19,11 @@ apt-get install -y --no-install-recommends cage curl alsa-utils fonts-dejavu-cor
 apt-get install -y --no-install-recommends chromium || apt-get install -y --no-install-recommends chromium-browser
 
 echo "== boot splash (Plymouth) and kiosk loading page"
-apt-get install -y --no-install-recommends plymouth plymouth-label || apt-get install -y --no-install-recommends plymouth
+apt-get install -y --no-install-recommends plymouth imv
 install -d /usr/share/plymouth/themes/synthpi
-install -m 644 "$F/splash/synthpi.plymouth" "$F/splash/synthpi.script" "$F/splash/logo.png" /usr/share/plymouth/themes/synthpi/
+install -m 644 "$F/splash/synthpi.plymouth" "$F/splash/synthpi.script" "$F/splash/splash-800x480.png" /usr/share/plymouth/themes/synthpi/
 install -d -o "$SYNTH_USER" -g "$SYNTH_USER" /opt/synthpi/splash
-install -m 644 "$F/splash/splash.html" "$F/splash/logo.png" /opt/synthpi/splash/
+install -m 644 -o "$SYNTH_USER" -g "$SYNTH_USER" "$F/splash/splash.html" "$F/splash/logo.png" "$F/splash/splash-800x480.png" /opt/synthpi/splash/
 plymouth-set-default-theme -R synthpi   # also rebuilds the initramfs
 
 echo "== java 21"
@@ -86,7 +86,8 @@ systemctl mask systemd-backlight@.service
 echo "== synthpi files"
 install -d -o "$SYNTH_USER" -g "$SYNTH_USER" /opt/synthpi
 [ -f /etc/default/synthpi ] || install -m 644 "$F/synthpi.default" /etc/default/synthpi
-install -m 755 "$F/synthpi-browser" /usr/local/bin/synthpi-browser
+install -m 755 -o "$SYNTH_USER" -g "$SYNTH_USER" "$F/synthpi-browser" /opt/synthpi/synthpi-browser
+rm -rf /opt/synthpi/cursors && cp -r "$F/cursors" /opt/synthpi/cursors && chown -R "$SYNTH_USER:$SYNTH_USER" /opt/synthpi/cursors
 install -m 755 "$F/synthpi-rt" /usr/local/bin/synthpi-rt
 install -m 644 "$F/pam-cage" /etc/pam.d/cage
 sed "s/^User=pi/User=$SYNTH_USER/" "$F/synthpi.service" > /etc/systemd/system/synthpi.service

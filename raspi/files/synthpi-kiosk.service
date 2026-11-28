@@ -15,11 +15,13 @@ Type=simple
 User=pi
 EnvironmentFile=-/etc/default/synthpi
 ExecStartPre=-+/usr/bin/plymouth quit --retain-splash
-# The display is rotated by the kernel (video=DSI-1:...,rotate=180); the
-# hardware cursor plane isn't, so its image appears flipped. Draw the cursor
-# in software instead (the kiosk page hides it anyway).
+# Touch-only kiosk: an invisible cursor theme hides the pointer that cage
+# (and the splash viewer) would otherwise draw. Software cursors because the
+# kernel-rotated display doesn't rotate the hardware cursor plane.
 Environment=WLR_NO_HARDWARE_CURSORS=1
-ExecStart=/usr/bin/cage -s -- /usr/local/bin/synthpi-browser
+Environment=XCURSOR_PATH=/opt/synthpi/cursors
+Environment=XCURSOR_THEME=default
+ExecStart=/usr/bin/cage -s -- /opt/synthpi/synthpi-browser
 Restart=always
 RestartSec=3
 
