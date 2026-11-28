@@ -1,5 +1,8 @@
 # SynthPi touchscreen backlight (installed by raspi/setup.sh):
-# let group "video" (user pi) change the brightness for -dimdisplay.
-# (An earlier version switched the backlight off during boot; replaced by the
-# Plymouth splash + kiosk loading page, so the screen never looks dead.)
+# 1. Start at 150 of 255 (59 %): the backlight is the display's biggest power
+#    draw, and at full brightness the boot peaks (Chromium start + JVM + Wi-Fi)
+#    caused under-voltage on the Pi 3B. Once running, the synth applies the
+#    "Display brightness" setting (Settings dialog, settings.json).
+# 2. Let group "video" (user pi) change the brightness for the synth.
+SUBSYSTEM=="backlight", ACTION=="add", ATTR{brightness}="150"
 SUBSYSTEM=="backlight", RUN+="/bin/chgrp video /sys%p/brightness", RUN+="/bin/chmod g+w /sys%p/brightness"

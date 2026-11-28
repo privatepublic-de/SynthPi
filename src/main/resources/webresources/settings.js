@@ -86,10 +86,21 @@ class Settings {
 				<label>Audio buffer size <select name="audiobuffersize">${bufferOptions}</select> <small>(needs restart)</small></label>
 				<label>Audio output device <select name="audiodevicename">${deviceOptions}</select> <small>(needs restart)</small></label>
 				<label class="settings-checkbox"><input type="checkbox" name="limiterenabled" ${s.limiterenabled ? "checked" : ""}> Output limiter active</label>
+				${s.displaybacklight ? `
+				<div class="settings-section-label">Display</div>
+				<label>Brightness <input type="range" name="displaybrightness" min="10" max="100" step="5" value="${s.displaybrightness}">
+					<span class="displaybrightness-value">${s.displaybrightness}%</span>
+					<small>(lower = less power draw)</small></label>` : ""}
 				<button class="settings-save" type="button">Save settings</button>
 			</div>
 		`;
 		content.querySelector(".settings-save").addEventListener("click", () => this._save());
+		const brightness = content.querySelector('[name="displaybrightness"]');
+		if (brightness) {
+			brightness.addEventListener("input", () => {
+				content.querySelector(".displaybrightness-value").textContent = `${brightness.value}%`;
+			});
+		}
 
 		modal.open(this.modalEl);
 	}
@@ -118,6 +129,9 @@ class Settings {
 			audiodevicename: newDevice,
 			limiterenabled: get("limiterenabled").checked,
 		};
+		if (get("displaybrightness")) {
+			data.displaybrightness = parseInt(get("displaybrightness").value);
+		}
 		socket.send("/command/settings/save", JSON.stringify(data));
 		modal.closeAll();
 	}

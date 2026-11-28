@@ -410,6 +410,9 @@ public class PresetHandler {
 		settings.put(K.PREF_TRANSFER_PERFORMANCE_DATA.key(), P.HTTP_SEND_PERFORMACE_DATA);
 		settings.put(K.PREF_LIMITER_ENABLED.key(), P.LIMITER_ENABLED);
 		settings.put(K.PREF_AUDIO_DEVICE_NAME.key(), P.AUDIO_DEVICE_NAME);
+		settings.put(K.PREF_DISPLAY_BRIGHTNESS.key(), DisplayDimmer.getBrightnessPercent());
+		// UI shows the brightness control only when a backlight is controlled
+		settings.put("displaybacklight", DisplayDimmer.isAvailable());
 		JSONArray devices = new JSONArray();
 		for (String name : SynthPiAudioClient.getAvailableOutputDeviceNames()) {
 			devices.put(name);
@@ -512,6 +515,9 @@ public class PresetHandler {
 		if (settings.has(K.PREF_AUDIO_DEVICE_NAME.key())) {
 			P.AUDIO_DEVICE_NAME = settings.getString(K.PREF_AUDIO_DEVICE_NAME.key());
 		}
+		if (settings.has(K.PREF_DISPLAY_BRIGHTNESS.key())) {
+			DisplayDimmer.setBrightnessPercent(settings.getInt(K.PREF_DISPLAY_BRIGHTNESS.key()));
+		}
 		if (settings.has(K.PREF_MIDI_CC_SELECT.key())) {
 			MidiHandler.CC_PARAM_SELECT = settings.getInt(K.PREF_MIDI_CC_SELECT.key());
 		}
@@ -604,6 +610,7 @@ public class PresetHandler {
 		PREF_AUDIO_BUFFER_SIZE("audiobuffersize"),
 		PREF_TRANSFER_PERFORMANCE_DATA("transferperformancedata"),
 		PREF_LIMITER_ENABLED("limiterenabled"),
+		PREF_DISPLAY_BRIGHTNESS("displaybrightness"),
 		PREF_MIDI_CC_SELECT("midi_cc_select"),
 		PREF_MIDI_CC_VALUE("midi_cc_value"),
 		PREF_MIDI_PORT_CONFIGS("midiports"),

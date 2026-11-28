@@ -37,6 +37,11 @@ public final class DisplayDimmer {
 	private static File brightnessFile;
 	private static int brightLevel;
 	private static int dimLevel;
+	private static int maxLevel;
+	/** User setting (settings.json "displaybrightness"), 5..100 %; -1 = unset. */
+	private static volatile int brightnessPercent = -1;
+	/** Default when unset: 59 % = 150 of 255, the boot level set by the udev rule. */
+	public static final int DEFAULT_BRIGHTNESS_PERCENT = 59;
 	private static ScheduledExecutorService executor;
 
 	private DisplayDimmer() {}
@@ -59,12 +64,15 @@ public final class DisplayDimmer {
 		try {
 			int max = readInt(new File(dir, "max_brightness"));
 			int current = readInt(brightnessFile);
-			brightLevel = current > 0 ? current : max;
+			maxLevel = max;
+			// never take over the current value: it may be the dimmed level if
+			// the synth restarts while the display is dimmed
+			brightLevel = levelForPercent(brightnessPercent > 0 ? brightnessPercent : DEFAULT_BRIGHTNESS_PERCENT);
 			// raspi/setup.sh's udev rule switches the backlight off at boot so
 			// the panel's power-up noise and the browser's empty white window
 			// stay invisible; the kiosk page calls displayReady() once drawn.
 			waitingForReady = current == 0;
-			dimLevel = Math.max(1, Math.round(max * DIM_FRACTION));
+			updateDimLevel();
 		} catch (IOException | NumberFormatException e) {
 			log.warn("Cannot read backlight at {}: {}", dir, e.getMessage());
 			return;
@@ -82,8 +90,52 @@ public final class DisplayDimmer {
 		});
 		executor.scheduleWithFixedDelay(DisplayDimmer::tick, 1, 1, TimeUnit.SECONDS);
 		enabled = true;
+		if (!waitingForReady) {
+			executor.execute(() -> write(brightLevel));
+		}
 		log.info("Display dimming after {}s idle ({} → {} on {}){}", timeoutSeconds, brightLevel, dimLevel, brightnessFile,
 				waitingForReady ? ", backlight off until the UI is ready" : "");
+	}
+
+	/** True when a backlight is being controlled (Pi touchscreen). */
+	public static boolean isAvailable() {
+		return enabled;
+	}
+
+	/** Current "bright" level in percent (the settings value). */
+	public static int getBrightnessPercent() {
+		if (brightnessPercent > 0) {
+			return brightnessPercent;
+		}
+		return DEFAULT_BRIGHTNESS_PERCENT;
+	}
+
+	/**
+	 * Set the "bright" level from the settings (5..100 %). Applied right away
+	 * unless the display is currently dimmed or still waiting for the UI; may be
+	 * called before init() (settings load first).
+	 */
+	public static synchronized void setBrightnessPercent(int percent) {
+		brightnessPercent = Math.max(5, Math.min(100, percent));
+		if (enabled) {
+			brightLevel = levelForPercent(brightnessPercent);
+			updateDimLevel();
+			executor.execute(() -> {
+				if (!dimmed && !waitingForReady) {
+					write(brightLevel);
+				}
+			});
+			log.info("Display brightness {}% ({})", brightnessPercent, brightLevel);
+		}
+	}
+
+	private static int levelForPercent(int percent) {
+		return Math.max(1, Math.round(maxLevel * percent / 100f));
+	}
+
+	/** Dimmed level: 10 % of max, but always clearly below the bright level. */
+	private static void updateDimLevel() {
+		dimLevel = Math.max(1, Math.min(Math.round(maxLevel * DIM_FRACTION), brightLevel / 2));
 	}
 
 	/** The kiosk UI has finished drawing: switch the backlight on (boot only). */
