@@ -95,7 +95,7 @@ A second UI mockup lives under `webresources/controls/` (referenced in the lates
 
 ### Raspberry Pi standalone
 
-`raspi/` holds the Pi setup (Pi 3B + HiFiBerry DAC+ + 7" touchscreen): `setup.sh` (runs on the Pi), `deploy.sh` (build + copy + restart from the Mac), systemd units for the headless synth and the `cage` + Chromium kiosk, and `tools/convert_mk2_patches.py` for patches from the old `MK2` branch. See `raspi/README.md`.
+`raspi/` holds the Pi setup (Pi 3B + HiFiBerry DAC+ + 7" touchscreen): `setup.sh` (runs on the Pi), `deploy.sh` (build + copy + restart from the Mac), systemd units for the headless synth and the `cage` + cog kiosk (WPE WebKit; Chromium as fallback, `SYNTHPI_BROWSER`), and `tools/convert_mk2_patches.py` for patches from the old `MK2` branch. See `raspi/README.md`.
 
 ### macOS app bundle / icon
 

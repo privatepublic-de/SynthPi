@@ -16,6 +16,9 @@ BOOT=/boot/firmware; [ -d "$BOOT" ] || BOOT=/boot
 echo "== packages"
 apt-get update
 apt-get install -y --no-install-recommends cage curl alsa-utils fonts-dejavu-core fonts-dejavu-extra
+# cog (WPE WebKit) is the kiosk browser; Chromium stays as the fallback
+# (SYNTHPI_BROWSER=chromium in /etc/default/synthpi, or if cog fails to start).
+apt-get install -y --no-install-recommends cog
 apt-get install -y --no-install-recommends chromium || apt-get install -y --no-install-recommends chromium-browser
 
 echo "== boot splash (Plymouth) and kiosk loading page"

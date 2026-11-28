@@ -3,7 +3,6 @@
 # by pi) so deploy.sh can update it without sudo.
 [ -f /etc/default/synthpi ] && . /etc/default/synthpi
 URL="${SYNTHPI_KIOSK_URL:-http://localhost:31415/fader.html?kiosk}"
-BROWSER=$(command -v chromium || command -v chromium-browser)
 # Start on the local loading page, which switches to $URL once the synth
 # answers (URL-encode the few characters that matter in a query value).
 NEXT=$(printf '%s' "$URL" | sed -e 's/%/%25/g' -e 's/?/%3F/g' -e 's/&/%26/g' -e 's/=/%3D/g')
@@ -24,20 +23,64 @@ if [ -n "$IMV" ] && [ -f "$SPLASH" ]; then
 fi
 trap '[ -n "$VIEWER" ] && kill "$VIEWER" 2>/dev/null' EXIT
 
-# --force-dark-mode / --default-background-color: avoid the white window
-# while Chromium starts (colour = UI background #211e1c, RRGGBBAA).
-# OverlayScrollbar: thin scrollbars drawn over the content that only show
-# while scrolling (no permanent desktop scrollbar gutter on the touchscreen).
-"$BROWSER" \
-  --kiosk "$START" \
-  --force-dark-mode --default-background-color=211e1cff \
-  --ozone-platform=wayland \
-  --incognito \
-  --noerrdialogs --disable-infobars --no-first-run \
-  --disable-translate --disable-features=Translate \
-  --check-for-update-interval=31536000 \
-  --enable-features=OverlayScrollbar \
-  --touch-events=enabled --disable-pinch \
-  --overscroll-history-navigation=0 \
-  --disk-cache-dir=/tmp/chromium-cache \
-  --password-store=basic
+# Browser: SYNTHPI_BROWSER=auto (default: cog if installed, else Chromium),
+# cog or chromium. cog (WPE WebKit) starts in a few seconds and needs far
+# less memory than Chromium on the Pi 3B; Chromium is the fallback if cog
+# is missing or dies right away.
+COG=$(command -v cog)
+CHROMIUM=$(command -v chromium || command -v chromium-browser)
+case "${SYNTHPI_BROWSER:-auto}" in
+  chromium) COG="" ;;
+esac
+
+run_cog() {
+  # WebKit's sandbox (xdg-dbus-proxy) needs the session bus; systemd starts
+  # it for the PAM session but doesn't export its address to the service.
+  if [ -z "$DBUS_SESSION_BUS_ADDRESS" ] && [ -S "/run/user/$(id -u)/bus" ]; then
+    export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
+  fi
+  # -b: UI background #211e1c instead of a white first frame.
+  # Universal file access lets the local splash page poll the synth.
+  # pam_systemd gives the session CAP_WAKE_ALARM as an ambient capability;
+  # WebKit's bubblewrap sandbox refuses to start with any capability
+  # ("Unexpected capabilities but not setuid"), so drop them for cog.
+  setpriv --inh-caps=-all --ambient-caps=-all -- \
+  "$COG" -P wl -b '#211e1cff' \
+    --webprocess-failure=restart \
+    --allow-universal-access-from-file-urls=1 \
+    --enable-write-console-messages-to-stdout=1 \
+    "$START"
+}
+
+run_chromium() {
+  # --force-dark-mode / --default-background-color: avoid the white window
+  # while Chromium starts (colour = UI background #211e1c, RRGGBBAA).
+  # OverlayScrollbar: thin scrollbars drawn over the content that only show
+  # while scrolling (no permanent desktop scrollbar gutter on the touchscreen).
+  "$CHROMIUM" \
+    --kiosk "$START" \
+    --force-dark-mode --default-background-color=211e1cff \
+    --ozone-platform=wayland \
+    --incognito \
+    --noerrdialogs --disable-infobars --no-first-run \
+    --disable-translate --disable-features=Translate \
+    --check-for-update-interval=31536000 \
+    --enable-features=OverlayScrollbar \
+    --touch-events=enabled --disable-pinch \
+    --overscroll-history-navigation=0 \
+    --disk-cache-dir=/tmp/chromium-cache \
+    --password-store=basic
+}
+
+if [ -n "$COG" ]; then
+  T0=$(date +%s)
+  run_cog
+  RC=$?
+  # A crash within the first seconds means cog doesn't work here: fall back.
+  if [ "$RC" -ne 0 ] && [ $(( $(date +%s) - T0 )) -lt 20 ] && [ -n "$CHROMIUM" ]; then
+    echo "synthpi-browser: cog failed (exit $RC), falling back to Chromium" >&2
+    run_chromium
+  fi
+  exit "$RC"
+fi
+run_chromium

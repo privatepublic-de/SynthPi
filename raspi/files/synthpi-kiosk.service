@@ -1,7 +1,7 @@
 [Unit]
-Description=SynthPi touchscreen kiosk (cage + Chromium)
+Description=SynthPi touchscreen kiosk (cage + cog/Chromium)
 # Start right away (not after the synth): the browser shows a local loading
-# page until the synth answers, so Chromium and the JVM start in parallel.
+# page until the synth answers, so the browser and the JVM start in parallel.
 # Take the display over from the Plymouth boot splash ourselves (instead of
 # plymouth-quit), keeping its last frame until the browser draws.
 # (No systemd-user-sessions: it waits for the network; our PAM stack for cage
@@ -21,7 +21,7 @@ ExecStartPre=-+/usr/bin/plymouth quit --retain-splash
 Environment=WLR_NO_HARDWARE_CURSORS=1
 # No direct scanout: a full-screen client buffer (e.g. the splash viewer) would
 # go straight to the display unrotated, while composited frames are rotated;
-# the splash logo appeared upside down until Chromium's window came up.
+# the splash logo appeared upside down until the browser's window came up.
 Environment=WLR_SCENE_DISABLE_DIRECT_SCANOUT=1
 Environment=XCURSOR_PATH=/opt/synthpi/cursors
 Environment=XCURSOR_THEME=default
