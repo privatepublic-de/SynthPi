@@ -10,6 +10,7 @@ import { SOURCES, TARGETS, PATHS } from "./matrix.js";
 import { isKiosk, startActivityPing } from "./kiosk.js";
 import { initSelectSheets } from "./selectsheet.js";
 import { initOnScreenKeyboard } from "./osk.js";
+import { initFaderScopes } from "./fader-scope.js";
 
 const OSC_MODE_NAMES = ["blep", "wt", "add", "exc"];
 const PAGE_KEY = "synthpi.fader.page";
@@ -344,5 +345,6 @@ document.addEventListener("DOMContentLoaded", () => {
 	initSettings();
 	initSelectSheets();
 	initOutStrip();
+	initFaderScopes();
 	wireModes(faders);
 });

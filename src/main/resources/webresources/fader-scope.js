@@ -1,0 +1,143 @@
+// Waveform / harmonics display in the fader UI's OSC 1 and OSC 2 modules.
+//
+//  - VA (BLEP): drawn here from the Wave selector (sine/tri/saw/pulse in
+//    quarters of 0..1) and the pulse width (0.05..0.95), as the engine does.
+//  - Wavetable: the engine pushes /waveform/oscN = 50 samples -> trace.
+//  - Additive: the engine pushes 50 negative harmonic volumes -> bars.
+//  - Exciter: no meaningful shape; the display stays empty.
+//
+// Renders are rAF-debounced (dragging a fader floods updates). The engine
+// only pushes data when a wave parameter changes, so after switching to
+// Wavetable/Additive the current wave value is re-sent once to get a picture.
+
+import { socket } from "./socket.js";
+
+const state = {
+	1: { wave: 0, pw: 0.5, csv: null },
+	2: { wave: 0, pw: 0.5, csv: null },
+};
+let pending = false;
+
+function mode() {
+	return document.body.dataset.oscMode || "blep";
+}
+
+function canvasFor(num) {
+	return document.getElementById(`fscope-${num}`);
+}
+
+function setup(canvas) {
+	const W = canvas.clientWidth || 120;
+	const H = canvas.clientHeight || 40;
+	const dpr = window.devicePixelRatio || 1;
+	const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
+	if (canvas.width !== pw || canvas.height !== ph) {
+		canvas.width = pw;
+		canvas.height = ph;
+	}
+	const ctx = canvas.getContext("2d");
+	ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+	ctx.clearRect(0, 0, W, H);
+	return { ctx, W, H, color: getComputedStyle(canvas).color };
+}
+
+/** VA shapes, one cycle, y in -1..1 */
+function vaSample(wave, pw, p) {
+	if (wave < 0.25) return Math.sin(p * 2 * Math.PI);
+	if (wave < 0.5) return p < 0.5 ? 4 * p - 1 : 3 - 4 * p;
+	if (wave < 0.75) return 1 - 2 * p;
+	return p < Math.min(0.95, Math.max(0.05, pw)) ? 1 : -1;
+}
+
+function trace(ctx, W, H, color, n, yAt) {
+	const pad = 5, half = H / 2 - pad;
+	ctx.strokeStyle = color;
+	ctx.lineWidth = 2;
+	ctx.lineJoin = "round";
+	ctx.beginPath();
+	for (let i = 0; i <= n; i++) {
+		const x = 2 + (i / n) * (W - 4);
+		const y = H / 2 - yAt(i) * half;
+		i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+	}
+	ctx.stroke();
+}
+
+function render(num) {
+	const canvas = canvasFor(num);
+	if (!canvas) return;
+	const { ctx, W, H, color } = setup(canvas);
+	const s = state[num];
+	const m = mode();
+	if (m === "blep") {
+		// pulse edges need enough points to look vertical
+		trace(ctx, W, H, color, 200, (i) => vaSample(s.wave, s.pw, i / 200));
+	} else if ((m === "wt" || m === "add") && s.csv) {
+		const v = s.csv.split(",").map(Number);
+		if (!v.length) return;
+		if (v.every((x) => x < 0)) {
+			// harmonics: bars, scaled to the strongest one
+			const mags = v.map((x) => -x);
+			const max = Math.max(...mags) || 1;
+			const bw = (W - 4) / mags.length;
+			ctx.fillStyle = color;
+			for (let i = 0; i < mags.length; i++) {
+				const h = (mags[i] / max) * (H - 6);
+				ctx.globalAlpha = 0.35 + 0.65 * (mags[i] / max);
+				ctx.fillRect(2 + i * bw, H - 3 - h, Math.max(bw - 1, 1), h);
+			}
+			ctx.globalAlpha = 1;
+		} else {
+			let min = Infinity, max = -Infinity;
+			for (const x of v) {
+				if (x < min) min = x;
+				if (x > max) max = x;
+			}
+			const mid = (min + max) / 2, range = Math.max((max - min) / 2, 1);
+			trace(ctx, W, H, color, v.length - 1, (i) => (v[i] - mid) / range);
+		}
+	}
+	// Exciter (or no data yet): stays empty
+}
+
+function scheduleRender() {
+	if (pending) return;
+	pending = true;
+	requestAnimationFrame(() => {
+		pending = false;
+		render(1);
+		render(2);
+	});
+}
+
+export function initFaderScopes() {
+	for (const num of [1, 2]) {
+		socket.onParam(`/osc/${num}/wave`, (v) => {
+			state[num].wave = v;
+			scheduleRender();
+		});
+		socket.onParam(`/osc/${num}/pw`, (v) => {
+			state[num].pw = v;
+			scheduleRender();
+		});
+		socket.onCommand(`/waveform/osc${num}`, (_p, csv) => {
+			state[num].csv = csv;
+			scheduleRender();
+		});
+	}
+	let lastMode = mode();
+	new MutationObserver(() => {
+		const m = mode();
+		if (m === lastMode) return;
+		lastMode = m;
+		state[1].csv = state[2].csv = null; // shapes of the previous engine
+		if (m === "wt" || m === "add") {
+			// the engine only pushes on wave changes: ask for the current shape
+			for (const num of [1, 2]) socket.send(`/osc/${num}/wave`, state[num].wave);
+		}
+		scheduleRender();
+	}).observe(document.body, { attributes: true, attributeFilter: ["data-osc-mode"] });
+	// sizes are known only once the OSC page is laid out
+	new ResizeObserver(scheduleRender).observe(canvasFor(1));
+	scheduleRender();
+}

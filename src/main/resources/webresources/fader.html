@@ -46,15 +46,17 @@
         <header><span class="t">Engine</span></header>
         <div class="select vertical col" style="grid-column: 1" data-label="Mode" data-osc="/osc/mode" data-list="VA,Table,Additive,Exciter"></div>
       </div>
-      <div class="mod" style="--span: 2">
+      <div class="mod has-scope" style="--span: 2">
         <header><span class="t">OSC 1</span></header>
+        <div class="scope"><canvas id="fscope-1"></canvas></div>
         <div class="select vertical col va-only" style="grid-column: 1" data-label="Wave" data-osc="/osc/1/wave" data-list="Sine,Tri,Saw,Pulse" data-step-floor></div>
         <div class="tf not-va" style="grid-column: 1" data-osc="/osc/1/wave" data-label="Wave" data-label-add="Timbre" data-label-exc="Excite"></div>
         <div class="tf va-only" style="grid-column: 2" data-osc="/osc/1/pw" data-label="Width"></div>
         <div class="select vertical col wt-only" style="grid-column: 2" data-label="Set" data-osc="/osc/1/waveset" data-list="Analog,Overtones,Strings,Keys,Voices" data-step-floor></div>
       </div>
-      <div class="mod" style="--span: 2">
+      <div class="mod has-scope" style="--span: 2">
         <header><span class="t">OSC 2</span><span class="sp"></span><div class="toggle chip" data-osc="/osc/2/sync">Sync</div><div class="toggle chip" data-osc="/osc/2/keytrack" title="Keytracking">Key</div></header>
+        <div class="scope"><canvas id="fscope-2"></canvas></div>
         <div class="select vertical col va-only" style="grid-column: 1" data-label="Wave" data-osc="/osc/2/wave" data-list="Sine,Tri,Saw,Pulse" data-step-floor></div>
         <div class="tf not-va" style="grid-column: 1" data-osc="/osc/2/wave" data-label="Wave" data-label-add="Timbre" data-label-exc="Damping"></div>
         <div class="tf va-only" style="grid-column: 2" data-osc="/osc/2/pw" data-label="Width"></div>
