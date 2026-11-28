@@ -16,7 +16,9 @@ SYNTHPI_JAVA_OPTS="-XX:+UseZGC -XX:+ZGenerational -Xms128m -Xmx256m -Djava.awt.h
 #   journalctl -u synthpi -f | grep "Audio load"
 # -dimdisplay N dims the touchscreen backlight after N idle seconds
 # (no MIDI notes/CCs, no touches); the next note or touch wakes it.
-SYNTHPI_OPTS="-lowbudgetadditive -dimdisplay 120"
+# -allowshutdown adds Shut down / Restart to the settings dialog (runs
+# "sudo -n systemctl poweroff|reboot", allowed by /etc/sudoers.d/090_synthpi).
+SYNTHPI_OPTS="-lowbudgetadditive -dimdisplay 120 -allowshutdown"
 
 # Page the kiosk browser opens.
 SYNTHPI_KIOSK_URL="http://localhost:31415/fader.html?kiosk"

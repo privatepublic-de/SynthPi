@@ -35,6 +35,11 @@ class Settings {
 			}
 		});
 
+		socket.onCommand("/shuttingdown", (path, value) => {
+			modal.closeAll();
+			showShutdownScreen(value === "reboot");
+		});
+
 		socket.onCommand("/restarting", (path, value) => {
 			modal.closeAll();
 			document.body.classList.add("restarting");
@@ -118,12 +123,34 @@ class Settings {
 					<span class="displaybrightness-value">${s.displaybrightness}%</span></span></label>` : ""}
 				<div class="settings-section-label">MIDI inputs</div>
 				${portsSection}
+				${s.systemcontrol ? `
+				<div class="settings-section-label">System</div>
+				<div class="setting-row system-row">
+					<span>Power <small>shut down before unplugging, so the SD card stays intact</small></span>
+					<span class="system-buttons">
+						<button type="button" class="system-reboot">Restart</button>
+						<button type="button" class="system-poweroff">Shut down</button>
+					</span>
+				</div>` : ""}
 				<div class="settings-footer">
 					<button class="settings-save" type="button">Save settings</button>
 				</div>
 			</div>
 		`;
 		content.querySelector(".settings-save").addEventListener("click", () => this._save());
+		const poweroff = content.querySelector(".system-poweroff");
+		if (poweroff) {
+			poweroff.addEventListener("click", async () => {
+				if (await modal.ask("Shut down the SynthPi?\nUnsaved patch changes are kept as the current sound.", "Shut down")) {
+					socket.send("/command/system/poweroff", 1);
+				}
+			});
+			content.querySelector(".system-reboot").addEventListener("click", async () => {
+				if (await modal.ask("Restart the SynthPi?", "Restart")) {
+					socket.send("/command/system/reboot", 1);
+				}
+			});
+		}
 		const more = content.querySelector(".ports-more");
 		if (more) {
 			more.addEventListener("click", () => {
@@ -169,6 +196,23 @@ class Settings {
 		socket.send("/command/settings/save", JSON.stringify(data));
 		modal.closeAll();
 	}
+}
+
+/** Full-screen notice while the machine powers off or reboots. socket.js
+ * removes body.shuttingdown when the connection comes back (after a reboot). */
+function showShutdownScreen(reboot) {
+	let el = document.getElementById("shutdown-screen");
+	if (!el) {
+		el = document.createElement("div");
+		el.id = "shutdown-screen";
+		el.innerHTML = '<div class="shutdown-title"></div><div class="shutdown-text"></div>';
+		document.body.appendChild(el);
+	}
+	el.querySelector(".shutdown-title").textContent = reboot ? "Restarting …" : "Shutting down …";
+	el.querySelector(".shutdown-text").textContent = reboot
+		? "The SynthPi will be back in about a minute."
+		: "Unplug the power once the green light on the Pi has stopped flashing (about 15 seconds).";
+	document.body.classList.add("shuttingdown");
 }
 
 function range(start, endExclusive) {

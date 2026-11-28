@@ -1080,3 +1080,35 @@ body[data-delay-type="digital"] .delay-digital-only {
   color: #000;
   font-weight: bold;
 }
+
+/* Shut down / restart notice (settings.js showShutdownScreen) */
+#shutdown-screen {
+  display: none;
+}
+body.shuttingdown #shutdown-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+  background: var(--color-body);
+}
+.shutdown-title {
+  font-size: 28px;
+  font-weight: bold;
+}
+.shutdown-text {
+  max-width: 28em;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--color-darkened);
+}
+.settings-form .system-row {
+  display: flex;
+  align-items: center;
+}

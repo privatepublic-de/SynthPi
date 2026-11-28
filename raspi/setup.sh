@@ -46,9 +46,13 @@ else
 fi
 java -version
 
-echo "== no journald broadcasts (e.g. under-voltage) onto the kiosk's tty"
+echo "== journald: no broadcasts onto the kiosk's tty; keep logs across reboots"
+# Raspberry Pi OS keeps the journal in RAM only (Storage=volatile), so after
+# a hang and power cycle the cause is gone. Persistent, capped at 32 MB.
 mkdir -p /etc/systemd/journald.conf.d
 printf '[Journal]\nForwardToWall=no\n' > /etc/systemd/journald.conf.d/synthpi.conf
+printf '[Journal]\nStorage=persistent\nSystemMaxUse=32M\n' > /etc/systemd/journald.conf.d/zz-synthpi-persistent.conf
+mkdir -p /var/log/journal
 
 echo "== cloud-init: only needed for the Imager's first boot"
 [ -d /etc/cloud ] && touch /etc/cloud/cloud-init.disabled
@@ -137,7 +141,7 @@ sed -i "s#WorkingDirectory=/home/pi#WorkingDirectory=/home/$SYNTH_USER#" /etc/sy
 
 # deploy.sh restarts the services over non-interactive ssh
 cat > /etc/sudoers.d/090_synthpi <<EOF
-$SYNTH_USER ALL=(root) NOPASSWD: /usr/bin/systemctl start synthpi.service, /usr/bin/systemctl stop synthpi.service, /usr/bin/systemctl restart synthpi.service, /usr/bin/systemctl start synthpi-kiosk.service, /usr/bin/systemctl stop synthpi-kiosk.service, /usr/bin/systemctl restart synthpi-kiosk.service
+$SYNTH_USER ALL=(root) NOPASSWD: /usr/bin/systemctl start synthpi.service, /usr/bin/systemctl stop synthpi.service, /usr/bin/systemctl restart synthpi.service, /usr/bin/systemctl start synthpi-kiosk.service, /usr/bin/systemctl stop synthpi-kiosk.service, /usr/bin/systemctl restart synthpi-kiosk.service, /usr/bin/systemctl poweroff, /usr/bin/systemctl reboot
 EOF
 chmod 440 /etc/sudoers.d/090_synthpi
 visudo -cf /etc/sudoers.d/090_synthpi

@@ -574,3 +574,22 @@ body:not([data-osc-mode="blep"]) .va-dim {
   height: 44px;
   min-width: 110px;
 }
+
+/* settings: System row (Shut down / Restart) */
+.fui .system-buttons {
+  display: flex;
+  gap: 8px;
+}
+.fui .system-buttons button {
+  height: 40px;
+  padding: 0 16px;
+  color: var(--ink);
+  background: var(--surface-hi);
+  border: 1px solid #4a4440;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.fui .system-buttons .system-poweroff {
+  border-color: #b5524a;
+  color: #f0b4ae;
+}

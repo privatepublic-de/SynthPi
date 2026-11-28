@@ -414,6 +414,8 @@ public class PresetHandler {
 		settings.put(K.PREF_DISPLAY_BRIGHTNESS.key(), DisplayDimmer.getBrightnessPercent());
 		// UI shows the brightness control only when a backlight is controlled
 		settings.put("displaybacklight", DisplayDimmer.isAvailable());
+		// UI shows Shut down / Restart only when the synth may do that
+		settings.put("systemcontrol", P.ALLOW_SHUTDOWN);
 		JSONArray devices = new JSONArray();
 		for (String name : SynthPiAudioClient.getAvailableOutputDeviceNames()) {
 			devices.put(name);

@@ -85,6 +85,8 @@ public class P {
 	// matters.
 	public static boolean HTTP_SEND_PERFORMACE_DATA = true;
 	public static boolean LIMITER_ENABLED = true;
+	/** -allowshutdown: the UI may power off / reboot the machine (Pi kiosk). */
+	public static boolean ALLOW_SHUTDOWN = false;
 	public static boolean LOW_BUDGET_ADDITIVE = false;
 
 	public static final float ROOT_FREQUENCY = 440;	

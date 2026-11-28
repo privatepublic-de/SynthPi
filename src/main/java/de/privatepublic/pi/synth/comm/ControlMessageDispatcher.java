@@ -53,6 +53,8 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 		MIDI_LEARN_STOP("/command/learn/stop"),
 		LOAD_SETTINGS("/command/settings/load"),
 		SAVE_SETTINGS("/command/settings/save"),
+		SYSTEM_POWEROFF("/command/system/poweroff"),
+		SYSTEM_REBOOT("/command/system/reboot"),
 		PARAMETER_MESSAGE("\\uNkNoWn");
 		
 		private String path;
@@ -186,6 +188,15 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 					SynthPi.scheduleRestart();
 				} else {
 					updateAllParams();
+				}
+				break;
+			case SYSTEM_POWEROFF:
+			case SYSTEM_REBOOT:
+				if (P.ALLOW_SHUTDOWN) {
+					sendToAll(command == CommandMessage.SYSTEM_REBOOT ? "/shuttingdown=reboot\n" : "/shuttingdown=poweroff\n");
+					SynthPi.systemShutdown(command == CommandMessage.SYSTEM_REBOOT);
+				} else {
+					log.warn("Ignoring {}: -allowshutdown not set", msg);
 				}
 				break;
 			case PARAMETER_MESSAGE: // it's possibly a parameter message

@@ -186,6 +186,32 @@ public class SynthPi {
 		}
 	}
 	
+	/**
+	 * Power off or reboot the machine (only with -allowshutdown). systemd then
+	 * stops this process first, so the shutdown hook still saves recent.json.
+	 */
+	public static void systemShutdown(final boolean reboot) {
+		if (!P.ALLOW_SHUTDOWN) {
+			logger.warn("System {} requested, but -allowshutdown is not set", reboot ? "reboot" : "poweroff");
+			return;
+		}
+		Thread t = new Thread(() -> {
+			try {
+				Thread.sleep(300); // let the /shuttingdown message reach clients
+				final String action = reboot ? "reboot" : "poweroff";
+				logger.info("System {} requested from the UI", action);
+				Process p = new ProcessBuilder("sudo", "-n", "/usr/bin/systemctl", action).inheritIO().start();
+				if (p.waitFor() != 0) {
+					logger.error("'sudo -n systemctl {}' failed (exit {}); see raspi/setup.sh for the sudoers rule", action, p.exitValue());
+				}
+			} catch (Exception e) {
+				logger.error("System shutdown failed", e);
+			}
+		}, "shutdown-thread");
+		t.setDaemon(true);
+		t.start();
+	}
+
 	public static void scheduleRestart() {
 		Thread t = new Thread(() -> {
 			try {
@@ -253,6 +279,7 @@ public class SynthPi {
 		final String ARG_OPEN_BROWSER_COMMAND = "openbrowsercmd";
 		final String ARG_LOW_BUDGET_ADDITIVE = "lowbudgetadditive";
 		final String ARG_DIM_DISPLAY = "dimdisplay";
+		final String ARG_ALLOW_SHUTDOWN = "allowshutdown";
 		final String ARG_BACKLIGHT = "backlight";
 		Options options = new Options();
 		options.addOption(Option.builder(ARG_HELP).desc("Print this help message and exit").get());
@@ -268,6 +295,7 @@ public class SynthPi {
 		options.addOption(Option.builder(ARG_AUDIO_BUFFER_SIZE).argName("size").hasArg().desc("Playback audio buffer size. Smaller values for less latency, higher values for less drop-outs and crackles (default 64)").get());
 		options.addOption(Option.builder(ARG_OPEN_BROWSER_COMMAND).argName("cmd").hasArg().desc("Command line to open web browser.").get());
 		options.addOption(Option.builder(ARG_DIM_DISPLAY).argName("seconds").hasArg().desc("Dim the display backlight (Linux sysfs, e.g. Raspberry Pi touchscreen) after this many seconds without MIDI or UI activity.").get());
+		options.addOption(Option.builder(ARG_ALLOW_SHUTDOWN).desc("Let the web UI shut down or restart the machine (via 'sudo -n systemctl poweroff|reboot'; for a dedicated device like the Raspberry Pi kiosk).").get());
 		options.addOption(Option.builder(ARG_BACKLIGHT).argName("dir").hasArg().desc("sysfs backlight directory for -"+ARG_DIM_DISPLAY+" (default: first entry in /sys/class/backlight).").get());
 		try {
 			CommandLine commandline = parser.parse(options, args);
@@ -312,6 +340,8 @@ public class SynthPi {
 			
 			P.CUSTOM_BROWSER_COMMAND = commandline.getOptionValue(ARG_OPEN_BROWSER_COMMAND);
 			
+			P.ALLOW_SHUTDOWN = commandline.hasOption(ARG_ALLOW_SHUTDOWN);
+
 			Integer dimSeconds = getOptionInt(commandline, ARG_DIM_DISPLAY, 1, 86400);
 			if (dimSeconds!=null) {
 				DisplayDimmer.init(dimSeconds, commandline.getOptionValue(ARG_BACKLIGHT));
