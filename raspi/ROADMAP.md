@@ -16,6 +16,13 @@ The two features below come after that.
 
 **Decided (2026-11-28): RTP-MIDI (network MIDI over Wi-Fi/Ethernet) is the default.** Bluetooth LE MIDI is an optional later extra.
 
+**Status: working (2026-11-28)**, see `setup-rtpmidi.sh` and the README. Results from the spike:
+- rtpmidid 26.01 from its GitHub release (`rtpmidid-debian-trixie-arm64`). It isn't in Raspberry Pi OS's package sources.
+- The `snd-virmidi` bridge is needed with Java 21: Java lists the device as 16 entries `VirMIDI [hw:1,0,0..15]`, and `hw:1,0,0` is the one fed by the sequencer port.
+- rtpmidid's defaults auto-export every hardware port and discover remote sessions. Both are turned off so there's a single path (the Mac connects to "synthpi").
+- Network latency as measured by rtpmidid: about 6–9 ms over Wi-Fi.
+- Still open: MIDI back to the Mac (step 3), and a reboot test of the whole chain.
+
 **Goal:** the Mac connects to the SynthPi in *Audio MIDI Setup → MIDI Studio → Network*, with no pairing and no extra software on the Mac. Then any DAW on the Mac can play the synth.
 
 ### Why RTP-MIDI first

@@ -1,0 +1,40 @@
+#!/bin/bash
+# Link every rtpmidid connection port <-> the snd-virmidi device (both
+# directions), so MIDI from the Mac reaches the synth's Java MIDI input and
+# the synth's MIDI output (if any) goes back. rtpmidid creates a new ALSA port
+# per network connection, so this keeps watching and links new ports as they
+# appear. Runs as user pi from synthpi-midi-bridge.service.
+set -u
+INTERVAL="${SYNTHPI_MIDI_BRIDGE_INTERVAL:-2}"
+
+client_id() {  # $1 = regex on the client name, prints the client number
+  aconnect -l | sed -n -E "s/^client ([0-9]+): '($1)'.*/\1/p" | head -1
+}
+ports_of() {   # $1 = client number, prints "port" per line
+  aconnect -l | awk -v c="$1" '
+    /^client / { cur = $2; sub(":", "", cur); next }
+    cur == c && /^ +[0-9]+ / { print $1 }'
+}
+connected() {  # $1 = sender "c:p", $2 = receiver "c:p"
+  aconnect -l | awk -v s="$1" -v r="$2" '
+    /^client / { cur = $2; sub(":", "", cur); next }
+    /^ +[0-9]+ / { port = cur ":" $1; next }
+    port == s && /Connecting To:/ { n = split(substr($0, index($0, ":") + 1), a, ",");
+      for (i = 1; i <= n; i++) { sub(/\[.*/, "", a[i]); gsub(/[ \t]/, "", a[i]); if (a[i] == r) found = 1 } }
+    END { exit !found }'
+}
+
+echo "synthpi-midi-bridge: linking rtpmidid connections to VirMIDI"
+while true; do
+  RTP=$(client_id 'rtpmidid')
+  VIR=$(client_id "Virtual Raw MIDI[^']*")
+  if [ -n "$RTP" ] && [ -n "$VIR" ]; then
+    for p in $(ports_of "$RTP"); do
+      if ! connected "$RTP:$p" "$VIR:0"; then
+        aconnect "$RTP:$p" "$VIR:0" 2>/dev/null && aconnect "$VIR:0" "$RTP:$p" 2>/dev/null &&
+          echo "linked rtpmidid port $RTP:$p <-> VirMIDI $VIR:0"
+      fi
+    done
+  fi
+  sleep "$INTERVAL"
+done

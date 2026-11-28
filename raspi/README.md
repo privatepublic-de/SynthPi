@@ -41,6 +41,31 @@ ssh pi@synthpi.local journalctl -u synthpi-kiosk -f
 
 User data stays in `~/synthpi/` on the Pi, as on the Mac.
 
+## Network MIDI from the Mac (RTP-MIDI)
+
+Optional. Install once from the Mac:
+
+```sh
+rsync -a --exclude legacy-backup raspi/ pi@synthpi.local:synthpi-setup/
+ssh -t pi@synthpi.local 'sudo ~/synthpi-setup/setup-rtpmidi.sh'
+```
+
+Then on the Mac, open Audio MIDI Setup → Window → Show MIDI Studio → Network:
+1. Under My Sessions, create a session and enable it.
+2. Select **synthpi** under Sessions and Directories and click Connect.
+3. Play into that session (e.g. "RTP Session 1") from any app.
+
+How it works:
+- `rtpmidid` (installed from its GitHub release, with config `files/rtpmidid.ini`) announces the Pi as `synthpi` and creates one ALSA sequencer port per connection.
+- Java on Linux only sees raw MIDI devices, so `snd-virmidi` (card 1) provides one. The synth listens on `VirMIDI [hw:1,0,0]`, which `setup-rtpmidi.sh` switches on in its settings.
+- `synthpi-midi-bridge.service` links every rtpmidid connection port to the VirMIDI port.
+- Automatic export and discovery in rtpmidid are off on purpose, because a second path would play every note twice.
+
+Logs:
+```sh
+ssh pi@synthpi.local 'journalctl -u synthpi-midi-bridge -u rtpmidid -f'
+```
+
 ## MK2 patches
 
 The old install ran the `MK2` branch, whose parameter layout differs from master. `tools/convert_mk2_patches.py` maps every MK2 parameter onto master's BLEP ("VA") oscillator mode. The script's docstring lists what can't be carried over.

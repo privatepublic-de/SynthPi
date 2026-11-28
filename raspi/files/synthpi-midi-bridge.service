@@ -1,0 +1,16 @@
+[Unit]
+Description=SynthPi network MIDI bridge (rtpmidid connections <-> snd-virmidi)
+After=rtpmidid.service sound.target
+Wants=rtpmidid.service
+
+[Service]
+Type=simple
+User=pi
+Group=audio
+EnvironmentFile=-/etc/default/synthpi
+ExecStart=/opt/synthpi/synthpi-midi-bridge
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
