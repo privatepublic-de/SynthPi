@@ -91,7 +91,7 @@ public class SynthPi {
 				Timer timer = new Timer("LoadLog", true);
 				timer.schedule(new TimerTask() {
 					private float sum = 0, peak = 0;
-					private int samples = 0, lastMissed = 0;
+					private int samples = 0, lastMissed = 0, lastClipped = 0;
 					@Override
 					public void run() {
 						final float load = SynthPiAudioClient.LOAD;
@@ -101,10 +101,16 @@ public class SynthPi {
 							return;
 						}
 						final int missed = SynthPiAudioClient.MISSED_DEADLINES;
-						logger.info("Audio load avg {}% peak {}%, missed deadlines +{} (total {}), buffer {}",
+						final int clipped = SynthPiAudioClient.CLIPPED_SAMPLES;
+						final float outPeak = SynthPiAudioClient.OUT_PEAK;
+						SynthPiAudioClient.OUT_PEAK = 0;
+						logger.info("Audio load avg {}% peak {}%, missed deadlines +{} (total {}), buffer {}, output peak {} dBFS, clipped samples +{}",
 								Math.round(100 * sum / samples), Math.round(100 * peak),
-								missed - lastMissed, missed, P.SAMPLE_BUFFER_SIZE);
+								missed - lastMissed, missed, P.SAMPLE_BUFFER_SIZE,
+								outPeak > 0 ? String.format("%.1f", 20 * Math.log10(outPeak)) : "-inf",
+								clipped - lastClipped);
 						lastMissed = missed;
+						lastClipped = clipped;
 						sum = peak = 0;
 						samples = 0;
 					}}, 5000, 100);

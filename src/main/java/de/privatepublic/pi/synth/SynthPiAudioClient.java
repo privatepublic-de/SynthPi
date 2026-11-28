@@ -163,6 +163,10 @@ public class SynthPiAudioClient implements AudioClient {
 
 	public static volatile float LOAD = 0;
 	public static volatile int MISSED_DEADLINES = 0;
+	/** Highest output sample magnitude since LoadLog last reset it (1.0 = 0 dBFS). */
+	public static volatile float OUT_PEAK = 0;
+	/** Output samples beyond ±1.0, i.e. hard-clipped by the 16 bit conversion. */
+	public static volatile int CLIPPED_SAMPLES = 0;
 	private static long bufferTimeNS = 0;
 	private long lastCallbackNanos = 0;
 	
@@ -179,6 +183,19 @@ public class SynthPiAudioClient implements AudioClient {
 				P.interpolate();
 				synthengine.process(outputs, nframes);
 				LOAD = (System.nanoTime()-startnanos)/(float)bufferTimeNS;
+				// output level meter (index loops: no iterator allocation)
+				float peak = OUT_PEAK;
+				int clipped = 0;
+				for (int c = 0; c < outputs.size(); c++) {
+					final FloatBuffer out = outputs.get(c);
+					for (int i = 0; i < nframes; i++) {
+						final float v = Math.abs(out.get(i));
+						if (v > peak) peak = v;
+						if (v > 1f) clipped++;
+					}
+				}
+				OUT_PEAK = peak;
+				if (clipped > 0) CLIPPED_SAMPLES += clipped;
 			}
 			catch (Exception e) {
 				log.error("Error processing", e);

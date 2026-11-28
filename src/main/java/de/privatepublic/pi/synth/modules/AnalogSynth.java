@@ -86,15 +86,23 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		}
 		activeDelay.process(nframes, outputs);
 		reverb.process(nframes, outputs);
+		// Master volume first, then the limiter: it protects the output at
+		// 0 dBFS. (Limiting before the volume squashed the internal mix as soon
+		// as it exceeded 1.0 — at typical volume ~7 dB below full scale — and
+		// its fast gain riding on bass-heavy patches sounded like distortion.)
+		final float gain =  P.VALX[P.VOLUME]*FINAL_GAIN;
+		for (int i=0;i<nframes;i++) {
+			outputL[i] *= gain;
+			outputR[i] *= gain;
+		}
 		if (P.LIMITER_ENABLED) {
 			limiter.process(nframes, outputs);
 		}
-		final float gain =  P.VALX[P.VOLUME]*FINAL_GAIN;
 		final FloatBuffer outL = outbuffers.get(0);
 		final FloatBuffer outR = outbuffers.get(1);
 		for (int i=0;i<nframes;i++) {
-			outL.put((float)(outputL[i] * gain));
-			outR.put((float)(outputR[i] * gain));
+			outL.put(outputL[i]);
+			outR.put(outputR[i]);
 			// clear while copying
 			outputL[i] = outputR[i] = 0;
 		}

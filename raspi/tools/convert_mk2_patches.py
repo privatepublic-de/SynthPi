@@ -175,7 +175,10 @@ def convert(m, k0):
     o[20] = g(20, 0.5)
     o[28] = g(28, 0)
     o[50] = g(50, 0)
-    o[82] = g(82, 0)
+    # Filter drive: same saturation curve, but MK2's pre-gain is 1 + 2*VALX and
+    # master's 1 + 4*VALX -> VALX_new = VALX_old / 2 (copying 1:1 sounded
+    # distorted on the Pi; matched by ear on "Decent Piano").
+    o[82] = g(82, 0) * 0.5 ** 0.25
     o[111] = g(42, 0.5)
     o[154] = c_inv(16 * xc(g(25, 0.5)) * f0 / 12000)  # velocity -> cutoff
 
@@ -224,7 +227,11 @@ def convert(m, k0):
     o[110] = c_inv(xc(g(43, 0.5)) + xc(g(44, 0.5)))
 
     # -- FX
-    o[29] = g(29, 0)
+    # Overdrive: MK2 saturated each voice with gain 1 + 5*VALX; master saturates
+    # the summed mix with gain 1 + 5*VAL. Match the gain (VAL_new = VALX_old);
+    # per-voice vs. mix (intermodulation in chords) can't be matched, which the
+    # lower gain keeps small.
+    o[29] = g(29, 0) ** 4
     o[65] = chorus(g(65, 0))
     w = q(g(71, 0))
     o[71] = w / (2 + w)

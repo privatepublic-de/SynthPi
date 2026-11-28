@@ -94,6 +94,14 @@ fi
 
 echo "== audio"
 install -m 644 "$F/asound.conf" /etc/asound.conf
+# HiFiBerry DAC+ (PCM512x): de-emphasis (a treble cut for pre-emphasised
+# CDs) is on by default; switch it off and keep the 0 dB digital volume.
+# alsactl store makes alsa-restore apply this at every boot.
+if amixer -c sndrpihifiberry sget Deemphasis >/dev/null 2>&1; then
+  amixer -q -c sndrpihifiberry sset Deemphasis off
+  amixer -q -c sndrpihifiberry sset Digital 100%
+  alsactl store
+fi
 usermod -aG audio,video,render,input "$SYNTH_USER"
 cat > /etc/security/limits.d/90-synthpi.conf <<EOF
 @audio - rtprio 95
