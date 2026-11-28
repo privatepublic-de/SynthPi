@@ -39,17 +39,26 @@ run_cog() {
   if [ -z "$DBUS_SESSION_BUS_ADDRESS" ] && [ -S "/run/user/$(id -u)/bus" ]; then
     export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
   fi
-  # -b: UI background #211e1c instead of a white first frame.
-  # Universal file access lets the local splash page poll the synth.
+  # Start with an empty HTTP cache, so an updated UI is always picked up.
+  rm -rf "$HOME/.cache/wpe/WebKitCache"
   # pam_systemd gives the session CAP_WAKE_ALARM as an ambient capability;
   # WebKit's bubblewrap sandbox refuses to start with any capability
   # ("Unexpected capabilities but not setuid"), so drop them for cog.
+  # -b: UI background #211e1c instead of a white first frame.
+  # Universal file access lets the local splash page poll the synth.
   setpriv --inh-caps=-all --ambient-caps=-all -- \
   "$COG" -P wl -b '#211e1cff' \
     --webprocess-failure=restart \
     --allow-universal-access-from-file-urls=1 \
     --enable-write-console-messages-to-stdout=1 \
-    "$START"
+    "$START" &
+  COG_PID=$!
+  # cog spins instead of exiting when it loses its Wayland display. On
+  # shutdown the session gets SIGTERM: kill cog hard ourselves (a service
+  # stop is handled by ExecStop in synthpi-kiosk.service). The shell only
+  # runs traps during `wait`, hence cog in the background.
+  trap 'kill -KILL "$COG_PID" 2>/dev/null; exit 143' TERM INT
+  wait "$COG_PID"
 }
 
 run_chromium() {

@@ -57,14 +57,14 @@ class Patches {
 		onClick("btn-load", () => this.openPatchList());
 		onClick("patch-btn", () => this.openPatchList()); // fader.html
 		onClick("btn-save", () => this.openSave());
-		onClick("btn-init", () => {
-			if (confirm("Initialize patch (start from scratch)?")) {
+		onClick("btn-init", async () => {
+			if (await modal.ask("Start a new patch from scratch?", "Initialize")) {
 				socket.send("/command/initpatch", 1);
 			}
 		});
-		onClick("btn-random", () => {
+		onClick("btn-random", async () => {
 			if (this.warnRandomize) {
-				if (!confirm("Randomize all parameters?")) return;
+				if (!(await modal.ask("Randomize all parameters of the current patch?", "Randomize"))) return;
 				this.warnRandomize = false;
 			}
 			socket.send("/command/randomize", 1);
@@ -162,10 +162,10 @@ class Patches {
 			del.className = "patch-delete";
 			del.textContent = "✕";
 			del.title = `Delete patch ${v.name}`;
-			del.addEventListener("click", (ev) => {
+			del.addEventListener("click", async (ev) => {
 				ev.preventDefault();
 				ev.stopPropagation();
-				if (confirm(`Really delete patch\n"${v.name}"?`)) {
+				if (await modal.ask(`Delete patch "${v.name}"?`, "Delete")) {
 					socket.send("/command/savepatch", JSON.stringify({action: "delete", overwrite: v.id}));
 					this.closeAll();
 				}
@@ -226,14 +226,14 @@ class Patches {
 		}
 	}
 
-	_submitSave(overwriteId, overwriteName) {
+	async _submitSave(overwriteId, overwriteName) {
 		const name = document.getElementById("savename").value.trim();
 		if (!name) return;
 		const category = document.getElementById("savecategory").value;
 		const message = overwriteId
 			? `Overwrite "${overwriteName}" with\n"${name}" (${category})?`
 			: `Save new patch\n"${name}" (${category})?`;
-		if (!confirm(message)) return;
+		if (!(await modal.ask(message, overwriteId ? "Overwrite" : "Save"))) return;
 		socket.send("/command/savepatch", JSON.stringify({
 			action: "save",
 			name: name,

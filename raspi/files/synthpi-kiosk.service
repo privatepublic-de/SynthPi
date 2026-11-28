@@ -26,6 +26,11 @@ Environment=WLR_SCENE_DISABLE_DIRECT_SCANOUT=1
 Environment=XCURSOR_PATH=/opt/synthpi/cursors
 Environment=XCURSOR_THEME=default
 ExecStart=/usr/bin/cage -s -- /opt/synthpi/synthpi-browser
+# The browser runs in the PAM session's scope, so stop signals only reach
+# cage. When cage closes the display, cog spins instead of exiting and cage
+# waits for it (until the stop timeout). So kill cog first.
+ExecStop=-/usr/bin/pkill -KILL -x cog
+TimeoutStopSec=10
 Restart=always
 RestartSec=3
 

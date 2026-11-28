@@ -564,3 +564,10 @@ body:not([data-osc-mode="blep"]) .va-dim {
 .fui #savebutton {
   white-space: nowrap;
 }
+.fui .ask-box {
+  font-size: 16px;
+}
+.fui .ask-buttons button {
+  height: 44px;
+  min-width: 110px;
+}

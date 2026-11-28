@@ -86,6 +86,9 @@ public class JettyWebServerInterface {
 			if (res != null) {
 				response.getHeaders().put(HttpHeader.CONTENT_TYPE, res.mimeType());
 				response.getHeaders().put(HttpHeader.CONTENT_LENGTH, res.length());
+				// Revalidate every time: otherwise a browser's disk cache (e.g. cog
+				// on the Pi) can keep running old UI files after an update.
+				response.getHeaders().put(HttpHeader.CACHE_CONTROL, "no-cache");
 				response.write(true, ByteBuffer.wrap(res.bytes()), callback);
 			} else {
 				Response.writeError(request, response, callback, 404, "Resource " + target + " not found!");
