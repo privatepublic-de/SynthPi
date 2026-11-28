@@ -195,6 +195,7 @@ public class PresetHandler {
 //								// saved before delay params were introduced
 //								P.setDirectly(P.DELAY_WET, 0); // turn off delay
 //							}
+							P.LAST_PATCH_LOAD_NANOS = System.nanoTime();
 							P.LAST_LOADED_PATCH_NAME = patch.getString(K.PATCH_NAME.key());
 							P.LAST_LOADED_PATCH_CATEGORY = PatchCategory.find(patch.getString(K.PATCH_CATEGORY.key()));
 							log.debug("Loaded patch {}", P.LAST_LOADED_PATCH_NAME);

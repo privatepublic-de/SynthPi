@@ -29,6 +29,22 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 
 	private final AnalogSynthVoice[] voices = new AnalogSynthVoice[P.POLYPHONY_MAX];
 
+	/** Diagnostics: peak magnitude after each stage since the last reset
+	 * (headless load log): voices, overdrive, bass booster, chorus, delay,
+	 * reverb, output (after volume and limiter). */
+	public static final String[] STAGE_NAMES = {"voices", "drive", "bass", "chorus", "delay", "reverb", "out"};
+	public static final float[] STAGE_PEAK = new float[STAGE_NAMES.length];
+
+	private static void stagePeak(final int stage, final float[] l, final float[] r, final int n) {
+		float p = STAGE_PEAK[stage];
+		for (int i = 0; i < n; i++) {
+			final float a = Math.abs(l[i]), b = Math.abs(r[i]);
+			if (a > p) p = a;
+			if (b > p) p = b;
+		}
+		STAGE_PEAK[stage] = p;
+	}
+
 	private static final float FINAL_GAIN = P.FINAL_GAIN_FACTOR;
 		
 	private final float[][] outputs = new float[][]{new float[P.SAMPLE_BUFFER_SIZE], new float[P.SAMPLE_BUFFER_SIZE]};
@@ -39,16 +55,25 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 	private final IProcessor distort = new DistortionExp();
 	private final IProcessor bassBooster = new BassBooster();
 	private final IProcessor reverb = new Freeverb(P.SAMPLE_RATE_HZ, P.SAMPLE_BUFFER_SIZE);
-	private final IProcessor limiter = new Limiter(2, 100);
+	// 1 s release as in MK2: a short release rides low notes' waveforms and
+	// sounds distorted; a long one acts like a gentle compressor on peaks.
+	private final IProcessor limiter = new Limiter(2, 1000);
 	private final TapeDelay tapeDelay = new TapeDelay();
 	private final DigitalDelay digitalDelay = new DigitalDelay();
 	private DelayBase activeDelay = tapeDelay;
 	
 	public AnalogSynth() {
+		this(true);
+	}
+
+	/** @param receiveMidi false for a throw-away instance (JIT warm-up) */
+	public AnalogSynth(boolean receiveMidi) {
 		for (int i=0;i<P.POLYPHONY_MAX;++i) {
 			voices[i] = new AnalogSynthVoice();
 		}
-		MidiHandler.registerReceiver(this);
+		if (receiveMidi) {
+			MidiHandler.registerReceiver(this);
+		}
 	}
 	
 	@Override
@@ -72,9 +97,13 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 			}
 			LFO.GLOBAL.nextBufferSlice(thisChunkLen);
 		}
+		stagePeak(0, outputL, outputR, nframes);
 		distort.process(nframes, outputs);
+		stagePeak(1, outputL, outputR, nframes);
 		bassBooster.process(nframes, outputs);
+		stagePeak(2, outputL, outputR, nframes);
 		chorus.process(nframes, outputs);
+		stagePeak(3, outputL, outputR, nframes);
 		// Select between tape and digital delay based on P.DELAY_TYPE.
 		// On a swap, clear the newly-selected delay's buffer so stale audio
 		// from a prior selection can't leak through. Both instances are
@@ -85,7 +114,9 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 			activeDelay = wantDelay;
 		}
 		activeDelay.process(nframes, outputs);
+		stagePeak(4, outputL, outputR, nframes);
 		reverb.process(nframes, outputs);
+		stagePeak(5, outputL, outputR, nframes);
 		// Master volume first, then the limiter: it protects the output at
 		// 0 dBFS. (Limiting before the volume squashed the internal mix as soon
 		// as it exceeded 1.0 — at typical volume ~7 dB below full scale — and
@@ -98,6 +129,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		if (P.LIMITER_ENABLED) {
 			limiter.process(nframes, outputs);
 		}
+		stagePeak(6, outputL, outputR, nframes);
 		final FloatBuffer outL = outbuffers.get(0);
 		final FloatBuffer outR = outbuffers.get(1);
 		for (int i=0;i<nframes;i++) {

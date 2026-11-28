@@ -240,6 +240,12 @@ def convert(m, k0):
     o[85] = delay_time(g(40, g(80, 0.5)), digital)
     o[81] = g(81, 0)
     o[180] = g(41, 0)    # BASS_BOOSTER_LEVEL (ported to master, same 80 Hz band-pass)
+    # The booster's band-pass peaks at ~4x, so full boost roughly doubles a
+    # chord's peaks (measured on the Pi: 1.25 -> 2.6). The loudness terms above
+    # ignore it, and such patches clipped at chord onsets. Lower the master
+    # volume (linear) by 1/(1 + 0.6*boost): -4 dB at full boost.
+    if o[180] > 0:
+        o[23] = clamp01(o[23] * (1 / (1 + 0.6 * o[180])) ** 0.25)
 
     return o
 

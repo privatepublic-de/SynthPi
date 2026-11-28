@@ -97,6 +97,8 @@ public class P {
 
 	/** Last used (loaded or saved) patch name */
 	public static String LAST_LOADED_PATCH_NAME = "INITIAL";
+	/** System.nanoTime() of the last patch load (diagnostics). */
+	public static volatile long LAST_PATCH_LOAD_NANOS = 0;
 	public static PatchCategory LAST_LOADED_PATCH_CATEGORY = PatchCategory.WHATEVER;
 	
 	/** Number of available parameters */

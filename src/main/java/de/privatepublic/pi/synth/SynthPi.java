@@ -25,6 +25,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import de.privatepublic.pi.synth.comm.MidiHandler;
+import de.privatepublic.pi.synth.modules.AnalogSynth;
 import de.privatepublic.pi.synth.comm.web.JettyWebServerInterface;
 import de.privatepublic.pi.synth.util.IOUtils;
 
@@ -91,10 +92,31 @@ public class SynthPi {
 				Timer timer = new Timer("LoadLog", true);
 				timer.schedule(new TimerTask() {
 					private float sum = 0, peak = 0;
-					private int samples = 0, lastMissed = 0, lastClipped = 0;
+					private int samples = 0, lastMissed = 0, lastClipped = 0, tickClipped = 0;
+					private long lastGcCount = 0, lastGcMillis = 0;
 					@Override
 					public void run() {
+						// Clipping diagnostics: when output samples clipped during this
+						// 100 ms tick, log each stage's peak and the time since the
+						// last patch load; then reset the stage peaks.
+						final int clipNow = SynthPiAudioClient.CLIPPED_SAMPLES;
+						if (clipNow != tickClipped) {
+							final StringBuilder sb = new StringBuilder();
+							for (int s = 0; s < AnalogSynth.STAGE_NAMES.length; s++) {
+								sb.append(AnalogSynth.STAGE_NAMES[s]).append('=')
+									.append(String.format("%.2f", AnalogSynth.STAGE_PEAK[s])).append(' ');
+							}
+							logger.info("Clipped {} samples, {} ms after patch load; stage peaks {}",
+									clipNow - tickClipped,
+									(System.nanoTime() - P.LAST_PATCH_LOAD_NANOS) / 1000000, sb);
+							tickClipped = clipNow;
+						}
+						java.util.Arrays.fill(AnalogSynth.STAGE_PEAK, 0f);
 						final float load = SynthPiAudioClient.LOAD;
+						if (load > 1.5f) {
+							logger.info("Audio overload {}% ({} ms after patch load)",
+									Math.round(100 * load), (System.nanoTime() - P.LAST_PATCH_LOAD_NANOS) / 1000000);
+						}
 						sum += load;
 						peak = Math.max(peak, load);
 						if (++samples < 600) {
@@ -104,6 +126,14 @@ public class SynthPi {
 						final int clipped = SynthPiAudioClient.CLIPPED_SAMPLES;
 						final float outPeak = SynthPiAudioClient.OUT_PEAK;
 						SynthPiAudioClient.OUT_PEAK = 0;
+						long gcCount = 0, gcMillis = 0;
+						for (java.lang.management.GarbageCollectorMXBean gc : java.lang.management.ManagementFactory.getGarbageCollectorMXBeans()) {
+							gcCount += Math.max(0, gc.getCollectionCount());
+							gcMillis += Math.max(0, gc.getCollectionTime());
+						}
+						logger.info("GC: +{} collections, +{} ms", gcCount - lastGcCount, gcMillis - lastGcMillis);
+						lastGcCount = gcCount;
+						lastGcMillis = gcMillis;
 						logger.info("Audio load avg {}% peak {}%, missed deadlines +{} (total {}), buffer {}, output peak {} dBFS, clipped samples +{}",
 								Math.round(100 * sum / samples), Math.round(100 * peak),
 								missed - lastMissed, missed, P.SAMPLE_BUFFER_SIZE,

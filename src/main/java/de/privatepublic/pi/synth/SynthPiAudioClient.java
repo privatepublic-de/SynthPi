@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.ServiceLoader;
 
+import javax.sound.midi.ShortMessage;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.DataLine;
@@ -131,6 +132,7 @@ public class SynthPiAudioClient implements AudioClient {
 		bufferTimeNS = (long)(((double) context.getMaxBufferSize() / context.getSampleRate()) * 1e9);
 		WaveTables.init();
 		LFO.init();
+		jitWarmup();
 		synthengine = new AnalogSynth();
 		if (P.MIDI_FILE_NAME!=null) {
 			MidiPlayback.INSTANCE.playMIDI(P.MIDI_FILE_NAME);
@@ -138,27 +140,58 @@ public class SynthPiAudioClient implements AudioClient {
 		else {
 			MidiPlayback.INSTANCE.stopMIDI();
 		}
-		// JIT warmup: drive the entire audio path through silent buffers so hot
-		// methods reach C1/C2 before the real-time deadline starts.
-		log.info("JIT warmup...");
-		FloatBuffer wL = FloatBuffer.allocate(P.SAMPLE_BUFFER_SIZE);
-		FloatBuffer wR = FloatBuffer.allocate(P.SAMPLE_BUFFER_SIZE);
-		List<FloatBuffer> warmupBuffers = new ArrayList<>(2);
-		warmupBuffers.add(wL);
-		warmupBuffers.add(wR);
-		for (int i = 0; i < 500; i++) {
-			wL.rewind();
-			wR.rewind();
-			P.interpolate();
-			synthengine.process(warmupBuffers, P.SAMPLE_BUFFER_SIZE);
-		}
-		log.info("JIT warmup complete.");
 		SynthPi.uiMessage("Audio system: "+P.AUDIO_SYSTEM_NAME);
 		SynthPi.uiMessage("Audio buffer size: "+P.SAMPLE_BUFFER_SIZE);
 		SynthPi.uiMessage("Sample rate: "+(int)P.SAMPLE_RATE_HZ+" Hz");
 		SynthPi.uiMessage("MIDI channel: "+(P.MIDI_CHANNEL+1));
 		SynthPi.uiMessage("SynthPi is up and running!");
 		log.info("Synth is up and running!");
+	}
+
+	/**
+	 * JIT warm-up: play chords through a throw-away engine over the current
+	 * patch and a series of random ones, so voices (all oscillator modes,
+	 * filter types, envelopes) and every FX stage get compiled before the
+	 * real-time deadline starts. Silent buffers alone left most of that code
+	 * cold: the first notes after a start overloaded the Pi 3B (up to ~600%
+	 * load) and crackled. All parameters are restored afterwards; the real
+	 * engine is created fresh, so no warm-up audio lingers in delay/reverb.
+	 */
+	private void jitWarmup() {
+		log.info("JIT warmup...");
+		final long t0 = System.nanoTime();
+		final float[] snapshot = P.VAL.clone();
+		final AnalogSynth warm = new AnalogSynth(false);
+		final FloatBuffer wL = FloatBuffer.allocate(P.SAMPLE_BUFFER_SIZE);
+		final FloatBuffer wR = FloatBuffer.allocate(P.SAMPLE_BUFFER_SIZE);
+		final List<FloatBuffer> buffers = new ArrayList<>(2);
+		buffers.add(wL);
+		buffers.add(wR);
+		final int[] chord = {36, 48, 55, 60, 64, 67, 72, 79};
+		for (int round = 0; round < 12; round++) {
+			if (round > 0) {
+				Randomizer.randomize(); // round 0: the patch as loaded
+			}
+			for (int note : chord) {
+				warm.onMidiNoteMessage(null, ShortMessage.NOTE_ON, note, 100, 0);
+			}
+			for (int i = 0; i < 150; i++) {
+				if (i == 120) {
+					for (int note : chord) {
+						warm.onMidiNoteMessage(null, ShortMessage.NOTE_OFF, note, 0, 0);
+					}
+				}
+				wL.rewind();
+				wR.rewind();
+				P.interpolate();
+				warm.process(buffers, P.SAMPLE_BUFFER_SIZE);
+			}
+		}
+		for (int i = 0; i < snapshot.length; i++) {
+			P.setDirectly(i, snapshot[i]);
+			P.set(i, snapshot[i]); // target = value: nothing left to interpolate
+		}
+		log.info("JIT warmup complete in {} ms.", (System.nanoTime() - t0) / 1000000);
 	}
 
 	public static volatile float LOAD = 0;

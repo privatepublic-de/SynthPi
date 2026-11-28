@@ -2,7 +2,11 @@
 # Edit, then: sudo systemctl restart synthpi
 
 # JVM: Pi 3B has 1 GB shared with the browser, so cap the heap.
-SYNTHPI_JAVA_OPTS="-Xms96m -Xmx256m -Djava.awt.headless=true"
+# Generational ZGC: sub-millisecond pauses. With the default on a 1 GB Pi
+# (SerialGC) every collection stopped the audio thread for 25-60 ms, longer
+# than the output buffer: audible dropouts, worst right after start and
+# around patch loads.
+SYNTHPI_JAVA_OPTS="-XX:+UseZGC -XX:+ZGenerational -Xms128m -Xmx256m -Djava.awt.headless=true"
 
 # SynthPi options (see: java -jar SynthPi.jar -help).
 # The audio buffer size is NOT set here, so it can be changed in the UI's
