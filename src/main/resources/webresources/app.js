@@ -13,6 +13,7 @@ import { initLearn } from "./learn.js";
 import { initMatrix } from "./matrix.js";
 import { initKeyboard } from "./keyboard.js";
 import { initWaveform, clearWaveform } from "./waveform.js";
+import { isKiosk, startActivityPing } from "./kiosk.js";
 
 // Mode index → CSS body attribute value. Order matches the engine enum:
 // BLEP = 0 (the polyBLEP "VA" oscillator), WAVETABLE = 1, ADDITIVE = 2,
@@ -24,6 +25,23 @@ document.addEventListener("DOMContentLoaded", () => {
 	// Connect first so onParam handlers below are registered before the
 	// server's 1-second initial state dump arrives.
 	socket.connect();
+
+	// Kiosk mode (?kiosk, used by the Raspberry Pi touchscreen): no on-screen
+	// piano — notes come from a MIDI controller. Keep only the master volume,
+	// moved into the AMP ENVELOPE panel, and drop the bottom row entirely.
+	if (isKiosk) {
+		document.body.classList.add("kiosk");
+		const volume = document.querySelector('#keyboard .rotary[data-osc="/amp/volume"]');
+		const ampEnv = document.querySelector(".cat4.area .envarea");
+		if (volume && ampEnv) {
+			const row = document.createElement("div");
+			row.className = "row";
+			row.appendChild(volume);
+			ampEnv.appendChild(row);
+		}
+		document.getElementById("keyboard")?.remove();
+		startActivityPing();
+	}
 
 	document.querySelectorAll(".rotary").forEach((el) => new Rotary(el));
 	document.querySelectorAll(".fader").forEach((el) => new Fader(el));

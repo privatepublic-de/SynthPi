@@ -14,6 +14,7 @@ import org.eclipse.jetty.websocket.api.annotations.WebSocket;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import de.privatepublic.pi.synth.DisplayDimmer;
 import de.privatepublic.pi.synth.SynthPi;
 import de.privatepublic.pi.synth.comm.ControlMessageDispatcher;
 
@@ -52,6 +53,10 @@ public class SynthSocket {
 
 	@OnWebSocketMessage
 	public void onText(String msg) {
+		DisplayDimmer.activity();
+		if (msg.startsWith("/command/activity")) {
+			return; // touch keep-alive from the kiosk UI, nothing else to do
+		}
 		ControlMessageDispatcher.INSTANCE.handleOscMessage(msg, session);
 	}
 

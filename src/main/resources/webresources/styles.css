@@ -24,6 +24,13 @@ body {
   color: #ddd;
   margin-bottom: 115px;
 }
+body.kiosk {
+  margin-bottom: 0;
+  /* touchscreen: no text selection or tap highlight while dragging */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
 
 #status {
   padding: 6px 12px;

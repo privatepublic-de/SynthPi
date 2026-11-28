@@ -21,6 +21,7 @@ public class FancyParam {
 		NAME[P.DELAY_RATE] = "Delay Rate";
 		NAME[P.DELAY_RATE_RIGHT] = "Delay Rate R";
 		NAME[P.SPREAD] = "Stereo Spread";
+		NAME[P.BASS_BOOSTER_LEVEL] = "Bass Boost";
 		NAME[P.AMP_ENV_A] = "Amp Env. Attack";
 		NAME[P.AMP_ENV_D] = "Amp Env. Decay";
 		NAME[P.AMP_ENV_S] = "Amp Env. Sustain";

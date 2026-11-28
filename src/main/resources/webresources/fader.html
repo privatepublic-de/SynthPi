@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <title>SynthPi // Fader Interface</title>
+    <link rel="icon" type="image/png" href="img/favicon.png" />
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="fader.css" />
+    <script type="module" src="fader.js"></script>
+  </head>
+  <!-- Touch fader UI for the 800×480 Raspberry Pi screen: one page per
+       section, large vertical faders. Faders are <div class="tf">, built by
+       fader.js; .select / .toggle are the shared controls.js components. -->
+  <body class="connecting fui">
+    <div id="topbar">
+      <button id="patch-name" class="patchbtn">INITIAL</button>
+      <button id="btn-random" class="iconbtn" title="Randomize">Rnd</button>
+      <button id="btn-save" class="iconbtn" title="Save">Save</button>
+      <nav id="tabs">
+        <button data-page="osc" class="cat3">OSC</button>
+        <button data-page="mix" class="cat3">MIX</button>
+        <button data-page="flt" class="cat1">FLT</button>
+        <button data-page="amp" class="cat4">AMP</button>
+        <button data-page="fx" class="cat4">FX</button>
+        <button data-page="mod" class="cat2">MOD</button>
+        <button data-page="mtx" class="catv">MTX</button>
+      </nav>
+      <button id="btn-settings" class="iconbtn" title="Settings">Set</button>
+      <span class="connstate"></span>
+    </div>
+
+    <!-- OSC -->
+    <section class="page cat3" data-page="osc">
+      <div class="subbar">
+        <div class="select" data-osc="/osc/mode" data-list="VA,Wavetable,Additive,Exciter"></div>
+        <span class="spacer"></span>
+        <div class="toggle" data-osc="/osc/mono">Mono</div>
+        <div class="toggle" data-osc="/osc/2/sync">Sync</div>
+        <div class="toggle" data-osc="/osc/2/keytrack">O2 Keytrk</div>
+      </div>
+      <div class="faders">
+        <div class="grp" data-title="OSC 1">
+          <div class="select vertical wavebtns va-only" data-osc="/osc/1/wave" data-list="Sine,Tri,Saw,Pulse" data-step-floor></div>
+          <div class="tf va-only" data-osc="/osc/1/pw" data-label="PW"></div>
+          <div class="tf not-va" data-osc="/osc/1/wave" data-label="Wave"
+               data-label-add="Timbre" data-label-exc="Excite"></div>
+        </div>
+        <div class="grp" data-title="OSC 2">
+          <div class="select vertical wavebtns va-only" data-osc="/osc/2/wave" data-list="Sine,Tri,Saw,Pulse" data-step-floor></div>
+          <div class="tf va-only" data-osc="/osc/2/pw" data-label="PW"></div>
+          <div class="tf not-va" data-osc="/osc/2/wave" data-label="Wave"
+               data-label-add="Timbre" data-label-exc="Damping"></div>
+          <div class="tf" data-osc="/osc/2/tuning" data-label="Semi" data-bipolar data-server-label></div>
+          <div class="tf" data-osc="/osc/2/tuning/fine" data-label="Fine" data-bipolar></div>
+        </div>
+        <div class="grp">
+          <div class="tf" data-osc="/osc/gliderate" data-label="Glide"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MIX -->
+    <section class="page cat3" data-page="mix">
+      <div class="subbar">
+        <span class="va-only sublabel">Sub</span>
+        <div class="toggle va-only" data-osc="/osc/sub/low">−2 Oct</div>
+        <div class="toggle va-only" data-osc="/osc/sub/square">Square</div>
+        <span class="wt-only sublabel">Set 1</span>
+        <div class="select wt-only" data-osc="/osc/1/waveset" data-list="Analog,Overt.,Strings,Keys,Voices" data-step-floor></div>
+      </div>
+      <div class="subbar wt-only">
+        <span class="sublabel">Set 2</span>
+        <div class="select" data-osc="/osc/2/waveset" data-list="Analog,Overt.,Strings,Keys,Voices" data-step-floor></div>
+      </div>
+      <div class="faders">
+        <div class="tf" data-osc="/osc/mix" data-label="1 Mix 2" data-mix></div>
+        <div class="tf va-only" data-osc="/osc/sub/volume" data-label="Sub"></div>
+        <div class="tf" data-osc="/osc/noiselevel" data-label="Noise"></div>
+        <div class="tf" data-osc="/osc/2/am" data-label="Ringmod"></div>
+        <div class="tf" data-osc="/osc/gain" data-label="Gain"></div>
+      </div>
+    </section>
+
+    <!-- FLT: Filter 1 / Filter 2 share one page via a sub-switch -->
+    <section class="page cat1" data-page="flt">
+      <div class="subbar">
+        <div class="subswitch" data-group="flt">
+          <button data-sub="1" class="on">Filter 1</button>
+          <button data-sub="2">Filter 2</button>
+        </div>
+        <span class="spacer"></span>
+        <div class="toggle sub" data-sub="1" data-osc="/filter/1/enable">On</div>
+        <div class="select sub" data-sub="1" data-osc="/filter/1/type" data-list="LP24,LP12,BP,HP,Notch,Allp"></div>
+        <div class="toggle sub" data-sub="2" data-osc="/filter/2/enable">On</div>
+        <div class="select sub" data-sub="2" data-osc="/filter/2/type" data-list="LP24,LP12,BP,HP,Notch,Allp"></div>
+      </div>
+      <div class="faders">
+        <div class="grp sub" data-sub="1">
+          <div class="tf" data-osc="/filter/1/freq" data-label="Cutoff"></div>
+          <div class="tf" data-osc="/filter/1/res" data-label="Res"></div>
+          <div class="tf" data-osc="/filter/1/overload" data-label="Drive"></div>
+          <div class="tf" data-osc="/filter/1/env/amount" data-label="Env" data-bipolar></div>
+          <div class="tf" data-osc="/filter/1/kbdtracking" data-label="Keytrk"></div>
+          <div class="tf" data-osc="/filter/1/env/1" data-label="A"></div>
+          <div class="tf" data-osc="/filter/1/env/2" data-label="D"></div>
+          <div class="tf" data-osc="/filter/1/env/3" data-label="S"></div>
+          <div class="tf" data-osc="/filter/1/env/4" data-label="R"></div>
+          <div class="btncol">
+            <div class="toggle" data-osc="/filter/1/env/loop">Loop</div>
+            <div class="toggle" data-osc="/filter/1/velocity">Vel</div>
+          </div>
+        </div>
+        <div class="grp sub" data-sub="2">
+          <div class="tf" data-osc="/filter/2/freq" data-label="Cutoff"></div>
+          <div class="tf" data-osc="/filter/2/res" data-label="Res"></div>
+          <div class="tf" data-osc="/filter/2/overload" data-label="Drive"></div>
+          <div class="tf" data-osc="/filter/2/env/amount" data-label="Env" data-bipolar></div>
+          <div class="tf" data-osc="/filter/2/kbdtracking" data-label="Keytrk"></div>
+          <div class="tf" data-osc="/filter/2/env/1" data-label="A"></div>
+          <div class="tf" data-osc="/filter/2/env/2" data-label="D"></div>
+          <div class="tf" data-osc="/filter/2/env/3" data-label="S"></div>
+          <div class="tf" data-osc="/filter/2/env/4" data-label="R"></div>
+          <div class="btncol">
+            <div class="toggle" data-osc="/filter/2/env/loop">Loop</div>
+            <div class="toggle" data-osc="/filter/2/velocity">Vel</div>
+          </div>
+        </div>
+        <div class="grp routing" data-title="Routing">
+          <div class="select vertical" data-osc="/filter/parallel" data-list="Serial,Parallel,Per OSC"></div>
+          <div class="tf parallel-only" data-osc="/filter/parallelmix" data-label="1 Mix 2" data-mix></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AMP -->
+    <section class="page cat4" data-page="amp">
+      <div class="subbar">
+        <div class="toggle" data-osc="/amp/env/loop">Loop</div>
+        <div class="toggle" data-osc="/amp/velocity">Velocity</div>
+      </div>
+      <div class="faders">
+        <div class="grp" data-title="Amp envelope">
+          <div class="tf" data-osc="/amp/env/1" data-label="A"></div>
+          <div class="tf" data-osc="/amp/env/2" data-label="D"></div>
+          <div class="tf" data-osc="/amp/env/3" data-label="S"></div>
+          <div class="tf" data-osc="/amp/env/4" data-label="R"></div>
+        </div>
+        <div class="grp" data-title="Output">
+          <div class="tf" data-osc="/amp/volume" data-label="Volume"></div>
+          <div class="tf" data-osc="/fx/overdrive" data-label="Drive"></div>
+          <div class="tf" data-osc="/amp/bassboost" data-label="Bass"></div>
+          <div class="tf" data-osc="/fx/spread" data-label="Spread"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FX -->
+    <section class="page cat4" data-page="fx">
+      <div class="subbar">
+        <span class="sublabel">Delay</span>
+        <div class="select" data-osc="/fx/delay/type" data-list="Tape,Digital"></div>
+      </div>
+      <div class="faders">
+        <div class="grp">
+          <div class="tf" data-osc="/fx/chorus/drywet" data-label="Chorus"></div>
+          <div class="tf" data-osc="/fx/reverb/oneknob" data-label="Reverb"></div>
+        </div>
+        <div class="grp" data-title="Delay">
+          <div class="tf" data-osc="/fx/delay/wet" data-label="Amount"></div>
+          <div class="tf" data-osc="/fx/delay/rate" data-label="Time"></div>
+          <div class="tf digital-only" data-osc="/fx/delay/rateright" data-label="Time R"></div>
+          <div class="tf" data-osc="/fx/delay/feedback" data-label="Feedb."></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MOD: LFO + both mod envelopes -->
+    <section class="page cat2" data-page="mod">
+      <div class="subbar">
+        <span class="sublabel">LFO</span>
+        <div class="select" data-osc="/mod/1/type" data-list="Sine,Tri,Down,Up,Square,S&amp;H"></div>
+        <div class="toggle" data-osc="/mod/1/reset">Key trig</div>
+      </div>
+      <div class="faders">
+        <div class="grp" data-title="LFO">
+          <div class="tf" data-osc="/mod/1/rate" data-label="Rate"></div>
+          <div class="tf" data-osc="/mod/1/amount" data-label="Amount"></div>
+        </div>
+        <div class="grp" data-title="Mod env 1">
+          <div class="tf" data-osc="/mod/env/1" data-label="A"></div>
+          <div class="tf" data-osc="/mod/env/2" data-label="D"></div>
+          <div class="tf" data-osc="/mod/env/3" data-label="S"></div>
+          <div class="tf" data-osc="/mod/env/4" data-label="R"></div>
+          <div class="btncol">
+            <div class="toggle" data-osc="/mod/env/loop">Loop</div>
+            <div class="toggle" data-osc="/mod/env/velsens">Vel</div>
+          </div>
+        </div>
+        <div class="grp" data-title="Mod env 2">
+          <div class="tf" data-osc="/mod/env/2/1" data-label="A"></div>
+          <div class="tf" data-osc="/mod/env/2/2" data-label="D"></div>
+          <div class="tf" data-osc="/mod/env/2/3" data-label="S"></div>
+          <div class="tf" data-osc="/mod/env/2/4" data-label="R"></div>
+          <div class="btncol">
+            <div class="toggle" data-osc="/mod/env/2/loop">Loop</div>
+            <div class="toggle" data-osc="/mod/env/2/velsens">Vel</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MTX: one source at a time; fader.js builds the target faders -->
+    <section class="page catv" data-page="mtx">
+      <div class="subbar"><div class="subswitch" data-group="mtx"></div></div>
+      <div class="faders" id="mtx-faders"></div>
+    </section>
+
+    <!-- Modal overlay + dialogs (patches.js / settings.js). -->
+    <div id="dimmer"></div>
+    <div id="patchlistwindow" class="modal">
+      <div class="modal-header">
+        <span>Load Patch</span>
+        <button class="modal-close" type="button">×</button>
+      </div>
+      <div class="listcontent"></div>
+    </div>
+    <div id="savepatchwindow" class="modal">
+      <div class="modal-header">
+        <span>Save Patch</span>
+        <button class="modal-close" type="button">×</button>
+      </div>
+      <div class="save-form">
+        <label>Name <input type="text" id="savename" /></label>
+        <label>Category <select id="savecategory"></select></label>
+        <button id="savebutton" type="button">Save as new</button>
+      </div>
+      <div class="modal-section">
+        <div class="headline">Or overwrite an existing patch</div>
+        <div class="existing-patches"></div>
+      </div>
+    </div>
+    <div id="settingswindow" class="modal">
+      <div class="modal-header">
+        <span>Settings</span>
+        <button class="modal-close" type="button">×</button>
+      </div>
+      <div class="settings-content"></div>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,14 @@
+# /etc/default/synthpi — tuning knobs for synthpi.service and synthpi-kiosk.service.
+# Edit, then: sudo systemctl restart synthpi
+
+# JVM: Pi 3B has 1 GB shared with Chromium, so cap the heap.
+SYNTHPI_JAVA_OPTS="-Xms96m -Xmx256m -Djava.awt.headless=true"
+
+# SynthPi options (see: java -jar SynthPi.jar -help).
+# Start safe on the Pi 3B; lower the buffer once it runs dropout-free.
+# -dimdisplay N dims the touchscreen backlight after N idle seconds
+# (no MIDI notes/CCs, no touches); the next note or touch wakes it.
+SYNTHPI_OPTS="-audiobuffersize 256 -lowbudgetadditive -dimdisplay 120"
+
+# Page the kiosk browser opens.
+SYNTHPI_KIOSK_URL="http://localhost:31415/fader.html?kiosk"

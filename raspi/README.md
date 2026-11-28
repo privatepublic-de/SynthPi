@@ -1,0 +1,65 @@
+# SynthPi on Raspberry Pi (standalone)
+
+> **Status: draft, not yet tested on hardware.**
+
+Target: Raspberry Pi 3B, HiFiBerry DAC+, official 7" DSI touchscreen
+(mounted upside down, as on the old install).
+
+The setup runs with no desktop environment:
+
+- `synthpi.service`: the synth (`java -jar /opt/synthpi/SynthPi.jar -headless -disablebrowserstart`) at boot, with the CPU governor set to performance and realtime limits raised.
+- `synthpi-kiosk.service`: `cage` (a single-app Wayland compositor) on tty1 running Chromium in kiosk mode on the touch fader page `fader.html?kiosk`. It starts once the synth's web server answers.
+- ALSA default device: the HiFiBerry (`files/asound.conf`). Onboard and HDMI audio are disabled.
+- Tuning: `/etc/default/synthpi` holds the JVM heap, buffer size, `-lowbudgetadditive`, the backlight dimming timeout (`-dimdisplay 120`) and the kiosk URL.
+
+## Touch UI
+
+`fader.html` shows one page per section (OSC, MIX, FLT, AMP, FX, MOD, MTX) with large vertical faders.
+- A drag moves a fader relative to its current value, so a touch never makes it jump.
+- A double tap resets a bipolar fader to the centre.
+- `?kiosk` hides the on-screen piano (on `index.html` too) and sends touch keep-alives for the backlight dimmer.
+
+The regular knob page `index.html` still works from any browser at `http://synthpi.local:31415/`.
+
+## Fresh install
+
+1. **Raspberry Pi Imager**: choose *Raspberry Pi OS Lite (64-bit)*. Under OS customisation, set hostname `synthpi`, user `pi`, Wi-Fi, and SSH with public-key auth only, pasting `~/.ssh/id_ed25519.pub`.
+2. Boot the Pi and wait until `ssh pi@synthpi.local` works.
+3. From the Mac:
+   ```sh
+   raspi/deploy.sh --setup     # copies raspi/, runs setup.sh, builds and deploys the jar
+   ssh pi@synthpi.local sudo reboot
+   ```
+
+## Day-to-day
+
+```sh
+raspi/deploy.sh                                  # rebuild, copy the jar, restart synth and kiosk
+ssh pi@synthpi.local journalctl -u synthpi -f    # synth log
+ssh pi@synthpi.local journalctl -u synthpi-kiosk -f
+```
+
+User data stays in `~/synthpi/` on the Pi, as on the Mac.
+
+## MK2 patches
+
+The old install ran the `MK2` branch, whose parameter layout differs from master. `tools/convert_mk2_patches.py` maps every MK2 parameter onto master's BLEP ("VA") oscillator mode. The script's docstring lists what can't be carried over.
+
+```sh
+python3 raspi/tools/convert_mk2_patches.py raspi/legacy-backup/home-synthpi/mk2-user-patches.json > /tmp/mk2-converted.json
+ssh pi@synthpi.local 'mkdir -p ~/synthpi && sudo systemctl stop synthpi'
+scp /tmp/mk2-converted.json pi@synthpi.local:synthpi/user-patches.json   # only on a fresh Pi: replaces the file
+ssh pi@synthpi.local sudo systemctl start synthpi
+```
+
+To add the patches to an existing `user-patches.json`, use `--merge <file>` instead. It skips patches whose names already exist.
+
+## Things to verify on first boot
+
+- `aplay -l` shows only `sndrpihifiberry`, and `speaker-test -c2 -t sine` plays.
+- Display orientation and touch match. If touch is mirrored, edit `invx,invy` in `/boot/firmware/config.txt`.
+- `vcgencmd get_throttled` reports `0x0`. Anything else means under-voltage, so use a better PSU.
+- Audio dropouts: raise or lower `-audiobuffersize` in `/etc/default/synthpi`.
+- Memory: run `free -h` with Chromium and the synth both running.
+
+`legacy-backup/` (git-ignored) holds the files copied from the old Jessie install.

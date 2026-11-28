@@ -135,7 +135,12 @@ public class JettyWebServerInterface {
 			"learn.js",
 			"matrix.js",
 			"keyboard.js",
-			"waveform.js"
+			"waveform.js",
+			"kiosk.js",
+			// Touch fader UI for the Raspberry Pi 800x480 screen
+			"fader.html",
+			"fader.js",
+			"fader.css"
 		};
 
 		private String mimeType;

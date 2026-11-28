@@ -1,0 +1,31 @@
+[Unit]
+Description=SynthPi touchscreen kiosk (cage + Chromium)
+After=synthpi.service systemd-user-sessions.service plymouth-quit-wait.service
+Wants=synthpi.service
+Conflicts=getty@tty1.service
+
+[Service]
+Type=simple
+User=pi
+EnvironmentFile=-/etc/default/synthpi
+# Wait until the synth's web server answers before opening the browser.
+ExecStartPre=/bin/sh -c 'until curl -sf -o /dev/null "${SYNTHPI_KIOSK_URL:-http://localhost:31415/}"; do sleep 1; done'
+TimeoutStartSec=180
+ExecStart=/usr/bin/cage -s -- /usr/local/bin/synthpi-browser
+Restart=always
+RestartSec=3
+
+# Run cage on tty1 with a proper logind seat session.
+PAMName=cage
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty1
+UtmpMode=user
+
+[Install]
+WantedBy=graphical.target

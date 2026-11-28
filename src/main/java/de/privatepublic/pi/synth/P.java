@@ -100,7 +100,7 @@ public class P {
 	public static PatchCategory LAST_LOADED_PATCH_CATEGORY = PatchCategory.WHATEVER;
 	
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 180;
+	public static final int PARAM_STORE_SIZE = 181;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -511,6 +511,9 @@ public class P {
 	public static final int MOD_KEY_LFOAMT_AMOUNT   = 178;
 	public static final int MOD_VEL_LFOAMT_AMOUNT   = 179;
 
+	// MK2 bass booster: 80 Hz band-pass added to the voice mix (see BassBooster).
+	public static final int BASS_BOOSTER_LEVEL = 180;
+
 	// Mod wheel as independent matrix source (indices 160-173).
 	// Wheel signal = VAL[MOD_WHEEL] (0..1). Depth knobs are bipolar (0.5 = no mod).
 	// MOD_AMOUNT_COMBINED is now driven by MOD_AMOUNT_BASE only; the wheel no longer
@@ -590,6 +593,7 @@ public class P {
 		OSC_PATH[CHORUS_DEPTH] = "/fx/chorus/drywet";
 		OSC_PATH[REVERB_ONE_KNOB] = "/fx/reverb/oneknob";
 		OSC_PATH[SPREAD] = "/fx/spread";
+		OSC_PATH[BASS_BOOSTER_LEVEL] = "/amp/bassboost";
 		OSC_PATH[DELAY_WET] = "/fx/delay/wet";
 		OSC_PATH[DELAY_RATE] = "/fx/delay/rate";
 		OSC_PATH[DELAY_FEEDBACK] = "/fx/delay/feedback";

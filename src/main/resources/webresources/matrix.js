@@ -15,8 +15,8 @@
 
 import { Rotary } from "./controls.js";
 
-const SOURCES = ["LFO", "Mod Env 1", "Mod Env 2", "Mod Wheel", "Pressure", "Velocity", "Keyboard"];
-const TARGETS = [
+export const SOURCES = ["LFO", "Mod Env 1", "Mod Env 2", "Mod Wheel", "Pressure", "Velocity", "Keyboard"];
+export const TARGETS = [
 	"Pitch All", "Pitch 2", "PW 1", "PW 2", "Wave 1", "Wave 2",
 	"Filter 1", "Filter 2", "Noise", "Ring", "Delay Time",
 	"LFO Amt", "LFO Rate", "OSC Mix", "Vol",
@@ -25,7 +25,7 @@ const TARGETS = [
 // 7×15 path table; null = source has no routing to that target.
 // Columns 0-7: Pitch All, Pitch 2, PW 1, PW 2, Wave 1, Wave 2, Filter 1, Filter 2
 // Columns 8-14: Noise, Ring, Delay Time, LFO Amt, LFO Rate, OSC Mix, Vol
-const PATHS = [
+export const PATHS = [
 	// LFO
 	[
 		"/mod/1/depth/pitch", "/mod/1/depth/pitch/2", "/mod/1/depth/pw/1", "/mod/1/depth/pw/2",

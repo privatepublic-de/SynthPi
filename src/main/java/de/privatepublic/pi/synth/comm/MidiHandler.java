@@ -28,6 +28,7 @@ import org.slf4j.LoggerFactory;
 import de.privatepublic.pi.synth.FancyParam;
 import de.privatepublic.pi.synth.P;
 import de.privatepublic.pi.synth.PresetHandler;
+import de.privatepublic.pi.synth.DisplayDimmer;
 import de.privatepublic.pi.synth.SynthPi;
 
 public class MidiHandler {
@@ -332,6 +333,11 @@ public class MidiHandler {
 			if (msg instanceof ShortMessage) {
 				final ShortMessage smsg = (ShortMessage) msg;
 				int command = smsg.getCommand();
+				if (command < 0xF0) {
+					// channel voice messages only — clock / active sensing
+					// must not keep the display awake
+					DisplayDimmer.activity();
+				}
 				final int data1 = smsg.getData1();
 				final int data2 = smsg.getData2();
 				if (command == ShortMessage.NOTE_ON || command == ShortMessage.NOTE_OFF) {
@@ -528,6 +534,7 @@ public class MidiHandler {
 		P.OVERDRIVE,
 		P.CHORUS_DEPTH,
 		P.SPREAD,
+		P.BASS_BOOSTER_LEVEL,
 		P.DELAY_WET,
 		P.DELAY_RATE,
 		P.DELAY_FEEDBACK,

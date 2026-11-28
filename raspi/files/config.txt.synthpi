@@ -1,0 +1,17 @@
+# --- SynthPi begin (appended by raspi/setup.sh) ---
+# Onboard audio and HDMI audio off, so the HiFiBerry is the only sound card.
+dtparam=audio=off
+dtoverlay=vc4-kms-v3d,noaudio
+dtoverlay=hifiberry-dacplus
+
+# Official 7" DSI touchscreen. invx,invy flip the touch axes to match the
+# 180° display rotation set in cmdline.txt (video=DSI-1:...,rotate=180).
+# Remove invx,invy (and the rotate) if the display is mounted upright.
+display_auto_detect=0
+dtoverlay=vc4-kms-dsi-7inch,invx,invy
+
+# Fixed CPU clock: no frequency scaling glitches in the audio thread.
+# Needs a solid 2.5 A supply — the old install logged under-voltage.
+force_turbo=1
+disable_splash=1
+# --- SynthPi end ---

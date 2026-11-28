@@ -1,0 +1,276 @@
+/* Touch fader UI (fader.html) — sized for the 800×480 Raspberry Pi display,
+   scales to other screens. Builds on styles.css (colours, modals, .select,
+   .toggle) and overrides sizes for finger use. */
+
+.catv {
+  --color: var(--tint-violet);
+  color: var(--color);
+}
+
+body.fui {
+  margin: 0;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  font-size: 14px;
+}
+
+/* ---- top bar ------------------------------------------------------------ */
+#topbar {
+  flex: 0 0 auto;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--color-dim);
+}
+#topbar button {
+  height: 36px;
+  font: inherit;
+  color: var(--color-darkened);
+  background: transparent;
+  border: 1px solid var(--color-dark);
+  border-radius: var(--border-radius);
+  padding: 0 10px;
+  cursor: pointer;
+}
+#topbar .patchbtn {
+  flex: 0 1 170px;
+  min-width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #ddd;
+  text-align: left;
+}
+#tabs {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+#tabs button {
+  color: var(--color);
+  border-color: var(--color-dark);
+  min-width: 52px;
+  padding: 0 6px;
+  font-weight: bold;
+}
+#tabs button.on {
+  background: var(--color);
+  border-color: var(--color);
+  color: #000;
+}
+#topbar .connstate {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #a33;
+  flex: 0 0 auto;
+}
+body.connected #topbar .connstate {
+  background: #3a3;
+}
+
+/* ---- pages -------------------------------------------------------------- */
+.page {
+  display: none;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  padding: 4px 8px 6px;
+}
+.page.shown {
+  display: flex;
+}
+.hidden {
+  display: none !important;
+}
+
+.subbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  flex-wrap: wrap;
+}
+.subbar .spacer {
+  flex: 1;
+}
+.sublabel {
+  color: var(--color-darkened);
+}
+
+/* big buttons for selects / toggles / sub-switches */
+.fui .select {
+  gap: 4px;
+}
+.fui .select .option,
+.fui .toggle,
+.fui .subswitch button {
+  margin: 0;
+  min-height: 34px;
+  min-width: 44px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-dark);
+  border-radius: var(--border-radius);
+  color: var(--color-darkened);
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.fui .select .option.selected,
+.fui .toggle.selected,
+.fui .subswitch button.on {
+  background: var(--color);
+  border-color: var(--color);
+  color: #000;
+}
+.fui .subswitch {
+  display: flex;
+  gap: 4px;
+}
+.fui .subswitch button {
+  background: transparent;
+  font: inherit;
+  color: var(--color);
+}
+.fui .select.vertical {
+  flex-direction: column;
+  justify-content: center;
+}
+
+/* ---- fader rows --------------------------------------------------------- */
+.faders {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 10px;
+  padding-top: 4px;
+}
+.grp {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.grp[data-title] {
+  padding-top: 18px;
+  border-top: 1px solid var(--color-dark);
+}
+.grp-title {
+  position: absolute;
+  top: 1px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--color-darkened);
+}
+.grp + .grp {
+  padding-left: 10px;
+  border-left: 1px solid var(--color-dim);
+}
+.btncol {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+.wavebtns .option {
+  min-width: 52px;
+}
+
+/* the fader itself */
+.tf {
+  flex: 1 1 0;
+  min-width: 44px;
+  max-width: 78px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  touch-action: none;
+  cursor: ns-resize;
+}
+.tf.narrow {
+  min-width: 36px;
+}
+.tf-track {
+  position: relative;
+  flex: 1;
+  width: 72%;
+  border: 1px solid var(--color-dark);
+  border-radius: 6px;
+  background: var(--color-dim);
+}
+.tf-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: var(--color);
+  opacity: 0.35;
+  border-radius: 5px;
+}
+.tf-cap {
+  position: absolute;
+  left: -14%;
+  right: -14%;
+  height: 26px;
+  /* --v: 0..1 set by fader.js; cap travels the full track height */
+  top: calc((1 - var(--v, 0)) * (100% - 26px));
+  background: var(--color);
+  color: #000;
+  border-radius: 5px;
+  font-size: 12px;
+  line-height: 26px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.tf label {
+  font-size: 13px;
+  color: var(--color);
+  white-space: nowrap;
+}
+
+/* ---- mode-conditional visibility (body data-* set by fader.js) ---------- */
+.va-only,
+.wt-only,
+.digital-only,
+.parallel-only {
+  display: none !important;
+}
+body[data-osc-mode="blep"] .va-only,
+body[data-osc-mode="wt"] .wt-only,
+body[data-delay-type="digital"] .digital-only,
+body[data-filter-routing="parallel"] .parallel-only {
+  display: flex !important;
+}
+body[data-osc-mode="blep"] .not-va {
+  display: none !important;
+}
+.subbar .va-only,
+.subbar .wt-only {
+  align-self: center;
+}
+
+/* ---- dialogs: larger touch targets -------------------------------------- */
+.fui .modal {
+  max-height: 90vh;
+  overflow-y: auto;
+}
+.fui .modal .listcontent div,
+.fui .modal .existing-patches div {
+  min-height: 34px;
+}

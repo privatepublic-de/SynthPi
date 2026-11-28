@@ -1,0 +1,85 @@
+#!/bin/bash
+# One-time setup of a fresh Raspberry Pi OS Lite (64-bit) for SynthPi.
+# Run ON THE PI from the copied raspi/ folder:  sudo ./setup.sh
+# Safe to re-run. Reboot afterwards.
+set -euo pipefail
+
+[ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
+HERE="$(cd "$(dirname "$0")" && pwd)"
+F="$HERE/files"
+SYNTH_USER="${SUDO_USER:-pi}"
+BOOT=/boot/firmware; [ -d "$BOOT" ] || BOOT=/boot
+
+[ "$(dpkg --print-architecture)" = arm64 ] || { echo "expected a 64-bit (arm64) OS"; exit 1; }
+. /etc/os-release; echo "OS: $PRETTY_NAME"
+
+echo "== packages"
+apt-get update
+apt-get install -y --no-install-recommends cage curl alsa-utils fonts-dejavu-core
+apt-get install -y --no-install-recommends chromium || apt-get install -y --no-install-recommends chromium-browser
+
+echo "== java 21"
+if java -version 2>&1 | grep -qE 'version "(2[1-9]|[3-9][0-9])'; then
+  echo "java already present"
+elif apt-cache policy openjdk-21-jre-headless | grep -q 'Candidate: [0-9]'; then
+  apt-get install -y --no-install-recommends openjdk-21-jre-headless
+else
+  echo "openjdk-21 not in apt for $VERSION_CODENAME, installing Temurin 21 JRE to /opt/jre21"
+  tmp=$(mktemp -d)
+  curl -fL -o "$tmp/jre.tgz" "https://api.adoptium.net/v3/binary/latest/21/ga/linux/aarch64/jre/hotspot/normal/eclipse"
+  rm -rf /opt/jre21 && mkdir -p /opt/jre21
+  tar -xzf "$tmp/jre.tgz" -C /opt/jre21 --strip-components=1
+  ln -sf /opt/jre21/bin/java /usr/local/bin/java
+  rm -rf "$tmp"
+fi
+java -version
+
+echo "== trim services that compete with the audio thread"
+for s in bluetooth hciuart ModemManager triggerhappy apt-daily.timer apt-daily-upgrade.timer man-db.timer; do
+  systemctl disable --now "$s" 2>/dev/null || true
+done
+
+echo "== boot config ($BOOT)"
+CFG="$BOOT/config.txt"
+if ! grep -q 'SynthPi begin' "$CFG"; then
+  cp "$CFG" "$CFG.pre-synthpi"
+  # disable stock lines that conflict with ours
+  sed -i -E 's/^(dtparam=audio=on|dtoverlay=vc4-kms-v3d$|display_auto_detect=1)/#&  # disabled by SynthPi/' "$CFG"
+  printf '\n[all]\n' >> "$CFG"
+  cat "$F/config.txt.synthpi" >> "$CFG"
+fi
+CMD="$BOOT/cmdline.txt"
+if ! grep -q 'video=DSI-1' "$CMD"; then
+  cp "$CMD" "$CMD.pre-synthpi"
+  sed -i -e 's/$/ video=DSI-1:800x480@60,rotate=180 consoleblank=0 quiet loglevel=3 logo.nologo vt.global_cursor_default=0/' "$CMD"
+fi
+
+echo "== audio"
+install -m 644 "$F/asound.conf" /etc/asound.conf
+usermod -aG audio,video,render,input "$SYNTH_USER"
+cat > /etc/security/limits.d/90-synthpi.conf <<EOF
+@audio - rtprio 95
+@audio - memlock unlimited
+EOF
+
+echo "== backlight writable by group video (for synth -dimdisplay)"
+cat > /etc/udev/rules.d/90-synthpi-backlight.rules <<'EOF'
+SUBSYSTEM=="backlight", RUN+="/bin/chgrp video /sys%p/brightness", RUN+="/bin/chmod g+w /sys%p/brightness"
+EOF
+
+echo "== synthpi files"
+install -d -o "$SYNTH_USER" -g "$SYNTH_USER" /opt/synthpi
+[ -f /etc/default/synthpi ] || install -m 644 "$F/synthpi.default" /etc/default/synthpi
+install -m 755 "$F/synthpi-browser" /usr/local/bin/synthpi-browser
+install -m 644 "$F/pam-cage" /etc/pam.d/cage
+sed "s/^User=pi/User=$SYNTH_USER/" "$F/synthpi.service" > /etc/systemd/system/synthpi.service
+sed "s/^User=pi/User=$SYNTH_USER/" "$F/synthpi-kiosk.service" > /etc/systemd/system/synthpi-kiosk.service
+sed -i "s#WorkingDirectory=/home/pi#WorkingDirectory=/home/$SYNTH_USER#" /etc/systemd/system/synthpi.service
+
+systemctl daemon-reload
+systemctl set-default graphical.target
+systemctl disable getty@tty1.service 2>/dev/null || true
+systemctl enable synthpi.service synthpi-kiosk.service
+
+[ -f /opt/synthpi/SynthPi.jar ] || echo "NOTE: no /opt/synthpi/SynthPi.jar yet — run raspi/deploy.sh from the Mac."
+echo "Done. Reboot: sudo reboot"

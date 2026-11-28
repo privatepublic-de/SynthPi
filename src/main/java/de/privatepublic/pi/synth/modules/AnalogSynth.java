@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory;
 import de.privatepublic.pi.synth.P;
 import de.privatepublic.pi.synth.comm.IMidiNoteReceiver;
 import de.privatepublic.pi.synth.comm.MidiHandler;
+import de.privatepublic.pi.synth.modules.fx.BassBooster;
 import de.privatepublic.pi.synth.modules.fx.Chorus;
 import de.privatepublic.pi.synth.modules.fx.DelayBase;
 import de.privatepublic.pi.synth.modules.fx.DigitalDelay;
@@ -36,6 +37,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 	
 	private final IProcessor chorus = new Chorus(25);
 	private final IProcessor distort = new DistortionExp();
+	private final IProcessor bassBooster = new BassBooster();
 	private final IProcessor reverb = new Freeverb(P.SAMPLE_RATE_HZ, P.SAMPLE_BUFFER_SIZE);
 	private final IProcessor limiter = new Limiter(2, 100);
 	private final TapeDelay tapeDelay = new TapeDelay();
@@ -71,6 +73,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 			LFO.GLOBAL.nextBufferSlice(thisChunkLen);
 		}
 		distort.process(nframes, outputs);
+		bassBooster.process(nframes, outputs);
 		chorus.process(nframes, outputs);
 		// Select between tape and digital delay based on P.DELAY_TYPE.
 		// On a swap, clear the newly-selected delay's buffer so stale audio

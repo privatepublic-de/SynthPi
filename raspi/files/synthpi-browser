@@ -1,0 +1,17 @@
+#!/bin/sh
+# Launched by cage inside synthpi-kiosk.service.
+[ -f /etc/default/synthpi ] && . /etc/default/synthpi
+URL="${SYNTHPI_KIOSK_URL:-http://localhost:31415/}"
+BROWSER=$(command -v chromium || command -v chromium-browser)
+
+exec "$BROWSER" \
+  --kiosk "$URL" \
+  --ozone-platform=wayland \
+  --incognito \
+  --noerrdialogs --disable-infobars --no-first-run \
+  --disable-translate --disable-features=Translate \
+  --check-for-update-interval=31536000 \
+  --touch-events=enabled --disable-pinch \
+  --overscroll-history-navigation=0 \
+  --disk-cache-dir=/tmp/chromium-cache \
+  --password-store=basic

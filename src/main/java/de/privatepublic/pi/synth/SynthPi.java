@@ -91,6 +91,7 @@ public class SynthPi {
 		Runtime.getRuntime().addShutdownHook(new Thread() {
 		    public void run() {
 		    	PresetHandler.saveCurrentPatch();
+		    	DisplayDimmer.shutdown();
 		    	logger.info("Shutting down ...");
 		    	SynthPiAudioClient.shutdownAudio();
 		    }
@@ -190,6 +191,8 @@ public class SynthPi {
 		final String ARG_AUDIO_BUFFER_SIZE = "audiobuffersize";
 		final String ARG_OPEN_BROWSER_COMMAND = "openbrowsercmd";
 		final String ARG_LOW_BUDGET_ADDITIVE = "lowbudgetadditive";
+		final String ARG_DIM_DISPLAY = "dimdisplay";
+		final String ARG_BACKLIGHT = "backlight";
 		Options options = new Options();
 		options.addOption(Option.builder(ARG_HELP).desc("Print this help message and exit").get());
 		options.addOption(Option.builder(ARG_MIDI_CHANNEL).argName("channel").hasArg().desc("MIDI channel number (1-16, default 1)").get());
@@ -203,6 +206,8 @@ public class SynthPi {
 		options.addOption(Option.builder(ARG_LOW_BUDGET_ADDITIVE).desc("Low budget additive (more description please).").get());
 		options.addOption(Option.builder(ARG_AUDIO_BUFFER_SIZE).argName("size").hasArg().desc("Playback audio buffer size. Smaller values for less latency, higher values for less drop-outs and crackles (default 64)").get());
 		options.addOption(Option.builder(ARG_OPEN_BROWSER_COMMAND).argName("cmd").hasArg().desc("Command line to open web browser.").get());
+		options.addOption(Option.builder(ARG_DIM_DISPLAY).argName("seconds").hasArg().desc("Dim the display backlight (Linux sysfs, e.g. Raspberry Pi touchscreen) after this many seconds without MIDI or UI activity.").get());
+		options.addOption(Option.builder(ARG_BACKLIGHT).argName("dir").hasArg().desc("sysfs backlight directory for -"+ARG_DIM_DISPLAY+" (default: first entry in /sys/class/backlight).").get());
 		try {
 			CommandLine commandline = parser.parse(options, args);
 			if (commandline.hasOption(ARG_HELP)) {
@@ -245,6 +250,11 @@ public class SynthPi {
 			}
 			
 			P.CUSTOM_BROWSER_COMMAND = commandline.getOptionValue(ARG_OPEN_BROWSER_COMMAND);
+			
+			Integer dimSeconds = getOptionInt(commandline, ARG_DIM_DISPLAY, 1, 86400);
+			if (dimSeconds!=null) {
+				DisplayDimmer.init(dimSeconds, commandline.getOptionValue(ARG_BACKLIGHT));
+			}
 			
 			String midifile = commandline.getOptionValue(ARG_MIDI_FILENAME);
 			logger.info("Configuration:");

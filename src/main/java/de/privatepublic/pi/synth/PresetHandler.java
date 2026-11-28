@@ -546,7 +546,11 @@ public class PresetHandler {
 	}
 	
 	public static void loadRecentPatch() {
-		
+		if (!userRecentFile().exists()) {
+			// first start on a fresh install (e.g. a new Raspberry Pi card)
+			log.info("No recent patch yet, starting with defaults");
+			return;
+		}
 		try {
 			JSONObject patch = new JSONObject(FileUtils.readFileToString(userRecentFile(), "utf-8"));
 

@@ -1,0 +1,126 @@
+package de.privatepublic.pi.synth;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Dims a Linux sysfs backlight (e.g. the Raspberry Pi 7" touchscreen) after a
+ * period without user activity, and restores it on the next activity.
+ * Activity = incoming MIDI channel messages or web UI messages.
+ *
+ * {@link #activity()} is cheap (one volatile write) and safe to call from the
+ * MIDI and websocket threads; all file I/O happens on the dimmer's own thread.
+ * Never call it from the audio thread.
+ */
+public final class DisplayDimmer {
+
+	private static final Logger log = LoggerFactory.getLogger(DisplayDimmer.class);
+	private static final float DIM_FRACTION = 0.1f;
+
+	private static volatile long lastActivity = System.currentTimeMillis();
+	private static volatile boolean dimmed = false;
+	private static boolean enabled = false;
+	private static long timeoutMillis;
+	private static File brightnessFile;
+	private static int brightLevel;
+	private static int dimLevel;
+	private static ScheduledExecutorService executor;
+
+	private DisplayDimmer() {}
+
+	/**
+	 * @param timeoutSeconds idle time before dimming; values <= 0 disable dimming
+	 * @param backlightDir sysfs backlight directory, or null to use the first
+	 *                     entry in /sys/class/backlight
+	 */
+	public static synchronized void init(int timeoutSeconds, String backlightDir) {
+		if (timeoutSeconds <= 0 || enabled) {
+			return;
+		}
+		File dir = backlightDir != null ? new File(backlightDir) : findBacklight();
+		if (dir == null) {
+			log.warn("Display dimming requested, but no backlight found in /sys/class/backlight");
+			return;
+		}
+		brightnessFile = new File(dir, "brightness");
+		try {
+			int max = readInt(new File(dir, "max_brightness"));
+			int current = readInt(brightnessFile);
+			brightLevel = current > 0 ? current : max;
+			dimLevel = Math.max(1, Math.round(max * DIM_FRACTION));
+		} catch (IOException | NumberFormatException e) {
+			log.warn("Cannot read backlight at {}: {}", dir, e.getMessage());
+			return;
+		}
+		if (!brightnessFile.canWrite()) {
+			log.warn("Backlight {} is not writable — dimming disabled (needs udev rule, see raspi/setup.sh)", brightnessFile);
+			return;
+		}
+		timeoutMillis = timeoutSeconds * 1000L;
+		lastActivity = System.currentTimeMillis();
+		executor = Executors.newSingleThreadScheduledExecutor(r -> {
+			Thread t = new Thread(r, "DisplayDimmer");
+			t.setDaemon(true);
+			return t;
+		});
+		executor.scheduleWithFixedDelay(DisplayDimmer::tick, 1, 1, TimeUnit.SECONDS);
+		enabled = true;
+		log.info("Display dimming after {}s idle ({} → {} on {})", timeoutSeconds, brightLevel, dimLevel, brightnessFile);
+	}
+
+	/** Mark user activity; wakes the display if it is dimmed. */
+	public static void activity() {
+		lastActivity = System.currentTimeMillis();
+		if (dimmed && enabled) {
+			executor.execute(DisplayDimmer::wake);
+		}
+	}
+
+	/** Restore full brightness (used on shutdown). */
+	public static void shutdown() {
+		if (enabled) {
+			executor.shutdownNow();
+			write(brightLevel);
+			dimmed = false;
+		}
+	}
+
+	private static void tick() {
+		if (!dimmed && System.currentTimeMillis() - lastActivity > timeoutMillis) {
+			dimmed = true;
+			write(dimLevel);
+		}
+	}
+
+	private static void wake() {
+		if (dimmed) {
+			dimmed = false;
+			write(brightLevel);
+		}
+	}
+
+	private static void write(int level) {
+		try {
+			Files.writeString(brightnessFile.toPath(), Integer.toString(level));
+		} catch (IOException e) {
+			log.warn("Cannot set backlight: {}", e.getMessage());
+		}
+	}
+
+	private static File findBacklight() {
+		File[] dirs = new File("/sys/class/backlight").listFiles();
+		return (dirs != null && dirs.length > 0) ? dirs[0] : null;
+	}
+
+	private static int readInt(File f) throws IOException {
+		return Integer.parseInt(Files.readString(f.toPath(), StandardCharsets.US_ASCII).trim());
+	}
+}

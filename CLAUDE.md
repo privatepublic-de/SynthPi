@@ -51,7 +51,7 @@ User data lives in `~/synthpi/`: `user-patches.json`, `settings.json`, `recent.j
 
 ### `P.java` is the global parameter store
 
-[P.java](src/main/java/de/privatepublic/pi/synth/P.java) is the single source of truth for synth state. Parameters are addressed by integer index constants (e.g. `P.FILTER1_FREQ`, `P.OSC1_WAVE`); `PARAM_STORE_SIZE = 84` sizes every parameter array. For each parameter index, `P` precomputes several derived representations so the audio thread doesn't have to:
+[P.java](src/main/java/de/privatepublic/pi/synth/P.java) is the single source of truth for synth state. Parameters are addressed by integer index constants (e.g. `P.FILTER1_FREQ`, `P.OSC1_WAVE`); `PARAM_STORE_SIZE = 181` sizes every parameter array. For each parameter index, `P` precomputes several derived representations so the audio thread doesn't have to:
 
 - `VAL[i]` — raw 0–1
 - `VALC[i]` — centered −1..1 (`(VAL-0.5)*2`)
@@ -90,6 +90,12 @@ All three converge on `P.set()` (or the voice-level note callbacks). Parameter c
 Served from `src/main/resources/webresources/` via [JettyWebServerInterface](src/main/java/de/privatepublic/pi/synth/comm/web/JettyWebServerInterface.java). Resources are eagerly cached at startup into a `Hashtable` (see `CachedResource.CACHE_FILENAMES` — **add new static assets to that list or they won't be served**, except in `-disablewebcache` mode). The live UI is `index.html` + `synthcontrol.js` (jQuery + jquery.knob).
 
 A second UI mockup lives under `webresources/controls/` (referenced in the latest commit "mockup new interface") — it's a work-in-progress redesign and is not currently wired into the cache list or routing.
+
+`fader.html` + `fader.js` + `fader.css` is the touch UI for the Raspberry Pi's 800×480 screen (one page per section, large vertical faders). It reuses `socket.js`, `controls.js` (Toggle/Select), `patches.js`, `settings.js` and the matrix tables exported from `matrix.js`. `?kiosk` (see `kiosk.js`) hides the on-screen piano and sends `/command/activity` touch pings for the backlight dimmer (`DisplayDimmer`, CLI `-dimdisplay <s>`).
+
+### Raspberry Pi standalone
+
+`raspi/` holds the Pi setup (Pi 3B + HiFiBerry DAC+ + 7" touchscreen): `setup.sh` (runs on the Pi), `deploy.sh` (build + copy + restart from the Mac), systemd units for the headless synth and the `cage` + Chromium kiosk, and `tools/convert_mk2_patches.py` for patches from the old `MK2` branch. See `raspi/README.md`.
 
 ### macOS app bundle / icon
 
