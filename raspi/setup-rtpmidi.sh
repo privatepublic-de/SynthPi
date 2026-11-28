@@ -28,7 +28,14 @@ fi
 # our config (one announced endpoint, no auto-export/discovery), via drop-in
 install -m 644 "$F/rtpmidid.ini" /etc/rtpmidid/synthpi.ini
 mkdir -p /etc/systemd/system/rtpmidid.service.d
+# Start only once avahi and the network are up: rtpmidid doesn't retry its
+# Bonjour announcement, so an early start leaves "synthpi" invisible on the
+# Mac (seen on the first reboot test).
 cat > /etc/systemd/system/rtpmidid.service.d/synthpi.conf <<'EOF2'
+[Unit]
+After=avahi-daemon.service network-online.target
+Wants=avahi-daemon.service network-online.target
+
 [Service]
 ExecStart=
 ExecStart=/usr/bin/rtpmidid --ini=/etc/rtpmidid/synthpi.ini
