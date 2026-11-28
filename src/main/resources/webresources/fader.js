@@ -11,6 +11,7 @@ import { isKiosk, startActivityPing } from "./kiosk.js";
 import { initSelectSheets } from "./selectsheet.js";
 import { initOnScreenKeyboard } from "./osk.js";
 import { initFaderScopes } from "./fader-scope.js";
+import { initEnvGraphs } from "./envgraph.js";
 
 const OSC_MODE_NAMES = ["blep", "wt", "add", "exc"];
 const PAGE_KEY = "synthpi.fader.page";
@@ -346,5 +347,6 @@ document.addEventListener("DOMContentLoaded", () => {
 	initSelectSheets();
 	initOutStrip();
 	initFaderScopes();
+	initEnvGraphs();
 	wireModes(faders);
 });
