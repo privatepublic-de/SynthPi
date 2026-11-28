@@ -14,15 +14,22 @@ class Settings {
 	constructor() {
 		this.modalEl = document.getElementById("settingswindow");
 		this._lastSettings = null;
+		// Raw JSON of the last /settings answer; the dialog opens instantly from
+		// it and a newer answer only replaces the form while it's untouched.
+		this._settingsJSON = null;
+		this._dirty = false;
 
 		const btn = document.getElementById("btn-settings");
-		if (btn) btn.addEventListener("click", () => {
-			socket.send("/command/settings/load", 1);
-		});
+		if (btn) btn.addEventListener("click", () => this.open());
+		this.modalEl.addEventListener("input", () => (this._dirty = true));
+		this.modalEl.addEventListener("change", () => (this._dirty = true));
 
 		socket.onCommand("/settings", (path, value) => {
+			if (value === this._settingsJSON) return;
+			if (this._dirty && this.modalEl.classList.contains("shown")) return;
 			try {
 				this._render(JSON.parse(value));
+				this._settingsJSON = value;
 			} catch (e) {
 				console.error("malformed /settings payload", e);
 			}
@@ -32,6 +39,19 @@ class Settings {
 			modal.closeAll();
 			document.body.classList.add("restarting");
 		});
+	}
+
+	/** Open now (cached or "Loading…"), refresh from the synth in background. */
+	open() {
+		if (this._settingsJSON === null) {
+			this.modalEl.querySelector(".settings-content").innerHTML = '<div class="loading">Loading settings …</div>';
+		} else if (this._dirty) {
+			// discard unsaved edits from last time; otherwise the form is current
+			this._render(JSON.parse(this._settingsJSON));
+		}
+		this._dirty = false;
+		modal.open(this.modalEl);
+		socket.send("/command/settings/load", 1);
 	}
 
 	_render(s) {
@@ -101,8 +121,6 @@ class Settings {
 				content.querySelector(".displaybrightness-value").textContent = `${brightness.value}%`;
 			});
 		}
-
-		modal.open(this.modalEl);
 	}
 
 	_save() {

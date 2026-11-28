@@ -16,9 +16,37 @@ class Patches {
 		// Confirm-once-per-session guard for randomize, mirroring the old UI:
 		// the first click prompts; subsequent clicks fire without confirmation.
 		this.warnRandomize = true;
+		// Last server payloads (raw JSON strings). Dialogs open instantly from
+		// these and only re-render when the server's answer differs, so a tap
+		// shows the dialog in the next frame instead of after a server round
+		// trip plus a full rebuild (~0.3-0.5 s on the Pi 3B).
+		this.listJSON = null;
+		this.saveJSON = null;
 
 		this._wireToolbar();
 		this._wireServerListeners();
+		// prefetch so even the first open is instant
+		setTimeout(() => socket.send("/command/listpatches", 1), 2000);
+	}
+
+	/** Open the patch list now (cached or "Loading…"), refresh in background. */
+	openPatchList() {
+		if (this.listJSON === null) {
+			this.loadWindow.querySelector(".listcontent").innerHTML = '<div class="loading">Loading patches …</div>';
+		}
+		modal.open(this.loadWindow);
+		socket.send("/command/listpatches", 1);
+	}
+
+	/** Open the save dialog now (cached or "Loading…"), refresh in background. */
+	openSave() {
+		if (this.saveJSON === null) {
+			this.saveWindow.querySelector(".existing-patches").innerHTML = '<div class="loading">Loading …</div>';
+		} else {
+			this._renderSaveInfo(JSON.parse(this.saveJSON));
+		}
+		modal.open(this.saveWindow);
+		socket.send("/command/getsaveinfo", 1);
 	}
 
 	_wireToolbar() {
@@ -26,8 +54,9 @@ class Patches {
 			const el = document.getElementById(id);
 			if (el) el.addEventListener("click", fn);
 		};
-		onClick("btn-load", () => socket.send("/command/listpatches", 1));
-		onClick("btn-save", () => socket.send("/command/getsaveinfo", 1));
+		onClick("btn-load", () => this.openPatchList());
+		onClick("patch-btn", () => this.openPatchList()); // fader.html
+		onClick("btn-save", () => this.openSave());
 		onClick("btn-init", () => {
 			if (confirm("Initialize patch (start from scratch)?")) {
 				socket.send("/command/initpatch", 1);
@@ -46,15 +75,19 @@ class Patches {
 		// Prefix strings here must NOT include the trailing "=" — socket.js
 		// splits on "=" first, so subscribers see the path without it.
 		socket.onCommand("/patchlist", (path, value) => {
+			if (value === this.listJSON) return; // unchanged: keep the DOM
 			try {
 				this._renderPatchList(JSON.parse(value));
+				this.listJSON = value;
 			} catch (e) {
 				console.error("malformed /patchlist payload", e);
 			}
 		});
 		socket.onCommand("/saveinfo", (path, value) => {
+			if (value === this.saveJSON) return;
 			try {
 				this._renderSaveInfo(JSON.parse(value));
+				this.saveJSON = value;
 			} catch (e) {
 				console.error("malformed /saveinfo payload", e);
 			}
@@ -93,7 +126,6 @@ class Patches {
 		initWrap.appendChild(initLink);
 		list.appendChild(initWrap);
 		this._appendPatchEntries(list, data.factory, /*loadAndClose=*/true);
-		modal.open(this.loadWindow);
 	}
 
 	_renderSaveInfo(info) {
@@ -151,7 +183,6 @@ class Patches {
 			this._submitSave(undefined, undefined);
 		};
 
-		modal.open(this.saveWindow);
 		nameInput.focus();
 		nameInput.select();
 	}

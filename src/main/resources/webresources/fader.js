@@ -219,6 +219,22 @@ class PickChip {
 }
 document.addEventListener("click", () => PickChip.open && PickChip.open._close());
 
+// Instant press feedback: mark tappable things on pointerdown (CSS .pressed),
+// before the click (which only fires on release) runs any action.
+const PRESSABLE = "button, .toggle, .option, .patch-entry, .patch-delete";
+document.addEventListener("pointerdown", (e) => {
+	const el = e.target.closest(PRESSABLE);
+	if (!el) return;
+	el.classList.add("pressed");
+	const up = () => {
+		el.classList.remove("pressed");
+		window.removeEventListener("pointerup", up, true);
+		window.removeEventListener("pointercancel", up, true);
+	};
+	window.addEventListener("pointerup", up, true);
+	window.addEventListener("pointercancel", up, true);
+}, { capture: true, passive: true });
+
 /** MTX page: source segment + one module per target group, per source. */
 function buildMatrix() {
 	const page = document.querySelector('.page[data-page="mtx"]');
@@ -296,6 +312,5 @@ document.addEventListener("DOMContentLoaded", () => {
 	initTabs();
 	initPatches();
 	initSettings();
-	document.getElementById("patch-btn").addEventListener("click", () => socket.send("/command/listpatches", 1));
 	wireModes(faders);
 });
