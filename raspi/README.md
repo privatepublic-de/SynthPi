@@ -55,6 +55,18 @@ Then on the Mac, open Audio MIDI Setup → Window → Show MIDI Studio → Netwo
 2. Select **synthpi** under Sessions and Directories and click Connect.
 3. Play into that session (e.g. "RTP Session 1") from any app.
 
+The Mac never reconnects by itself, so after a Pi reboot you'd have to click Connect again. To have the Pi connect instead:
+1. On the Mac, in the same Network window, set "Who may connect to me" to **Anyone**.
+2. On the Pi, add the Mac's name to `/etc/default/synthpi`, then restart rtpmidid:
+   ```sh
+   SYNTHPI_RTPMIDI_CONNECT="MyMac.local"
+   ```
+   ```sh
+   sudo systemctl restart rtpmidid
+   ```
+
+The Pi then connects to the Mac whenever both are up, and retries every 30 s while the Mac is asleep or off. Don't also click Connect on the Mac: two sessions would play every note twice.
+
 How it works:
 - `rtpmidid` (installed from its GitHub release, with config `files/rtpmidid.ini`) announces the Pi as `synthpi` and creates one ALSA sequencer port per connection.
 - Java on Linux only sees raw MIDI devices, so `snd-virmidi` (card 1) provides one. The synth listens on `VirMIDI [hw:1,0,0]`, which `setup-rtpmidi.sh` switches on in its settings.

@@ -1,0 +1,27 @@
+#!/bin/sh
+# Renders rtpmidid's configuration at service start (ExecStartPre in the
+# rtpmidid drop-in): /etc/rtpmidid/synthpi.ini plus one [connect_to] section
+# per host in SYNTHPI_RTPMIDI_CONNECT (/etc/default/synthpi).
+#
+# With [connect_to] the Pi invites the Mac itself and rtpmidid retries every
+# 30 s while the Mac is unreachable, so the connection comes back after a Pi
+# reboot or Mac sleep without clicking "Connect" in Audio MIDI Setup. (The
+# Mac's MIDI Network Setup must have a session enabled that lets "Anyone"
+# connect.) rtpmidid only dials once its ALSA port is subscribed, which
+# synthpi-midi-bridge does.
+set -eu
+[ -f /etc/default/synthpi ] && . /etc/default/synthpi
+OUT=/run/rtpmidid/synthpi.ini
+cp /etc/rtpmidid/synthpi.ini "$OUT"
+for host in ${SYNTHPI_RTPMIDI_CONNECT:-}; do
+  cat >> "$OUT" <<EOF
+
+[connect_to]
+hostname=$host
+port=5004
+# ALSA port name: host name without the domain
+name=${host%%.*}
+EOF
+  echo "synthpi-rtpmidid-config: connecting to $host"
+done
+chmod 644 "$OUT"

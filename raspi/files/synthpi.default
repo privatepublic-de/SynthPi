@@ -20,3 +20,10 @@ SYNTHPI_KIOSK_URL="http://localhost:31415/fader.html?kiosk"
 # Kiosk browser: auto (cog if installed, else Chromium), cog or chromium.
 # cog (WPE WebKit) shows the UI in ~4 s, Chromium in ~10 s warm / ~45 s cold.
 #SYNTHPI_BROWSER=chromium
+
+# Network MIDI: Macs the Pi connects to by itself (space-separated host
+# names). The connection then comes back on its own after a Pi reboot or Mac
+# sleep. On the Mac: Audio MIDI Setup -> MIDI Studio -> Network, enable a
+# session, "Who may connect to me: Anyone"; don't also click "Connect" there
+# (two sessions would double every note). Apply: sudo systemctl restart rtpmidid
+#SYNTHPI_RTPMIDI_CONNECT="MyMac.local"

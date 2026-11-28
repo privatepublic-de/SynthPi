@@ -27,6 +27,8 @@ if ! dpkg -s rtpmidid >/dev/null 2>&1; then
 fi
 # our config (one announced endpoint, no auto-export/discovery), via drop-in
 install -m 644 "$F/rtpmidid.ini" /etc/rtpmidid/synthpi.ini
+# renders /run/rtpmidid/synthpi.ini (+ [connect_to] for SYNTHPI_RTPMIDI_CONNECT)
+install -m 755 "$F/synthpi-rtpmidid-config" /usr/local/bin/synthpi-rtpmidid-config
 mkdir -p /etc/systemd/system/rtpmidid.service.d
 # Start only once avahi and the network are up: rtpmidid doesn't retry its
 # Bonjour announcement, so an early start leaves "synthpi" invisible on the
@@ -37,8 +39,9 @@ After=avahi-daemon.service network-online.target
 Wants=avahi-daemon.service network-online.target
 
 [Service]
+ExecStartPre=+/usr/local/bin/synthpi-rtpmidid-config
 ExecStart=
-ExecStart=/usr/bin/rtpmidid --ini=/etc/rtpmidid/synthpi.ini
+ExecStart=/usr/bin/rtpmidid --ini=/run/rtpmidid/synthpi.ini
 EOF2
 systemctl daemon-reload
 # The package installs rtpmidid as WantedBy=network.target. A target is
