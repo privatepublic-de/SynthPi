@@ -57,29 +57,34 @@ class Settings {
 	_render(s) {
 		this._lastSettings = s;
 
-		const portsHtml = (s.midiports || []).map((p) => {
-			const unavailable = !p.available ? " port-unavailable" : "";
+		// Enabled ports first; the rest (e.g. the 16 VirMIDI subdevices on the
+		// Pi, Java's "Real Time Sequencer") collapse behind "More ports".
+		const ports = s.midiports || [];
+		const enabledCount = ports.filter((p) => p.enabled).length;
+		const portRow = (p) => {
 			const channelOptions = [
-				`<option value="0" ${p.channel === 0 ? "selected" : ""}>All channels</option>`,
+				`<option value="0" ${p.channel === 0 ? "selected" : ""}>All ch.</option>`,
 				...range(1, 17).map((n) =>
-					`<option value="${n}" ${p.channel === n ? "selected" : ""}>${n}</option>`),
+					`<option value="${n}" ${p.channel === n ? "selected" : ""}>Ch. ${n}</option>`),
 			].join("");
+			const cls = ["midi-port-row"];
+			if (!p.available) cls.push("port-unavailable");
+			if (!p.enabled && enabledCount > 0) cls.push("port-more");
 			return `
-				<div class="midi-port-row${unavailable}">
-					<label class="settings-checkbox">
+				<div class="${cls.join(" ")}">
+					<label class="settings-checkbox" title="${escHtml(p.vendor || "")}">
 						<input type="checkbox" name="midiport" data-key="${escHtml(p.key)}" ${p.enabled ? "checked" : ""}>
-						${escHtml(p.name)}${p.vendor ? ` <small>(${escHtml(p.vendor)})</small>` : ""}
-						${unavailable ? ` <small class="port-unavail-note">(not connected)</small>` : ""}
+						<span class="port-name">${escHtml(p.name)}</span>
+						${!p.available ? `<small class="port-unavail-note">not connected</small>` : ""}
 					</label>
 					<select name="midichan" data-key="${escHtml(p.key)}">${channelOptions}</select>
 				</div>`;
-		}).join("");
-
-		const portsSection = s.midiports && s.midiports.length > 0
-			? `<div class="settings-section-label">MIDI ports</div>
-			   <div class="midi-port-list">${portsHtml}</div>`
-			: `<div class="settings-section-label">MIDI ports</div>
-			   <div class="midi-port-list-empty">No MIDI input devices detected.</div>`;
+		};
+		const moreCount = enabledCount > 0 ? ports.length - enabledCount : 0;
+		const portsSection = ports.length > 0
+			? `<div class="midi-port-list">${ports.map(portRow).join("")}</div>
+			   ${moreCount > 0 ? `<button type="button" class="ports-more">More ports (${moreCount})</button>` : ""}`
+			: `<div class="midi-port-list-empty">No MIDI input devices detected.</div>`;
 
 		const polyOptions = range(2, 9).map((n) =>
 			`<option value="${n}" ${s.polyphonyvoices === n ? "selected" : ""}>${n} voices</option>`).join("");
@@ -98,23 +103,34 @@ class Settings {
 		const content = this.modalEl.querySelector(".settings-content");
 		content.innerHTML = `
 			<div class="settings-form">
-				${portsSection}
 				<div class="settings-section-label">Synth</div>
-				<label>Polyphony <select name="polyphonyvoices">${polyOptions}</select></label>
-				<label>Pitch bend range <select name="pitchbendrange">${bendOptions}</select></label>
-				<label class="settings-checkbox"><input type="checkbox" name="pitchbendfix" ${s.pitchbendfix ? "checked" : ""}> Pitch bend center = 0 (two's-complement, macOS default)</label>
-				<label>Audio buffer size <select name="audiobuffersize">${bufferOptions}</select> <small>(needs restart)</small></label>
-				<label>Audio output device <select name="audiodevicename">${deviceOptions}</select> <small>(needs restart)</small></label>
-				<label class="settings-checkbox"><input type="checkbox" name="limiterenabled" ${s.limiterenabled ? "checked" : ""}> Output limiter active</label>
+				<label class="setting-row"><span>Polyphony</span> <select name="polyphonyvoices">${polyOptions}</select></label>
+				<label class="setting-row"><span>Pitch bend range</span> <select name="pitchbendrange">${bendOptions}</select></label>
+				<label class="setting-row"><span>Pitch bend center = 0 <small>two's complement, macOS default</small></span> <input type="checkbox" name="pitchbendfix" ${s.pitchbendfix ? "checked" : ""}></label>
+				<div class="settings-section-label">Audio</div>
+				<label class="setting-row"><span>Buffer size <small>needs restart</small></span> <select name="audiobuffersize">${bufferOptions}</select></label>
+				<label class="setting-row"><span>Output device <small>needs restart</small></span> <select name="audiodevicename">${deviceOptions}</select></label>
+				<label class="setting-row"><span>Output limiter</span> <input type="checkbox" name="limiterenabled" ${s.limiterenabled ? "checked" : ""}></label>
 				${s.displaybacklight ? `
 				<div class="settings-section-label">Display</div>
-				<label>Brightness <input type="range" name="displaybrightness" min="10" max="100" step="5" value="${s.displaybrightness}">
-					<span class="displaybrightness-value">${s.displaybrightness}%</span>
-					<small>(lower = less power draw)</small></label>` : ""}
-				<button class="settings-save" type="button">Save settings</button>
+				<label class="setting-row"><span>Brightness <small>lower = less power draw</small></span>
+					<span class="range-wrap"><input type="range" name="displaybrightness" min="10" max="100" step="5" value="${s.displaybrightness}">
+					<span class="displaybrightness-value">${s.displaybrightness}%</span></span></label>` : ""}
+				<div class="settings-section-label">MIDI inputs</div>
+				${portsSection}
+				<div class="settings-footer">
+					<button class="settings-save" type="button">Save settings</button>
+				</div>
 			</div>
 		`;
 		content.querySelector(".settings-save").addEventListener("click", () => this._save());
+		const more = content.querySelector(".ports-more");
+		if (more) {
+			more.addEventListener("click", () => {
+				content.querySelector(".midi-port-list").classList.add("show-all");
+				more.remove();
+			});
+		}
 		const brightness = content.querySelector('[name="displaybrightness"]');
 		if (brightness) {
 			brightness.addEventListener("input", () => {

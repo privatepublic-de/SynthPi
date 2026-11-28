@@ -26,6 +26,8 @@ trap '[ -n "$VIEWER" ] && kill "$VIEWER" 2>/dev/null' EXIT
 
 # --force-dark-mode / --default-background-color: avoid the white window
 # while Chromium starts (colour = UI background #211e1c, RRGGBBAA).
+# OverlayScrollbar: thin scrollbars drawn over the content that only show
+# while scrolling (no permanent desktop scrollbar gutter on the touchscreen).
 "$BROWSER" \
   --kiosk "$START" \
   --force-dark-mode --default-background-color=211e1cff \
@@ -34,6 +36,7 @@ trap '[ -n "$VIEWER" ] && kill "$VIEWER" 2>/dev/null' EXIT
   --noerrdialogs --disable-infobars --no-first-run \
   --disable-translate --disable-features=Translate \
   --check-for-update-interval=31536000 \
+  --enable-features=OverlayScrollbar \
   --touch-events=enabled --disable-pinch \
   --overscroll-history-navigation=0 \
   --disk-cache-dir=/tmp/chromium-cache \

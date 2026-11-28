@@ -470,3 +470,28 @@ body:not([data-osc-mode="blep"]) .va-dim {
   padding: 24px 8px;
   color: var(--ink-dim);
 }
+
+/* settings dialog: touch-sized rows */
+.fui #settingswindow {
+  width: 560px;
+}
+.fui .settings-form {
+  font-size: 14px;
+  gap: 6px;
+}
+.fui .settings-form .setting-row,
+.fui .midi-port-row {
+  min-height: 40px;
+}
+.fui .settings-form select,
+.fui .settings-form .ports-more {
+  height: 34px;
+}
+.fui .settings-form input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+}
+.fui .settings-form input[type="range"] {
+  width: 180px;
+}

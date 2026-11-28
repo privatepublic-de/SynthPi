@@ -274,8 +274,9 @@ body.restarting.connecting .row {
 .settings-form {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   font-size: 13px;
+  accent-color: var(--tint-4);
 }
 .settings-form label {
   display: flex;
@@ -284,6 +285,30 @@ body.restarting.connecting .row {
 }
 .settings-form label.settings-checkbox {
   gap: 6px;
+}
+/* one setting per row: name (+ hint) left, control right-aligned */
+.settings-form .setting-row {
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 30px;
+}
+.settings-form .setting-row > span:first-child {
+  display: flex;
+  flex-direction: column;
+}
+.settings-form .setting-row > span:first-child small {
+  margin-left: 0;
+  font-size: 11px;
+}
+.settings-form .range-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.displaybrightness-value {
+  min-width: 3.5em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 .settings-form select,
 .settings-form input[type="text"] {
@@ -298,9 +323,16 @@ body.restarting.connecting .row {
   color: var(--color-darkened);
   margin-left: 6px;
 }
+/* Save stays reachable while the dialog scrolls */
+.settings-footer {
+  position: sticky;
+  bottom: -16px; /* .modal bottom padding */
+  margin: 4px -20px -16px;
+  padding: 10px 20px 16px;
+  background: var(--color-body);
+  border-top: 1px solid var(--color-dark);
+}
 .settings-form .settings-save {
-  margin-top: 8px;
-  align-self: flex-start;
   background: var(--tint-4);
   border: none;
   color: #000;
@@ -319,12 +351,17 @@ body.restarting.connecting .row {
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--color-darkened);
-  margin-top: 4px;
+  margin-top: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--color-dark);
 }
 .midi-port-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
+}
+.midi-port-list:not(.show-all) .port-more {
+  display: none;
 }
 .midi-port-list-empty {
   font-size: 12px;
@@ -335,16 +372,36 @@ body.restarting.connecting .row {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-height: 30px;
 }
 .midi-port-row label.settings-checkbox {
   flex: 1;
   min-width: 0;
+}
+.midi-port-row .port-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .midi-port-row.port-unavailable {
   opacity: 0.55;
 }
 .midi-port-row select {
   flex-shrink: 0;
+}
+/* the channel only matters for an enabled port */
+.midi-port-row:not(:has(input:checked)) select {
+  visibility: hidden;
+}
+.settings-form .ports-more {
+  align-self: flex-start;
+  background: transparent;
+  border: 1px solid var(--color-dark);
+  color: var(--color-darkened);
+  padding: 4px 12px;
+  border-radius: var(--border-radius);
+  cursor: pointer;
+  font: inherit;
 }
 
 /* MIDI learn — body class flips while learn mode is active. */
