@@ -19,6 +19,7 @@ let el = null;
 let input = null;
 let shiftToggled = false;
 let repeatTimer = null;
+let lastKeyAt = 0;
 
 function atWordStart() {
 	const pos = input.selectionStart;
@@ -83,6 +84,7 @@ function press(key) {
 			insert(" ");
 			break;
 		case "done":
+			lastKeyAt = 0; // a deliberate blur: don't let the safety net refocus
 			input.blur();
 			break;
 		default:
@@ -101,8 +103,13 @@ function build() {
 	el.addEventListener("pointerdown", (e) => {
 		const key = e.target.closest(".osk-key");
 		e.preventDefault(); // keep focus and caret in the input
+		lastKeyAt = Date.now();
 		if (key && input) press(key.dataset.key);
 	});
+	// With a finger, WebKit (cog on the Pi) still moves the focus when the tap
+	// completes; cancelling the touch and mouse defaults prevents that.
+	el.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
+	el.addEventListener("mousedown", (e) => e.preventDefault());
 	window.addEventListener("pointerup", stopRepeat);
 	window.addEventListener("pointercancel", stopRepeat);
 	document.body.appendChild(el);
@@ -110,8 +117,8 @@ function build() {
 
 function show(target) {
 	if (!el) build();
+	if (input !== target) shiftToggled = false; // refocus keeps the ⇧ state
 	input = target;
-	shiftToggled = false;
 	document.body.classList.add("osk-open");
 	refreshCase();
 	// caret moves via taps in the input; keep the case hint in step
@@ -131,6 +138,18 @@ export function initOnScreenKeyboard(inputs) {
 		if (!i) continue;
 		i.setAttribute("inputmode", "none"); // never ask for a system keyboard
 		i.addEventListener("focus", () => show(i));
-		i.addEventListener("blur", hide);
+		i.addEventListener("blur", () => {
+			// Safety net: a blur right after a key press (focus moved by the
+			// tap anyway) refocuses the input instead of closing the keyboard.
+			if (Date.now() - lastKeyAt < 400 && document.body.classList.contains("osk-open")) {
+				const s = i.selectionStart, e = i.selectionEnd;
+				setTimeout(() => {
+					i.focus();
+					i.setSelectionRange(s, e);
+				}, 0);
+				return;
+			}
+			hide();
+		});
 	}
 }
