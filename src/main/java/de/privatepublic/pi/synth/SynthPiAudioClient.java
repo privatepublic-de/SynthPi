@@ -161,6 +161,20 @@ public class SynthPiAudioClient implements AudioClient {
 		log.info("JIT warmup...");
 		final long t0 = System.nanoTime();
 		final float[] snapshot = P.VAL.clone();
+		try {
+			runWarmup();
+		} catch (Throwable t) {
+			// never let the warm-up keep the synth from starting
+			log.warn("JIT warmup aborted", t);
+		}
+		for (int i = 0; i < snapshot.length; i++) {
+			P.setDirectly(i, snapshot[i]);
+			P.set(i, snapshot[i]); // target = value: nothing left to interpolate
+		}
+		log.info("JIT warmup complete in {} ms.", (System.nanoTime() - t0) / 1000000);
+	}
+
+	private void runWarmup() {
 		final AnalogSynth warm = new AnalogSynth(false);
 		final FloatBuffer wL = FloatBuffer.allocate(P.SAMPLE_BUFFER_SIZE);
 		final FloatBuffer wR = FloatBuffer.allocate(P.SAMPLE_BUFFER_SIZE);
@@ -168,10 +182,30 @@ public class SynthPiAudioClient implements AudioClient {
 		buffers.add(wL);
 		buffers.add(wR);
 		final int[] chord = {36, 48, 55, 60, 64, 67, 72, 79};
+		try {
+			warmupRounds(warm, buffers, wL, wR, chord);
+		} finally {
+			// release everything, so no warm-up note stays in the static key
+			// list (mono/legato) even if a round failed half-way
+			for (int note : chord) {
+				try {
+					warm.onMidiNoteMessage(null, ShortMessage.NOTE_OFF, note, 0, 0);
+				} catch (Exception ignored) {
+				}
+			}
+		}
+	}
+
+	private static void warmupRounds(AnalogSynth warm, List<FloatBuffer> buffers, FloatBuffer wL, FloatBuffer wR, int[] chord) {
 		for (int round = 0; round < 12; round++) {
 			if (round > 0) {
 				Randomizer.randomize(); // round 0: the patch as loaded
 			}
+			// one block first, as in real use (notes never precede audio)
+			wL.rewind();
+			wR.rewind();
+			P.interpolate();
+			warm.process(buffers, P.SAMPLE_BUFFER_SIZE);
 			for (int note : chord) {
 				warm.onMidiNoteMessage(null, ShortMessage.NOTE_ON, note, 100, 0);
 			}
@@ -187,11 +221,6 @@ public class SynthPiAudioClient implements AudioClient {
 				warm.process(buffers, P.SAMPLE_BUFFER_SIZE);
 			}
 		}
-		for (int i = 0; i < snapshot.length; i++) {
-			P.setDirectly(i, snapshot[i]);
-			P.set(i, snapshot[i]); // target = value: nothing left to interpolate
-		}
-		log.info("JIT warmup complete in {} ms.", (System.nanoTime() - t0) / 1000000);
 	}
 
 	public static volatile float LOAD = 0;
@@ -200,6 +229,8 @@ public class SynthPiAudioClient implements AudioClient {
 	public static volatile float OUT_PEAK = 0;
 	/** Output samples beyond ±1.0, i.e. hard-clipped by the 16 bit conversion. */
 	public static volatile int CLIPPED_SAMPLES = 0;
+	/** Per-channel output peak for the UI level meter (reset by the sender). */
+	public static final float[] METER_PEAK = new float[2];
 	private static long bufferTimeNS = 0;
 	private long lastCallbackNanos = 0;
 	
@@ -221,11 +252,14 @@ public class SynthPiAudioClient implements AudioClient {
 				int clipped = 0;
 				for (int c = 0; c < outputs.size(); c++) {
 					final FloatBuffer out = outputs.get(c);
+					float chPeak = c < 2 ? METER_PEAK[c] : 0;
 					for (int i = 0; i < nframes; i++) {
 						final float v = Math.abs(out.get(i));
 						if (v > peak) peak = v;
+						if (v > chPeak) chPeak = v;
 						if (v > 1f) clipped++;
 					}
+					if (c < 2) METER_PEAK[c] = chPeak;
 				}
 				OUT_PEAK = peak;
 				if (clipped > 0) CLIPPED_SAMPLES += clipped;

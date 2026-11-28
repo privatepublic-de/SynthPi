@@ -93,7 +93,10 @@ public class LFO {
 	 * and read via {@link #bufferedValueAt(int)}. Lazy-grows on size changes; only
 	 * the audio thread reads/writes it.
 	 */
-	private float[] bufferValues = new float[0];
+	// Large enough for any audio buffer from the start: a note-on before the
+	// first rendered block (e.g. the JIT warm-up with an Exciter patch) read
+	// index 0 of an empty array and killed the audio server.
+	private float[] bufferValues = new float[4096];
 
 	public static final LFO GLOBAL = new LFO();
 
