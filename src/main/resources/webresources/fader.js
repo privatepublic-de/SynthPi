@@ -1,6 +1,6 @@
 // Touch fader UI (fader.html) for the Raspberry Pi 800×480 touchscreen.
-// One page per section, large vertical faders with relative drag, shared
-// socket / controls / patch & settings dialogs from the main UI.
+// Pages of "modules" on a fixed column grid, large vertical faders with
+// relative drag; shared socket / controls / patch & settings dialogs.
 
 import { socket } from "./socket.js";
 import { Toggle, Select } from "./controls.js";
@@ -11,10 +11,25 @@ import { isKiosk, startActivityPing } from "./kiosk.js";
 
 const OSC_MODE_NAMES = ["blep", "wt", "add", "exc"];
 const PAGE_KEY = "synthpi.fader.page";
-const MTX_SHORT = {
-	"Pitch All": "Pitch", "Pitch 2": "Pitch 2", "Delay Time": "Delay",
-	"LFO Amt": "LFO Amt", "LFO Rate": "LFO Rate", "OSC Mix": "O Mix",
-};
+// Matrix target groups: [module title, [[target index, fader label], ...]].
+// Indices into matrix.js TARGETS; 15 columns in total.
+const MTX_GROUPS = [
+	["Pitch", [[0, "All"], [1, "OSC 2"]]],
+	["Shape", [[2, "PW 1"], [3, "PW 2"], [4, "Wave 1"], [5, "Wave 2"]]],
+	["Filter", [[6, "Filter 1"], [7, "Filter 2"]]],
+	["Level", [[8, "Noise"], [9, "Ring"], [13, "OSC mix"], [14, "Volume"]]],
+	["Mod", [[10, "Delay"], [11, "LFO amt"], [12, "LFO rate"]]],
+];
+const MTX_SOURCES = ["LFO", "Env 1", "Env 2", "Wheel", "Pressure", "Velocity", "Key"];
+
+/**
+ * Server labels are locale-formatted ("50,0", "0,34s"): use a decimal point,
+ * and show unitless 0..100 values as whole numbers.
+ */
+function formatLabel(text) {
+	const t = String(text).trim().replace(/(\d),(\d)/g, "$1.$2");
+	return /^-?\d+\.\d+$/.test(t) ? String(Math.round(parseFloat(t))) : t;
+}
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 
 /**
@@ -33,7 +48,8 @@ class TouchFader {
 		this.serverLabel = false;
 		this.active = false;
 		this.lastTap = 0;
-		el.innerHTML = '<div class="tf-track"><div class="tf-fill"></div><div class="tf-cap"></div></div><label></label>';
+		el.innerHTML = '<div class="tf-track"><div class="tf-fill"></div><div class="tf-mid"></div><div class="tf-cap"></div></div><label></label>';
+		if (this.bipolar) el.classList.add("bipolar");
 		this.track = el.querySelector(".tf-track");
 		this.fill = el.querySelector(".tf-fill");
 		this.cap = el.querySelector(".tf-cap");
@@ -54,7 +70,7 @@ class TouchFader {
 			if (this.useServerLabel) {
 				socket.onCommand(`/label${this.path}`, (_p, value) => {
 					this.serverLabel = true;
-					this.cap.textContent = value;
+					this.cap.textContent = formatLabel(value);
 				});
 			}
 		}
@@ -106,7 +122,8 @@ class TouchFader {
 			const p = Math.round(v * 100);
 			this.cap.textContent = `${100 - p}:${p}`;
 		} else if (this.bipolar) {
-			this.cap.textContent = `${Math.round((v - 0.5) * 200)}%`;
+			const p = Math.round((v - 0.5) * 200);
+			this.cap.textContent = p > 0 ? `+${p}` : `${p}`;
 		} else {
 			this.cap.textContent = Math.round(127 * v);
 		}
@@ -135,9 +152,9 @@ function initTabs() {
 	show(saved && document.querySelector(`.page[data-page="${saved}"]`) ? saved : "osc");
 }
 
-/** Button row switching which .sub[data-sub] block of a page is visible. */
-function initSubswitch(switchEl, page) {
-	const buttons = switchEl.querySelectorAll("button");
+/** Segment buttons switching which .sub[data-sub] controls of a page show. */
+function initSegment(segEl, page) {
+	const buttons = segEl.querySelectorAll("button");
 	const show = (sub) => {
 		buttons.forEach((b) => b.classList.toggle("on", b.dataset.sub === sub));
 		page.querySelectorAll(".sub").forEach((el) => el.classList.toggle("hidden", el.dataset.sub !== sub));
@@ -146,31 +163,105 @@ function initSubswitch(switchEl, page) {
 	show(buttons[0].dataset.sub);
 }
 
+/**
+ * Header chip showing the current choice of a list parameter; a tap opens a
+ * small pop-up list right below it. Value mapping as controls.js Select.
+ */
+class PickChip {
+	static open = null;
+	constructor(el) {
+		this.el = el;
+		this.path = el.dataset.osc;
+		this.options = el.dataset.list.split(",");
+		this.index = 0;
+		this.button = document.createElement("button");
+		this.menu = document.createElement("div");
+		this.menu.className = "pick-menu";
+		this.options.forEach((opt, i) => {
+			const b = document.createElement("button");
+			b.textContent = opt;
+			b.addEventListener("click", (e) => {
+				e.stopPropagation();
+				this._choose(i);
+			});
+			this.menu.appendChild(b);
+		});
+		el.append(this.button, this.menu);
+		this.button.addEventListener("click", (e) => {
+			e.stopPropagation();
+			this._toggle();
+		});
+		socket.onParam(this.path, (v) => this._show(Math.round(v * (this.options.length - 1))));
+		this._show(0);
+	}
+	_show(i) {
+		this.index = i;
+		this.button.innerHTML = `${this.options[i]}<span class="caret">▾</span>`;
+		this.menu.querySelectorAll("button").forEach((b, j) => b.classList.toggle("on", j === i));
+	}
+	_toggle() {
+		const willOpen = !this.el.classList.contains("open");
+		if (PickChip.open) PickChip.open._close();
+		if (willOpen) {
+			this.el.classList.add("open");
+			PickChip.open = this;
+		}
+	}
+	_close() {
+		this.el.classList.remove("open");
+		if (PickChip.open === this) PickChip.open = null;
+	}
+	_choose(i) {
+		this._show(i);
+		socket.send(this.path, i / (this.options.length - 1));
+		this._close();
+	}
+}
+document.addEventListener("click", () => PickChip.open && PickChip.open._close());
+
+/** MTX page: source segment + one module per target group, per source. */
 function buildMatrix() {
 	const page = document.querySelector('.page[data-page="mtx"]');
-	const switchEl = page.querySelector(".subswitch");
-	const container = document.getElementById("mtx-faders");
-	SOURCES.forEach((src, r) => {
+	const seg = page.querySelector(".sources");
+	const active = MTX_SOURCES.map(() => new Map());
+	const dots = [];
+	MTX_SOURCES.forEach((name, r) => {
 		const b = document.createElement("button");
 		b.dataset.sub = String(r);
-		b.textContent = src.replace("Mod ", "");
-		switchEl.appendChild(b);
-		const grp = document.createElement("div");
-		grp.className = "grp sub";
-		grp.dataset.sub = String(r);
-		TARGETS.forEach((target, c) => {
-			const path = PATHS[r][c];
-			if (!path) return;
-			const f = document.createElement("div");
-			f.className = "tf narrow";
-			f.dataset.osc = path;
-			f.dataset.label = MTX_SHORT[target] || target;
-			f.dataset.bipolar = "";
-			grp.appendChild(f);
-		});
-		container.appendChild(grp);
+		b.innerHTML = `${name}<span class="dot"></span>`;
+		dots.push(b);
+		seg.appendChild(b);
 	});
-	initSubswitch(switchEl, page);
+	for (const [title, targets] of MTX_GROUPS) {
+		const mod = document.createElement("div");
+		mod.className = "mod";
+		mod.style.setProperty("--span", targets.length);
+		mod.innerHTML = `<header><span class="t">${title}</span></header>`;
+		targets.forEach(([c, label], col) => {
+			MTX_SOURCES.forEach((_name, r) => {
+				const path = PATHS[r][c];
+				const el = document.createElement("div");
+				el.className = path ? "tf narrow sub" : "na sub";
+				el.dataset.sub = String(r);
+				el.style.gridColumn = String(col + 1);
+				if (path) {
+					el.dataset.osc = path;
+					el.dataset.label = label;
+					el.dataset.bipolar = "";
+					// mark sources that modulate something
+					socket.onParam(path, (v) => {
+						active[r].set(path, Math.abs(v - 0.5) > 0.004);
+						dots[r].classList.toggle("routed", [...active[r].values()].some(Boolean));
+					});
+				} else {
+					el.innerHTML = `<span>${label}</span>`;
+				}
+				mod.appendChild(el);
+			});
+		});
+		page.appendChild(mod);
+	}
+	initSegment(seg, page);
 }
 
 function wireModes(faders) {
@@ -197,19 +288,14 @@ document.addEventListener("DOMContentLoaded", () => {
 		startActivityPing();
 	}
 	buildMatrix();
-	document.querySelectorAll(".fui .page .grp[data-title]").forEach((g) => {
-		const t = document.createElement("div");
-		t.className = "grp-title";
-		t.textContent = g.dataset.title;
-		g.prepend(t);
-	});
 	const faders = [...document.querySelectorAll(".tf")].map((el) => new TouchFader(el));
 	document.querySelectorAll(".toggle").forEach((el) => new Toggle(el));
 	document.querySelectorAll(".select").forEach((el) => new Select(el));
-	document.querySelectorAll('.subswitch[data-group="flt"]').forEach((s) => initSubswitch(s, s.closest(".page")));
+	document.querySelectorAll(".pick").forEach((el) => new PickChip(el));
+	document.querySelectorAll('.seg[data-group="flt"]').forEach((g) => initSegment(g, g.closest(".page")));
 	initTabs();
 	initPatches();
 	initSettings();
-	document.getElementById("patch-name").addEventListener("click", () => socket.send("/command/listpatches", 1));
+	document.getElementById("patch-btn").addEventListener("click", () => socket.send("/command/listpatches", 1));
 	wireModes(faders);
 });

@@ -162,6 +162,9 @@ public class FancyParam {
 		case P.MOD_ENV1_A:
 		case P.MOD_ENV1_D:
 		case P.MOD_ENV1_R:
+		case P.MOD_ENV2_A:
+		case P.MOD_ENV2_D:
+		case P.MOD_ENV2_R:
 			long millis = Math.round(EnvADSR.MIN_TIME_MILLIS+(EnvADSR.MAX_TIME_MILLIS-EnvADSR.MIN_TIME_MILLIS)*(value*value*value*value));
 			float seconds;
 			if (millis<100) {

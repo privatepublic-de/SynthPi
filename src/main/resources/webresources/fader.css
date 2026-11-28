@@ -1,9 +1,26 @@
-/* Touch fader UI (fader.html) — sized for the 800×480 Raspberry Pi display,
-   scales to other screens. Builds on styles.css (colours, modals, .select,
-   .toggle) and overrides sizes for finger use. */
+/* Touch fader UI (fader.html) for the 800×480 Raspberry Pi display.
+   Layout: pages are a fixed column grid; modules span N columns as subgrids
+   (header strip + one control per column). Builds on styles.css for colours,
+   modals and the shared .select / .toggle components. */
 
+:root {
+  --tint-fx: #7fb0dc;
+  --surface: #2b2724;
+  --surface-hi: #34302c;
+  --track: #3a3531;
+  --ink: #e6e1dc;
+  --ink-dim: #8f8983;
+  --gap: 6px;
+  --head: 30px;
+  --font-cond: "DejaVu Sans Condensed", "Barlow Semi Condensed", "Avenir Next Condensed",
+    "Arial Narrow", sans-serif;
+}
 .catv {
   --color: var(--tint-violet);
+  color: var(--color);
+}
+.catfx {
+  --color: var(--tint-fx);
   color: var(--color);
 }
 
@@ -17,37 +34,67 @@ body.fui {
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
+  font-family: var(--font-cond);
+  font-stretch: semi-condensed;
   font-size: 14px;
+  color: var(--ink);
+}
+.fui button {
+  font: inherit;
+  font-stretch: inherit;
 }
 
 /* ---- top bar ------------------------------------------------------------ */
 #topbar {
-  flex: 0 0 auto;
-  height: 46px;
+  flex: 0 0 44px;
   display: flex;
   align-items: center;
   gap: 6px;
   padding: 0 6px;
-  border-bottom: 1px solid var(--color-dim);
 }
 #topbar button {
-  height: 36px;
-  font: inherit;
-  color: var(--color-darkened);
+  height: 34px;
+  color: var(--ink-dim);
   background: transparent;
-  border: 1px solid var(--color-dark);
-  border-radius: var(--border-radius);
-  padding: 0 10px;
+  border: 1px solid #3d3834;
+  border-radius: 6px;
   cursor: pointer;
 }
 #topbar .patchbtn {
-  flex: 0 1 170px;
-  min-width: 90px;
+  flex: 0 1 210px;
+  min-width: 120px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  color: var(--ink);
+  background: var(--surface);
+  text-align: left;
+}
+#patch-name {
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #ddd;
-  text-align: left;
+}
+.caret {
+  color: var(--ink-dim);
+  font-size: 11px;
+}
+#topbar .iconbtn {
+  width: 36px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+#topbar .iconbtn svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 #tabs {
   flex: 1;
@@ -56,216 +103,343 @@ body.fui {
   gap: 4px;
 }
 #tabs button {
+  width: 62px;
   color: var(--color);
-  border-color: var(--color-dark);
-  min-width: 52px;
-  padding: 0 6px;
-  font-weight: bold;
+  border-color: transparent;
+  font-size: 15px;
+  letter-spacing: 0.04em;
 }
 #tabs button.on {
   background: var(--color);
-  border-color: var(--color);
-  color: #000;
+  color: #1a1715;
 }
 #topbar .connstate {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  background: #a33;
+  background: #b33;
   flex: 0 0 auto;
 }
 body.connected #topbar .connstate {
-  background: #3a3;
+  background: #4a4;
 }
 
-/* ---- pages -------------------------------------------------------------- */
+/* ---- pages: fixed column grid ------------------------------------------- */
 .page {
   display: none;
   flex: 1;
   min-height: 0;
-  flex-direction: column;
-  padding: 4px 8px 6px;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--gap);
+  padding: 0 var(--gap) var(--gap);
 }
 .page.shown {
-  display: flex;
+  display: grid;
+}
+.page.mtx {
+  grid-template-columns: repeat(15, minmax(0, 1fr));
+  grid-template-rows: 36px minmax(0, 1fr);
 }
 .hidden {
   display: none !important;
 }
 
-.subbar {
-  flex: 0 0 auto;
+/* ---- modules -------------------------------------------------------------- */
+.mod {
+  grid-column: span var(--span);
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-template-rows: var(--head) minmax(0, 1fr);
+  row-gap: 8px;
+  background: var(--surface);
+  border-radius: 8px;
+  padding-bottom: 6px;
+  min-height: 0;
+}
+.mod > header {
+  grid-column: 1 / -1;
+  grid-row: 1;
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 6px 0 10px;
+  min-width: 0;
+  border-radius: 8px 8px 0 0;
+  background: color-mix(in srgb, var(--color) 14%, var(--surface));
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--color) 55%, transparent);
 }
-.subbar .spacer {
+.mod > header .t {
+  color: var(--color);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.mod > header .sp {
   flex: 1;
 }
-.sublabel {
-  color: var(--color-darkened);
+.mod > :not(header) {
+  grid-row: 2;
+  min-height: 0;
 }
 
-/* big buttons for selects / toggles / sub-switches */
-.fui .select {
-  gap: 4px;
-}
-.fui .select .option,
-.fui .toggle,
-.fui .subswitch button {
+/* small switches inside header strips */
+.fui .chip,
+.fui .seg button,
+.fui .seg-select .option,
+.fui .pick > button {
+  height: 22px;
+  min-width: 0;
   margin: 0;
-  min-height: 34px;
-  min-width: 44px;
-  padding: 0 10px;
-  display: flex;
+  padding: 0 7px;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  border: 1px solid var(--color-dark);
-  border-radius: var(--border-radius);
-  color: var(--color-darkened);
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--ink-dim);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--color) 35%, transparent);
+  border-radius: 4px;
   cursor: pointer;
-  box-sizing: border-box;
 }
-.fui .select .option.selected,
-.fui .toggle.selected,
-.fui .subswitch button.on {
+.fui .toggle.chip.selected,
+.fui .seg button.on,
+.fui .seg-select .option.selected {
   background: var(--color);
   border-color: var(--color);
-  color: #000;
+  color: #1a1715;
 }
-.fui .subswitch {
-  display: flex;
-  gap: 4px;
+.fui .seg,
+.fui .seg-select {
+  display: inline-flex;
+  gap: 0;
 }
-.fui .subswitch button {
-  background: transparent;
-  font: inherit;
-  color: var(--color);
+.fui .seg button + button,
+.fui .seg-select .option + .option {
+  margin-left: -1px;
 }
-.fui .select.vertical {
-  flex-direction: column;
-  justify-content: center;
-}
-
-/* ---- fader rows --------------------------------------------------------- */
-.faders {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  gap: 10px;
-  padding-top: 4px;
-}
-.grp {
+.fui .pick {
   position: relative;
-  display: flex;
-  gap: 6px;
-  flex: 1 1 auto;
-  min-width: 0;
+  padding: 0;
+  border: 0;
+  height: auto;
 }
-.grp[data-title] {
-  padding-top: 18px;
-  border-top: 1px solid var(--color-dark);
+.fui .pick > button {
+  color: var(--ink);
 }
-.grp-title {
+.pick-menu {
+  display: none;
   position: absolute;
-  top: 1px;
-  left: 0;
+  top: calc(100% + 4px);
   right: 0;
-  text-align: center;
-  font-size: 12px;
-  color: var(--color-darkened);
-}
-.grp + .grp {
-  padding-left: 10px;
-  border-left: 1px solid var(--color-dim);
-}
-.btncol {
-  display: flex;
+  z-index: 30;
+  min-width: 120px;
   flex-direction: column;
-  justify-content: center;
-  gap: 8px;
+  padding: 4px;
+  gap: 2px;
+  background: var(--surface-hi);
+  border: 1px solid color-mix(in srgb, var(--color) 45%, transparent);
+  border-radius: 6px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
 }
-.wavebtns .option {
-  min-width: 52px;
+.pick.open .pick-menu {
+  display: flex;
+}
+.pick-menu button {
+  height: 36px;
+  padding: 0 12px;
+  text-align: left;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+}
+.pick-menu button.on {
+  background: var(--color);
+  color: #1a1715;
 }
 
-/* the fader itself */
-.tf {
+/* selector / toggle columns: one fader column of large buttons */
+.fui .col {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 5px;
+  padding: 0 3px;
+}
+/* same bottom label line as the faders */
+.fui .col[data-label]::after {
+  content: attr(data-label);
+  margin-top: 0;
+  font-size: 13px;
+  line-height: 15px;
+  text-align: center;
+  color: var(--ink);
+}
+.fui .col .option,
+.fui .col .toggle {
   flex: 1 1 0;
-  min-width: 44px;
-  max-width: 78px;
+  max-height: 54px;
+  margin: 0;
+  padding: 0 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ink-dim);
+  background: var(--track);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  overflow: hidden;
+}
+.fui .col .option.selected,
+.fui .col .toggle.selected {
+  background: var(--color);
+  color: #1a1715;
+}
+
+/* ---- the fader ------------------------------------------------------------ */
+.tf {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+  min-width: 0;
   touch-action: none;
   cursor: ns-resize;
-}
-.tf.narrow {
-  min-width: 36px;
 }
 .tf-track {
   position: relative;
   flex: 1;
-  width: 72%;
-  border: 1px solid var(--color-dark);
+  width: 74%;
+  background: var(--track);
   border-radius: 6px;
-  background: var(--color-dim);
+}
+.tf.narrow .tf-track {
+  width: 70%;
 }
 .tf-fill {
   position: absolute;
   left: 0;
   right: 0;
-  background: var(--color);
-  opacity: 0.35;
-  border-radius: 5px;
+  background: color-mix(in srgb, var(--color) 38%, var(--track));
+  border-radius: 6px;
+}
+.tf-mid {
+  display: none;
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  background: color-mix(in srgb, var(--color) 60%, transparent);
+}
+.tf.bipolar .tf-mid {
+  display: block;
 }
 .tf-cap {
   position: absolute;
-  left: -14%;
-  right: -14%;
+  left: -10%;
+  right: -10%;
   height: 26px;
-  /* --v: 0..1 set by fader.js; cap travels the full track height */
+  /* --v: 0..1 set by fader.js; the cap travels the full track height */
   top: calc((1 - var(--v, 0)) * (100% - 26px));
   background: var(--color);
-  color: #000;
+  color: #1a1715;
   border-radius: 5px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 26px;
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
+  font-variant-numeric: tabular-nums;
 }
 .tf label {
+  max-width: 100%;
   font-size: 13px;
-  color: var(--color);
+  line-height: 15px;
+  color: var(--ink);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* ---- mode-conditional visibility (body data-* set by fader.js) ---------- */
+/* matrix cells a source can't reach */
+.na {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  color: #5a544f;
+  font-size: 13px;
+}
+.na::before {
+  content: "";
+  flex: 1;
+  width: 70%;
+  border: 1px dashed #4a4440;
+  border-radius: 6px;
+}
+
+/* MTX source row */
+.mtx .sources {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 4px;
+  align-self: center;
+}
+.mtx .sources button {
+  flex: 1;
+  height: 32px;
+  font-size: 13px;
+  justify-content: center;
+  color: var(--ink-dim);
+  border-color: transparent;
+  background: var(--surface);
+  margin-left: 0;
+}
+.mtx .sources .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: transparent;
+}
+.mtx .sources button.routed .dot {
+  background: var(--color);
+}
+.mtx .sources button.on.routed .dot {
+  background: #1a1715;
+}
+
+/* ---- mode-conditional controls (body data-* set by fader.js) ------------- */
 .va-only,
-.wt-only,
-.digital-only,
-.parallel-only {
+.wt-only {
   display: none !important;
 }
 body[data-osc-mode="blep"] .va-only,
-body[data-osc-mode="wt"] .wt-only,
-body[data-delay-type="digital"] .digital-only,
-body[data-filter-routing="parallel"] .parallel-only {
+body[data-osc-mode="wt"] .wt-only {
   display: flex !important;
 }
 body[data-osc-mode="blep"] .not-va {
   display: none !important;
 }
-.subbar .va-only,
-.subbar .wt-only {
-  align-self: center;
+/* keep the column, show the control as an inactive ghost */
+body:not([data-filter-routing="parallel"]) .parallel-only,
+body:not([data-delay-type="digital"]) .digital-only {
+  opacity: 0.25;
+  pointer-events: none;
+}
+body:not([data-osc-mode="blep"]) .va-dim {
+  opacity: 0.3;
+  pointer-events: none;
 }
 
-/* ---- dialogs: larger touch targets -------------------------------------- */
+/* ---- dialogs: larger touch targets ---------------------------------------- */
 .fui .modal {
   max-height: 90vh;
   overflow-y: auto;

@@ -15,7 +15,7 @@ BOOT=/boot/firmware; [ -d "$BOOT" ] || BOOT=/boot
 
 echo "== packages"
 apt-get update
-apt-get install -y --no-install-recommends cage curl alsa-utils fonts-dejavu-core
+apt-get install -y --no-install-recommends cage curl alsa-utils fonts-dejavu-core fonts-dejavu-extra
 apt-get install -y --no-install-recommends chromium || apt-get install -y --no-install-recommends chromium-browser
 
 echo "== boot splash (Plymouth) and kiosk loading page"
