@@ -144,6 +144,7 @@ public class JettyWebServerInterface {
 			"osk.js",
 			"fader-scope.js",
 			"envgraph.js",
+			"fader-pads.js",
 			// Touch fader UI for the Raspberry Pi 800x480 screen
 			"fader.html",
 			"fader.js",

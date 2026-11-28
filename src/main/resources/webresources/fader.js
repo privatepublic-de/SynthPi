@@ -12,6 +12,7 @@ import { initSelectSheets } from "./selectsheet.js";
 import { initOnScreenKeyboard } from "./osk.js";
 import { initFaderScopes } from "./fader-scope.js";
 import { initEnvGraphs } from "./envgraph.js";
+import { initPads } from "./fader-pads.js";
 
 const OSC_MODE_NAMES = ["blep", "wt", "add", "exc"];
 const PAGE_KEY = "synthpi.fader.page";
@@ -347,6 +348,7 @@ document.addEventListener("DOMContentLoaded", () => {
 	initSelectSheets();
 	initOutStrip();
 	initFaderScopes();
+	initPads();
 	initEnvGraphs();
 	wireModes(faders);
 });

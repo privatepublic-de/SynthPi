@@ -80,17 +80,22 @@
 
     <!-- FLT: Filter 5 | Envelope 5. Filter 1/2 share the layout (.sub). -->
     <section class="page cat1" data-page="flt">
-      <div class="mod" style="--span: 5">
+      <div class="mod" style="--span: 5" data-envmod="filter">
         <header>
           <span class="t">Filter</span>
           <div class="seg" data-group="flt"><button data-sub="1">1</button><button data-sub="2">2</button></div>
           <div class="toggle chip sub" data-sub="1" data-osc="/filter/1/enable">On</div>
           <div class="toggle chip sub" data-sub="2" data-osc="/filter/2/enable">On</div>
           <span class="sp"></span>
+          <div class="chip envview" title="Pad / faders"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 4 V20 M4 12 H20"/><circle cx="15" cy="9" r="2"/></svg></div>
           <div class="pick chip" data-osc="/filter/parallel" data-list="Serial,Parallel,Per OSC" title="Routing"></div>
         </header>
         <div class="select vertical col sub" data-sub="1" style="grid-column: 1" data-label="Type" data-osc="/filter/1/type" data-list="LP24,LP12,BP,HP,Notch,Allpass"></div>
         <div class="select vertical col sub" data-sub="2" style="grid-column: 1" data-label="Type" data-osc="/filter/2/type" data-list="LP24,LP12,BP,HP,Notch,Allpass"></div>
+        <div class="xypad sub" data-sub="1" style="grid-column: 2 / span 3" data-x="/filter/1/freq" data-y="/filter/1/res" data-xlabel="Cutoff" data-ylabel="Reso"></div>
+        <div class="xypad sub" data-sub="2" style="grid-column: 2 / span 3" data-x="/filter/2/freq" data-y="/filter/2/res" data-xlabel="Cutoff" data-ylabel="Reso"></div>
+        <div class="knobs sub" data-sub="1" style="grid-column: 5"><div class="knob" data-osc="/filter/1/overload" data-label="Drive"></div><div class="knob" data-osc="/filter/1/kbdtracking" data-label="Keytrack"></div></div>
+        <div class="knobs sub" data-sub="2" style="grid-column: 5"><div class="knob" data-osc="/filter/2/overload" data-label="Drive"></div><div class="knob" data-osc="/filter/2/kbdtracking" data-label="Keytrack"></div></div>
         <div class="tf sub" data-sub="1" style="grid-column: 2" data-osc="/filter/1/freq" data-label="Cutoff"></div>
         <div class="tf sub" data-sub="1" style="grid-column: 3" data-osc="/filter/1/res" data-label="Reso"></div>
         <div class="tf sub" data-sub="1" style="grid-column: 4" data-osc="/filter/1/overload" data-label="Drive"></div>
