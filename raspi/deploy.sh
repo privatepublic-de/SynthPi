@@ -23,8 +23,16 @@ scp "$JAR" "$HOST:/opt/synthpi/SynthPi.jar.new"
 # (via .new + mv: overwriting the script in place breaks a running shell)
 scp -q "$ROOT/raspi/files/synthpi-browser" "$HOST:/opt/synthpi/synthpi-browser.new"
 scp -q "$ROOT/raspi/files/splash/splash.html" "$ROOT/raspi/files/splash/logo.png" "$ROOT/raspi/files/splash/splash-800x480.png" "$HOST:/opt/synthpi/splash/" 2>/dev/null || true
-ssh "$HOST" 'mv /opt/synthpi/SynthPi.jar.new /opt/synthpi/SynthPi.jar &&
+# sync: the Pi 3B can brown out under the restart load; an unsynced rename
+# left a corrupt SynthPi.jar after such a crash. Restart the synth first and
+# the browser only once the synth runs: starting both at once (JVM warm-up on
+# all cores + cog) is the biggest load peak and dipped into under-voltage.
+ssh "$HOST" 'sync /opt/synthpi/SynthPi.jar.new /opt/synthpi/synthpi-browser.new &&
+  mv /opt/synthpi/SynthPi.jar.new /opt/synthpi/SynthPi.jar &&
   mv /opt/synthpi/synthpi-browser.new /opt/synthpi/synthpi-browser &&
+  sync /opt/synthpi &&
+  S=$(date "+%Y-%m-%d %H:%M:%S") &&
   sudo systemctl restart synthpi.service &&
+  timeout 90 sh -c "until journalctl -u synthpi --since \"$S\" -o cat --no-pager | grep -q \"up and running\"; do sleep 1; done" ;
   sudo systemctl restart synthpi-kiosk.service &&
-  sleep 3 && systemctl --no-pager --lines=5 status synthpi.service'
+  systemctl --no-pager --lines=3 status synthpi.service'
