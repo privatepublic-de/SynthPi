@@ -61,6 +61,12 @@ if ! grep -q 'SynthPi begin' "$CFG"; then
   cat "$F/config.txt.synthpi" >> "$CFG"
 fi
 CMD="$BOOT/cmdline.txt"
+# Keep the screen free of text: kernel and systemd messages go to tty3
+# (invisible; logs are in the journal), no systemd status lines.
+if ! grep -q 'systemd.show_status=false' "$CMD"; then
+  sed -i -e 's/console=tty1/console=tty3/' \
+         -e 's/$/ systemd.show_status=false rd.systemd.show_status=false udev.log_level=3 rd.udev.log_level=3/' "$CMD"
+fi
 if ! grep -q 'plymouth.ignore-serial-consoles' "$CMD"; then
   sed -i -e 's/$/ splash plymouth.ignore-serial-consoles/' "$CMD"
 fi
