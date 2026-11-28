@@ -9,6 +9,7 @@ import { initSettings } from "./settings.js";
 import { SOURCES, TARGETS, PATHS } from "./matrix.js";
 import { isKiosk, startActivityPing } from "./kiosk.js";
 import { initSelectSheets } from "./selectsheet.js";
+import { initOnScreenKeyboard } from "./osk.js";
 
 const OSC_MODE_NAMES = ["blep", "wt", "add", "exc"];
 const PAGE_KEY = "synthpi.fader.page";
@@ -303,6 +304,7 @@ document.addEventListener("DOMContentLoaded", () => {
 	if (isKiosk) {
 		document.body.classList.add("kiosk");
 		startActivityPing();
+		initOnScreenKeyboard([document.getElementById("savename")]);
 	}
 	buildMatrix();
 	const faders = [...document.querySelectorAll(".tf")].map((el) => new TouchFader(el));

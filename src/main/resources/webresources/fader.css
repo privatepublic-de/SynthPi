@@ -593,3 +593,69 @@ body:not([data-osc-mode="blep"]) .va-dim {
   border-color: #b5524a;
   color: #f0b4ae;
 }
+
+/* ---- on-screen keyboard (osk.js, kiosk only) ------------------------------ */
+#osk {
+  display: none;
+}
+body.osk-open #osk {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 150; /* above dialogs (101), below option sheets / confirms */
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px;
+  background: #1a1715;
+  border-top: 1px solid #3d3834;
+}
+.osk-row {
+  display: flex;
+  gap: 5px;
+}
+.osk-key {
+  flex: 1 1 0;
+  height: 40px;
+  min-width: 0;
+  padding: 0;
+  font-size: 18px;
+  color: var(--ink);
+  background: var(--surface-hi);
+  border: 0;
+  border-radius: 6px;
+}
+#osk.upper .osk-char {
+  text-transform: uppercase;
+}
+.osk-shift,
+.osk-back {
+  flex-grow: 1.4;
+  color: var(--ink-dim);
+}
+.osk-shift.on {
+  background: var(--tint-4);
+  color: #1a1715;
+}
+.osk-space {
+  flex-grow: 4;
+}
+.osk-clear,
+.osk-done {
+  flex-grow: 1.6;
+  font-size: 15px;
+}
+.osk-done {
+  background: var(--tint-4);
+  color: #1a1715;
+}
+/* save dialog moves above the keyboard and shows only the form */
+body.osk-open #savepatchwindow {
+  top: 6px;
+  transform: translate(-50%, 0);
+  max-height: calc(100vh - 252px);
+}
+body.osk-open #savepatchwindow .modal-section {
+  display: none;
+}

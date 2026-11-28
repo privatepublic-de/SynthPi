@@ -7,6 +7,7 @@
 
 import { socket } from "./socket.js";
 import * as modal from "./modal.js";
+import { isKiosk } from "./kiosk.js";
 
 class Patches {
 	constructor() {
@@ -40,6 +41,7 @@ class Patches {
 
 	/** Open the save dialog now (cached or "Loading…"), refresh in background. */
 	openSave() {
+		this._nameTouched = false;
 		if (this.saveJSON === null) {
 			this.saveWindow.querySelector(".existing-patches").innerHTML = '<div class="loading">Loading …</div>';
 		} else {
@@ -140,7 +142,11 @@ class Patches {
 		}
 		// Pre-fill name input from current patch name display.
 		const nameInput = document.getElementById("savename");
-		nameInput.value = this.patchNameDisplay ? this.patchNameDisplay.textContent : "";
+		// A late /saveinfo reply must not overwrite a name being typed.
+		if (!this._nameTouched) {
+			nameInput.value = this.patchNameDisplay ? this.patchNameDisplay.textContent : "";
+		}
+		nameInput.oninput = () => (this._nameTouched = true);
 
 		// Populate "overwrite existing" list. Each entry has an overwrite link
 		// (click to save into that slot) + a separate delete button.
@@ -183,8 +189,12 @@ class Patches {
 			this._submitSave(undefined, undefined);
 		};
 
-		nameInput.focus();
-		nameInput.select();
+		// Kiosk: no automatic focus, or the on-screen keyboard would cover the
+		// "overwrite existing" list; tapping the name field opens it.
+		if (!isKiosk && !this._nameTouched) {
+			nameInput.focus();
+			nameInput.select();
+		}
 	}
 
 	_appendHeadline(parent, text) {
