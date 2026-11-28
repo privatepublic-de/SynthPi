@@ -495,3 +495,72 @@ body:not([data-osc-mode="blep"]) .va-dim {
 .fui .settings-form input[type="range"] {
   width: 180px;
 }
+
+/* ---- select sheets (selectsheet.js replaces native <select> pop-ups) ---- */
+.fui .select-native {
+  display: none !important;
+}
+.fui .select-btn {
+  height: 34px;
+  min-width: 110px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--ink);
+  background: var(--surface-hi);
+  border: 1px solid #4a4440;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.fui .midi-port-row:not(:has(input:checked)) .select-btn {
+  visibility: hidden;
+}
+.select-sheet {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.5);
+}
+.select-sheet.shown {
+  display: flex;
+}
+.select-sheet-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 4px;
+  width: min(600px, 90vw);
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 8px;
+  background: var(--surface-hi);
+  border: 1px solid #4a4440;
+  border-radius: 8px;
+}
+.select-sheet-list button {
+  height: 44px;
+  padding: 0 12px;
+  text-align: left;
+  color: var(--ink);
+  background: var(--surface);
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.select-sheet-list button.on {
+  background: var(--tint-4);
+  color: #1a1715;
+}
+.fui .save-form .select-btn {
+  min-width: 0;
+}
+.fui #savebutton {
+  white-space: nowrap;
+}

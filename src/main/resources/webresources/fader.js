@@ -8,6 +8,7 @@ import { initPatches } from "./patches.js";
 import { initSettings } from "./settings.js";
 import { SOURCES, TARGETS, PATHS } from "./matrix.js";
 import { isKiosk, startActivityPing } from "./kiosk.js";
+import { initSelectSheets } from "./selectsheet.js";
 
 const OSC_MODE_NAMES = ["blep", "wt", "add", "exc"];
 const PAGE_KEY = "synthpi.fader.page";
@@ -312,5 +313,6 @@ document.addEventListener("DOMContentLoaded", () => {
 	initTabs();
 	initPatches();
 	initSettings();
+	initSelectSheets();
 	wireModes(faders);
 });
