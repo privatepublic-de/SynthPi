@@ -19,6 +19,10 @@ ExecStartPre=-+/usr/bin/plymouth quit --retain-splash
 # (and the splash viewer) would otherwise draw. Software cursors because the
 # kernel-rotated display doesn't rotate the hardware cursor plane.
 Environment=WLR_NO_HARDWARE_CURSORS=1
+# No direct scanout: a full-screen client buffer (e.g. the splash viewer) would
+# go straight to the display unrotated, while composited frames are rotated;
+# the splash logo appeared upside down until Chromium's window came up.
+Environment=WLR_SCENE_DISABLE_DIRECT_SCANOUT=1
 Environment=XCURSOR_PATH=/opt/synthpi/cursors
 Environment=XCURSOR_THEME=default
 ExecStart=/usr/bin/cage -s -- /opt/synthpi/synthpi-browser
