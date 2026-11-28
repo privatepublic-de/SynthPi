@@ -54,6 +54,10 @@ public class SynthSocket {
 	@OnWebSocketMessage
 	public void onText(String msg) {
 		DisplayDimmer.activity();
+		if (msg.startsWith("/command/displayready")) {
+			DisplayDimmer.displayReady(); // kiosk page drawn: backlight on after boot
+			return;
+		}
 		if (msg.startsWith("/command/activity")) {
 			return; // touch keep-alive from the kiosk UI, nothing else to do
 		}

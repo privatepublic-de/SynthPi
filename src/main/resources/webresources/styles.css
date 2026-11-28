@@ -24,6 +24,12 @@ body {
   color: #ddd;
   margin-bottom: 115px;
 }
+/* touchscreen kiosk: no pointer (the Pi's rotated display also flips the
+   hardware cursor image) */
+body.kiosk,
+body.kiosk * {
+  cursor: none !important;
+}
 body.kiosk {
   margin-bottom: 0;
   /* touchscreen: no text selection or tap highlight while dragging */

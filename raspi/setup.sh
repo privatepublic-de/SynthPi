@@ -63,10 +63,11 @@ cat > /etc/security/limits.d/90-synthpi.conf <<EOF
 @audio - memlock unlimited
 EOF
 
-echo "== backlight writable by group video (for synth -dimdisplay)"
-cat > /etc/udev/rules.d/90-synthpi-backlight.rules <<'EOF'
-SUBSYSTEM=="backlight", RUN+="/bin/chgrp video /sys%p/brightness", RUN+="/bin/chmod g+w /sys%p/brightness"
-EOF
+echo "== backlight: off at boot until the UI is drawn, writable by group video"
+install -m 644 "$F/90-synthpi-backlight.rules" /etc/udev/rules.d/90-synthpi-backlight.rules
+# systemd-backlight would restore the last saved brightness at boot and undo
+# the rule above; the synth manages the backlight instead.
+systemctl mask systemd-backlight@.service
 
 echo "== synthpi files"
 install -d -o "$SYNTH_USER" -g "$SYNTH_USER" /opt/synthpi

@@ -11,6 +11,10 @@ EnvironmentFile=-/etc/default/synthpi
 # Wait until the synth's web server answers before opening the browser.
 ExecStartPre=/bin/sh -c 'until curl -sf -o /dev/null "${SYNTHPI_KIOSK_URL:-http://localhost:31415/}"; do sleep 1; done'
 TimeoutStartSec=180
+# The display is rotated by the kernel (video=DSI-1:...,rotate=180); the
+# hardware cursor plane isn't, so its image appears flipped. Draw the cursor
+# in software instead (the kiosk page hides it anyway).
+Environment=WLR_NO_HARDWARE_CURSORS=1
 ExecStart=/usr/bin/cage -s -- /usr/local/bin/synthpi-browser
 Restart=always
 RestartSec=3

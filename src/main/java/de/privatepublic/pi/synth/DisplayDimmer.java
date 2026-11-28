@@ -24,9 +24,14 @@ public final class DisplayDimmer {
 
 	private static final Logger log = LoggerFactory.getLogger(DisplayDimmer.class);
 	private static final float DIM_FRACTION = 0.1f;
+	/** Turn the backlight on even without a "display ready" from the UI. */
+	private static final long READY_FALLBACK_MILLIS = 60_000;
 
 	private static volatile long lastActivity = System.currentTimeMillis();
 	private static volatile boolean dimmed = false;
+	/** Backlight was off at start (boot): keep it off until the UI is drawn. */
+	private static volatile boolean waitingForReady = false;
+	private static long startMillis;
 	private static boolean enabled = false;
 	private static long timeoutMillis;
 	private static File brightnessFile;
@@ -55,6 +60,10 @@ public final class DisplayDimmer {
 			int max = readInt(new File(dir, "max_brightness"));
 			int current = readInt(brightnessFile);
 			brightLevel = current > 0 ? current : max;
+			// raspi/setup.sh's udev rule switches the backlight off at boot so
+			// the panel's power-up noise and the browser's empty white window
+			// stay invisible; the kiosk page calls displayReady() once drawn.
+			waitingForReady = current == 0;
 			dimLevel = Math.max(1, Math.round(max * DIM_FRACTION));
 		} catch (IOException | NumberFormatException e) {
 			log.warn("Cannot read backlight at {}: {}", dir, e.getMessage());
@@ -65,7 +74,7 @@ public final class DisplayDimmer {
 			return;
 		}
 		timeoutMillis = timeoutSeconds * 1000L;
-		lastActivity = System.currentTimeMillis();
+		lastActivity = startMillis = System.currentTimeMillis();
 		executor = Executors.newSingleThreadScheduledExecutor(r -> {
 			Thread t = new Thread(r, "DisplayDimmer");
 			t.setDaemon(true);
@@ -73,13 +82,32 @@ public final class DisplayDimmer {
 		});
 		executor.scheduleWithFixedDelay(DisplayDimmer::tick, 1, 1, TimeUnit.SECONDS);
 		enabled = true;
-		log.info("Display dimming after {}s idle ({} → {} on {})", timeoutSeconds, brightLevel, dimLevel, brightnessFile);
+		log.info("Display dimming after {}s idle ({} → {} on {}){}", timeoutSeconds, brightLevel, dimLevel, brightnessFile,
+				waitingForReady ? ", backlight off until the UI is ready" : "");
+	}
+
+	/** The kiosk UI has finished drawing: switch the backlight on (boot only). */
+	public static void displayReady() {
+		lastActivity = System.currentTimeMillis();
+		if (waitingForReady && enabled) {
+			executor.execute(() -> turnOn("UI ready"));
+		}
+	}
+
+	private static void turnOn(String reason) {
+		if (waitingForReady) {
+			waitingForReady = false;
+			dimmed = false;
+			lastActivity = System.currentTimeMillis();
+			write(brightLevel);
+			log.info("Backlight on ({})", reason);
+		}
 	}
 
 	/** Mark user activity; wakes the display if it is dimmed. */
 	public static void activity() {
 		lastActivity = System.currentTimeMillis();
-		if (dimmed && enabled) {
+		if (dimmed && enabled && !waitingForReady) {
 			executor.execute(DisplayDimmer::wake);
 		}
 	}
@@ -90,10 +118,17 @@ public final class DisplayDimmer {
 			executor.shutdownNow();
 			write(brightLevel);
 			dimmed = false;
+			waitingForReady = false;
 		}
 	}
 
 	private static void tick() {
+		if (waitingForReady) {
+			if (System.currentTimeMillis() - startMillis > READY_FALLBACK_MILLIS) {
+				turnOn("no UI ready signal after " + READY_FALLBACK_MILLIS / 1000 + "s");
+			}
+			return;
+		}
 		if (!dimmed && System.currentTimeMillis() - lastActivity > timeoutMillis) {
 			dimmed = true;
 			write(dimLevel);
