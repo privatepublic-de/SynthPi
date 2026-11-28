@@ -1,11 +1,19 @@
 #!/bin/sh
 # Launched by cage inside synthpi-kiosk.service.
 [ -f /etc/default/synthpi ] && . /etc/default/synthpi
-URL="${SYNTHPI_KIOSK_URL:-http://localhost:31415/}"
+URL="${SYNTHPI_KIOSK_URL:-http://localhost:31415/fader.html?kiosk}"
 BROWSER=$(command -v chromium || command -v chromium-browser)
+# Start on the local loading page, which switches to $URL once the synth
+# answers (URL-encode the few characters that matter in a query value).
+NEXT=$(printf '%s' "$URL" | sed -e 's/%/%25/g' -e 's/?/%3F/g' -e 's/&/%26/g' -e 's/=/%3D/g')
+START="file:///opt/synthpi/splash/splash.html?next=$NEXT"
+[ -f /opt/synthpi/splash/splash.html ] || START="$URL"
 
+# --force-dark-mode / --default-background-color: avoid the white window
+# while Chromium starts (colour = UI background #211e1c, RRGGBBAA).
 exec "$BROWSER" \
-  --kiosk "$URL" \
+  --kiosk "$START" \
+  --force-dark-mode --default-background-color=211e1cff \
   --ozone-platform=wayland \
   --incognito \
   --noerrdialogs --disable-infobars --no-first-run \

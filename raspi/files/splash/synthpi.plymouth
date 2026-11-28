@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=SynthPi
+Description=SynthPi boot splash: logo on the synth UI's background
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/synthpi
+ScriptFile=/usr/share/plymouth/themes/synthpi/synthpi.script

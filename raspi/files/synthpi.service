@@ -1,7 +1,8 @@
 [Unit]
 Description=SynthPi synthesizer engine
-After=sound.target network.target
-Wants=network.target
+# No network dependency: audio, MIDI and the local web UI don't need it, and
+# waiting for Wi-Fi (NetworkManager) delays the boot by ~20 s.
+After=sound.target
 
 [Service]
 Type=simple

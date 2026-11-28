@@ -1,8 +1,5 @@
-# SynthPi touchscreen backlight (installed by raspi/setup.sh).
-# 1. Switch it off as soon as it appears at boot: the panel would otherwise
-#    show noise while the display driver starts, then the browser's empty
-#    white window. The synth turns it on once the kiosk page is drawn
-#    (DisplayDimmer.displayReady, with a 60 s fallback).
-# 2. Let group "video" (user pi) change the brightness for -dimdisplay.
-SUBSYSTEM=="backlight", ACTION=="add", ATTR{brightness}="0"
+# SynthPi touchscreen backlight (installed by raspi/setup.sh):
+# let group "video" (user pi) change the brightness for -dimdisplay.
+# (An earlier version switched the backlight off during boot; replaced by the
+# Plymouth splash + kiosk loading page, so the screen never looks dead.)
 SUBSYSTEM=="backlight", RUN+="/bin/chgrp video /sys%p/brightness", RUN+="/bin/chmod g+w /sys%p/brightness"

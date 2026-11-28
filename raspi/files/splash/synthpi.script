@@ -1,0 +1,26 @@
+# SynthPi Plymouth splash: logo centred on the synth UI background colour
+# (#211e1c), gently pulsing so it's obvious the Pi is busy booting.
+
+Window.SetBackgroundTopColor(0.129, 0.118, 0.110);
+Window.SetBackgroundBottomColor(0.129, 0.118, 0.110);
+
+logo.image = Image("logo.png");
+logo.sprite = Sprite(logo.image);
+logo.sprite.SetX(Window.GetX() + Window.GetWidth() / 2 - logo.image.GetWidth() / 2);
+logo.sprite.SetY(Window.GetY() + Window.GetHeight() / 2 - logo.image.GetHeight() / 2 - 20);
+
+label.image = Image.Text("starting …", 0.55, 0.55, 0.58, 1, "Sans 14");
+label.sprite = Sprite(label.image);
+label.sprite.SetX(Window.GetX() + Window.GetWidth() / 2 - label.image.GetWidth() / 2);
+label.sprite.SetY(logo.sprite.GetY() + logo.image.GetHeight() + 24);
+
+t = 0;
+fun refresh_callback() {
+  t++;
+  logo.sprite.SetOpacity(0.7 + 0.3 * Math.Sin(t / 25));
+}
+Plymouth.SetRefreshFunction(refresh_callback);
+
+# no password prompts or messages expected; keep the screen clean
+fun message_callback(text) {}
+Plymouth.SetMessageFunction(message_callback);

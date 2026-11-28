@@ -1,16 +1,20 @@
 [Unit]
 Description=SynthPi touchscreen kiosk (cage + Chromium)
-After=synthpi.service systemd-user-sessions.service plymouth-quit-wait.service
+# Start right away (not after the synth): the browser shows a local loading
+# page until the synth answers, so Chromium and the JVM start in parallel.
+# Take the display over from the Plymouth boot splash ourselves (instead of
+# plymouth-quit), keeping its last frame until the browser draws.
+# (No systemd-user-sessions: it waits for the network; our PAM stack for cage
+# doesn't use pam_nologin, so the session can start before that.)
+After=plymouth-start.service
 Wants=synthpi.service
-Conflicts=getty@tty1.service
+Conflicts=getty@tty1.service plymouth-quit.service
 
 [Service]
 Type=simple
 User=pi
 EnvironmentFile=-/etc/default/synthpi
-# Wait until the synth's web server answers before opening the browser.
-ExecStartPre=/bin/sh -c 'until curl -sf -o /dev/null "${SYNTHPI_KIOSK_URL:-http://localhost:31415/}"; do sleep 1; done'
-TimeoutStartSec=180
+ExecStartPre=-+/usr/bin/plymouth quit --retain-splash
 # The display is rotated by the kernel (video=DSI-1:...,rotate=180); the
 # hardware cursor plane isn't, so its image appears flipped. Draw the cursor
 # in software instead (the kiosk page hides it anyway).

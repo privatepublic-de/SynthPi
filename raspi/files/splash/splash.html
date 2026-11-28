@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- Kiosk loading page (file:///opt/synthpi/splash/splash.html?next=<url>).
+     Shown by Chromium as soon as it starts, while the synth may still be
+     loading; polls the synth's web server and switches to the fader page as
+     soon as it answers. Same look as the Plymouth boot splash. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>SynthPi</title>
+    <style>
+      html, body {
+        margin: 0;
+        height: 100%;
+        background: #211e1c;
+        color: #8c8c94;
+        font-family: sans-serif;
+        cursor: none;
+        overflow: hidden;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 24px;
+      }
+      img {
+        width: 200px;
+        height: 200px;
+        margin-top: -40px;
+        animation: pulse 2.6s ease-in-out infinite;
+      }
+      @keyframes pulse {
+        50% { opacity: 0.4; }
+      }
+    </style>
+  </head>
+  <body>
+    <img src="logo.png" alt="" />
+    <div id="msg">starting …</div>
+    <script>
+      const next = new URLSearchParams(location.search).get("next") || "http://localhost:31415/fader.html?kiosk";
+      const msg = document.getElementById("msg");
+      const started = Date.now();
+      async function poll() {
+        try {
+          // no-cors: an opaque response is enough to know the server is up
+          await fetch(next, { mode: "no-cors", cache: "no-store" });
+          location.replace(next);
+          return;
+        } catch (e) {
+          if (Date.now() - started > 90000) msg.textContent = "still waiting for the synth …";
+        }
+        setTimeout(poll, 1000);
+      }
+      poll();
+    </script>
+  </body>
+</html>

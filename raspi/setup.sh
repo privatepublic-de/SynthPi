@@ -18,6 +18,14 @@ apt-get update
 apt-get install -y --no-install-recommends cage curl alsa-utils fonts-dejavu-core
 apt-get install -y --no-install-recommends chromium || apt-get install -y --no-install-recommends chromium-browser
 
+echo "== boot splash (Plymouth) and kiosk loading page"
+apt-get install -y --no-install-recommends plymouth plymouth-label || apt-get install -y --no-install-recommends plymouth
+install -d /usr/share/plymouth/themes/synthpi
+install -m 644 "$F/splash/synthpi.plymouth" "$F/splash/synthpi.script" "$F/splash/logo.png" /usr/share/plymouth/themes/synthpi/
+install -d -o "$SYNTH_USER" -g "$SYNTH_USER" /opt/synthpi/splash
+install -m 644 "$F/splash/splash.html" "$F/splash/logo.png" /opt/synthpi/splash/
+plymouth-set-default-theme -R synthpi   # also rebuilds the initramfs
+
 echo "== java 21"
 # (grep without -q: with pipefail, -q closing the pipe early fails the pipeline)
 if java -version 2>&1 | grep -E 'version "(2[1-9]|[3-9][0-9])' >/dev/null; then
@@ -35,6 +43,9 @@ else
 fi
 java -version
 
+echo "== cloud-init: only needed for the Imager's first boot"
+[ -d /etc/cloud ] && touch /etc/cloud/cloud-init.disabled
+
 echo "== trim services that compete with the audio thread"
 for s in bluetooth hciuart ModemManager triggerhappy apt-daily.timer apt-daily-upgrade.timer man-db.timer; do
   systemctl disable --now "$s" 2>/dev/null || true
@@ -50,6 +61,9 @@ if ! grep -q 'SynthPi begin' "$CFG"; then
   cat "$F/config.txt.synthpi" >> "$CFG"
 fi
 CMD="$BOOT/cmdline.txt"
+if ! grep -q 'plymouth.ignore-serial-consoles' "$CMD"; then
+  sed -i -e 's/$/ splash plymouth.ignore-serial-consoles/' "$CMD"
+fi
 if ! grep -q 'video=DSI-1' "$CMD"; then
   cp "$CMD" "$CMD.pre-synthpi"
   sed -i -e 's/$/ video=DSI-1:800x480@60,rotate=180 consoleblank=0 quiet loglevel=3 logo.nologo vt.global_cursor_default=0/' "$CMD"
