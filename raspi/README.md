@@ -7,7 +7,7 @@ Target: Raspberry Pi 3B, HiFiBerry DAC+, official 7" DSI touchscreen
 
 The setup runs with no desktop environment:
 
-- `synthpi.service`: the synth (`java -jar /opt/synthpi/SynthPi.jar -headless -disablebrowserstart`) at boot, with the CPU governor set to performance and realtime limits raised.
+- `synthpi.service`: the synth (`java -jar /opt/synthpi/SynthPi.jar -headless -disablebrowserstart`) at boot, with the CPU governor set to performance. `synthpi-rt` gives only the audio thread (`AudioServerRunner`) realtime scheduling (`SCHED_FIFO` 70); the rest of the JVM runs at nice −15.
 - `synthpi-kiosk.service`: `cage` (a single-app Wayland compositor) on tty1 running Chromium in kiosk mode on the touch fader page `fader.html?kiosk`. It starts once the synth's web server answers.
 - ALSA default device: the HiFiBerry (`files/asound.conf`). Onboard and HDMI audio are disabled.
 - Tuning: `/etc/default/synthpi` holds the JVM heap, buffer size, `-lowbudgetadditive`, the backlight dimming timeout (`-dimdisplay 120`) and the kiosk URL.

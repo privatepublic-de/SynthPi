@@ -12,8 +12,10 @@ EnvironmentFile=-/etc/default/synthpi
 # Pin all cores to the performance governor (runs as root via "+").
 ExecStartPre=+/bin/sh -c 'for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do echo performance > "$g"; done'
 ExecStart=/usr/bin/env java $SYNTHPI_JAVA_OPTS -jar /opt/synthpi/SynthPi.jar -headless -disablebrowserstart $SYNTHPI_OPTS
-# Allow realtime priority / locked memory; start conservatively with nice
-# and measure before switching the whole JVM to SCHED_FIFO.
+# Realtime scheduling (SCHED_FIFO) for the audio thread only, set as root once
+# the thread exists (see synthpi-rt). The rest of the JVM keeps nice -15.
+ExecStartPost=+/usr/local/bin/synthpi-rt $MAINPID
+TimeoutStartSec=120
 Nice=-15
 LimitRTPRIO=95
 LimitMEMLOCK=infinity

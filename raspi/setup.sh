@@ -72,6 +72,7 @@ echo "== synthpi files"
 install -d -o "$SYNTH_USER" -g "$SYNTH_USER" /opt/synthpi
 [ -f /etc/default/synthpi ] || install -m 644 "$F/synthpi.default" /etc/default/synthpi
 install -m 755 "$F/synthpi-browser" /usr/local/bin/synthpi-browser
+install -m 755 "$F/synthpi-rt" /usr/local/bin/synthpi-rt
 install -m 644 "$F/pam-cage" /etc/pam.d/cage
 sed "s/^User=pi/User=$SYNTH_USER/" "$F/synthpi.service" > /etc/systemd/system/synthpi.service
 sed "s/^User=pi/User=$SYNTH_USER/" "$F/synthpi-kiosk.service" > /etc/systemd/system/synthpi-kiosk.service
