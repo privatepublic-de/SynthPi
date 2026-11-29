@@ -4,12 +4,19 @@
    modals and the shared .select / .toggle components. */
 
 :root {
+  /* Contrast tuned for the Pi's 7" panel: its narrow viewing angle and flat
+     gamma merge neighbouring dark greys, so each layer (page, module, track)
+     is a clear step apart and secondary text stays well above 7:1. */
   --tint-fx: #7fb0dc;
+  --page-bg: #141210;
   --surface: #2b2724;
-  --surface-hi: #34302c;
-  --track: #3a3531;
-  --ink: #e6e1dc;
-  --ink-dim: #8f8983;
+  --surface-hi: #3a3530;
+  --track: #47413b;
+  --line: #615953;
+  --well: #1a1816;
+  --ink: #f6f2ed;
+  --ink-dim: #c2bab2;
+  --ink-off: #9a928a;
   --gap: 6px;
   --head: 40px;
   --font-cond: "DejaVu Sans Condensed", "Barlow Semi Condensed", "Avenir Next Condensed",
@@ -38,6 +45,7 @@ body.fui {
   font-stretch: semi-condensed;
   font-size: 14px;
   color: var(--ink);
+  background: var(--page-bg);
 }
 .fui button {
   font: inherit;
@@ -54,9 +62,9 @@ body.fui {
 }
 #topbar button {
   height: 34px;
-  color: var(--ink-dim);
+  color: var(--ink);
   background: transparent;
-  border: 1px solid #3d3834;
+  border: 1px solid var(--line);
   border-radius: 6px;
   cursor: pointer;
 }
@@ -78,7 +86,7 @@ body.fui {
   white-space: nowrap;
 }
 .caret {
-  color: var(--ink-dim);
+  color: var(--ink);
   font-size: 11px;
 }
 #topbar .iconbtn {
@@ -92,7 +100,7 @@ body.fui {
   height: 20px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.6;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -199,9 +207,9 @@ body.connected #topbar .connstate {
   font-size: 14px;
   line-height: 1;
   white-space: nowrap;
-  color: var(--ink-dim);
+  color: var(--ink);
   background: transparent;
-  border: 1px solid color-mix(in srgb, var(--color) 35%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color) 70%, transparent);
   border-radius: 4px;
   cursor: pointer;
 }
@@ -241,7 +249,7 @@ body.connected #topbar .connstate {
   padding: 4px;
   gap: 2px;
   background: var(--surface-hi);
-  border: 1px solid color-mix(in srgb, var(--color) 45%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color) 70%, transparent);
   border-radius: 6px;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
 }
@@ -289,7 +297,7 @@ body.connected #topbar .connstate {
   justify-content: center;
   text-align: center;
   font-size: 13px;
-  color: var(--ink-dim);
+  color: var(--ink);
   background: var(--track);
   border: 1px solid transparent;
   border-radius: 6px;
@@ -326,7 +334,7 @@ body.connected #topbar .connstate {
   position: absolute;
   left: 0;
   right: 0;
-  background: color-mix(in srgb, var(--color) 38%, var(--track));
+  background: color-mix(in srgb, var(--color) 58%, var(--track));
   border-radius: 6px;
 }
 .tf-mid {
@@ -337,7 +345,7 @@ body.connected #topbar .connstate {
   top: 50%;
   height: 2px;
   margin-top: -1px;
-  background: color-mix(in srgb, var(--color) 60%, transparent);
+  background: color-mix(in srgb, var(--color) 85%, transparent);
 }
 .tf.bipolar .tf-mid {
   display: block;
@@ -370,6 +378,25 @@ body.connected #topbar .connstate {
   text-overflow: ellipsis;
 }
 
+/* MTX columns are too narrow for "Wave 1" or "LFO rate" on one line, and an
+   ellipsis would cut off the number that tells the targets apart. Give every
+   matrix label a two-line slot instead: it wraps at the space, and one-line
+   labels sit on the lower line, right above their track. */
+.mtx .tf label,
+.mtx .na > span {
+  box-sizing: border-box;
+  height: 30px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: normal;
+  text-overflow: clip;
+  overflow: visible;
+  line-height: 15px;
+}
+
 /* matrix cells a source can't reach */
 .na {
   display: flex;
@@ -377,7 +404,7 @@ body.connected #topbar .connstate {
   align-items: center;
   justify-content: flex-end;
   gap: 5px;
-  color: #5a544f;
+  color: var(--ink-off);
   font-size: 13px;
 }
 .na > span {
@@ -387,7 +414,7 @@ body.connected #topbar .connstate {
   content: "";
   flex: 1;
   width: 70%;
-  border: 1px dashed #4a4440;
+  border: 1px dashed var(--line);
   border-radius: 6px;
 }
 
@@ -403,9 +430,9 @@ body.connected #topbar .connstate {
   height: 32px;
   font-size: 13px;
   justify-content: center;
-  color: var(--ink-dim);
+  color: var(--ink);
   border-color: transparent;
-  background: var(--surface);
+  background: var(--surface-hi);
   margin-left: 0;
 }
 .mtx .sources .dot {
@@ -436,11 +463,11 @@ body[data-osc-mode="blep"] .not-va {
 /* keep the column, show the control as an inactive ghost */
 body:not([data-filter-routing="parallel"]) .parallel-only,
 body:not([data-delay-type="digital"]) .digital-only {
-  opacity: 0.25;
+  opacity: 0.4; /* still legible on the Pi's panel, but clearly off */
   pointer-events: none;
 }
 body:not([data-osc-mode="blep"]) .va-dim {
-  opacity: 0.3;
+  opacity: 0.4;
   pointer-events: none;
 }
 
@@ -548,7 +575,7 @@ body:not([data-osc-mode="blep"]) .va-dim {
   gap: 10px;
   color: var(--ink);
   background: var(--surface-hi);
-  border: 1px solid #4a4440;
+  border: 1px solid var(--line);
   border-radius: 6px;
   cursor: pointer;
   white-space: nowrap;
@@ -577,7 +604,7 @@ body:not([data-osc-mode="blep"]) .va-dim {
   overflow-y: auto;
   padding: 8px;
   background: var(--surface-hi);
-  border: 1px solid #4a4440;
+  border: 1px solid var(--line);
   border-radius: 8px;
 }
 .select-sheet-list button {
@@ -620,7 +647,7 @@ body:not([data-osc-mode="blep"]) .va-dim {
   padding: 0 16px;
   color: var(--ink);
   background: var(--surface-hi);
-  border: 1px solid #4a4440;
+  border: 1px solid var(--line);
   border-radius: 6px;
   white-space: nowrap;
 }
@@ -643,8 +670,8 @@ body.osk-open #osk {
   flex-direction: column;
   gap: 5px;
   padding: 6px;
-  background: #1a1715;
-  border-top: 1px solid #3d3834;
+  background: var(--page-bg);
+  border-top: 1px solid var(--line);
 }
 .osk-row {
   display: flex;
@@ -667,7 +694,7 @@ body.osk-open #osk {
 .osk-shift,
 .osk-back {
   flex-grow: 1.4;
-  color: var(--ink-dim);
+  color: var(--ink);
 }
 .osk-shift.on {
   background: var(--tint-4);
@@ -740,7 +767,7 @@ body.osk-open #savepatchwindow .modal-section {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #3a3531;
+  background: var(--track);
   transition: background 0.2s;
 }
 #midi-led.on {
@@ -786,7 +813,7 @@ body.osk-open #savepatchwindow .modal-section {
   place-items: center;
   font-size: 13px;
   color: var(--ink-dim);
-  border: 1px solid #3d3834;
+  border: 1px solid var(--line);
   border-radius: 5px;
   font-variant-numeric: tabular-nums;
 }
@@ -807,7 +834,7 @@ body.osk-open #savepatchwindow .modal-section {
   grid-row: 2;
   grid-column: 1 / -1;
   margin: 0 6px;
-  background: #1f1c1a;
+  background: var(--well);
   border-radius: 6px;
 }
 .scope canvas {
@@ -833,7 +860,7 @@ body.osk-open #savepatchwindow .modal-section {
   flex: 1;
   min-height: 0;
   width: 100%;
-  background: #1f1c1a;
+  background: var(--well);
   border-radius: 6px;
   touch-action: none;
   color: var(--color);
@@ -851,7 +878,7 @@ body.osk-open #savepatchwindow .modal-section {
 }
 .env-dot {
   fill: currentColor;
-  stroke: #1f1c1a;
+  stroke: var(--well);
   stroke-width: 2;
 }
 .env-dot.active {
@@ -900,7 +927,7 @@ body.osk-open #savepatchwindow .modal-section {
   position: relative;
   flex: 1;
   min-height: 0;
-  background: #1f1c1a;
+  background: var(--well);
   border-radius: 6px;
   overflow: hidden;
   touch-action: none;
@@ -911,8 +938,8 @@ body.osk-open #savepatchwindow .modal-section {
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(to right, #2e2a27 1px, transparent 1px),
-    linear-gradient(to bottom, #2e2a27 1px, transparent 1px);
+    linear-gradient(to right, #36312d 1px, transparent 1px),
+    linear-gradient(to bottom, #36312d 1px, transparent 1px);
   background-size: 25% 25%;
 }
 .xy-h,
@@ -951,7 +978,7 @@ body.osk-open #savepatchwindow .modal-section {
   top: calc(13px + (1 - var(--y, 0)) * (100% - 26px));
   border-radius: 50%;
   background: currentColor;
-  box-shadow: 0 0 0 3px #1f1c1a;
+  box-shadow: 0 0 0 3px var(--well);
 }
 .xypad.active .xy-dot {
   background: #fff;
@@ -993,7 +1020,7 @@ body.osk-open #savepatchwindow .modal-section {
 .knob-track,
 .knob-fill {
   fill: none;
-  stroke-width: 6;
+  stroke-width: 7;
   stroke-linecap: round;
 }
 .knob-track {
