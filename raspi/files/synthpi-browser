@@ -9,6 +9,16 @@ NEXT=$(printf '%s' "$URL" | sed -e 's/%/%25/g' -e 's/?/%3F/g' -e 's/&/%26/g' -e 
 START="file:///opt/synthpi/splash/splash.html?next=$NEXT"
 [ -f /opt/synthpi/splash/splash.html ] || START="$URL"
 
+# Display rotation (the panel is mounted upside down): done here in the
+# compositor only. cmdline.txt has no rotate=, so the display plane is never
+# rotated by the kernel (that made the result depend on the boot order). Touch is flipped separately (invx,invy in
+# config.txt). Before anything is drawn, so no frame shows unrotated.
+# SYNTHPI_DISPLAY_TRANSFORM: normal, 90, 180, 270 (/etc/default/synthpi).
+if command -v wlr-randr >/dev/null; then
+  wlr-randr --output DSI-1 --transform "${SYNTHPI_DISPLAY_TRANSFORM:-180}" ||
+    echo "synthpi-browser: wlr-randr failed" >&2
+fi
+
 # Chromium needs up to ~45 s to show its first window on a cold Pi 3B boot.
 # Meanwhile show the full-screen splash image with a tiny viewer (up within
 # a second); cage always displays the newest window, so Chromium simply
@@ -19,6 +29,7 @@ VIEWER=""
 if [ -n "$IMV" ] && [ -f "$SPLASH" ]; then
   "$IMV" -f -s none -b 211e1c "$SPLASH" &
   VIEWER=$!
+  echo "synthpi-browser: splash viewer started" >&2   # boot timing in the journal
   ( sleep 120; kill "$VIEWER" 2>/dev/null ) &
 fi
 trap '[ -n "$VIEWER" ] && kill "$VIEWER" 2>/dev/null' EXIT

@@ -7,8 +7,9 @@ dtoverlay=vc4-kms-v3d,noaudio
 #   dtoverlay=hifiberry-dacplus
 
 # Official 7" DSI touchscreen. invx,invy flip the touch axes to match the
-# 180° display rotation set in cmdline.txt (video=DSI-1:...,rotate=180).
-# Remove invx,invy (and the rotate) if the display is mounted upright.
+# 180° display rotation (wlr-randr in synthpi-browser, ROTATE in the Plymouth
+# script). If the display is mounted upright, remove invx,invy and set
+# SYNTHPI_DISPLAY_TRANSFORM=normal in /etc/default/synthpi.
 display_auto_detect=0
 dtoverlay=vc4-kms-dsi-7inch,invx,invy
 

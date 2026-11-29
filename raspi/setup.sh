@@ -15,7 +15,7 @@ BOOT=/boot/firmware; [ -d "$BOOT" ] || BOOT=/boot
 
 echo "== packages"
 apt-get update
-apt-get install -y --no-install-recommends cage curl alsa-utils fonts-dejavu-core fonts-dejavu-extra
+apt-get install -y --no-install-recommends cage wlr-randr curl alsa-utils fonts-dejavu-core fonts-dejavu-extra
 # cog (WPE WebKit) is the kiosk browser; Chromium stays as the fallback
 # (SYNTHPI_BROWSER=chromium in /etc/default/synthpi, or if cog fails to start).
 apt-get install -y --no-install-recommends cog
@@ -27,7 +27,17 @@ install -d /usr/share/plymouth/themes/synthpi
 install -m 644 "$F/splash/synthpi.plymouth" "$F/splash/synthpi.script" "$F/splash/splash-800x480.png" /usr/share/plymouth/themes/synthpi/
 install -d -o "$SYNTH_USER" -g "$SYNTH_USER" /opt/synthpi/splash
 install -m 644 -o "$SYNTH_USER" -g "$SYNTH_USER" "$F/splash/splash.html" "$F/splash/logo.png" "$F/splash/splash-800x480.png" /opt/synthpi/splash/
-plymouth-set-default-theme -R synthpi   # also rebuilds the initramfs
+# The whole DSI display chain into the initramfs, so vc4 comes up there and
+# Plymouth draws ~4 s after kernel start. Without tc358762 (DSI bridge) and
+# i2c-mux-pinctrl (the panel's I2C bus) the panel probe deferred until udev
+# ran on the root fs: vc4 bound at ~14.6 s, ~15 s of black screen before the logo.
+for m in i2c-bcm2835 i2c-mux i2c-mux-pinctrl rpi-panel-attiny-regulator tc358762 panel-simple vc4; do
+  grep -qx "$m" /etc/initramfs-tools/modules || echo "$m" >> /etc/initramfs-tools/modules
+done
+plymouth-set-default-theme synthpi
+# Rebuild for the running kernel: a plain "-u" picked the newest installed
+# kernel (the Pi 5 one, -2712) and left the Pi 3's initramfs8 unchanged.
+update-initramfs -u -k "$(uname -r)"
 
 echo "== java 21"
 # (grep without -q: with pipefail, -q closing the pipe early fails the pipeline)
@@ -100,8 +110,14 @@ if ! grep -q 'plymouth.ignore-serial-consoles' "$CMD"; then
 fi
 if ! grep -q 'video=DSI-1' "$CMD"; then
   cp "$CMD" "$CMD.pre-synthpi"
-  sed -i -e 's/$/ video=DSI-1:800x480@60,rotate=180 consoleblank=0 quiet loglevel=3 logo.nologo vt.global_cursor_default=0/' "$CMD"
+  sed -i -e 's/$/ video=DSI-1:800x480@60 consoleblank=0 quiet loglevel=3 logo.nologo vt.global_cursor_default=0/' "$CMD"
 fi
+# No kernel display rotation (older installs had video=DSI-1:...,rotate=180):
+# it rotates the display plane only when the kernel's fbdev restores the
+# console, and cage inherits whatever the plane was last set to, so the UI
+# came up upside down or not depending on the boot. The compositor rotates
+# instead (synthpi-browser, wlr-randr); Plymouth rotates its image itself.
+sed -i -e 's/\(video=DSI-1:[^ ]*\),rotate=180/\1/' "$CMD"
 
 echo "== audio"
 install -m 644 "$F/asound.conf" /etc/asound.conf
@@ -141,6 +157,7 @@ install -d -o "$SYNTH_USER" -g "$SYNTH_USER" /opt/synthpi
 install -m 755 -o "$SYNTH_USER" -g "$SYNTH_USER" "$F/synthpi-browser" /opt/synthpi/synthpi-browser
 rm -rf /opt/synthpi/cursors && cp -r "$F/cursors" /opt/synthpi/cursors && chown -R "$SYNTH_USER:$SYNTH_USER" /opt/synthpi/cursors
 install -m 755 "$F/synthpi-rt" /usr/local/bin/synthpi-rt
+install -m 755 "$F/synthpi-plymouth-handoff" /usr/local/bin/synthpi-plymouth-handoff
 install -m 644 "$F/pam-cage" /etc/pam.d/cage
 sed "s/^User=pi/User=$SYNTH_USER/" "$F/synthpi.service" > /etc/systemd/system/synthpi.service
 sed "s/^User=pi/User=$SYNTH_USER/" "$F/synthpi-kiosk.service" > /etc/systemd/system/synthpi-kiosk.service

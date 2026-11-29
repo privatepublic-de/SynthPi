@@ -1,8 +1,8 @@
 # SynthPi Plymouth splash: the same full-screen image the kiosk shows while
 # Chromium starts (splash-800x480.png), so the boot looks seamless.
 #
-# Plymouth ignores the kernel's display rotation (video=DSI-1:...,rotate=180)
-# that the console and the compositor use, so the image is rotated here.
+# The panel is mounted upside down and nothing below rotates the display
+# (the compositor rotates in software too), so the image is rotated here.
 # If the display is ever mounted upright, set ROTATE to 0.
 ROTATE = Math.Pi;
 
