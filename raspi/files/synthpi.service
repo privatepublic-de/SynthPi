@@ -12,7 +12,12 @@ WorkingDirectory=/home/pi
 EnvironmentFile=-/etc/default/synthpi
 # Pin all cores to the performance governor (runs as root via "+").
 ExecStartPre=+/bin/sh -c 'for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do echo performance > "$g"; done'
-ExecStart=/usr/bin/env java $SYNTHPI_JAVA_OPTS -jar /opt/synthpi/SynthPi.jar -headless -disablebrowserstart $SYNTHPI_OPTS
+# AppCDS: the JVM saves the classes it loaded to an archive when it exits and
+# maps them on the next start, which cuts the class loading (~8 s until main()
+# at boot on a Pi 3B, competing with cage and cog for the CPU). A new jar makes
+# the JVM ignore the old archive and write a new one at the next exit.
+CacheDirectory=synthpi
+ExecStart=/usr/bin/env java -XX:+AutoCreateSharedArchive -XX:SharedArchiveFile=/var/cache/synthpi/SynthPi.jsa $SYNTHPI_JAVA_OPTS -jar /opt/synthpi/SynthPi.jar -headless -disablebrowserstart $SYNTHPI_OPTS
 # Realtime scheduling (SCHED_FIFO) for the audio thread only, set as root once
 # the thread exists (see synthpi-rt). The rest of the JVM keeps nice -15.
 ExecStartPost=+/usr/local/bin/synthpi-rt $MAINPID
@@ -22,8 +27,11 @@ LimitRTPRIO=95
 LimitMEMLOCK=infinity
 Restart=on-failure
 RestartSec=2
-# Give the shutdown hook time to write ~/synthpi/recent.json.
-TimeoutStopSec=10
+# Give the shutdown hook time to write ~/synthpi/recent.json, and the JVM
+# time to write the AppCDS archive.
+TimeoutStopSec=30
+# The JVM exits with 128+SIGTERM after its shutdown hooks: a normal stop.
+SuccessExitStatus=143
 
 [Install]
 WantedBy=multi-user.target
