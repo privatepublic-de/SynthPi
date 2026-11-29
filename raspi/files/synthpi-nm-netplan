@@ -1,0 +1,18 @@
+#!/bin/sh
+# "netplan" for NetworkManager only (first in its PATH, see
+# synthpi-nm-netplan.conf). Raspberry Pi's NetworkManager patch runs
+# "netplan generate" at every start, even with no netplan connections left
+# (setup.sh moved them to keyfiles). Each run reloads systemd (~4 s of PID 1 on
+# the Pi 3B), and NetworkManager waits for it: ~8 s more until the network is
+# up. With no YAML in /etc/netplan or /run/netplan there's nothing for
+# NetworkManager to generate, so skip it. Otherwise (e.g. after
+# "nmcli device wifi connect" wrote new YAML) run the real netplan.
+for a in "$@"; do
+  if [ "$a" = generate ]; then
+    for y in /etc/netplan/*.yaml /run/netplan/*.yaml; do
+      [ -e "$y" ] && exec /usr/sbin/netplan "$@"
+    done
+    exit 0
+  fi
+done
+exec /usr/sbin/netplan "$@"

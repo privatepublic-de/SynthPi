@@ -8,7 +8,11 @@ Description=SynthPi touchscreen kiosk (cage + cog/Chromium)
 # its last frame stays on screen while cage starts (~8 s on a Pi 3B). A plain
 # "quit --retain-splash" here closed the last DRM file and the kernel's fbdev
 # restore blanked the panel for that whole time. Plymouth quits once cage holds
-# the display (ExecStartPost), or when the kiosk stops (ExecStopPost).
+# the display (synthpi-plymouth-handoff, a background job started before cage),
+# or when the kiosk stops (ExecStopPost).
+# No ExecStartPost: with TTYVHangup=yes systemd hangs up tty1 for every
+# command of the unit, and one running next to cage killed it with SIGHUP
+# right after its start (silently, a "clean" exit; restart cost ~4-9 s).
 # (No systemd-user-sessions: it waits for the network; our PAM stack for cage
 # doesn't use pam_nologin, so the session can start before that.)
 After=plymouth-start.service
@@ -20,6 +24,10 @@ Type=simple
 User=pi
 EnvironmentFile=-/etc/default/synthpi
 ExecStartPre=-+/usr/bin/plymouth deactivate
+# Waits for cage's Wayland socket (cage creates it after it opened the DRM
+# device, so plymouthd closing its file then doesn't blank the display), then
+# quits Plymouth. Background job; gives up after 60 s.
+ExecStartPre=-+/usr/local/bin/synthpi-plymouth-handoff
 # Touch-only kiosk: an invisible cursor theme hides the pointer that cage
 # (and the splash viewer) would otherwise draw. Software cursors: the
 # hardware cursor plane isn't rotated with the output.
@@ -30,10 +38,6 @@ Environment=WLR_SCENE_DISABLE_DIRECT_SCANOUT=1
 Environment=XCURSOR_PATH=/opt/synthpi/cursors
 Environment=XCURSOR_THEME=default
 ExecStart=/usr/bin/cage -s -- /opt/synthpi/synthpi-browser
-# cage creates its Wayland socket after it opened the DRM device, so plymouthd
-# closing its file then doesn't blank the display. (Background job: the unit
-# counts as started right away; gives up after 60 s.)
-ExecStartPost=-+/usr/local/bin/synthpi-plymouth-handoff
 ExecStopPost=-+/usr/bin/plymouth quit --retain-splash
 # The browser runs in the PAM session's scope, so stop signals only reach
 # cage. When cage closes the display, cog spins instead of exiting and cage

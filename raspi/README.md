@@ -99,6 +99,14 @@ To add the patches to an existing `user-patches.json`, use `--merge <file>` inst
 - Audio dropouts: raise or lower `-audiobuffersize` in `/etc/default/synthpi`.
 - Memory: run `free -h` with the browser and the synth both running.
 
+## Network connections
+
+`setup.sh` turns NetworkManager's netplan connections (`/etc/netplan/90-NM-*.yaml`) into plain keyfiles in `/etc/NetworkManager/system-connections/`. With netplan, NetworkManager regenerated the YAML and reloaded systemd four times per boot (about 26 s for NetworkManager to start on the Pi 3B). The YAML is backed up to `/var/backups/synthpi-netplan`. On the next boot, `synthpi-netplan-check` restores it and reboots if the network doesn't come up within 3 minutes.
+
+NetworkManager still ran `netplan generate` (plus a systemd reload) once per start, even with no YAML left. It waited about 8 s for that. A drop-in (`files/synthpi-nm-netplan.conf`) puts its own `netplan` first in NetworkManager's `PATH`. That wrapper skips `generate` while `/etc/netplan` holds no YAML and runs the real netplan otherwise.
+
+`nmcli device wifi connect …` stores new networks as netplan YAML again. Run `setup.sh` again afterwards to convert them.
+
 `legacy-backup/` (git-ignored) holds the files copied from the old Jessie install.
 
 Planned next features (network MIDI to the Mac, easy updates): see [ROADMAP.md](ROADMAP.md).

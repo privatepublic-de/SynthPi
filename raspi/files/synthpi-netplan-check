@@ -1,0 +1,42 @@
+#!/bin/sh
+# One-shot safety net after setup.sh moved the network connections from
+# netplan to NetworkManager keyfiles (synthpi-netplan-check.service, first
+# boot after the change only). The Pi is usually reached over Wi-Fi only, so
+# a broken network config would lock us out: if NetworkManager isn't
+# connected within $WAIT seconds, put the netplan files back and reboot.
+# Either way the check disables itself. Log: journalctl -u synthpi-netplan-check
+BACKUP=${BACKUP:-/var/backups/synthpi-netplan}
+NETPLAN_DIR=${NETPLAN_DIR:-/etc/netplan}
+WAIT=${WAIT:-180}
+STEP=${STEP:-5}
+
+is_up() {
+  case "$1" in connected|"connected (site only)") return 0 ;; esac
+  return 1
+}
+
+state=""
+i=0
+while [ "$i" -lt "$WAIT" ]; do
+  state=$(nmcli -t -f STATE general 2>/dev/null)
+  is_up "$state" && break
+  sleep "$STEP"; i=$((i + STEP))
+done
+
+systemctl disable synthpi-netplan-check.service
+
+if is_up "$state"; then
+  echo "synthpi-netplan-check: network up after ${i}s with keyfiles; keeping them (backup in $BACKUP)"
+  exit 0
+fi
+
+echo "synthpi-netplan-check: no network after ${WAIT}s (state: $state), restoring netplan" >&2
+# Only remove the keyfiles once the YAML is back, or nothing would be left.
+if ! cp -a "$BACKUP"/90-NM-*.yaml "$NETPLAN_DIR"/; then
+  echo "synthpi-netplan-check: restoring the YAML failed, leaving the keyfiles in place" >&2
+  exit 1
+fi
+while read -r f; do rm -f "$f"; done < "$BACKUP/created-keyfiles"
+sync
+echo "synthpi-netplan-check: rebooting" >&2
+systemctl reboot

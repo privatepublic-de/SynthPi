@@ -1,0 +1,12 @@
+[Unit]
+Description=SynthPi: undo the netplan -> keyfile change if the network doesn't come up
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+# simple, not oneshot: don't hold up multi-user.target while waiting
+Type=simple
+ExecStart=/usr/local/bin/synthpi-netplan-check
+
+[Install]
+WantedBy=multi-user.target

@@ -71,6 +71,61 @@ mkdir -p /etc/NetworkManager/conf.d
 printf '[connection]\nwifi.powersave = 2\n' > /etc/NetworkManager/conf.d/synthpi-wifi-powersave.conf
 iw dev wlan0 set power_save off 2>/dev/null || true
 
+echo "== network: NetworkManager keyfiles instead of netplan"
+# Raspberry Pi OS stores NetworkManager's connections as netplan YAML
+# (/etc/netplan/90-NM-*.yaml). At every start, Raspberry Pi's NetworkManager
+# patch (1.52.1-1+rpt4, "synchronization with netplan") deletes and rewrites
+# them, and each write runs "netplan generate" plus a full systemd
+# daemon-reload (~4 s of PID 1 on the Pi 3B), four times per boot: NetworkManager needed ~26 s to
+# start, Wi-Fi came up ~45 s after power-on, and the reloads competed with
+# the JVM warm-up and the kiosk browser. Native keyfiles in
+# /etc/NetworkManager/system-connections avoid all of that.
+# Converted from what netplan generated for NetworkManager (same UUIDs, Wi-Fi
+# password included); the YAML is backed up to /var/backups/synthpi-netplan.
+# Safety net for the first boot afterwards: synthpi-netplan-check puts the
+# YAML back and reboots if the network doesn't come up.
+# Note: "nmcli connection add" / "nmcli device wifi connect" store new
+# connections as netplan YAML again; re-run setup.sh after adding a network.
+install -m 755 "$F/synthpi-netplan-check" /usr/local/bin/synthpi-netplan-check
+install -m 644 "$F/synthpi-netplan-check.service" /etc/systemd/system/synthpi-netplan-check.service
+if ls /etc/netplan/90-NM-*.yaml >/dev/null 2>&1; then
+  RUNC=/run/NetworkManager/system-connections
+  KEYD=/etc/NetworkManager/system-connections
+  ok=1
+  for f in "$RUNC"/netplan-*.nmconnection; do
+    [ -f "$f" ] || { echo "   no netplan connections in $RUNC, leaving netplan in place"; ok=0; break; }
+    # A secured Wi-Fi connection must carry its password, or we'd lose the network.
+    if grep -q '^\[wifi-security\]' "$f" && ! grep -q '^psk=' "$f"; then
+      echo "   $f has no psk, leaving netplan in place"; ok=0
+    fi
+  done
+  if [ $ok = 1 ]; then
+    BK=/var/backups/synthpi-netplan
+    mkdir -p "$BK" && chmod 700 "$BK"
+    cp -a /etc/netplan/90-NM-*.yaml "$BK/"
+    # safety net first, the YAML goes last (set -e stops before that on errors)
+    systemctl enable synthpi-netplan-check.service
+    : > "$BK/created-keyfiles"
+    for f in "$RUNC"/netplan-*.nmconnection; do
+      name=$(basename "$f" .nmconnection); name=${name#netplan-}
+      dst="$KEYD/$name.nmconnection"
+      sed -e "s/^id=netplan-/id=/" "$f" > "$dst"
+      chmod 600 "$dst"
+      echo "$dst" >> "$BK/created-keyfiles"
+      echo "   $(basename "$f") -> $dst"
+    done
+    rm -f /etc/netplan/90-NM-*.yaml
+    echo "   done; takes effect at the next boot"
+  fi
+fi
+# Even without netplan connections, NetworkManager runs "netplan generate"
+# (+ daemon-reload) at every start and waits ~8 s for it. Its own netplan in
+# PATH skips that while /etc/netplan has no YAML (files/synthpi-nm-netplan).
+install -d /usr/local/lib/synthpi/nm-bin
+install -m 755 "$F/synthpi-nm-netplan" /usr/local/lib/synthpi/nm-bin/netplan
+install -d /etc/systemd/system/NetworkManager.service.d
+install -m 644 "$F/synthpi-nm-netplan.conf" /etc/systemd/system/NetworkManager.service.d/synthpi-nm-netplan.conf
+
 echo "== cloud-init: only needed for the Imager's first boot"
 [ -d /etc/cloud ] && touch /etc/cloud/cloud-init.disabled
 

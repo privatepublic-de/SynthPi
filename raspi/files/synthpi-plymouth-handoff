@@ -1,10 +1,10 @@
 #!/bin/sh
-# ExecStartPost of synthpi-kiosk.service (as root): quit the Plymouth boot
-# splash once cage holds the display. ExecStartPre only deactivated plymouthd,
-# which keeps its last frame on screen while cage starts. cage creates its
-# Wayland socket after it opened the DRM device, so plymouthd closing its file
-# then no longer lets the kernel blank the panel.
-# Runs in the background so the unit counts as started right away.
+# ExecStartPre of synthpi-kiosk.service (as root, after "plymouth deactivate"):
+# quit the Plymouth boot splash once cage holds the display. Deactivating only
+# stopped plymouthd from drawing, which keeps its last frame on screen while
+# cage starts. cage creates its Wayland socket after it opened the DRM device,
+# so plymouthd closing its file then no longer lets the kernel blank the panel.
+# Runs in the background so cage starts right away.
 (
   i=0
   while ! ls /run/user/*/wayland-0 >/dev/null 2>&1 && [ $i -lt 120 ]; do
