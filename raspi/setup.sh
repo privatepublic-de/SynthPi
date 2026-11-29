@@ -54,6 +54,13 @@ printf '[Journal]\nForwardToWall=no\n' > /etc/systemd/journald.conf.d/synthpi.co
 printf '[Journal]\nStorage=persistent\nSystemMaxUse=32M\n' > /etc/systemd/journald.conf.d/zz-synthpi-persistent.conf
 mkdir -p /var/log/journal
 
+echo "== WiFi power saving off (network MIDI timing)"
+# The Pi's WiFi chip sleeps between beacons by default: pings jitter up to
+# ~100 ms and packets get lost — late notes and stuck notes over RTP-MIDI.
+mkdir -p /etc/NetworkManager/conf.d
+printf '[connection]\nwifi.powersave = 2\n' > /etc/NetworkManager/conf.d/synthpi-wifi-powersave.conf
+iw dev wlan0 set power_save off 2>/dev/null || true
+
 echo "== cloud-init: only needed for the Imager's first boot"
 [ -d /etc/cloud ] && touch /etc/cloud/cloud-init.disabled
 
