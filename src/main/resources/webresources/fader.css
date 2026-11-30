@@ -217,6 +217,10 @@ body.connected #topbar .connstate {
 .mod > header .sp {
   flex: 1;
 }
+.mod > header.untitled {
+  justify-content: center;
+  padding: 0 4px;
+}
 .mod > :not(header) {
   grid-row: 2;
   min-height: 0;
@@ -504,14 +508,17 @@ body.connected #topbar .connstate {
 
 /* ---- mode-conditional controls (body data-* set by fader.js) ------------- */
 .va-only,
-.wt-only {
+.wt-only,
+.exc-only {
   display: none !important;
 }
 body[data-osc-mode="blep"] .va-only,
-body[data-osc-mode="wt"] .wt-only {
+body[data-osc-mode="wt"] .wt-only,
+body[data-osc-mode="exc"] .exc-only {
   display: flex !important;
 }
-body[data-osc-mode="blep"] .not-va {
+body[data-osc-mode="blep"] .not-va,
+body[data-osc-mode="exc"] .not-exc {
   display: none !important;
 }
 /* keep the column, show the control as an inactive ghost */

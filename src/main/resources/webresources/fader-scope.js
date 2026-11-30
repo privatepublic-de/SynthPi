@@ -4,7 +4,12 @@
 //    quarters of 0..1) and the pulse width (0.05..0.95), as the engine does.
 //  - Wavetable: the engine pushes /waveform/oscN = 50 samples -> trace.
 //  - Additive: the engine pushes 50 negative harmonic volumes -> bars.
-//  - Exciter: no meaningful shape; the display stays empty.
+//  - Exciter (plucked string): calculated here like the engine does it
+//    (ExciterOscillator): the burst Excite puts into the string on each note
+//    (bright), and the same cycle after ~50 trips round the string, filtered
+//    by Damping (dim). OSC 1, 2 shows one cycle of string 1; OSC 2 shows the
+//    same stretch of time for string 2 at its own pitch (Semi / Fine).
+//    The noise part is random on every note: the drawing shows a typical one.
 //
 // Renders are rAF-debounced (dragging a fader floods updates). The engine
 // only pushes data when a wave parameter changes, so after switching to
@@ -16,6 +21,71 @@ const state = {
 	1: { wave: 0, pw: 0.5, csv: null },
 	2: { wave: 0, pw: 0.5, csv: null },
 };
+const tuning = { semi: 0.5, fine: 0.5 };
+
+const EXC_LEN = 120; // samples per drawn string cycle
+const EXC_PASSES = 50; // trips round the string for the dim "rung out" trace
+
+/** Burst the engine writes into the string on a note (ExciterOscillator
+ * .trigger): sine + 2nd harmonic <- saw -> lowpassed noise, linear fade. */
+function exciterBurst(excite) {
+	const w = Math.max(-1, Math.min(1, (excite - 0.5) * 2));
+	const sineVol = Math.max(-w, 0), sawVol = 1 - Math.abs(w), noiseVol = Math.max(w, 0);
+	let seed = 12345; // fixed noise, so the picture doesn't flicker on redraws
+	const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
+	const buf = new Float32Array(EXC_LEN);
+	let prevNoise = 0, max = 0;
+	for (let i = 0; i < EXC_LEN; i++) {
+		const q = i / EXC_LEN;
+		let v = (2 * q - 1) * sawVol * 0.67;
+		const noise = (rnd() + rnd() + rnd()) * 0.6 * noiseVol;
+		v += (noise + prevNoise) * 0.5;
+		prevNoise = noise;
+		v += Math.sin(2 * Math.PI * 2 * q) * sineVol * 0.34 + Math.sin(2 * Math.PI * q) * sineVol * 0.67;
+		v *= 1 - q;
+		buf[i] = v;
+		max = Math.max(max, Math.abs(v));
+	}
+	if (max > 0) for (let i = 0; i < EXC_LEN; i++) buf[i] /= max;
+	return buf;
+}
+
+/** The string after `passes` trips: each sample is blended with the one
+ * before it (one-pole lowpass), as in processSample1st/2nd. */
+function exciterRungOut(burst, damping, passes) {
+	const buf = Float32Array.from(burst);
+	for (let p = 0; p < passes; p++) {
+		for (let i = 0; i < EXC_LEN; i++) {
+			const prev = buf[(i - 1 + EXC_LEN) % EXC_LEN];
+			buf[i] = buf[i] * (1 - damping) + prev * damping;
+		}
+	}
+	return buf;
+}
+
+/** OSC 2 pitch relative to OSC 1 (P.detuneCents): ±24 semitones + ±100 cents */
+function osc2Ratio() {
+	const c = (tuning.semi - 0.5) * 2;
+	const f = (tuning.fine - 0.5) * 2;
+	const cents = Math.round(c * 24) * 100 + Math.sign(f) * f ** 4 * 100;
+	return 2 ** (cents / 1200);
+}
+
+function renderExciter(num, ctx, W, H, color) {
+	const burst = exciterBurst(state[1].wave);
+	const rung = exciterRungOut(burst, state[2].wave, EXC_PASSES);
+	// string 2 runs `ratio` cycles in the time string 1 runs one
+	const cycles = num === 1 ? 1 : osc2Ratio();
+	const at = (buf) => (i) => {
+		const pos = (((i / 200) * cycles) % 1) * EXC_LEN;
+		const a = Math.floor(pos), t = pos - a;
+		return buf[a] * (1 - t) + buf[(a + 1) % EXC_LEN] * t;
+	};
+	ctx.globalAlpha = 0.55; // the Pi's flat panel loses fainter lines
+	trace(ctx, W, H, color, 200, at(rung));
+	ctx.globalAlpha = 1;
+	trace(ctx, W, H, color, 200, at(burst));
+}
 let pending = false;
 
 function mode() {
@@ -97,7 +167,8 @@ function render(num) {
 			trace(ctx, W, H, color, v.length - 1, (i) => (v[i] - mid) / range);
 		}
 	}
-	// Exciter (or no data yet): stays empty
+	else if (m === "exc") renderExciter(num, ctx, W, H, color);
+	// Wavetable / Additive before the engine's first push: stays empty
 }
 
 function scheduleRender() {
@@ -125,6 +196,14 @@ export function initFaderScopes() {
 			scheduleRender();
 		});
 	}
+	socket.onParam("/osc/2/tuning", (v) => {
+		tuning.semi = v;
+		if (mode() === "exc") scheduleRender();
+	});
+	socket.onParam("/osc/2/tuning/fine", (v) => {
+		tuning.fine = v;
+		if (mode() === "exc") scheduleRender();
+	});
 	let lastMode = mode();
 	new MutationObserver(() => {
 		const m = mode();

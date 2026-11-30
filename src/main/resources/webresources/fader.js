@@ -37,6 +37,20 @@ function formatLabel(text) {
 }
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 
+/** socket.onCommand keeps one subscriber per path; faders sharing a path
+ * (Exciter Damping in OSC 1 and OSC 2) all need the server's label. */
+const labelSubs = new Map();
+function onFaderLabel(path, cb) {
+	const key = `/label${path}`;
+	let subs = labelSubs.get(key);
+	if (!subs) {
+		subs = [];
+		labelSubs.set(key, subs);
+		socket.onCommand(key, (p, value) => subs.forEach((f) => f(value)));
+	}
+	subs.push(cb);
+}
+
 /**
  * Vertical touch fader. Drag is relative (moves from the current value, the
  * first touch never jumps); double-tap resets bipolar faders to centre.
@@ -73,7 +87,7 @@ class TouchFader {
 				if (!this.active) this._set(v);
 			});
 			if (this.useServerLabel) {
-				socket.onCommand(`/label${this.path}`, (_p, value) => {
+				onFaderLabel(this.path, (value) => {
 					this.serverLabel = true;
 					this.cap.textContent = formatLabel(value);
 				});
