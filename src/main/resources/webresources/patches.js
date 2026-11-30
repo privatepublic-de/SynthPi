@@ -45,7 +45,7 @@ class Patches {
 			this.loadWindow.querySelector(".listcontent").innerHTML = '<div class="loading">Loading patches …</div>';
 		}
 		modal.open(this.loadWindow);
-		this.loadWindow.querySelector(".patch-entry.current")?.scrollIntoView({ block: "center" });
+		this._scrollToCurrent();
 		socket.send("/command/listpatches", 1);
 	}
 
@@ -69,6 +69,11 @@ class Patches {
 		onClick("btn-load", () => this.openPatchList());
 		onClick("patch-btn", () => this.openPatchList()); // fader.html
 		onClick("btn-save", () => this.openSave());
+		// fader.html: Init sits in the patch list's fixed header
+		onClick("patch-init", () => {
+			socket.send("/command/initpatch", 1);
+			this.closeAll();
+		});
 		onClick("patch-prev", () => this.step(-1));
 		onClick("patch-next", () => this.step(1));
 		onClick("btn-init", async () => {
@@ -177,7 +182,15 @@ class Patches {
 		this._appendHeadline(list, "Your Patches");
 		this._appendPatchEntries(list, data.user, /*loadAndClose=*/true);
 		this._appendHeadline(list, "Factory Presets");
-		// INIT button — sits between the heading and the factory entries.
+		// INIT button — sits between the heading and the factory entries
+		// (index.html; fader.html has it in the dialog header).
+		if (!document.getElementById("patch-init")) this._appendInitEntry(list);
+		this._appendPatchEntries(list, data.factory, /*loadAndClose=*/true);
+		this._markCurrent();
+		this._scrollToCurrent(); // list arrived or changed while open
+	}
+
+	_appendInitEntry(list) {
 		const initWrap = document.createElement("div");
 		const initLink = document.createElement("a");
 		initLink.href = "#";
@@ -190,8 +203,21 @@ class Patches {
 		});
 		initWrap.appendChild(initLink);
 		list.appendChild(initWrap);
-		this._appendPatchEntries(list, data.factory, /*loadAndClose=*/true);
-		this._markCurrent();
+	}
+
+	/** Centre the loaded patch in the open patch list. fader.html scrolls
+	 * the list itself (header stays put); index.html scrolls the dialog. */
+	_scrollToCurrent() {
+		if (!this.loadWindow.classList.contains("shown")) return;
+		const list = this.loadWindow.querySelector(".listcontent");
+		const el = list.querySelector(".patch-entry.current");
+		if (!el) return;
+		if (list.scrollHeight > list.clientHeight) {
+			const lr = list.getBoundingClientRect(), er = el.getBoundingClientRect();
+			list.scrollTop += er.top - lr.top - (list.clientHeight - er.height) / 2;
+		} else {
+			el.scrollIntoView({ block: "center" });
+		}
 	}
 
 	_renderSaveInfo(info) {

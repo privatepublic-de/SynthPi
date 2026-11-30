@@ -550,11 +550,33 @@ body:not([data-osc-mode="blep"]) .va-dim {
   margin: -10px -12px -10px 0;
   font-size: 26px;
 }
+.fui .modal-header .modal-action {
+  margin: 0 8px 0 auto;
+  height: 36px;
+  padding: 0 14px;
+  font-size: 15px;
+  font-weight: normal;
+  color: var(--ink);
+  background: var(--surface-hi);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  white-space: nowrap;
+}
 /* patch browser: two columns of large rows */
 .fui #patchlistwindow {
   width: 660px;
 }
+/* only the list scrolls: the title and × stay in view */
+.fui #patchlistwindow.shown {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 .fui #patchlistwindow .listcontent {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  align-content: start;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4px 6px;
@@ -577,9 +599,11 @@ body:not([data-osc-mode="blep"]) .va-dim {
   font-size: 16px;
   padding: 4px 10px;
 }
-.fui #patchlistwindow .patch-entry.current {
-  box-shadow: inset 4px 0 0 var(--tint-4);
-  background: var(--surface-hi);
+/* the loaded patch: filled like a selected option (the select sheets) */
+.fui #patchlistwindow .patch-entry.current,
+.fui #patchlistwindow .patch-entry.current .category {
+  background: var(--tint-4);
+  color: #1a1715;
 }
 .fui .modal .patch-entry .category {
   min-width: 58px;
