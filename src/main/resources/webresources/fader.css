@@ -800,6 +800,9 @@ body.osk-open #savepatchwindow .modal-section {
 .page[data-page="fx"] {
   grid-template-columns: repeat(9, minmax(0, 1fr));
 }
+.page[data-page="mod"] {
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+}
 #outstrip {
   flex: 0 0 76px;
   min-height: 0;

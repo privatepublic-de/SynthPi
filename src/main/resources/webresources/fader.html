@@ -175,15 +175,16 @@
       </div>
     </section>
 
-    <!-- MOD: LFO 2 | Mod env 1 4 | Mod env 2 4 -->
+    <!-- MOD: LFO 3 | Mod env 1 4 | Mod env 2 4 (11 columns) -->
     <section class="page cat2" data-page="mod">
-      <div class="mod" style="--span: 2">
-        <header><span class="t">LFO</span><span class="sp"></span><div class="pick chip" data-osc="/mod/1/type" data-list="Sine,Triangle,Down,Up,Square,S&amp;H" title="Shape"></div></header>
-        <div class="tf" style="grid-column: 1" data-osc="/mod/1/rate" data-label="Rate"></div>
-        <div class="tf" style="grid-column: 2" data-osc="/mod/1/amount" data-label="Amount"></div>
+      <div class="mod" style="--span: 3">
+        <header><span class="t">LFO</span><span class="sp"></span><div class="toggle chip" data-osc="/mod/1/reset" title="Restart the LFO on each note">Key trig</div></header>
+        <div class="select vertical col" style="grid-column: 1" data-label="Shape" data-osc="/mod/1/type" data-list="Sine,Tri,Down,Up,Square,S&amp;H"></div>
+        <div class="tf" style="grid-column: 2" data-osc="/mod/1/rate" data-label="Rate"></div>
+        <div class="tf" style="grid-column: 3" data-osc="/mod/1/amount" data-label="Amount"></div>
       </div>
       <div class="mod" style="--span: 4" data-envmod="mod1">
-        <header><span class="t">Env 1</span><span class="sp"></span><div class="chip envview" title="Graph / faders"><svg viewBox="0 0 24 24"><path d="M3 19 L8 5 L12 12 H17 L21 19"/></svg></div><div class="toggle chip" data-osc="/mod/1/reset" title="LFO key trigger">LFO trig</div><div class="toggle chip" data-osc="/mod/env/loop">Loop</div><div class="toggle chip" data-osc="/mod/env/velsens">Vel</div></header>
+        <header><span class="t">Env 1</span><span class="sp"></span><div class="chip envview" title="Graph / faders"><svg viewBox="0 0 24 24"><path d="M3 19 L8 5 L12 12 H17 L21 19"/></svg></div><div class="toggle chip" data-osc="/mod/env/loop">Loop</div><div class="toggle chip" data-osc="/mod/env/velsens">Velocity</div></header>
         <div class="envgraph" style="grid-column: 1 / span 4" data-paths="/mod/env/1,/mod/env/2,/mod/env/3,/mod/env/4"></div>
         <div class="tf" style="grid-column: 1" data-osc="/mod/env/1" data-label="Attack"></div>
         <div class="tf" style="grid-column: 2" data-osc="/mod/env/2" data-label="Decay"></div>
@@ -191,7 +192,7 @@
         <div class="tf" style="grid-column: 4" data-osc="/mod/env/4" data-label="Release"></div>
       </div>
       <div class="mod" style="--span: 4" data-envmod="mod2">
-        <header><span class="t">Env 2</span><span class="sp"></span><div class="chip envview" title="Graph / faders"><svg viewBox="0 0 24 24"><path d="M3 19 L8 5 L12 12 H17 L21 19"/></svg></div><div class="toggle chip" data-osc="/mod/env/2/loop">Loop</div><div class="toggle chip" data-osc="/mod/env/2/velsens">Vel</div></header>
+        <header><span class="t">Env 2</span><span class="sp"></span><div class="chip envview" title="Graph / faders"><svg viewBox="0 0 24 24"><path d="M3 19 L8 5 L12 12 H17 L21 19"/></svg></div><div class="toggle chip" data-osc="/mod/env/2/loop">Loop</div><div class="toggle chip" data-osc="/mod/env/2/velsens">Velocity</div></header>
         <div class="envgraph" style="grid-column: 1 / span 4" data-paths="/mod/env/2/1,/mod/env/2/2,/mod/env/2/3,/mod/env/2/4"></div>
         <div class="tf" style="grid-column: 1" data-osc="/mod/env/2/1" data-label="Attack"></div>
         <div class="tf" style="grid-column: 2" data-osc="/mod/env/2/2" data-label="Decay"></div>
