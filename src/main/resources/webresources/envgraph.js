@@ -62,9 +62,12 @@ class EnvGraph {
 		});
 		this.valueRow = document.createElement("div");
 		this.valueRow.className = "env-values";
-		this.valueEls = NAMES.map((n) => {
+		this.valueEls = NAMES.map((n, i) => {
 			const s = document.createElement("span");
 			s.innerHTML = `<b>${n}</b> <span></span>`;
+			// each stage's value names its parameter: MIDI learn (learn.js)
+			// arms the stage hovered here, and flashes it once learned
+			s.dataset.osc = this.paths[i];
 			this.valueRow.appendChild(s);
 			return s.querySelector("span");
 		});

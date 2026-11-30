@@ -408,21 +408,9 @@ body.restarting.connecting .row {
 body.learnmode {
   cursor: crosshair;
 }
-body.learnmode #status {
-  background-color: var(--tint-1);
-  color: #000;
-}
-body.learnmode #patch-name {
-  color: #000;
-}
 body.learnmode [data-osc]:hover {
   outline: 2px solid var(--tint-1);
   outline-offset: 2px;
-}
-#status button.active {
-  background: var(--tint-1);
-  color: #000;
-  border-color: var(--tint-1);
 }
 .paramselected {
   outline: 3px solid var(--tint-4) !important;

@@ -53,18 +53,25 @@ class PotDragHandler {
 	startDrag(pot, x, y, updateValueCallback, finishedCallback, width, height) {
 		this.updateValueCallback = updateValueCallback;
 		this.finishedCallback = finishedCallback;
-		let el = pot;
-		this.cx = 0;
-		this.cy = 0;
-		do {
-			this.cx += el.offsetLeft;
-			this.cy += el.offsetTop;
-			el = el.offsetParent;
-		} while (el);
-		// Caller passes per-Rotary dimensions so tiny knobs in the matrix get
-		// their own center math, not the static default.
-		this.cx += (width || Rotary.width) / 2;
-		this.cy += (height || Rotary.height) / 2;
+		// the knob's centre on the page: its canvas, wherever the layout puts
+		// it (the desktop shows the label above it, centred in its column)
+		const canvas = pot.querySelector("canvas");
+		if (canvas) {
+			const r = canvas.getBoundingClientRect();
+			this.cx = r.left + window.scrollX + r.width / 2;
+			this.cy = r.top + window.scrollY + r.height / 2;
+		} else {
+			let el = pot;
+			this.cx = 0;
+			this.cy = 0;
+			do {
+				this.cx += el.offsetLeft;
+				this.cy += el.offsetTop;
+				el = el.offsetParent;
+			} while (el);
+			this.cx += (width || Rotary.width) / 2;
+			this.cy += (height || Rotary.height) / 2;
+		}
 		this.isDragging = true;
 		this.updateValueCallback(this._valueForCoordinates(x, y));
 	}

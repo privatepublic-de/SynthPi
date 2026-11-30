@@ -87,11 +87,16 @@ All three converge on `P.set()` (or the voice-level note callbacks). Parameter c
 
 ### Web UI
 
-Served from `src/main/resources/webresources/` via [JettyWebServerInterface](src/main/java/de/privatepublic/pi/synth/comm/web/JettyWebServerInterface.java). Resources are eagerly cached at startup into a `Hashtable` (see `CachedResource.CACHE_FILENAMES` — **add new static assets to that list or they won't be served**, except in `-disablewebcache` mode). The live UI is `index.html` + `synthcontrol.js` (jQuery + jquery.knob).
+Served from `src/main/resources/webresources/` via [JettyWebServerInterface](src/main/java/de/privatepublic/pi/synth/comm/web/JettyWebServerInterface.java). Resources are eagerly cached at startup into a `Hashtable` (see `CachedResource.CACHE_FILENAMES` — **add new static assets to that list or they won't be served**, except in `-disablewebcache` mode). Vanilla JS modules, no build step.
 
-A second UI mockup lives under `webresources/controls/` (referenced in the latest commit "mockup new interface") — it's a work-in-progress redesign and is not currently wired into the cache list or routing.
+Two UIs, **one module layout**: [layout.js](src/main/resources/webresources/layout.js) describes every page, module and control (parameter path, kind, label per oscillator mode, which modes show it, when it's greyed out, filter instances, envelopes, the XY pad, matrix groups). **Rename, move, add or hide controls there, never in the HTML** — [layout-render.js](src/main/resources/webresources/layout-render.js) builds both pages from it:
 
-`fader.html` + `fader.js` + `fader.css` is the touch UI for the Raspberry Pi's 800×480 screen (one page per section, large vertical faders). It reuses `socket.js`, `controls.js` (Toggle/Select), `patches.js`, `settings.js` and the matrix tables exported from `matrix.js`. `?kiosk` (see `kiosk.js`) hides the on-screen piano and sends `/command/activity` touch pings for the backlight dimmer (`DisplayDimmer`, CLI `-dimdisplay <s>`).
+- `fader.html` — the Raspberry Pi's 800×480 touch UI: one page per section (tabs), large vertical touch faders, filter 1/2 switched, envelope graph / XY pad views. `?kiosk` (see `kiosk.js`) adds the on-screen keyboard for patch names and `/command/activity` touch pings for the backlight dimmer (`DisplayDimmer`, CLI `-dimdisplay <s>`).
+- `index.html` (`body.desk`) — the desktop: the same modules as rows of knobs (OSC | FLT | AMP + FX | MOD + matrix), filter 1 and 2 side by side, the full matrix grid, plus the on-screen keyboard (`keyboard.js`) and MIDI learn (`learn.js`).
+
+`fader.js` is the entry point of both (top bar, Out strip, touch faders, mode wiring); `fader.css` holds the shared look, `desk.css` the desktop layout, `styles.css` base components (modals, select/toggle, rotary, keyboard). Shared modules: `socket.js` (use `socket.onLabel` for value text — `onCommand` keeps one subscriber per path), `controls.js` (Rotary/Toggle/Select), `patches.js`, `settings.js`, `envgraph.js`, `fader-scope.js`, `fader-pads.js`, and `matrix.js` (the matrix path table).
+
+The old mockup under `webresources/controls/` is the ancestor of the previous desktop page; it isn't served.
 
 ### Raspberry Pi standalone
 

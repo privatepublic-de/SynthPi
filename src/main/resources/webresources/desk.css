@@ -13,7 +13,15 @@ body.fui.desk {
   box-sizing: border-box;
 }
 
-/* top bar: patch group on the right, as on the Pi */
+/* top bar: patch group on the right, as on the Pi; stays in view while
+   the page scrolls */
+.desk #topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--page-bg);
+  min-height: 44px;
+}
 .desk #topbar .topsp {
   flex: 1;
 }
@@ -57,13 +65,22 @@ body.fui.desk {
    inside, like the faders' label line under the module header */
 .desk .mod .rotary {
   align-self: start;
-  justify-self: center;
+  justify-self: stretch;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
   min-width: 0;
   cursor: ns-resize;
+}
+/* narrow columns (smaller windows): the knob shrinks with its column */
+.desk .mod .rotary > canvas {
+  width: 100%;
+  max-width: 56px;
+  height: auto;
+}
+.desk .mod .rotary[data-size="tiny"] > canvas {
+  max-width: 36px;
 }
 .desk .mod .rotary > label {
   position: static;
