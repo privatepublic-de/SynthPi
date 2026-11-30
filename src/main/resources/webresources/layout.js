@@ -10,8 +10,9 @@
 //   instances [1, 2]: one module per filter; "{n}" in paths and titles is
 //             the instance. A UI may show them side by side or switch
 //             between them (`switch` names that group).
-//   ghost     "va" | "parallel" | "digital": shown but inactive unless the
-//             engine is VA / filters run in parallel / the delay is digital
+//   ghost     "va" | "split" | "digital": shown but inactive unless the
+//             engine is VA / filter routing is Parallel or Per OSC (serial
+//             routing is mono: no filter mix, no spread) / the delay is digital
 //   scope     oscillator number: waveform display for that oscillator
 //   view      { id, title, kind: "pad" }: the module can show its XY pad
 //             instead of the plain faders (remembered per id)
@@ -149,7 +150,7 @@ export const PAGES = [
 				id: "mix", title: "Mix", span: 5,
 				controls: [
 					{ kind: "fader", path: "/osc/mix", label: "OSC 1·2", mix: true, col: 1 },
-					{ kind: "fader", path: "/filter/parallelmix", label: "Filter 1·2", mix: true, ghost: "parallel", col: 2 },
+					{ kind: "fader", path: "/filter/parallelmix", label: "Filter 1·2", mix: true, ghost: "split", col: 2 },
 					{ kind: "fader", path: "/osc/noiselevel", label: "Noise", col: 3 },
 					{ kind: "fader", path: "/osc/2/am", label: "Ringmod", col: 4 },
 					{ kind: "fader", path: "/osc/gain", label: "Gain", col: 5 },
@@ -173,7 +174,7 @@ export const PAGES = [
 				controls: [
 					{ kind: "fader", path: "/fx/overdrive", label: "Drive", col: 1 },
 					{ kind: "fader", path: "/amp/bassboost", label: "Bass", col: 2 },
-					{ kind: "fader", path: "/fx/spread", label: "Spread", col: 3 },
+					{ kind: "fader", path: "/fx/spread", label: "Spread", ghost: "split", col: 3 },
 				],
 			},
 			{

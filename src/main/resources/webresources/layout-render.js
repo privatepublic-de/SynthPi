@@ -24,7 +24,7 @@ const DESK_ROWS = [["osc"], ["flt"], ["amp", "fx"], ["mod", "mtx"]];
 
 let desk = false; // rendering for the desktop
 
-const GHOST_CLASS = { va: "va-dim", parallel: "parallel-only", digital: "digital-only" };
+const GHOST_CLASS = { va: "va-dim", split: "split-only", digital: "digital-only" };
 const VIEW_ICON = {
 	pad: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 4 V20 M4 12 H20"/><circle cx="15" cy="9" r="2"/></svg>',
 };

@@ -519,7 +519,8 @@ body[data-osc-mode="exc"] [data-modes]:not([data-modes~="exc"]) {
   display: none !important;
 }
 /* keep the column, show the control as an inactive ghost */
-body:not([data-filter-routing="parallel"]) .parallel-only,
+/* serial routing is mono: filter 1·2 mix and stereo spread need Parallel or Per OSC */
+body[data-filter-routing="serial"] .split-only,
 body:not([data-delay-type="digital"]) .digital-only {
   opacity: 0.4; /* still legible on the Pi's panel, but clearly off */
   pointer-events: none;
