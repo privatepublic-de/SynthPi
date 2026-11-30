@@ -235,7 +235,8 @@ document.addEventListener("pointerdown", (e) => {
 	window.addEventListener("pointercancel", up, true);
 }, { capture: true, passive: true });
 
-/** Out strip: output level meter, limiter gain reduction, MIDI note LED. */
+/** Out strip: output level meter, limiter gain reduction (meter hanging
+ * from the top + the LIM box's number), MIDI note LED. */
 function initOutStrip() {
 	const meters = [document.getElementById("meter-l"), document.getElementById("meter-r")];
 	// linear peak -> % of a -48..0 dBFS scale
@@ -245,12 +246,16 @@ function initOutStrip() {
 		for (let c = 0; c < 2; c++) meters[c].style.height = `${100 - toPct(parseFloat(peaks[c]))}%`;
 	});
 	const lim = document.getElementById("limiter");
+	const gr = document.getElementById("meter-gr");
+	const GR_RANGE_DB = 24; // full meter: heavy limiting still reads
 	socket.onCommand("/label/limiter/reduction", (_p, value) => {
-		// server sends (envelope - 1) * 0.2 + 1 while the limiter reduces
+		// server sends (envelope - 1) * 0.2 + 1 every 100 ms while the limiter
+		// reduces, then 1 once
 		const env = (parseFloat(value) - 1) / 0.2 + 1;
 		const db = env > 1 ? 20 * Math.log10(env) : 0;
 		lim.classList.toggle("active", db >= 0.1);
 		lim.textContent = db >= 0.1 ? `−${db.toFixed(1)}` : "LIM";
+		gr.style.height = `${Math.min(100, (db / GR_RANGE_DB) * 100)}%`;
 	});
 	const led = document.getElementById("midi-led");
 	let ledTimer = null;
@@ -260,6 +265,20 @@ function initOutStrip() {
 		clearTimeout(ledTimer);
 		ledTimer = setTimeout(() => led.classList.remove("on"), 120);
 	});
+}
+
+/** Desktop: the Out strip spans the first two rows (OSC, FLT). */
+function sizeDeskOutStrip() {
+	const strip = document.getElementById("outstrip");
+	const rows = document.querySelectorAll("#rows .drow");
+	if (!strip || rows.length < 2) return;
+	const fit = () => {
+		const h = rows[1].getBoundingClientRect().bottom - rows[0].getBoundingClientRect().top;
+		strip.style.height = `${Math.round(h)}px`;
+	};
+	new ResizeObserver(fit).observe(rows[0]);
+	new ResizeObserver(fit).observe(rows[1]);
+	fit();
 }
 
 /** MTX page: source segment + one module per target group, per source. */
@@ -365,5 +384,6 @@ document.addEventListener("DOMContentLoaded", () => {
 	if (isDesk) {
 		initLearn();
 		initKeyboard();
+		sizeDeskOutStrip();
 	}
 });

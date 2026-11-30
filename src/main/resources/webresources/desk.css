@@ -57,8 +57,14 @@ body.fui.desk {
   grid-template-rows: auto;
   gap: var(--gap);
 }
+/* Out strip: as tall as the first two rows (fader.js sets the height),
+   and stays in view below the top bar while the page scrolls */
 .desk #outstrip {
   flex-basis: 84px;
+  position: sticky;
+  top: 44px;
+  align-self: flex-start;
+  box-sizing: border-box;
 }
 
 /* knobs: Rotary (controls.js) draws a 56 px canvas, label above, value

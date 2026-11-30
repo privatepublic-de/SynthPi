@@ -895,6 +895,16 @@ body.osk-open #savepatchwindow .modal-section {
   background: var(--track);
   transition: height 0.09s linear;
 }
+/* limiter gain reduction: a meter hanging from the top (0 to -24 dB),
+   set apart from the level meters by a small gap */
+.meter-ch.gr {
+  margin-left: 2px;
+  background: var(--track);
+}
+.meter-ch.gr i {
+  height: 0; /* reduction, set by fader.js */
+  background: #e05a4f;
+}
 #limiter {
   margin: 0 6px;
   height: 26px;
