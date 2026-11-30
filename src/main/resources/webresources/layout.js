@@ -25,7 +25,8 @@
 //   bipolar   centred value; mix: a two-way balance; serverLabel: show the
 //             synth's own value text (units like "st", "¢", "Hz")
 // Header items: { kind: toggle | pick | segselect | view | switch, ... }
-//   left: true = next to the title (otherwise pushed to the right edge);
+//   modes as for controls; left: true = next to the title (otherwise
+//   pushed to the right edge);
 //   switch = the instance switch (Filter 1 / 2), view = the view toggle
 
 export const OSC_MODES = ["blep", "wt", "add", "exc"];
@@ -67,7 +68,8 @@ export const PAGES = [
 				id: "osc2", title: "OSC 2", span: 2, scope: 2,
 				header: [
 					{ kind: "toggle", path: "/osc/2/sync", label: "Sync" },
-					{ kind: "toggle", path: "/osc/2/keytrack", label: "Key", tip: "Keytracking" },
+					// only the VA oscillator reads OSC 2 keytracking (BlepOscillator)
+					{ kind: "toggle", path: "/osc/2/keytrack", label: "Key", tip: "Keytracking", modes: ["blep"] },
 				],
 				controls: [
 					{ kind: "select", path: "/osc/2/wave", label: "Wave", options: WAVES, stepFloor: true, col: 1, modes: ["blep"] },

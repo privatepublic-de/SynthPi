@@ -111,7 +111,12 @@ function headerItem(item, mod, n) {
 	const subCls = n !== undefined ? " sub" : "";
 	switch (item.kind) {
 		case "toggle":
-			return `<div${attrs([["class", "toggle chip" + subCls], ...sub, ["data-osc", fill(item.path, n)], ["title", item.tip]])}>${esc(item.label)}</div>`;
+			return `<div${attrs([
+				["class", "toggle chip" + subCls], ...sub,
+				["data-osc", fill(item.path, n)],
+				["title", item.tip],
+				["data-modes", item.modes ? item.modes.join(" ") : undefined],
+			])}>${esc(item.label)}</div>`;
 		case "pick":
 			return `<div${attrs([["class", "pick chip"], ["data-osc", item.path], ["data-list", item.options.join(",")], ["title", item.tip]])}></div>`;
 		case "segselect":
