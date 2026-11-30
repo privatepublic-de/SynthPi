@@ -314,7 +314,8 @@ body.connected #topbar .connstate {
 .fui .mod > header .pick > button {
   position: relative;
 }
-.fui .mod > header .chip::after,
+/* not on the .pick wrapper: its overlay would cover its own button */
+.fui .mod > header .chip:not(.pick)::after,
 .fui .mod > header .seg button::after,
 .fui .mod > header .seg-select .option::after,
 .fui .mod > header .pick > button::after {
