@@ -857,7 +857,9 @@ body.osk-open #savepatchwindow .modal-section {
   height: 10px;
   border-radius: 50%;
   background: var(--track);
-  transition: background 0.2s;
+}
+body.desk #midi-led:not(.on) {
+  transition: background 0.2s; /* fade out only; lights up at once */
 }
 #midi-led.on {
   background: #6fd36f;
@@ -893,6 +895,12 @@ body.osk-open #savepatchwindow .modal-section {
   right: 0;
   height: 100%; /* unlit part, set by fader.js */
   background: var(--track);
+}
+/* Smooth meter only on the desktop. On the Pi, a transition restarted by every
+   10 Hz meter update means ~60 fps repaints while playing; WPE paints on the
+   CPU and that memory traffic starved the audio thread (sound card underruns).
+   Plain 10 Hz steps cost next to nothing. Same for the MIDI LED's fade. */
+body.desk .meter-ch i {
   transition: height 0.09s linear;
 }
 /* limiter gain reduction: a meter hanging from the top (0 to -24 dB),
