@@ -366,6 +366,10 @@ public class AnalogSynthVoice {
 		return timestamp-lastTriggered;
 	}
 	
+	float envelopeValue() {
+		return envelope.outValue;
+	}
+
 	public boolean isActive() {
 		return (envelope.state!=EnvADSR.State.REST);
 	}
@@ -385,6 +389,7 @@ public class AnalogSynthVoice {
 		lastMidiNote = midiNote;
 		lastTriggered = timestamp;
 		noteVelocity = velocity;
+		shed = false;
 		final float octaves = (float)(Math.log(frequency / 440.0) / Math.log(2.0)) / 4f;
 		keyNorm = octaves < -1f ? -1f : (octaves > 1f ? 1f : octaves);
 		if (envelope.state==State.REST) {
@@ -455,6 +460,20 @@ public class AnalogSynthVoice {
 		AnalogSynth.lastTriggeredFrequency = frequency;
 	}
 	
+	/** Set by {@link #shed()}, cleared by the next trigger: keeps the overload
+	 * guard from picking a voice that is already fading out. */
+	boolean shed = false;
+
+	/** Overload guard: fade this voice out within a few ms, held or not. */
+	void shed() {
+		shed = true;
+		envelope.kill();
+		modEnvelope.noteOff();
+		env2.noteOff();
+		filter1.noteOff();
+		filter2.noteOff();
+	}
+
 	public void noteOff() {
 		envelope.noteOff();
 		modEnvelope.noteOff();

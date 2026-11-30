@@ -251,7 +251,9 @@ public class SynthPiAudioClient implements AudioClient {
 				long startnanos = System.nanoTime();
 				P.interpolate();
 				synthengine.process(outputs, nframes);
-				LOAD = (System.nanoTime()-startnanos)/(float)bufferTimeNS;
+				final float load = (System.nanoTime()-startnanos)/(float)bufferTimeNS;
+				LOAD = load;
+				overloadGuard(load);
 				// output level meter (index loops: no iterator allocation)
 				float peak = OUT_PEAK;
 				int clipped = 0;
@@ -276,6 +278,40 @@ public class SynthPiAudioClient implements AudioClient {
 		}
 		return true;
 	}
+
+	/**
+	 * Overload guard. When rendering takes most of the buffer time, the sound
+	 * card underruns, and with JSTimingMode.Estimated the loop only refills the
+	 * card's buffer once rendering is clearly faster than real time again: until
+	 * then the output stays silent (seen on the Pi 3B with 8 voices). So above
+	 * OVERLOAD_THRESHOLD (smoothed) one voice is faded out, then the guard waits
+	 * SHED_COOLDOWN_BUFFERS for the load to settle before shedding another.
+	 * Single spikes (patch load, GC) are capped so they alone can't trigger it.
+	 */
+	private void overloadGuard(final float load) {
+		loadSmoothed += (Math.min(load, LOAD_SPIKE_CAP) - loadSmoothed) * LOAD_SMOOTHING;
+		if (shedCooldown > 0) {
+			shedCooldown--;
+		}
+		else if (loadSmoothed > OVERLOAD_THRESHOLD && synthengine.shedVoice()) {
+			SHED_VOICES++;
+			shedCooldown = SHED_COOLDOWN_BUFFERS;
+		}
+	}
+
+	// Tuned on the Pi 3B: chord onsets (note messages, UI updates, kiosk repaint)
+	// cost extra for ~100 ms; with 0.8 / 21 ms smoothing the guard already
+	// faded out a voice of a 6-note chord, which then runs at ~75%.
+	private static final float OVERLOAD_THRESHOLD = 0.85f;
+	private static final float LOAD_SPIKE_CAP = 1.2f;
+	/** ~16 buffers time constant (~43 ms at 128 frames, 48 kHz) */
+	private static final float LOAD_SMOOTHING = 0.0625f;
+	/** ~64 ms at 128 frames, 48 kHz: lets a fading voice (15 ms) and the smoothing settle */
+	private static final int SHED_COOLDOWN_BUFFERS = 24;
+	private float loadSmoothed = 0;
+	private int shedCooldown = 0;
+	/** Voices faded out by the overload guard since start (load log). */
+	public static volatile int SHED_VOICES = 0;
 
 	@Override
 	public void shutdown() {

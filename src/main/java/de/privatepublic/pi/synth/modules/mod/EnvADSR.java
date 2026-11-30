@@ -121,6 +121,14 @@ public class EnvADSR {
 		}
 	}
 	
+	/** Fades out within {@link #KILL_MILLIS} from any sounding state (overload guard). */
+	public void kill() {
+		if (state != State.REST) {
+			releaseCoeff = initStep(value, ZERO_THRESHOLD, KILL_MILLIS);
+			state = State.RELEASE;
+		}
+	}
+
 	private static float initStep(float levelCurrent, float levelEnd, float releaseTime) {
 	    return (float) ((Math.log(Math.max(levelEnd, ZERO_THRESHOLD)) - Math.log(Math.max(levelCurrent, ZERO_THRESHOLD))) / (releaseTime/1000 * P.SAMPLE_RATE_HZ));
 	}
@@ -154,6 +162,8 @@ public class EnvADSR {
 	public static final float MIN_TIME_MILLIS = 2;
 	public static final float MAX_TIME_MILLIS = 16000;
 	private static final float QUEUE_MILLIS = 10;
+	/** Short enough to free the CPU quickly, long enough not to click. */
+	private static final float KILL_MILLIS = 15;
 	
 	private static final float ZERO_THRESHOLD = (float) 1.0E-4;
 	

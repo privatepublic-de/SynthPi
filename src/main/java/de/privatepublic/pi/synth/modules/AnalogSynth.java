@@ -140,7 +140,34 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		}
 	}
 
-	
+	/**
+	 * Picks the voice to give up under CPU overload: the quietest one already
+	 * in its release, else the longest-held note. Voices fading out from an
+	 * earlier shed are skipped. Allocation-free (audio thread).
+	 */
+	@Override
+	public boolean shedVoice() {
+		AnalogSynthVoice released = null, held = null;
+		for (int i = 0; i < P.POLYPHONY; i++) {
+			final AnalogSynthVoice v = voices[i];
+			if (v.shed || v.isIdle()) {
+				continue;
+			}
+			if (v.isHeld()) {
+				if (held == null || v.lastTriggered < held.lastTriggered) held = v;
+			}
+			else if (released == null || v.envelopeValue() < released.envelopeValue()) {
+				released = v;
+			}
+		}
+		final AnalogSynthVoice victim = released != null ? released : held;
+		if (victim == null) {
+			return false;
+		}
+		victim.shed();
+		return true;
+	}
+
 	@Override
 	public void onMidiNoteMessage(ShortMessage msg, int command, int noteNo, int midiVelocity, long timeStampMidi) {
 		final boolean isMono = P.IS[P.OSC_MONO];
