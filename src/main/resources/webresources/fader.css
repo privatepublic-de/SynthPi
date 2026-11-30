@@ -955,10 +955,14 @@ body.osk-open #savepatchwindow .modal-section {
   min-height: 0;
   margin: 0 6px;
 }
+/* the graph keeps a natural shape: at most 3/5 as high as wide and never
+   taller than --env-max-h, top-aligned with the value row right under it */
 .envgraph svg {
-  flex: 1;
+  flex: 0 1 auto;
   min-height: 0;
   width: 100%;
+  aspect-ratio: 5 / 3;
+  max-height: var(--env-max-h, 170px);
   background: var(--well);
   border-radius: 6px;
   touch-action: none;

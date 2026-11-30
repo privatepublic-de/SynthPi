@@ -126,9 +126,9 @@ body.fui.desk {
   grid-template-rows: var(--head) 36px minmax(0, 1fr);
 }
 
-/* envelope graphs: a little shorter than the row */
+/* envelope graphs: lower than on the Pi (rows of knobs) */
 .desk .envgraph {
-  min-height: 96px;
+  --env-max-h: 140px;
 }
 
 /* matrix: one module, a grid of small knobs; groups as on the Pi's MTX page */
