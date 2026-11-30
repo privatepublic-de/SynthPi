@@ -182,31 +182,14 @@ class Patches {
 		this._appendHeadline(list, "Your Patches");
 		this._appendPatchEntries(list, data.user, /*loadAndClose=*/true);
 		this._appendHeadline(list, "Factory Presets");
-		// INIT button — sits between the heading and the factory entries
-		// (index.html; fader.html has it in the dialog header).
-		if (!document.getElementById("patch-init")) this._appendInitEntry(list);
+		// (Init is a button in the dialog header, #patch-init)
 		this._appendPatchEntries(list, data.factory, /*loadAndClose=*/true);
 		this._markCurrent();
 		this._scrollToCurrent(); // list arrived or changed while open
 	}
 
-	_appendInitEntry(list) {
-		const initWrap = document.createElement("div");
-		const initLink = document.createElement("a");
-		initLink.href = "#";
-		initLink.className = "patch-entry init";
-		initLink.textContent = "INIT (start from scratch)";
-		initLink.addEventListener("click", (ev) => {
-			ev.preventDefault();
-			socket.send("/command/initpatch", 1);
-			this.closeAll();
-		});
-		initWrap.appendChild(initLink);
-		list.appendChild(initWrap);
-	}
-
-	/** Centre the loaded patch in the open patch list. fader.html scrolls
-	 * the list itself (header stays put); index.html scrolls the dialog. */
+	/** Centre the loaded patch in the open patch list (the list scrolls,
+	 * the dialog header stays put; fader.css). */
 	_scrollToCurrent() {
 		if (!this.loadWindow.classList.contains("shown")) return;
 		const list = this.loadWindow.querySelector(".listcontent");

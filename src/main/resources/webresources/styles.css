@@ -38,77 +38,16 @@ body.kiosk {
   -webkit-tap-highlight-color: transparent;
 }
 
-#status {
-  padding: 6px 12px;
-  font-size: 12px;
-  color: var(--color-darkened);
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  flex-wrap: wrap;
-  row-gap: 4px;
-}
-#status .status-spacer {
-  flex: 1;
-}
-#limiter-meter {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.lm-label {
-  font-size: 10px;
-  letter-spacing: 0.05em;
-  color: var(--color-darkened);
-}
-.lm-track {
-  width: 48px;
-  height: 5px;
-  background: var(--color-dark);
-  border-radius: 2px;
-  overflow: hidden;
-}
-.lm-fill {
-  height: 100%;
-  width: 0%;
-  background: linear-gradient(to right, var(--tint-3), var(--tint-1));
-  border-radius: 2px;
-  transition: width 0.08s ease-out;
-  box-shadow: 0 0 4px var(--tint-1);
-}
 #patch-name {
   font-weight: bold;
   color: #ddd;
 }
-#status button {
-  background: transparent;
-  border: 1px solid var(--color-dark);
-  color: #ddd;
-  padding: 3px 10px;
-  border-radius: var(--border-radius);
-  cursor: pointer;
-  font-size: 12px;
-  font-family: inherit;
-}
-#status button:hover {
-  background: var(--color-dark);
-}
-body.connecting #status .connstate::before {
-  content: "connecting… ";
-  color: var(--tint-1);
-}
-body.connected #status .connstate::before {
-  content: "connected ";
-  color: var(--tint-4);
-}
+
 body.connecting .row {
   opacity: 0.3;
   pointer-events: none;
 }
-body.restarting.connecting #status .connstate::before {
-  content: "restarting… ";
-  color: var(--tint-1);
-}
+
 body.restarting.connecting .row {
   opacity: 0.3;
   pointer-events: none;
@@ -210,11 +149,7 @@ body.restarting.connecting .row {
   min-width: 64px;
   text-transform: uppercase;
 }
-.patch-entry.init {
-  text-align: center;
-  font-style: italic;
-  color: var(--tint-3);
-}
+
 .patch-delete {
   padding: 4px 10px;
   background-color: var(--color-dim);
@@ -441,317 +376,13 @@ body.learnmode [data-osc]:hover {
   transform: translateY(-50%);
 }
 
-/* Modulation matrix grid. Row labels left-aligned; column headers
-   rotated -90° so the long target names ("Pitch 2", "OSC Mix",
-   "Delay Time") fit in narrow columns without wrapping. */
-#modmatrix {
-  padding: 8px 12px;
-  --color: var(--tint-violet);
-  background-color: #1c1928;
-  overflow-x: auto;
-  flex-shrink: 1;
-  min-width: 0;
-}
-.modmatrix-table {
-  border-collapse: collapse;
-  margin: 6px 0;
-}
-.modmatrix-table th,
-.modmatrix-table td {
-  border: 1px solid var(--color-dim);
-  padding: 0;
-}
-.modmatrix-table thead th {
-  height: 70px;
-  padding: 0;
-}
-.modmatrix-col-label {
-  height: 100%;
-  width: 100%;
-  display: flex;
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  /* justify-content:flex-start = physical top = visual bottom after 180° rotation */
-  justify-content: flex-start;
-  /* align-items:center = cross axis (horizontal) centering */
-  align-items: center;
-  white-space: nowrap;
-  font-size: 11px;
-  font-weight: normal;
-  color: #7060a8;
-  padding: 4px 0;
-}
-.modmatrix-row-label {
-  text-align: right;
-  padding: 0 8px !important;
-  font-size: 12px;
-  color: var(--tint-violet);
-  white-space: nowrap;
-}
-.modmatrix-table tbody td {
-  width: 42px;
-  height: 42px;
-  text-align: center;
-  vertical-align: middle;
-  background-color: #1c1928;
-}
-.modmatrix-table tbody td:empty {
-  background-color: transparent;
-}
-.modmatrix-table tbody td .rotary {
-  margin: 0 auto;
-}
-
 /* Mode-conditional subpanels: visibility:hidden so the controls keep their
    layout footprint and the surrounding panel doesn't reflow when the user
    switches between modes — only the rendering and pointer events go away.
    App.js sets body[data-osc-mode="blep"] and body[data-delay-type="digital"]
    when the engine reports those modes via /osc/mode and /fx/delay/type. */
-/* Engine-specific subpanels in the OSC section. Height/padding snap
-   instantly on mode switch; only opacity cross-fades so nothing slides. */
-.osc-engine-panel {
-  overflow: hidden;
-  max-height: 0;
-  opacity: 0;
-  pointer-events: none;
-  padding-top: 0;
-  border-top: 0px solid var(--color-dark);
-  transition: opacity 0.2s ease;
-}
-body[data-osc-mode="blep"] .osc-engine-panel[data-engine="va"],
-body[data-osc-mode="wt"] .osc-engine-panel[data-engine="wt"] {
-  max-height: 160px;
-  opacity: 1;
-  pointer-events: auto;
-  padding-top: 10px;
-  border-top-width: 1px;
-}
 
-/* OSC1 / OSC2 wave: a continuous rotary in WT/Add/Exc, a 4-option Select
-   in VA (BLEP buckets — see index.html). Slot keeps width stable so the
-   tuning knobs to the right don't slide when the user switches engines. */
-.osc-wave-slot {
-  min-width: 80px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.osc-wave-slot .osc-wave-select {
-  display: none;
-}
-body[data-osc-mode="blep"] .osc-wave-slot .rotary {
-  display: none;
-}
-body[data-osc-mode="blep"] .osc-wave-slot .osc-wave-select {
-  display: flex;
-}
-
-/* VA-only inline element living in the OSC row (e.g. OSC2 Track). Hidden
-   by default, shown when the engine is VA. align-self: center keeps the
-   toggle from being stretched to fill the row's height (the tall wave
-   selects in VA mode would otherwise pull it to ~95px). */
-.va-only-inline {
-  display: none;
-  align-self: center;
-}
-body[data-osc-mode="blep"] .va-only-inline {
-  display: block;
-}
-
-/* OSC 1 / OSC 2 labelled column grouping within the oscillator panel.
-   Each column wraps its wave slot (and, for OSC2, the tuning knobs).
-   The visual separator lives on osc2-col so both wave slots and all
-   OSC2 tuning controls read as a single owned group. */
-.osc-col {
-  gap: 4px;
-}
-
-.osc-col-label {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--color);
-  opacity: 0.55;
-}
-
-.osc1-col .osc-col-label::before {
-  content: "OSC 1";
-}
-.osc2-col .osc-col-label::before {
-  content: "OSC 2";
-}
-
-/* In Exciter mode: "Shared" labels the left column (Excitation only).
-   The osc2-col top label is removed so no label sits above Damping.
-   "OSC 2" reappears inside the tuning-wrap, above Semitones/Fine Tune.
-   flex-end on the inner row bottom-aligns Damping with the tuning knobs,
-   giving all four canvases the same vertical centre. */
-body[data-osc-mode="exc"] .osc1-col .osc-col-label::before {
-  content: "Shared";
-}
-body[data-osc-mode="exc"] .osc2-col > .osc-col-label {
-  display: none;
-}
-body[data-osc-mode="exc"] .osc2-col > .row {
-  align-items: flex-end;
-}
-
-.osc2-col {
-  padding-left: 10px;
-  border-left: 1px solid var(--color-dark);
-}
-
-/* Vertically centre items in the OSC2 inner row so the wave slot, rotaries,
-   and va-only toggle align cleanly regardless of engine mode height. */
-.osc2-col > .row {
-  align-items: center;
-}
-
-/* Tuning-knob wrapper: transparent to layout in normal modes so the rotaries
-   flow as direct siblings of the wave slot. In Exciter mode it becomes a
-   labelled column, shifting the border one knob to the right so Excitation
-   and Damping read as shared params while only tuning is branded OSC 2. */
-.osc2-tuning-wrap {
-  display: contents;
-}
-.osc2-tuning-label {
-  display: none;
-}
-body[data-osc-mode="exc"] .osc2-col {
-  border-left: none;
-  padding-left: 0;
-}
-body[data-osc-mode="exc"] .osc2-tuning-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding-left: 10px;
-  border-left: 1px solid var(--color-dark);
-}
-body[data-osc-mode="exc"] .osc2-tuning-label {
-  display: block;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--color);
-  opacity: 0.55;
-}
-body[data-osc-mode="exc"] .osc2-tuning-label::before {
-  content: "OSC 2";
-}
-
-/* WT bank picker: two columns side by side, each with a mini label and a
-   3-column option grid (3+2 layout for 5 banks). Compact enough to sit
-   close in height to the VA engine panel so mode switches feel stable. */
-.bank-col-label {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--color);
-  opacity: 0.55;
-}
-
-.bank-dual {
-  display: flex;
-  gap: 16px;
-}
-.bank-col {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  flex: 1;
-  min-width: 0;
-}
-
-/* 3-column option grid used by the WT bank pickers. Row-major flow:
-   items 1–3 in the first row, 4–5 in the second. */
-.select.grid-3 {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 2px;
-}
-.select.grid-3 .option {
-  margin: 0;
-  text-align: left;
-  font-size: 11px;
-  padding: 2px 4px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.select.grid-3 .option.selected {
-  background-color: #39ff14;
-  color: #000;
-}
-
-/* Waveform / spectrum scope strip below the OSC controls.
-   Visible only in WT (waveform) and Add (spectrum) modes. */
-.osc-scope-strip {
-  display: none;
-  gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--color-dark);
-}
-body[data-osc-mode="wt"] .osc-scope-strip,
-body[data-osc-mode="add"] .osc-scope-strip {
-  display: flex;
-}
-.scope-screen {
-  flex: 1;
-  position: relative;
-  height: 48px;
-  background: #070d09;
-  border-radius: 3px;
-  border: 1px solid #1b2c1f;
-  overflow: hidden;
-  box-shadow:
-    inset 0 0 12px rgba(0, 0, 0, 0.8),
-    0 0 1px #2a4a30;
-}
 /* CRT horizontal scanlines */
-.scope-screen::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(
-    0deg,
-    transparent 0px,
-    transparent 2px,
-    rgba(0, 0, 0, 0.13) 2px,
-    rgba(0, 0, 0, 0.13) 3px
-  );
-  pointer-events: none;
-  z-index: 1;
-}
-.scope-screen canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  cursor: ns-resize;
-}
-.scope-label {
-  position: absolute;
-  top: 4px;
-  left: 5px;
-  font-size: 9px;
-  font-family: monospace;
-  color: rgba(57, 255, 20, 0.95);
-  background: rgba(7, 13, 9, 0.75);
-  border: 1px solid rgba(57, 255, 20, 0.25);
-  border-radius: 2px;
-  padding: 0 3px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  pointer-events: none;
-  z-index: 2;
-}
-
-body .delay-digital-only {
-  visibility: hidden;
-}
-body[data-delay-type="digital"] .delay-digital-only {
-  visibility: visible;
-}
 
 .row {
   display: flex;
@@ -765,47 +396,6 @@ body[data-delay-type="digital"] .delay-digital-only {
   flex-direction: column;
   justify-content: flex-start;
   gap: 10px;
-}
-
-.fstart {
-  justify-content: flex-start;
-}
-
-.fcenter {
-  justify-content: center;
-}
-
-.area {
-  padding: 10px;
-  margin: 5px 0;
-  border: 2px solid var(--color-dark);
-  border-radius: var(--border-radius);
-  background-color: #181818;
-  box-shadow: 0 0 4px #000;
-  flex-shrink: 0;
-}
-
-.area .row {
-  justify-content: flex-start;
-}
-
-.group-right {
-  padding-right: 10px;
-  border-right: 1px solid var(--color-dark);
-}
-.group-left {
-  padding-left: 10px;
-  border-left: 1px solid var(--color-dark);
-}
-
-.group-top {
-  padding-top: 10px;
-  border-top: 1px solid var(--color-dark);
-}
-
-.group-bottom {
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--color-dark);
 }
 
 .cat0 {
@@ -857,43 +447,9 @@ body[data-delay-type="digital"] .delay-digital-only {
   }
 }
 
-/* When .group-left is applied directly to a rotary, its 10px padding-left
-   shifts the absolutely-positioned label / value (anchored to the padding
-   box) ~5px right of the canvas center. Compensate by shifting their left
-   edge by the same amount so they re-center on the canvas. */
-.rotary.group-left > label,
-.rotary.group-left > .value {
-  left: 10px;
-}
-
 /* Pushes a flex item to the right edge of its row, absorbing all free
    space into its left margin. Used on the Gain rotary so it visually
    separates from the source / voicing controls in the common row. */
-.push-right {
-  margin-left: auto;
-}
-
-.fader {
-  font-size: 12px;
-  user-select: none;
-  position: relative;
-  label {
-    position: absolute;
-    text-align: center;
-    bottom: 0;
-    left: 0;
-    right: 0;
-  }
-  .value {
-    text-align: center;
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    text-shadow: 0 0 1px #000;
-    color: var(--color-dark);
-  }
-}
 
 .select {
   display: flex;
@@ -917,27 +473,10 @@ body[data-delay-type="digital"] .delay-digital-only {
   }
 }
 
-.select.vertical.osc-wave-select {
-  .option {
-    margin: 1px 0;
-  }
-}
-
 /* 2-column grid variant — used by the LFO type picker so the section
    doesn't have to be ~340px wide just to fit the title row. Column-major
    flow: items 1..3 fill the left column top-to-bottom, items 4..6 the
    right column. Equal column widths so the option highlights line up. */
-.select.grid-2 {
-  display: grid;
-  grid-template-rows: repeat(3, auto);
-  grid-template-columns: 1fr 1fr;
-  grid-auto-flow: column;
-  gap: 2px 4px;
-  .option {
-    margin: 0;
-    text-align: left;
-  }
-}
 
 .toggle {
   user-select: none;
@@ -1015,10 +554,6 @@ body[data-delay-type="digital"] .delay-digital-only {
 }
 .bk + .wk {
   margin-left: -13px;
-}
-
-.perfcontrols {
-  color: #cccccc;
 }
 
 /* In-page confirm dialog (modal.js ask()), above any open modal. */
