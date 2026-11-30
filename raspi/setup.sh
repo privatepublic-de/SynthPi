@@ -139,6 +139,8 @@ CFG="$BOOT/config.txt"
 if grep -q 'SynthPi begin' "$CFG" && ! grep -q '^avoid_warnings=' "$CFG"; then
   sed -i 's/^# --- SynthPi end ---/avoid_warnings=1\n# --- SynthPi end ---/' "$CFG"   # older installs
 fi
+# older installs: 384 MB CMA (see config.txt.synthpi)
+sed -i 's/^dtoverlay=vc4-kms-v3d,noaudio$/dtoverlay=vc4-kms-v3d,noaudio,cma-384/' "$CFG"
 if ! grep -q 'SynthPi begin' "$CFG"; then
   cp "$CFG" "$CFG.pre-synthpi"
   # disable stock lines that conflict with ours

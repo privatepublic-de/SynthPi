@@ -1,7 +1,12 @@
 # --- SynthPi begin (appended by raspi/setup.sh) ---
 # Onboard audio and HDMI audio off, so the HiFiBerry is the only sound card.
 dtparam=audio=off
-dtoverlay=vc4-kms-v3d,noaudio
+# cma-384: the GPU needs its 16 MB tile-binning buffer in one piece from the
+# CMA pool, again after every idle phase. With the default 256 MB, after hours
+# of uptime the kernel often couldn't free 16 contiguous MB ("vc4-drm: Failed
+# to allocate binner memory: -12", ~1500 per day). Programs still use the pool
+# while the GPU doesn't.
+dtoverlay=vc4-kms-v3d,noaudio,cma-384
 # The HiFiBerry DAC+ has a HAT EEPROM and loads its overlay automatically
 # (verified on the Pi 3B, 2026-11-28). Without an EEPROM, add:
 #   dtoverlay=hifiberry-dacplus
