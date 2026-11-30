@@ -131,84 +131,208 @@ public class PresetHandler {
 //	}
 	
 	public static void loadPatchFromProgramNumber(int programNo) {
-		JSONObject allPatches = listPatchFiles(true);
-		JSONArray list = null;
-		String pid = null;
+		final PatchLists l = patchLists();
 		if (programNo<64) {
 			// 0-63 factory presets
-			list = allPatches.optJSONArray(K.UI_FACTORY_PATCH_LIST.key());
-			if (list.length()>0) {
-				programNo = programNo%list.length();
-				pid = "f"+programNo;
+			if (l.factory.length>0) {
+				loadPatchWithId("f"+(programNo%l.factory.length));
 			}
 		}
 		else {
 			// 64-127 user presets
-			list = allPatches.optJSONArray(K.UI_USER_PATCH_LIST.key());
-			if (list.length()>0) {
-				programNo = (programNo-64)%list.length();
-				pid = "u"+programNo;
+			if (l.user.length>0) {
+				loadPatchWithId("u"+((programNo-64)%l.user.length));
 			}
 		}
-		if (list!=null && pid!=null) {
-			loadPatchWithId(pid);
+	}
+
+	/** One patch, parameters pre-parsed so loading touches no JSON. */
+	private static final class Patch {
+		final String name;
+		final PatchCategory category;
+		final int version;
+		final int[] index;
+		final float[] val;
+
+		Patch(JSONObject p) {
+			name = p.getString(K.PATCH_NAME.key());
+			category = PatchCategory.find(p.getString(K.PATCH_CATEGORY.key()));
+			version = p.optInt("version", 1);
+			final JSONArray params = p.getJSONArray(K.PATCH_PARAMS_LIST.key());
+			final int[] ix = new int[params.length()];
+			final float[] v = new float[params.length()];
+			int n = 0;
+			for (int i=0;i<params.length();++i) {
+				try {
+					final JSONObject param = params.getJSONObject(i);
+					ix[n] = param.getInt(K.PATCH_PARAM_INDEX.key());
+					v[n] = (float) param.getDouble(K.PATCH_PARAM_VAL.key());
+					n++;
+				} catch (JSONException e) {
+					log.debug("Error reading param at pos "+i, e);
+				}
+			}
+			index = Arrays.copyOf(ix, n);
+			val = Arrays.copyOf(v, n);
 		}
 	}
-	
 
-	// TODO Make json and list handling please more reasonable and optimized (need another library)
-	
+	/**
+	 * Factory and user patch lists, sorted (ids are positions in these lists),
+	 * parsed once. Loading a patch used to re-read and re-parse both files:
+	 * ~110 ms and ~9 MB of garbage per load on the Pi 3B, which slowed the
+	 * audio thread right while notes were held. The user list is re-read when
+	 * its file changes, and after every save or delete.
+	 */
+	private static final class PatchLists {
+		final JSONArray factoryJson, userJson;
+		final Patch[] factory, user;
+		final long userStamp;
+
+		PatchLists(JSONArray factoryJson, Patch[] factory, JSONArray userJson, long userStamp) {
+			this.factoryJson = factoryJson;
+			this.factory = factory;
+			this.userJson = userJson;
+			this.user = parse(userJson);
+			this.userStamp = userStamp;
+		}
+	}
+
+	private static volatile PatchLists patchLists;
+
+	private static PatchLists patchLists() {
+		final long stamp = userFileStamp();
+		PatchLists l = patchLists;
+		if (l != null && l.userStamp == stamp) {
+			return l;
+		}
+		synchronized (PresetHandler.class) {
+			l = patchLists;
+			if (l == null || l.userStamp != stamp) {
+				final JSONArray factoryJson;
+				final Patch[] factory;
+				if (l != null) {
+					factoryJson = l.factoryJson;
+					factory = l.factory;
+				} else {
+					factoryJson = readContent(PresetHandler.class.getResourceAsStream("/factory-patches.json"));
+					factory = parse(factoryJson);
+				}
+				JSONArray userJson = null;
+				try {
+					userJson = readContent(userDataInputStream());
+				} catch (FileNotFoundException e) {
+					log.warn("No user patches file found!");
+				}
+				l = new PatchLists(factoryJson, factory, userJson, stamp);
+				patchLists = l;
+			}
+			return l;
+		}
+	}
+
+	/** Forget the cached lists (after writing the user patch file). */
+	private static void invalidatePatchLists() {
+		patchLists = null;
+	}
+
+	private static long userFileStamp() {
+		final File f = userDataFile();
+		return f.exists() ? f.lastModified() * 31 + f.length() : -1;
+	}
+
+	private static Patch[] parse(JSONArray list) {
+		if (list == null) {
+			return new Patch[0];
+		}
+		final List<Patch> out = new ArrayList<>(list.length());
+		for (int i=0;i<list.length();i++) {
+			try {
+				out.add(new Patch(list.getJSONObject(i)));
+			} catch (JSONException e) {
+				// keep the position: ids are list positions
+				log.warn("Unreadable patch at position {}", i, e);
+				out.add(null);
+			}
+		}
+		return out.toArray(new Patch[0]);
+	}
+
 	public static boolean loadPatchWithId(String pid) {
+		final Patch patch = findPatch(pid);
+		if (patch == null) {
+			return false;
+		}
+		P.setAllAtBufferStart(patchValues(patch));
+		P.LAST_PATCH_LOAD_NANOS = System.nanoTime();
+		P.LAST_LOADED_PATCH_NAME = patch.name;
+		P.LAST_LOADED_PATCH_CATEGORY = patch.category;
+		log.debug("Loaded patch {}", P.LAST_LOADED_PATCH_NAME);
+		SynthPi.uiMessage("Loaded patch: "+P.LAST_LOADED_PATCH_NAME);
+		return true;
+	}
+
+	private static Patch findPatch(String pid) {
+		if (pid == null || pid.length() < 2) {
+			return null;
+		}
+		final PatchLists l = patchLists();
+		final Patch[] list = pid.charAt(0) == 'f' ? l.factory : pid.charAt(0) == 'u' ? l.user : null;
+		if (list == null) {
+			return null;
+		}
 		try {
-			JSONObject allPatches = listPatchFiles(true);
-			for (String listKey: new String[]{ K.UI_FACTORY_PATCH_LIST.key(), K.UI_USER_PATCH_LIST.key() }) {
-				JSONArray list = allPatches.optJSONArray(listKey);
-				if (list!=null) {
-					for (int i=0;i<list.length();i++) {
-						JSONObject patch = list.getJSONObject(i);
-						if (patch.getString(K.UI_PATCH_ID.key()).equals(pid)) {
-							JSONArray params = patch.getJSONArray(K.PATCH_PARAMS_LIST.key());
-							final int patchVersion = patch.optInt("version", 1);
-							P.setToDefaults();
-							for (int ix=0;ix<params.length();++ix) {
-								try {
-									JSONObject param = params.getJSONObject(ix);
-									int pindex = param.getInt(K.PATCH_PARAM_INDEX.key());
-									float val = (float) param.getDouble(K.PATCH_PARAM_VAL.key());
-									P.set(pindex, val);
-								} catch (JSONException e) {
-									log.debug("Error reading param at pos "+ix, e);
-								}
-							}
-							// Apply migrations after all params are loaded, so we operate on the
-							// final assembled state. v1 → v2 expanded OSC_MODE from 3 modes
-							// to 4 (BLEP appended). v2 → v3 reordered to put BLEP first
-							// and renamed VIRTUAL_ANALOG → WAVETABLE. v1 patches walk
-							// both steps in order.
-							if (patchVersion < 2) {
-								P.set(P.OSC_MODE, migrateOscModeFromV1(P.VAL[P.OSC_MODE]));
-							}
-							if (patchVersion < 3) {
-								P.set(P.OSC_MODE, migrateOscModeFromV2(P.VAL[P.OSC_MODE]));
-							}
-//							if (params.length()<P.DELAY_RATE+1) { // TODO fix old patch files!
-//								// saved before delay params were introduced
-//								P.setDirectly(P.DELAY_WET, 0); // turn off delay
-//							}
-							P.LAST_PATCH_LOAD_NANOS = System.nanoTime();
-							P.LAST_LOADED_PATCH_NAME = patch.getString(K.PATCH_NAME.key());
-							P.LAST_LOADED_PATCH_CATEGORY = PatchCategory.find(patch.getString(K.PATCH_CATEGORY.key()));
-							log.debug("Loaded patch {}", P.LAST_LOADED_PATCH_NAME);
-							SynthPi.uiMessage("Loaded patch: "+P.LAST_LOADED_PATCH_NAME);
-							return true;
-						}
+			final int i = Integer.parseInt(pid.substring(1));
+			return i >= 0 && i < list.length ? list[i] : null;
+		} catch (NumberFormatException e) {
+			return null;
+		}
+	}
+
+	/** All parameter values of a patch: defaults, the patch's values, migrations. */
+	private static float[] patchValues(Patch patch) {
+		final float[] v = P.defaultValues().clone();
+		for (int i=0;i<patch.index.length;++i) {
+			final int ix = patch.index[i];
+			if (ix >= 0 && ix < v.length) {
+				v[ix] = patch.val[i];
+			}
+		}
+		// Apply migrations after all params are loaded, so we operate on the
+		// final assembled state. v1 → v2 expanded OSC_MODE from 3 modes
+		// to 4 (BLEP appended). v2 → v3 reordered to put BLEP first
+		// and renamed VIRTUAL_ANALOG → WAVETABLE. v1 patches walk
+		// both steps in order.
+		if (patch.version < 2) {
+			v[P.OSC_MODE] = migrateOscModeFromV1(v[P.OSC_MODE]);
+		}
+		if (patch.version < 3) {
+			v[P.OSC_MODE] = migrateOscModeFromV2(v[P.OSC_MODE]);
+		}
+		return v;
+	}
+
+	/**
+	 * JIT warm-up: queues every factory and user patch in turn (no UI
+	 * message, no "last loaded" change) and runs {@code afterEach} after each,
+	 * which must render: its first P.interpolate() applies the patch, the
+	 * same way as a live patch load. The caller restores the current
+	 * parameters afterwards.
+	 */
+	public static void forEachPatchQuietly(Runnable afterEach) {
+		final PatchLists l = patchLists();
+		try {
+			for (Patch[] list : new Patch[][] { l.factory, l.user }) {
+				for (Patch p : list) {
+					if (p != null) {
+						P.queueAllForNextBuffer(patchValues(p));
+						afterEach.run();
 					}
 				}
 			}
-		} catch (JSONException e) {
-			log.error("Error loading patch", e);
+		} finally {
+			P.discardQueuedValues(); // never let a warm-up patch reach the real engine
 		}
-		return false;
 	}
 	
 	public static boolean saveCurrentOrDeletePatch(String json) {
@@ -239,6 +363,7 @@ public class PresetHandler {
 		// write file
 		try {
 			FileUtils.write(userDataFile(), userData.toString(2), "utf-8");
+			invalidatePatchLists();
 			SynthPi.uiMessage("Deleted patch: "+removed.getString(K.PATCH_NAME.key()));
 			log.info("Saved user data");
 			return true;
@@ -287,6 +412,7 @@ public class PresetHandler {
 		// write file
 		try {
 			FileUtils.write(userDataFile(), userData.toString(2), "utf-8");
+			invalidatePatchLists();
 			log.info("Saved patch: {} to user data",name);
 			SynthPi.uiMessage("Saved patch: "+name+" ("+cat+")");
 			P.LAST_LOADED_PATCH_NAME = name;
@@ -319,15 +445,14 @@ public class PresetHandler {
 	
 	public static JSONObject listPatchFiles(boolean complete) {
 		JSONObject result = new JSONObject();
-		InputStream factoryData = PresetHandler.class.getResourceAsStream("/factory-patches.json");
-		result.put(K.UI_FACTORY_PATCH_LIST.key(), createPatchList(readContent(factoryData), "f", complete));
-		try {
-			InputStream userData = userDataInputStream();
-			result.put(K.UI_USER_PATCH_LIST.key(), createPatchList(readContent(userData), "u", complete));
-		} catch (FileNotFoundException e) {
-			log.warn("No user patches file found!");
-		} catch (JSONException e) {
-			log.warn("Error reading user patch file.");
+		final PatchLists l = patchLists();
+		result.put(K.UI_FACTORY_PATCH_LIST.key(), createPatchList(l.factoryJson, "f", complete));
+		if (l.userJson != null) {
+			try {
+				result.put(K.UI_USER_PATCH_LIST.key(), createPatchList(l.userJson, "u", complete));
+			} catch (JSONException e) {
+				log.warn("Error reading user patch file.");
+			}
 		}
 		return result;
 	}

@@ -206,25 +206,59 @@ public class SynthPiAudioClient implements AudioClient {
 			if (round > 0) {
 				Randomizer.randomize(); // round 0: the patch as loaded
 			}
-			// one block first, as in real use (notes never precede audio)
+			warmupChord(warm, buffers, wL, wR, chord, 120, 30);
+		}
+		// Then every factory and user patch, switched while the chord is held,
+		// as when playing. Random patches alone left real patches' code paths
+		// out: switching patches with held notes then threw away compiled
+		// voice code (seen on the Pi 3B: WaveTableOscillator recompiled,
+		// ~250 ms near 100% load).
+		noteAll(warm, chord, ShortMessage.NOTE_ON);
+		PresetHandler.forEachPatchQuietly(() -> {
+			renderBuffers(warm, buffers, wL, wR, 16); // held across the switch
+			noteAll(warm, chord, ShortMessage.NOTE_OFF);
+			renderBuffers(warm, buffers, wL, wR, 12);
+			noteAll(warm, chord, ShortMessage.NOTE_ON);
+			renderBuffers(warm, buffers, wL, wR, 4); // next switch during the attack
+		});
+		noteAll(warm, chord, ShortMessage.NOTE_OFF);
+	}
+
+	private static void noteAll(AnalogSynth warm, int[] chord, int command) {
+		for (int note : chord) {
+			warm.onMidiNoteMessage(null, command, note, command == ShortMessage.NOTE_ON ? 100 : 0, 0);
+		}
+	}
+
+	private static void renderBuffers(AnalogSynth warm, List<FloatBuffer> buffers, FloatBuffer wL, FloatBuffer wR, int count) {
+		for (int i = 0; i < count; i++) {
 			wL.rewind();
 			wR.rewind();
 			P.interpolate();
 			warm.process(buffers, P.SAMPLE_BUFFER_SIZE);
-			for (int note : chord) {
-				warm.onMidiNoteMessage(null, ShortMessage.NOTE_ON, note, 100, 0);
-			}
-			for (int i = 0; i < 150; i++) {
-				if (i == 120) {
-					for (int note : chord) {
-						warm.onMidiNoteMessage(null, ShortMessage.NOTE_OFF, note, 0, 0);
-					}
+		}
+	}
+
+	private static void warmupChord(AnalogSynth warm, List<FloatBuffer> buffers, FloatBuffer wL, FloatBuffer wR,
+			int[] chord, int heldBuffers, int releasedBuffers) {
+		// one block first, as in real use (notes never precede audio)
+		wL.rewind();
+		wR.rewind();
+		P.interpolate();
+		warm.process(buffers, P.SAMPLE_BUFFER_SIZE);
+		for (int note : chord) {
+			warm.onMidiNoteMessage(null, ShortMessage.NOTE_ON, note, 100, 0);
+		}
+		for (int i = 0; i < heldBuffers + releasedBuffers; i++) {
+			if (i == heldBuffers) {
+				for (int note : chord) {
+					warm.onMidiNoteMessage(null, ShortMessage.NOTE_OFF, note, 0, 0);
 				}
-				wL.rewind();
-				wR.rewind();
-				P.interpolate();
-				warm.process(buffers, P.SAMPLE_BUFFER_SIZE);
 			}
+			wL.rewind();
+			wR.rewind();
+			P.interpolate();
+			warm.process(buffers, P.SAMPLE_BUFFER_SIZE);
 		}
 	}
 

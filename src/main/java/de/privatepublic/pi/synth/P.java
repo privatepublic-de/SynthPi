@@ -2,6 +2,8 @@ package de.privatepublic.pi.synth;
 
 import java.util.Timer;
 import java.util.TimerTask;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.LockSupport;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -833,146 +835,158 @@ public class P {
 		
 	}
 	
-	public static void setToDefaults() {
-		for (int i=0;i<PARAM_STORE_SIZE;++i) {
-			setDirectly(i,0);
+	private static float[] DEFAULT_VALUES;
+
+	/** Default value of every parameter (shared: clone before modifying). */
+	public static float[] defaultValues() {
+		if (DEFAULT_VALUES == null) {
+			final float[] d = new float[PARAM_STORE_SIZE];
+			d[VOLUME] = 0.79f;
+			d[FILTER1_FREQ] = 0.5f;
+			d[FILTER2_FREQ] = 0.5f;
+			d[FILTER1_TYPE] = 0;
+			d[FILTER2_TYPE] = 1f/6;
+			d[FILTER1_ENV_DEPTH] = 0.5f;
+			d[FILTER2_ENV_DEPTH] = 0.5f;
+			d[OSC_MODE] = 0;
+			d[OSC_NOISE_LEVEL] = 0;
+			d[OSC_GAIN] = .8f;
+			d[OSC1_WAVE] = 0.3333334f;
+			d[OSC2_WAVE] = 0.5f;
+			d[OSC2_TUNING_FINE] = 0.66667f;
+			d[AMP_ENV_S] = 1;
+			d[OSC_1_2_MIX] = .5f;
+			d[MOD_RATE] = .666667f;
+			d[MOD_FILTER1_AMOUNT] = .875f;
+			d[MOD_FILTER2_AMOUNT] = .5f;
+			d[MOD_WAVE1_AMOUNT] = .5f;
+			d[MOD_WAVE2_AMOUNT] = .5f;
+			d[MOD_PITCH_AMOUNT] = .8335f;
+			d[MOD_PITCH2_AMOUNT] = .5f;
+			d[FILTER1_ENV_VELOCITY_SENS] = 0;
+			d[OSC2_TUNING] = .5f;
+			d[FILTER1_TRACK_KEYBOARD] = .5f;
+			d[FILTER2_TRACK_KEYBOARD] = .5f;
+			d[FILTER1_ON] = 0;
+			d[FILTER_PARALLEL_MIX] = .5f;
+			d[FILTER_PARALLEL] = 0;
+			d[MOD_ENV1_PITCH_AMOUNT] = .5f;
+			d[MOD_ENV1_PITCH2_AMOUNT] = .5f;
+			d[MOD_ENV1_WAVE_AMOUNT] = .5f;
+			d[MOD_ENV1_NOISE_AMOUNT] = .5f;
+			d[MOD_ENV1_AM_AMOUNT] = .5f;
+			d[DELAY_RATE] = .66f;
+			d[DELAY_RATE_RIGHT] = .66f;
+			d[MIDI_VELOCITY_CURVE] = 0.0f;
+
+			// new defaults: centered mod depths at 0.5 (= 0 effective), PW at 0.5 (= square),
+			// env2 has sustain=1 so it doesn't gate signal when introduced later, sub osc off.
+			d[OSC1_PULSE_WIDTH] = .5f;
+			d[OSC2_PULSE_WIDTH] = .5f;
+			d[OSC_SUB_VOLUME] = 0;
+			d[OSC2_KEYTRACKING] = 1f;
+			d[MOD_ENV2_S] = 1f;
+			d[MOD_ENV2_PITCH_AMOUNT] = .5f;
+			d[MOD_ENV2_PITCH2_AMOUNT] = .5f;
+			d[MOD_ENV2_PW1_AMOUNT] = .5f;
+			d[MOD_ENV2_PW2_AMOUNT] = .5f;
+			d[MOD_ENV2_FILTER_AMOUNT] = .5f;
+			d[MOD_ENV2_LFORATE_AMOUNT] = .5f;
+			d[MOD_ENV2_OSC2_VOL_AMOUNT] = .5f;
+			d[MOD_ENV2_NOISE_AMOUNT] = .5f;
+			d[MOD_ENV1_PW1_AMOUNT] = .5f;
+			d[MOD_ENV1_PW2_AMOUNT] = .5f;
+			d[MOD_PW1_AMOUNT] = .5f;
+			d[MOD_PW2_AMOUNT] = .5f;
+			d[MOD_PRESS_PITCH_AMOUNT] = .5f;
+			d[MOD_PRESS_PITCH2_AMOUNT] = .5f;
+			d[MOD_PRESS_FILTER_AMOUNT] = .5f;
+			d[MOD_PRESS_LFO_AMOUNT] = .5f;
+			d[MOD_VOL_AMOUNT] = .5f;
+			d[MOD_DELAY_TIME_AMOUNT] = .5f;
+
+			// expanded mod matrix defaults (all depth params center at 0.5 = no modulation)
+			d[MOD_LFO_OSC2VOL_AMOUNT] = .5f;
+			d[MOD_LFO_RING_AMOUNT] = .5f;
+			d[MOD_LFO_NOISE_AMOUNT] = .5f;
+			d[MOD_LFO_LFORATE_AMOUNT] = .5f;
+
+			d[MOD_ENV1_WAVE2_AMOUNT] = .5f;
+			d[MOD_ENV1_FILTER1_AMOUNT] = .5f;
+			d[MOD_ENV1_FILTER2_AMOUNT] = .5f;
+			d[MOD_ENV1_OSC2VOL_AMOUNT] = .5f;
+			d[MOD_ENV1_LFORATE_AMOUNT] = .5f;
+
+			d[MOD_ENV2_WAVE1_AMOUNT] = .5f;
+			d[MOD_ENV2_WAVE2_AMOUNT] = .5f;
+			d[MOD_ENV2_FILTER2_AMOUNT] = .5f;
+			d[MOD_ENV2_RING_AMOUNT] = .5f;
+
+			d[MOD_PRESS_PW1_AMOUNT] = .5f;
+			d[MOD_PRESS_PW2_AMOUNT] = .5f;
+			d[MOD_PRESS_WAVE1_AMOUNT] = .5f;
+			d[MOD_PRESS_WAVE2_AMOUNT] = .5f;
+			d[MOD_PRESS_FILTER2_AMOUNT] = .5f;
+			d[MOD_PRESS_OSC2VOL_AMOUNT] = .5f;
+			d[MOD_PRESS_RING_AMOUNT] = .5f;
+			d[MOD_PRESS_NOISE_AMOUNT] = .5f;
+			d[MOD_PRESS_DELAY_AMOUNT] = .5f;
+
+			d[MOD_KEY_PITCH1_AMOUNT] = .5f;
+			d[MOD_KEY_PITCH2_AMOUNT] = .5f;
+			d[MOD_KEY_PW1_AMOUNT] = .5f;
+			d[MOD_KEY_PW2_AMOUNT] = .5f;
+			d[MOD_KEY_WAVE1_AMOUNT] = .5f;
+			d[MOD_KEY_WAVE2_AMOUNT] = .5f;
+			d[MOD_KEY_FILTER1_AMOUNT] = .5f;
+			d[MOD_KEY_FILTER2_AMOUNT] = .5f;
+			d[MOD_KEY_OSC2VOL_AMOUNT] = .5f;
+			d[MOD_KEY_RING_AMOUNT] = .5f;
+			d[MOD_KEY_NOISE_AMOUNT] = .5f;
+			d[MOD_KEY_LFORATE_AMOUNT] = .5f;
+
+			d[MOD_VEL_PW1_AMOUNT] = .5f;
+			d[MOD_VEL_PW2_AMOUNT] = .5f;
+			d[MOD_VEL_WAVE1_AMOUNT] = .5f;
+			d[MOD_VEL_WAVE2_AMOUNT] = .5f;
+			d[MOD_VEL_FILTER1_AMOUNT] = .5f;
+			d[MOD_VEL_FILTER2_AMOUNT] = .5f;
+			d[MOD_VEL_OSC2VOL_AMOUNT] = .5f;
+			d[MOD_VEL_RING_AMOUNT] = .5f;
+			d[MOD_VEL_NOISE_AMOUNT] = .5f;
+
+			d[MOD_AMOUNT_BASE] = 0.0f;
+			d[MOD_ENV1_LFOAMT_AMOUNT] = .5f;
+			d[MOD_ENV2_LFOAMT_AMOUNT] = .5f;
+			d[MOD_PRESS_LFOAMT_AMOUNT] = .5f;
+			d[MOD_WHEEL_LFOAMT_AMOUNT] = .5f;
+			d[MOD_KEY_LFOAMT_AMOUNT] = .5f;
+			d[MOD_VEL_LFOAMT_AMOUNT] = .5f;
+
+			d[MOD_WHEEL_PITCH1_AMOUNT] = .5f;
+			d[MOD_WHEEL_PITCH2_AMOUNT] = .5f;
+			d[MOD_WHEEL_PW1_AMOUNT] = .5f;
+			d[MOD_WHEEL_PW2_AMOUNT] = .5f;
+			d[MOD_WHEEL_WAVE1_AMOUNT] = .5f;
+			d[MOD_WHEEL_WAVE2_AMOUNT] = .5f;
+			d[MOD_WHEEL_FILTER1_AMOUNT] = .5f;
+			d[MOD_WHEEL_FILTER2_AMOUNT] = .5f;
+			d[MOD_WHEEL_VOL_AMOUNT] = .5f;
+			d[MOD_WHEEL_OSC2VOL_AMOUNT] = .5f;
+			d[MOD_WHEEL_RING_AMOUNT] = .5f;
+			d[MOD_WHEEL_NOISE_AMOUNT] = .5f;
+			d[MOD_WHEEL_LFORATE_AMOUNT] = .5f;
+			d[MOD_WHEEL_DELAY_AMOUNT] = .5f;
+			DEFAULT_VALUES = d;
 		}
-		setDirectly(VOLUME, 0.79f);
-		setDirectly(FILTER1_FREQ, 0.5f);
-		setDirectly(FILTER2_FREQ, 0.5f);
-		setDirectly(FILTER1_TYPE, 0);
-		setDirectly(FILTER2_TYPE, 1f/6);
-		setDirectly(FILTER1_ENV_DEPTH, 0.5f);
-		setDirectly(FILTER2_ENV_DEPTH, 0.5f);
-		setDirectly(OSC_MODE, 0);
-		setDirectly(OSC_NOISE_LEVEL, 0);
-		setDirectly(OSC_GAIN, .8f);
-		setDirectly(OSC1_WAVE, 0.3333334f);
-		setDirectly(OSC2_WAVE, 0.5f);
-		setDirectly(OSC2_TUNING_FINE, 0.66667f);
-		setDirectly(AMP_ENV_S, 1);
-		setDirectly(OSC_1_2_MIX, .5f);
-		setDirectly(MOD_RATE, .666667f);
-		setDirectly(MOD_FILTER1_AMOUNT, .875f);
-		setDirectly(MOD_FILTER2_AMOUNT, .5f);
-		setDirectly(MOD_WAVE1_AMOUNT, .5f);
-		setDirectly(MOD_WAVE2_AMOUNT, .5f);
-		setDirectly(MOD_PITCH_AMOUNT, .8335f);
-		setDirectly(MOD_PITCH2_AMOUNT, .5f);
-		setDirectly(FILTER1_ENV_VELOCITY_SENS, 0);
-		setDirectly(OSC2_TUNING, .5f);
-		setDirectly(FILTER1_TRACK_KEYBOARD, .5f);
-		setDirectly(FILTER2_TRACK_KEYBOARD, .5f);
-		setDirectly(FILTER1_ON, 0);
-		setDirectly(FILTER_PARALLEL_MIX, .5f);
-		setDirectly(FILTER_PARALLEL, 0);
-		setDirectly(MOD_ENV1_PITCH_AMOUNT, .5f);
-		setDirectly(MOD_ENV1_PITCH2_AMOUNT, .5f);
-		setDirectly(MOD_ENV1_WAVE_AMOUNT, .5f);
-		setDirectly(MOD_ENV1_NOISE_AMOUNT, .5f);
-		setDirectly(MOD_ENV1_AM_AMOUNT, .5f);
-		setDirectly(DELAY_RATE, .66f);
-		setDirectly(DELAY_RATE_RIGHT, .66f);
-		setDirectly(MIDI_VELOCITY_CURVE, 0.0f);
+		return DEFAULT_VALUES;
+	}
 
-		// new defaults: centered mod depths at 0.5 (= 0 effective), PW at 0.5 (= square),
-		// env2 has sustain=1 so it doesn't gate signal when introduced later, sub osc off.
-		setDirectly(OSC1_PULSE_WIDTH, .5f);
-		setDirectly(OSC2_PULSE_WIDTH, .5f);
-		setDirectly(OSC_SUB_VOLUME, 0);
-		setDirectly(OSC2_KEYTRACKING, 1f);
-		setDirectly(MOD_ENV2_S, 1f);
-		setDirectly(MOD_ENV2_PITCH_AMOUNT, .5f);
-		setDirectly(MOD_ENV2_PITCH2_AMOUNT, .5f);
-		setDirectly(MOD_ENV2_PW1_AMOUNT, .5f);
-		setDirectly(MOD_ENV2_PW2_AMOUNT, .5f);
-		setDirectly(MOD_ENV2_FILTER_AMOUNT, .5f);
-		setDirectly(MOD_ENV2_LFORATE_AMOUNT, .5f);
-		setDirectly(MOD_ENV2_OSC2_VOL_AMOUNT, .5f);
-		setDirectly(MOD_ENV2_NOISE_AMOUNT, .5f);
-		setDirectly(MOD_ENV1_PW1_AMOUNT, .5f);
-		setDirectly(MOD_ENV1_PW2_AMOUNT, .5f);
-		setDirectly(MOD_PW1_AMOUNT, .5f);
-		setDirectly(MOD_PW2_AMOUNT, .5f);
-		setDirectly(MOD_PRESS_PITCH_AMOUNT, .5f);
-		setDirectly(MOD_PRESS_PITCH2_AMOUNT, .5f);
-		setDirectly(MOD_PRESS_FILTER_AMOUNT, .5f);
-		setDirectly(MOD_PRESS_LFO_AMOUNT, .5f);
-		setDirectly(MOD_VOL_AMOUNT, .5f);
-		setDirectly(MOD_DELAY_TIME_AMOUNT, .5f);
-
-		// expanded mod matrix defaults (all depth params center at 0.5 = no modulation)
-		setDirectly(MOD_LFO_OSC2VOL_AMOUNT, .5f);
-		setDirectly(MOD_LFO_RING_AMOUNT, .5f);
-		setDirectly(MOD_LFO_NOISE_AMOUNT, .5f);
-		setDirectly(MOD_LFO_LFORATE_AMOUNT, .5f);
-
-		setDirectly(MOD_ENV1_WAVE2_AMOUNT, .5f);
-		setDirectly(MOD_ENV1_FILTER1_AMOUNT, .5f);
-		setDirectly(MOD_ENV1_FILTER2_AMOUNT, .5f);
-		setDirectly(MOD_ENV1_OSC2VOL_AMOUNT, .5f);
-		setDirectly(MOD_ENV1_LFORATE_AMOUNT, .5f);
-
-		setDirectly(MOD_ENV2_WAVE1_AMOUNT, .5f);
-		setDirectly(MOD_ENV2_WAVE2_AMOUNT, .5f);
-		setDirectly(MOD_ENV2_FILTER2_AMOUNT, .5f);
-		setDirectly(MOD_ENV2_RING_AMOUNT, .5f);
-
-		setDirectly(MOD_PRESS_PW1_AMOUNT, .5f);
-		setDirectly(MOD_PRESS_PW2_AMOUNT, .5f);
-		setDirectly(MOD_PRESS_WAVE1_AMOUNT, .5f);
-		setDirectly(MOD_PRESS_WAVE2_AMOUNT, .5f);
-		setDirectly(MOD_PRESS_FILTER2_AMOUNT, .5f);
-		setDirectly(MOD_PRESS_OSC2VOL_AMOUNT, .5f);
-		setDirectly(MOD_PRESS_RING_AMOUNT, .5f);
-		setDirectly(MOD_PRESS_NOISE_AMOUNT, .5f);
-		setDirectly(MOD_PRESS_DELAY_AMOUNT, .5f);
-
-		setDirectly(MOD_KEY_PITCH1_AMOUNT, .5f);
-		setDirectly(MOD_KEY_PITCH2_AMOUNT, .5f);
-		setDirectly(MOD_KEY_PW1_AMOUNT, .5f);
-		setDirectly(MOD_KEY_PW2_AMOUNT, .5f);
-		setDirectly(MOD_KEY_WAVE1_AMOUNT, .5f);
-		setDirectly(MOD_KEY_WAVE2_AMOUNT, .5f);
-		setDirectly(MOD_KEY_FILTER1_AMOUNT, .5f);
-		setDirectly(MOD_KEY_FILTER2_AMOUNT, .5f);
-		setDirectly(MOD_KEY_OSC2VOL_AMOUNT, .5f);
-		setDirectly(MOD_KEY_RING_AMOUNT, .5f);
-		setDirectly(MOD_KEY_NOISE_AMOUNT, .5f);
-		setDirectly(MOD_KEY_LFORATE_AMOUNT, .5f);
-
-		setDirectly(MOD_VEL_PW1_AMOUNT, .5f);
-		setDirectly(MOD_VEL_PW2_AMOUNT, .5f);
-		setDirectly(MOD_VEL_WAVE1_AMOUNT, .5f);
-		setDirectly(MOD_VEL_WAVE2_AMOUNT, .5f);
-		setDirectly(MOD_VEL_FILTER1_AMOUNT, .5f);
-		setDirectly(MOD_VEL_FILTER2_AMOUNT, .5f);
-		setDirectly(MOD_VEL_OSC2VOL_AMOUNT, .5f);
-		setDirectly(MOD_VEL_RING_AMOUNT, .5f);
-		setDirectly(MOD_VEL_NOISE_AMOUNT, .5f);
-
-		setDirectly(MOD_AMOUNT_BASE, 0.0f);
-		setDirectly(MOD_ENV1_LFOAMT_AMOUNT, .5f);
-		setDirectly(MOD_ENV2_LFOAMT_AMOUNT, .5f);
-		setDirectly(MOD_PRESS_LFOAMT_AMOUNT, .5f);
-		setDirectly(MOD_WHEEL_LFOAMT_AMOUNT, .5f);
-		setDirectly(MOD_KEY_LFOAMT_AMOUNT, .5f);
-		setDirectly(MOD_VEL_LFOAMT_AMOUNT, .5f);
-
-		setDirectly(MOD_WHEEL_PITCH1_AMOUNT, .5f);
-		setDirectly(MOD_WHEEL_PITCH2_AMOUNT, .5f);
-		setDirectly(MOD_WHEEL_PW1_AMOUNT, .5f);
-		setDirectly(MOD_WHEEL_PW2_AMOUNT, .5f);
-		setDirectly(MOD_WHEEL_WAVE1_AMOUNT, .5f);
-		setDirectly(MOD_WHEEL_WAVE2_AMOUNT, .5f);
-		setDirectly(MOD_WHEEL_FILTER1_AMOUNT, .5f);
-		setDirectly(MOD_WHEEL_FILTER2_AMOUNT, .5f);
-		setDirectly(MOD_WHEEL_VOL_AMOUNT, .5f);
-		setDirectly(MOD_WHEEL_OSC2VOL_AMOUNT, .5f);
-		setDirectly(MOD_WHEEL_RING_AMOUNT, .5f);
-		setDirectly(MOD_WHEEL_NOISE_AMOUNT, .5f);
-		setDirectly(MOD_WHEEL_LFORATE_AMOUNT, .5f);
-		setDirectly(MOD_WHEEL_DELAY_AMOUNT, .5f);
+	public static void setToDefaults() {
+		final float[] d = defaultValues();
+		for (int i=0;i<PARAM_STORE_SIZE;++i) {
+			setDirectly(i, d[i]);
+		}
 		P.VAL[P.PITCH_BEND] = 0;
 		P.VAL_RAW_MIDI[P.PITCH_BEND] = 8192;
 		P.VAL[P.CHORUS_LFO_RATE] = 1/12f;
@@ -1001,7 +1015,63 @@ public class P {
 		}
 	}
 	
+	/**
+	 * Sets every parameter (a whole patch) as with {@link #set}: interpolated
+	 * ones ramp from their current value, the rest switch at once.
+	 */
+	public static void setAll(final float[] values) {
+		for (int i=0;i<PARAM_STORE_SIZE;++i) {
+			set(i, values[i]);
+		}
+		VAL_RAW_MIDI[PITCH_BEND] = 8192; // as after setToDefaults()
+	}
+
+	private static final AtomicReference<float[]> PENDING_PATCH = new AtomicReference<>();
+
+	/**
+	 * Patch load: hands all values to the audio thread, which applies them
+	 * at the start of its next buffer, so no buffer is rendered with half a
+	 * patch. (Setting parameters one by one from the loader thread let the
+	 * audio thread render buffers in states no patch has, e.g. everything
+	 * at its default: on the Pi 3B that threw away compiled voice code and
+	 * overloaded the audio for ~250 ms while notes were held.) Waits until
+	 * applied; without running audio it applies the values itself.
+	 */
+	public static void setAllAtBufferStart(final float[] values) {
+		PENDING_PATCH.set(values);
+		final long deadline = System.nanoTime() + 50_000_000L;
+		while (PENDING_PATCH.get() == values) {
+			if (System.nanoTime() > deadline) {
+				if (PENDING_PATCH.compareAndSet(values, null)) {
+					setAll(values); // no audio thread took it
+				}
+				return;
+			}
+			LockSupport.parkNanos(500_000);
+		}
+	}
+
+	/**
+	 * JIT warm-up (no audio thread yet): queues the values like
+	 * {@link #setAllAtBufferStart} but doesn't wait; the warm-up's own next
+	 * {@link #interpolate()} applies them, so that path gets compiled too.
+	 */
+	public static void queueAllForNextBuffer(final float[] values) {
+		PENDING_PATCH.set(values);
+	}
+
+	/** Drops values queued by {@link #queueAllForNextBuffer} and not yet applied. */
+	public static void discardQueuedValues() {
+		PENDING_PATCH.set(null);
+	}
+
 	public static void interpolate() {
+		if (PENDING_PATCH.get() != null) {
+			final float[] patch = PENDING_PATCH.getAndSet(null);
+			if (patch != null) {
+				setAll(patch);
+			}
+		}
 		for (int i=0;i<SET_INTERPOLATED_SIZE;i++) {
 			final int pi = SET_INTERPOLATED[i];
 			if (VAL[pi]!=TARGET_VAL[pi] && TARGET_STEP_COUNT[pi]<TARGET_STEPS) {
