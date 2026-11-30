@@ -210,7 +210,12 @@ public class FancyParam {
 		case P.OSC2_TUNING_FINE:
 			// Fine tune reads as cents (±100) — give it a unit so the value
 			// isn't ambiguous next to the unitless modulation amounts below.
-			result = FORMAT_INT.format(Math.round(((value-.5)*2)*100))+" ¢";
+			// Same curve as P.detuneCents() (the VALXC quartic), so the label
+			// shows what OSC 2 plays: finer steps near 0, a decimal below 10 ¢.
+			final float fc = (value-.5f)*2;
+			float cents = Math.signum(fc)*fc*fc*fc*fc*100;
+			if (Math.abs(cents) < 0.05f) cents = 0; // not "-0.0 ¢"
+			result = (Math.abs(cents) < 9.95f ? FORMAT_FLOAT.format(cents) : FORMAT_INT.format(Math.round(cents)))+" ¢";
 			break;
 		case P.FILTER1_ENV_DEPTH:
 		case P.FILTER2_ENV_DEPTH:
