@@ -105,11 +105,13 @@ export class Rotary {
 
 		// "tiny" variant for the modulation matrix — about half size, with
 		// proportionally thinner outer ring and value arc.
+		// "small": the desktop's knob columns (index.html, layout-render.js).
 		const tiny = element.dataset.size === "tiny";
-		this.width = tiny ? 36 : Rotary.width;
-		this.height = tiny ? 36 : Rotary.height;
+		const small = element.dataset.size === "small";
+		this.width = tiny ? 36 : small ? 56 : Rotary.width;
+		this.height = this.width;
 		this.widthOuter = tiny ? 1 : 2;
-		this.widthArc = tiny ? 5 : 12;
+		this.widthArc = tiny ? 5 : small ? 8 : 12;
 
 		this.color = getComputedStyle(element).getPropertyValue("--color");
 		this.colorDark = getComputedStyle(element).getPropertyValue("--color-dark");
@@ -180,7 +182,7 @@ export class Rotary {
 			// data-server-label opt in to server labels regardless (e.g. tuning
 			// knobs that display "st" / "¢" rather than %).
 			if (!this.isBipolar || this.useServerLabel) {
-				socket.onCommand(`/label${this.path}`, (path, value) => {
+				socket.onLabel(this.path, (value) => {
 					this._serverLabelReceived = true;
 					this.valueElement.textContent = value;
 				});
@@ -445,7 +447,7 @@ export class Fader {
 				if (this._userActive) return;
 				this._setValue(v);
 			});
-			socket.onCommand(`/label${this.path}`, (path, value) => {
+			socket.onLabel(this.path, (value) => {
 				this._serverLabelReceived = true;
 				this.valueElement.textContent = value;
 			});

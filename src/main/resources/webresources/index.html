@@ -3,556 +3,53 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SynthPi // Control Interface</title>
+    <title>SynthPi</title>
     <link rel="icon" type="image/png" href="img/favicon.png" />
     <link rel="stylesheet" href="styles.css" />
-    <script type="module" src="app.js"></script>
+    <link rel="stylesheet" href="fader.css" />
+    <link rel="stylesheet" href="desk.css" />
+    <script type="module" src="fader.js"></script>
   </head>
-  <body class="connecting">
-    <div id="status">
+  <!-- Desktop UI. The same modules as the Pi's fader UI (fader.html), built
+       from layout.js by layout-render.js: the Pi's pages as rows of knobs,
+       filter 1 and 2 side by side, the full matrix grid. fader.js runs both
+       pages (body.desk = this one); desk.css adds the desktop layout. -->
+  <body class="connecting fui desk">
+    <div id="topbar">
+      <span class="topsp"></span>
+      <div class="patchnav">
+        <button id="patch-prev" class="stepbtn" title="Previous patch" aria-label="Previous patch"><svg viewBox="0 0 24 24"><path d="M15 5 L8 12 L15 19"/></svg></button>
+        <button id="patch-btn" class="patchbtn" title="Load a patch"><span id="patch-name">INITIAL</span><span class="caret">▾</span></button>
+        <button id="patch-next" class="stepbtn" title="Next patch" aria-label="Next patch"><svg viewBox="0 0 24 24"><path d="M9 5 L16 12 L9 19"/></svg></button>
+      </div>
+      <button id="btn-random" class="iconbtn" title="Randomize" aria-label="Randomize">
+        <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.4"/><circle cx="15" cy="15" r="1.4"/><circle cx="15" cy="9" r="1.4"/><circle cx="9" cy="15" r="1.4"/></svg>
+      </button>
+      <button id="btn-save" class="iconbtn" title="Save" aria-label="Save">
+        <svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4"/><rect x="8" y="13" width="8" height="5"/></svg>
+      </button>
+      <button id="btn-learn" class="textbtn" title="Hover a control, then move a MIDI controller">MIDI learn</button>
+      <button id="btn-settings" class="iconbtn" title="Settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24"><path d="M19.45 10.49 L21.92 10.70 L21.92 13.30 L19.45 13.51 L18.33 16.20 L19.93 18.09 L18.09 19.93 L16.20 18.33 L13.51 19.45 L13.30 21.92 L10.70 21.92 L10.49 19.45 L7.80 18.33 L5.91 19.93 L4.07 18.09 L5.67 16.20 L4.55 13.51 L2.08 13.30 L2.08 10.70 L4.55 10.49 L5.67 7.80 L4.07 5.91 L5.91 4.07 L7.80 5.67 L10.49 4.55 L10.70 2.08 L13.30 2.08 L13.51 4.55 L16.20 5.67 L18.09 4.07 L19.93 5.91 L18.33 7.80Z"/><circle cx="12" cy="12" r="3.2"/></svg>
+      </button>
       <span class="connstate"></span>
-      <span id="patch-name">INITIAL</span>
-      <div id="limiter-meter" title="Limiter gain reduction">
-        <span class="lm-label">Limiter</span>
-        <div class="lm-track">
-          <div class="lm-fill"></div>
-        </div>
-      </div>
-      <span class="status-spacer"></span>
-      <button id="btn-load">Load</button>
-      <button id="btn-save">Save</button>
-      <button id="btn-init">Init</button>
-      <button id="btn-random">Random</button>
-      <button id="btn-learn">MIDI Learn</button>
-      <button id="btn-settings">Settings</button>
     </div>
 
-    <!-- Row 1: Oscillators | Filter 1 | Filter Routing | Filter 2 -->
-    <div class="row">
-      <!-- Oscillators -->
-      <div class="col cat3 area">
-        <div class="row group-bottom">
-          <div>OSCILLATORS</div>
-          <div
-            class="select"
-            data-osc="/osc/mode"
-            data-list="VA,Wavetable,Additive,Exciter"
-          ></div>
-          <div class="toggle" data-osc="/osc/mono" data-label="Mono">Mono</div>
-          <div class="toggle" data-osc="/osc/2/sync" data-label="Sync">
-            Sync
-          </div>
-        </div>
-        <div class="row group-bottom">
-          <div
-            class="rotary"
-            data-osc="/osc/noiselevel"
-            data-label="Noise"
-          ></div>
-          <div
-            class="rotary"
-            data-osc="/osc/mix"
-            data-label="1 Mix 2"
-            data-mix
-            style="padding: 0 6px"
-          ></div>
-          <div class="rotary" data-osc="/osc/2/am" data-label="Ringmod"></div>
-          <div
-            class="rotary"
-            data-osc="/osc/gliderate"
-            data-label="Glide"
-          ></div>
-          <div
-            class="rotary group-left push-right"
-            data-osc="/osc/gain"
-            data-label="Gain"
-          ></div>
-        </div>
-        <!-- OSC 1 and OSC 2 labelled column groups. The separator lives at the
-             column boundary so both wave slots and all OSC2 tuning controls
-             are clearly owned. Labels change per engine via CSS ::before
-             content — Exciter shifts the OSC1 label to "Shared" because
-             Excitation and Damping both affect all oscillators. -->
-        <div class="row">
-          <div class="col osc-col osc1-col">
-            <div class="osc-col-label"></div>
-            <!-- VA's BLEP engine buckets OSC*_WAVE into four discrete regions
-                 (Sine/Triangle/Saw/Pulse). CSS swaps from the continuous rotary
-                 to the 4-option Select in VA mode; both share the same OSC path
-                 so the inactive widget stays in sync. -->
-            <div class="osc-wave-slot">
-              <div
-                class="rotary"
-                data-osc="/osc/1/wave"
-                data-label="OSC1 Wave"
-                data-label-blep="OSC1 Wave"
-                data-label-wt="OSC1 Wave"
-                data-label-add="OSC1 Timbre"
-                data-label-exc="Excitation"
-              ></div>
-              <div
-                class="select vertical osc-wave-select"
-                data-osc="/osc/1/wave"
-                data-list="Sine,Triangle,Saw,Pulse"
-                data-step-floor
-              ></div>
-            </div>
-          </div>
-          <div class="col osc-col osc2-col">
-            <div class="osc-col-label"></div>
-            <div class="row">
-              <div class="osc-wave-slot">
-                <div
-                  class="rotary"
-                  data-osc="/osc/2/wave"
-                  data-label="OSC2 Wave"
-                  data-label-blep="OSC2 Wave"
-                  data-label-wt="OSC2 Wave"
-                  data-label-add="OSC2 Timbre"
-                  data-label-exc="Damping"
-                ></div>
-                <div
-                  class="select vertical osc-wave-select"
-                  data-osc="/osc/2/wave"
-                  data-list="Sine,Triangle,Saw,Pulse"
-                  data-step-floor
-                ></div>
-              </div>
-              <!-- In Exciter mode this wrapper carries the border + label so
-                   Excitation and Damping read as shared params left of the
-                   divider, with only the tuning knobs branded OSC 2. -->
-              <div class="osc2-tuning-wrap">
-                <div class="osc2-tuning-label"></div>
-                <div class="row">
-                  <div
-                    class="rotary"
-                    data-osc="/osc/2/tuning"
-                    data-label="Semitones"
-                    data-bipolar
-                    data-server-label
-                  ></div>
-                  <div
-                    class="rotary"
-                    data-osc="/osc/2/tuning/fine"
-                    data-label="Fine Tune"
-                    data-bipolar
-                    data-server-label
-                  ></div>
-                  <!-- OSC2 keytracking is VA-only (only BlepOscillator reads it). -->
-                  <div
-                    class="toggle va-only-inline"
-                    data-osc="/osc/2/keytrack"
-                    data-label="OSC2 Keytrack"
-                  >
-                    OSC2 Track
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-        <!-- Engine-specific config (display:none when engine doesn't match —
-             see styles.css). Add/Exc have no per-engine controls so neither
-             panel shows; the common row sits directly under the OSC row. -->
-        <div class="osc-engine-panel" data-engine="va">
-          <div class="row">
-            <div
-              class="rotary"
-              data-osc="/osc/1/pw"
-              data-label="OSC1 Width"
-            ></div>
-            <!-- group-left aligns vertically with the OSC1/OSC2 border in
-                 the OSC row above, so the visual partition extends through
-                 both rows. -->
-            <div
-              class="rotary group-left"
-              data-osc="/osc/2/pw"
-              data-label="OSC2 Width"
-            ></div>
-            <!-- A second group-left starts the sub-osc column. The sub
-                 fundamental shares OSC1's pitch but is its own source, so
-                 it lives in its own column rather than under either OSC. -->
-            <div
-              class="rotary group-left"
-              data-osc="/osc/sub/volume"
-              data-label="Sub Vol"
-            ></div>
-            <div class="col">
-              <div
-                class="toggle"
-                data-osc="/osc/sub/low"
-                data-label="Sub -2 oct"
-              >
-                −2 Oct
-              </div>
-              <div
-                class="toggle"
-                data-osc="/osc/sub/square"
-                data-label="Sub Sq"
-              >
-                Square
-              </div>
-            </div>
-          </div>
-        </div>
-        <!-- Waveform / spectrum scope strip — shown in WT and Add modes -->
-        <div class="osc-scope-strip">
-          <div class="scope-screen">
-            <canvas id="scope-canvas-1" width="200" height="48"></canvas>
-            <span class="scope-label">OSC 1</span>
-          </div>
-          <div class="scope-screen">
-            <canvas id="scope-canvas-2" width="200" height="48"></canvas>
-            <span class="scope-label">OSC 2</span>
-          </div>
-        </div>
-        <div class="osc-engine-panel" data-engine="wt">
-          <div class="bank-dual">
-            <div class="bank-col">
-              <div class="bank-col-label">OSC 1</div>
-              <div class="select grid-3" data-osc="/osc/1/waveset" data-list="Analog,Overtones,Strings,Keys,Voices" data-step-floor></div>
-            </div>
-            <div class="bank-col">
-              <div class="bank-col-label">OSC 2</div>
-              <div class="select grid-3" data-osc="/osc/2/waveset" data-list="Analog,Overtones,Strings,Keys,Voices" data-step-floor></div>
-            </div>
-          </div>
-        </div>
-      </div>
+    <div id="main">
+      <div id="rows"></div>
 
-      <!-- Filter 1 -->
-      <div class="col cat1 area">
-        <div class="row fstart">
-          <div>FILTER 1</div>
-          <div class="toggle" data-osc="/filter/1/enable" data-label="On">
-            On
-          </div>
-        </div>
-        <div
-          class="select group-bottom"
-          data-osc="/filter/1/type"
-          data-list="LP24,LP12,BP,HP,Notch,Allp"
-        ></div>
-        <div class="row group-bottom">
-          <div
-            class="rotary"
-            data-osc="/filter/1/freq"
-            data-label="Cutoff"
-          ></div>
-          <div
-            class="rotary"
-            data-osc="/filter/1/res"
-            data-label="Resonance"
-          ></div>
-          <div
-            class="rotary"
-            data-osc="/filter/1/overload"
-            data-label="Drive"
-          ></div>
-        </div>
-        <div class="row">
-          <div class="col envarea fcenter">
-            <div class="row">
-              <div
-                class="fader"
-                data-osc="/filter/1/env/1"
-                data-label="A"
-              ></div>
-              <div
-                class="fader"
-                data-osc="/filter/1/env/2"
-                data-label="D"
-              ></div>
-              <div
-                class="fader"
-                data-osc="/filter/1/env/3"
-                data-label="S"
-              ></div>
-              <div
-                class="fader"
-                data-osc="/filter/1/env/4"
-                data-label="R"
-              ></div>
-            </div>
-            <div class="row">
-              <div
-                class="toggle"
-                data-osc="/filter/1/env/loop"
-                data-label="Loop"
-              >
-                Loop
-              </div>
-              <div
-                class="toggle"
-                data-osc="/filter/1/velocity"
-                data-label="Velocity"
-              >
-                Velocity
-              </div>
-            </div>
-          </div>
-          <div class="col">
-            <div
-              class="rotary"
-              data-osc="/filter/1/env/amount"
-              data-label="Env Amount"
-              data-bipolar
-            ></div>
-            <div
-              class="rotary"
-              data-osc="/filter/1/kbdtracking"
-              data-label="Keytrack"
-            ></div>
-          </div>
+    <!-- Out strip on every page: master volume, output level, limiter, MIDI -->
+    <aside id="outstrip" class="cat4">
+      <header><span class="t">Out</span><span class="sp"></span><span id="midi-led" title="MIDI note received"></span></header>
+      <div class="out-body">
+        <div class="tf" data-osc="/amp/volume" data-label="Volume"></div>
+        <div class="meter" title="Output level">
+          <div class="meter-ch"><i id="meter-l"></i></div>
+          <div class="meter-ch"><i id="meter-r"></i></div>
         </div>
       </div>
-
-      <!-- Filter Routing -->
-      <div class="col cat1 area">
-        <div>Filter Routing</div>
-        <div
-          class="select vertical"
-          data-osc="/filter/parallel"
-          data-list="Serial,Parallel,Per OSC"
-        ></div>
-        <div
-          class="rotary"
-          data-osc="/filter/parallelmix"
-          data-label="1 Mix 2"
-          data-mix
-        ></div>
-      </div>
-
-      <!-- Filter 2 -->
-      <div class="col cat1 area">
-        <div class="row fstart">
-          <div>FILTER 2</div>
-          <div class="toggle" data-osc="/filter/2/enable" data-label="On">
-            On
-          </div>
-        </div>
-        <div
-          class="select group-bottom"
-          data-osc="/filter/2/type"
-          data-list="LP24,LP12,BP,HP,Notch,Allp"
-        ></div>
-        <div class="row group-bottom">
-          <div
-            class="rotary"
-            data-osc="/filter/2/freq"
-            data-label="Cutoff"
-          ></div>
-          <div
-            class="rotary"
-            data-osc="/filter/2/res"
-            data-label="Resonance"
-          ></div>
-          <div
-            class="rotary"
-            data-osc="/filter/2/overload"
-            data-label="Drive"
-          ></div>
-        </div>
-        <div class="row">
-          <div class="col envarea fcenter">
-            <div class="row">
-              <div
-                class="fader"
-                data-osc="/filter/2/env/1"
-                data-label="A"
-              ></div>
-              <div
-                class="fader"
-                data-osc="/filter/2/env/2"
-                data-label="D"
-              ></div>
-              <div
-                class="fader"
-                data-osc="/filter/2/env/3"
-                data-label="S"
-              ></div>
-              <div
-                class="fader"
-                data-osc="/filter/2/env/4"
-                data-label="R"
-              ></div>
-            </div>
-            <div class="row">
-              <div
-                class="toggle"
-                data-osc="/filter/2/env/loop"
-                data-label="Loop"
-              >
-                Loop
-              </div>
-              <div
-                class="toggle"
-                data-osc="/filter/2/velocity"
-                data-label="Velocity"
-              >
-                Velocity
-              </div>
-            </div>
-          </div>
-          <div class="col">
-            <div
-              class="rotary"
-              data-osc="/filter/2/env/amount"
-              data-label="Env Amount"
-              data-bipolar
-            ></div>
-            <div
-              class="rotary"
-              data-osc="/filter/2/kbdtracking"
-              data-label="Keytrack"
-            ></div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Row 2: Mod Env 1 | Mod Env 2 | LFO | Amp | Effects -->
-    <div class="row">
-      <!-- Mod Envelope 1 (depth knobs moved to the modulation matrix) -->
-      <div class="col cat2 area">
-        <div>MOD ENVELOPE 1</div>
-        <div class="col envarea fcenter">
-          <div class="row">
-            <div class="fader" data-osc="/mod/env/1" data-label="A"></div>
-            <div class="fader" data-osc="/mod/env/2" data-label="D"></div>
-            <div class="fader" data-osc="/mod/env/3" data-label="S"></div>
-            <div class="fader" data-osc="/mod/env/4" data-label="R"></div>
-          </div>
-          <div class="row">
-            <div class="toggle" data-osc="/mod/env/loop" data-label="Loop">
-              Loop
-            </div>
-            <div class="toggle" data-osc="/mod/env/velsens" data-label="Vel">
-              Vel
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Mod Envelope 2 (new — ADSR only, depth knobs land in phase 5 matrix) -->
-      <div class="col cat2 area">
-        <div>MOD ENVELOPE 2</div>
-        <div class="col envarea fcenter">
-          <div class="row">
-            <div class="fader" data-osc="/mod/env/2/1" data-label="A"></div>
-            <div class="fader" data-osc="/mod/env/2/2" data-label="D"></div>
-            <div class="fader" data-osc="/mod/env/2/3" data-label="S"></div>
-            <div class="fader" data-osc="/mod/env/2/4" data-label="R"></div>
-          </div>
-          <div class="row">
-            <div class="toggle" data-osc="/mod/env/2/loop" data-label="Loop">
-              Loop
-            </div>
-            <div class="toggle" data-osc="/mod/env/2/velsens" data-label="Vel">
-              Vel
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- LFO (depth knobs moved to the modulation matrix). The wave-type
-           select sits in the body as a 3-row x 2-col grid (column-major:
-           Sine/Triangle/Down | Up/Square/S&H) so the title row is just the
-           label and the section can be much narrower. -->
-      <div class="col cat2 area">
-        <div>LFO</div>
-        <div
-          class="select grid-2"
-          data-osc="/mod/1/type"
-          data-list="Sine,Triangle,Down,Up,Square,S&amp;H"
-        ></div>
-        <div class="row">
-          <div class="rotary" data-osc="/mod/1/rate" data-label="Rate"></div>
-          <div
-            class="rotary"
-            data-osc="/mod/1/amount"
-            data-label="Amount"
-          ></div>
-        </div>
-        <div class="row">
-          <div class="toggle" data-osc="/mod/1/reset" data-label="Key Trigger">
-            Key Trigger
-          </div>
-        </div>
-      </div>
-
-      <!-- AMP ENVELOPE — ADSR faders + voicing toggles. The master volume
-           knob lives down on the keyboard row alongside the play controls,
-           where the user reaches more naturally for it during performance. -->
-      <div class="col cat4 area">
-        <div>AMP ENVELOPE</div>
-        <div class="col envarea fcenter">
-          <div class="row">
-            <div class="fader" data-osc="/amp/env/1" data-label="A"></div>
-            <div class="fader" data-osc="/amp/env/2" data-label="D"></div>
-            <div class="fader" data-osc="/amp/env/3" data-label="S"></div>
-            <div class="fader" data-osc="/amp/env/4" data-label="R"></div>
-          </div>
-          <div class="row">
-            <div class="toggle" data-osc="/amp/env/loop" data-label="Loop">
-              Loop
-            </div>
-            <div class="toggle" data-osc="/amp/velocity" data-label="Velocity">
-              Velocity
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- EFFECTS — post-amp processing chain. Two rows: dry/wet sends
-           on top, the delay block (with its own Time R conditional knob
-           and Tape/Digital select) on the bottom. -->
-      <div class="col cat4 area">
-        <div>EFFECTS</div>
-        <div class="row">
-          <div class="rotary" data-osc="/fx/overdrive" data-label="Drive"></div>
-          <div class="rotary" data-osc="/amp/bassboost" data-label="Bass"></div>
-          <div
-            class="rotary"
-            data-osc="/fx/chorus/drywet"
-            data-label="Chorus"
-          ></div>
-          <div class="rotary" data-osc="/fx/spread" data-label="Spread"></div>
-          <div
-            class="rotary"
-            data-osc="/fx/reverb/oneknob"
-            data-label="Reverb"
-          ></div>
-        </div>
-        <div class="row group-top">
-          <div class="rotary" data-osc="/fx/delay/wet" data-label="Delay"></div>
-          <div class="rotary" data-osc="/fx/delay/rate" data-label="Time"></div>
-          <div
-            class="rotary delay-digital-only"
-            data-osc="/fx/delay/rateright"
-            data-label="Time R"
-          ></div>
-          <div
-            class="rotary"
-            data-osc="/fx/delay/feedback"
-            data-label="Feedback"
-          ></div>
-          <div class="col">
-            <div
-              class="select vertical"
-              data-osc="/fx/delay/type"
-              data-list="Tape,Digital"
-            ></div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Row 3: Modulation Matrix. matrix.js builds the table at startup. -->
-    <div class="row">
-      <div id="modmatrix" class="cat2 area">
-        <div>MODULATION MATRIX</div>
-      </div>
+      <div id="limiter" title="Output limiter gain reduction">LIM</div>
+    </aside>
     </div>
 
     <!-- Bottom: pitch/mod wheels + 60-key on-screen piano (MIDI 36-95) +
@@ -631,17 +128,14 @@
         <div class="wk"></div>
       </div>
       <div class="toggle" data-osc="/play/sustain">Pedal</div>
-      <!-- Master volume lives in the play row alongside the pedal so it's
-           in reach during performance. cat4 keeps the teal output-stage
-           colour from its old AMP/FX home. -->
-      <div class="rotary cat4" data-osc="/amp/volume" data-label="Volume"></div>
     </div>
 
-    <!-- Modal overlay + dialogs (patches.js opens / closes them). -->
+    <!-- Modal overlay + dialogs (patches.js / settings.js). -->
     <div id="dimmer"></div>
     <div id="patchlistwindow" class="modal">
       <div class="modal-header">
         <span>Load Patch</span>
+        <button id="patch-init" class="modal-action" type="button">Init patch</button>
         <button class="modal-close" type="button">×</button>
       </div>
       <div class="listcontent"></div>
@@ -653,10 +147,7 @@
       </div>
       <div class="save-form">
         <label>Name <input type="text" id="savename" /></label>
-        <label
-          >Category
-          <select id="savecategory"></select
-        ></label>
+        <label>Category <select id="savecategory"></select></label>
         <button id="savebutton" type="button">Save as new</button>
       </div>
       <div class="modal-section">

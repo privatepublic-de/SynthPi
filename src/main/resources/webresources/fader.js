@@ -1,14 +1,20 @@
-// Touch fader UI (fader.html) for the Raspberry Pi 800×480 touchscreen.
-// Pages of "modules" on a fixed column grid, large vertical faders with
-// relative drag; shared socket / controls / patch & settings dialogs.
+// Entry point of both UIs, built from the same module layout (layout.js):
+//  - fader.html: the Raspberry Pi 800×480 touchscreen. Pages of modules on a
+//    fixed column grid, large vertical faders with relative drag.
+//  - index.html (body.desk): the desktop. The same modules as rows of knobs,
+//    plus the on-screen keyboard, MIDI learn and the full matrix grid.
+// Shared: socket / controls / patch & settings dialogs, Out strip, envelope
+// graphs, scopes.
 
-import { socket } from "./socket.js";
-import { Toggle, Select } from "./controls.js";
+import { socket, formatLabel } from "./socket.js";
+import { Rotary, Toggle, Select } from "./controls.js";
 import { initPatches } from "./patches.js";
 import { initSettings } from "./settings.js";
 import { PATHS } from "./matrix.js";
 import { MATRIX } from "./layout.js";
-import { buildFaderPages } from "./fader-layout.js";
+import { buildFaderPages, buildDeskRows } from "./layout-render.js";
+import { initLearn } from "./learn.js";
+import { initKeyboard } from "./keyboard.js";
 import { isKiosk, startActivityPing } from "./kiosk.js";
 import { initSelectSheets } from "./selectsheet.js";
 import { initOnScreenKeyboard } from "./osk.js";
@@ -22,29 +28,8 @@ const PAGE_KEY = "synthpi.fader.page";
 const MTX_GROUPS = MATRIX.groups;
 const MTX_SOURCES = MATRIX.sources;
 
-/**
- * Server labels are locale-formatted ("50,0", "0,34s"): use a decimal point,
- * and show unitless 0..100 values as whole numbers.
- */
-function formatLabel(text) {
-	const t = String(text).trim().replace(/(\d),(\d)/g, "$1.$2");
-	return /^-?\d+\.\d+$/.test(t) ? String(Math.round(parseFloat(t))) : t;
-}
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 
-/** socket.onCommand keeps one subscriber per path; faders sharing a path
- * (Exciter Damping in OSC 1 and OSC 2) all need the server's label. */
-const labelSubs = new Map();
-function onFaderLabel(path, cb) {
-	const key = `/label${path}`;
-	let subs = labelSubs.get(key);
-	if (!subs) {
-		subs = [];
-		labelSubs.set(key, subs);
-		socket.onCommand(key, (p, value) => subs.forEach((f) => f(value)));
-	}
-	subs.push(cb);
-}
 
 /**
  * Vertical touch fader. Drag is relative (moves from the current value, the
@@ -82,7 +67,7 @@ class TouchFader {
 				if (!this.active) this._set(v);
 			});
 			if (this.useServerLabel) {
-				onFaderLabel(this.path, (value) => {
+				socket.onLabel(this.path, (value) => {
 					this.serverLabel = true;
 					this.cap.textContent = formatLabel(value);
 				});
@@ -155,6 +140,7 @@ function store(key, value) {
 
 function initTabs() {
 	const tabs = document.querySelectorAll("#tabs button");
+	if (!tabs.length) return; // desktop: every page is on screen
 	const pages = document.querySelectorAll(".page");
 	const show = (name) => {
 		tabs.forEach((t) => t.classList.toggle("on", t.dataset.page === name));
@@ -322,12 +308,17 @@ function buildMatrix() {
 }
 
 function wireModes(faders) {
+	const knobs = [...document.querySelectorAll(".rotary[data-label]")];
 	socket.onParam("/osc/mode", (v) => {
 		const key = OSC_MODE_NAMES[Math.round(v * 3)] || "blep";
 		document.body.dataset.oscMode = key;
 		const attr = "label" + key.charAt(0).toUpperCase() + key.slice(1);
 		for (const f of faders) {
 			if (f.el.dataset.label !== undefined) f.setLabel(f.el.dataset[attr] || f.el.dataset.label);
+		}
+		for (const k of knobs) {
+			const label = k.querySelector(":scope > label");
+			if (label) label.textContent = k.dataset[attr] || k.dataset.label;
 		}
 	});
 	socket.onParam("/fx/delay/type", (v) => {
@@ -345,9 +336,15 @@ document.addEventListener("DOMContentLoaded", () => {
 		startActivityPing();
 		initOnScreenKeyboard([document.getElementById("savename")]);
 	}
-	buildFaderPages(document.getElementById("tabs"), document.getElementById("main"), document.getElementById("outstrip"));
-	buildMatrix();
+	const isDesk = document.body.classList.contains("desk");
+	if (isDesk) {
+		buildDeskRows(document.getElementById("rows"));
+	} else {
+		buildFaderPages(document.getElementById("tabs"), document.getElementById("main"), document.getElementById("outstrip"));
+		buildMatrix();
+	}
 	const faders = [...document.querySelectorAll(".tf")].map((el) => new TouchFader(el));
+	document.querySelectorAll(".rotary").forEach((el) => new Rotary(el));
 	document.querySelectorAll(".toggle").forEach((el) => new Toggle(el));
 	document.querySelectorAll(".select").forEach((el) => new Select(el));
 	document.querySelectorAll(".pick").forEach((el) => new PickChip(el));
@@ -365,4 +362,8 @@ document.addEventListener("DOMContentLoaded", () => {
 	initPads();
 	initEnvGraphs();
 	wireModes(faders);
+	if (isDesk) {
+		initLearn();
+		initKeyboard();
+	}
 });

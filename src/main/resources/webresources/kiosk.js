@@ -1,4 +1,4 @@
-// Kiosk helpers shared by index.html (app.js) and fader.html (fader.js).
+// Kiosk helpers for the Pi touchscreen (fader.html?kiosk, fader.js).
 
 import { socket } from "./socket.js";
 

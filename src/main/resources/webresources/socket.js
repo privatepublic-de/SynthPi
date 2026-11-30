@@ -12,6 +12,7 @@ class Socket {
 		this.paramSubs = new Map();    // path -> array of callbacks
 		this.commandSubs = new Map();  // path -> single callback (exact match)
 		this.prefixSubs = [];          // [prefix, callback]: e.g. /play/note/
+		this.labelSubs = new Map();    // param path -> array of callbacks
 	}
 
 	connect() {
@@ -92,6 +93,26 @@ class Socket {
 	}
 
 	/**
+	 * Subscribe to the synth's value text for a parameter (/label<path>,
+	 * e.g. "0,34s", "11 st"). Unlike onCommand, any number of controls can
+	 * listen to the same parameter (a knob and its twin on another page).
+	 * The text arrives tidied: decimal point, unitless 0..100 values whole.
+	 */
+	onLabel(path, cb) {
+		const key = `/label${path}`;
+		let subs = this.labelSubs.get(key);
+		if (!subs) {
+			subs = [];
+			this.labelSubs.set(key, subs);
+			this.onCommand(key, (_p, value) => {
+				const text = formatLabel(value);
+				for (let i = 0; i < subs.length; i++) subs[i](text);
+			});
+		}
+		subs.push(cb);
+	}
+
+	/**
 	 * Subscribe to every inbound message whose path starts with `prefix`
 	 * (e.g. "/play/note/" for all notes). Called in addition to exact-path
 	 * subscribers, with (path, valueString).
@@ -130,6 +151,15 @@ class Socket {
 			}
 		}
 	}
+}
+
+/**
+ * Server labels are locale-formatted ("50,0", "0,34s"): use a decimal point,
+ * and show unitless decimal values as whole numbers ("50").
+ */
+export function formatLabel(text) {
+	const t = String(text).trim().replace(/(\d),(\d)/g, "$1.$2");
+	return /^-?\d+\.\d+$/.test(t) ? String(Math.round(parseFloat(t))) : t;
 }
 
 export const socket = new Socket();

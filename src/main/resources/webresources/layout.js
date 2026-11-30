@@ -1,7 +1,7 @@
 // The synth's controls, grouped into modules, in the order every UI shows
-// them. One source of truth for names, grouping and mode rules: the Pi's
-// fader UI (fader-layout.js) builds its pages from this, and other UIs are
-// meant to as well, so a control is renamed, moved or hidden in one place.
+// them. One source of truth for names, grouping and mode rules: both the
+// Pi's fader UI and the desktop are built from this (layout-render.js), so a
+// control is renamed, moved or hidden in one place.
 //
 // Page      { id, tab, tint, cols, modules }      tab = short page name
 // Module    { id, title, span, header, controls, ... }

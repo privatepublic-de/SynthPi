@@ -10,7 +10,7 @@
     <script type="module" src="fader.js"></script>
   </head>
   <!-- Touch fader UI for the 800×480 Raspberry Pi screen.
-       The pages come from layout.js (fader-layout.js builds them): every
+       The pages come from layout.js (layout-render.js builds them): every
        page is a column grid; a module (.mod) spans N columns as a subgrid,
        a header strip with the module's own switches, then one control per
        column. .tf = touch fader (fader.js), .pick = chip with a pop-up
@@ -36,7 +36,7 @@
     </div>
 
     <div id="main">
-    <!-- Pages: built from layout.js by fader-layout.js -->
+    <!-- Pages: built from layout.js by layout-render.js -->
 
     <!-- Out strip on every page: master volume, output level, limiter, MIDI -->
     <aside id="outstrip" class="cat4">

@@ -1,19 +1,7 @@
-// Compact modulation matrix.
-//
-// Rows = sources (LFO, Mod Env 1, Mod Env 2, Mod Wheel, Pressure, Velocity, Keyboard).
-// Cols = targets (Pitch All, Pitch 2, PW 1, PW 2, Wave 1, Wave 2,
-//                Filter 1, Filter 2, Noise, Ring, Delay Time,
-//                LFO Amt, LFO Rate, OSC Mix, Vol).
-// Each valid cell is a small bipolar rotary bound to the source's
-// MOD_<TARGET>_AMOUNT path. Empty cells render as blank space.
-//
-// This module owns the only UI for these parameters now — the LFO
-// panel's "depth" knobs and the Mod Env 1 panel's depth knobs were
-// removed in this phase since the matrix supersedes them. (Sources
-// still have their core controls — rate, type, ADSR — in their own
-// panels.)
-
-import { Rotary } from "./controls.js";
+// Modulation matrix path table: rows = sources, columns = targets, each cell
+// the source's MOD_<TARGET>_AMOUNT parameter path (null = no routing).
+// SOURCES / TARGETS name the rows and columns for reference; the UIs label
+// and group them with layout.js MATRIX (layout-render.js, fader.js).
 
 export const SOURCES = ["LFO", "Mod Env 1", "Mod Env 2", "Mod Wheel", "Pressure", "Velocity", "Keyboard"];
 export const TARGETS = [
@@ -76,60 +64,3 @@ export const PATHS = [
 		"/mod/key/depth/lfoamt", "/mod/key/depth/lforate", "/mod/key/depth/osc2vol", null,
 	],
 ];
-
-export function initMatrix() {
-	const container = document.getElementById("modmatrix");
-	if (!container) return;
-
-	const table = document.createElement("table");
-	table.className = "modmatrix-table";
-
-	// Column headers (rotated vertical text via CSS).
-	const thead = document.createElement("thead");
-	const headerRow = document.createElement("tr");
-	headerRow.appendChild(document.createElement("th"));  // empty top-left corner
-	for (const t of TARGETS) {
-		const th = document.createElement("th");
-		const inner = document.createElement("div");
-		inner.className = "modmatrix-col-label";
-		inner.textContent = t;
-		th.appendChild(inner);
-		headerRow.appendChild(th);
-	}
-	thead.appendChild(headerRow);
-	table.appendChild(thead);
-
-	// Body rows — one per source.
-	const tbody = document.createElement("tbody");
-	const pendingKnobs = [];
-	for (let r = 0; r < SOURCES.length; r++) {
-		const tr = document.createElement("tr");
-		const rowLabel = document.createElement("th");
-		rowLabel.className = "modmatrix-row-label";
-		rowLabel.textContent = SOURCES[r];
-		tr.appendChild(rowLabel);
-		for (let c = 0; c < TARGETS.length; c++) {
-			const td = document.createElement("td");
-			const path = PATHS[r][c];
-			if (path) {
-				const knob = document.createElement("div");
-				knob.className = "rotary";
-				knob.dataset.osc = path;
-				knob.dataset.bipolar = "";
-				knob.dataset.size = "tiny";
-				knob.title = `${SOURCES[r]} → ${TARGETS[c]}`;
-				td.appendChild(knob);
-				pendingKnobs.push(knob);
-			}
-			tr.appendChild(td);
-		}
-		tbody.appendChild(tr);
-	}
-	table.appendChild(tbody);
-	// Append to live DOM before instantiating Rotary so getComputedStyle
-	// can resolve inherited CSS variables (--color, --color-dark).
-	container.appendChild(table);
-	for (const knob of pendingKnobs) {
-		new Rotary(knob);
-	}
-}

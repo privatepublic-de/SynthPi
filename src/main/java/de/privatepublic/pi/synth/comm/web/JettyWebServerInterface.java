@@ -129,7 +129,6 @@ public class JettyWebServerInterface {
 			// (panels.js, patches.js, settings.js, learn.js, matrix.js, etc.)
 			// — each new file must be appended to this array in the same
 			// commit it's introduced or the server returns 404 in production.
-			"app.js",
 			"controls.js",
 			"socket.js",
 			"modal.js",
@@ -138,20 +137,21 @@ public class JettyWebServerInterface {
 			"learn.js",
 			"matrix.js",
 			"keyboard.js",
-			"waveform.js",
 			"kiosk.js",
 			"selectsheet.js",
 			"osk.js",
 			"fader-scope.js",
 			"envgraph.js",
 			"fader-pads.js",
-			// Module layout shared by the UIs; fader-layout.js builds the Pi pages from it
+			// Module layout shared by both UIs; layout-render.js builds the Pi pages and desktop rows
 			"layout.js",
-			"fader-layout.js",
+			"layout-render.js",
 			// Touch fader UI for the Raspberry Pi 800x480 screen
 			"fader.html",
 			"fader.js",
-			"fader.css"
+			"fader.css",
+			// Desktop layout of the same modules (index.html)
+			"desk.css"
 		};
 
 		private String mimeType;
