@@ -161,8 +161,22 @@ body.restarting.connecting .row {
   background-color: var(--tint-1);
   color: #fff;
 }
-.patch-sep {
-  height: 6px;
+/* category colour (patches.js categoryColor): a stripe on each row, a header
+   above each category in the load list */
+.patch-row .patch-entry {
+  box-shadow: inset 4px 0 0 var(--cat, transparent);
+  padding-left: 12px;
+}
+.patch-row .patch-entry .category {
+  color: var(--cat, var(--color-darkened));
+}
+.cat-head {
+  margin: 8px 0 2px;
+  padding-left: 2px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cat, var(--color-darkened));
 }
 
 .save-form {

@@ -227,11 +227,12 @@ class Patches {
 		existing.textContent = "";
 		for (const v of info.existingPatches || []) {
 			const wrap = document.createElement("div");
-			wrap.className = `patch-row ${v.category}`;
+			wrap.className = "patch-row";
+			wrap.style.setProperty("--cat", categoryColor(v.category));
 			const overwrite = document.createElement("a");
 			overwrite.href = "#";
 			overwrite.className = "patch-entry overwrite";
-			overwrite.innerHTML = `<span class="category">${v.category}</span>${escapeHtml(v.name)}`;
+			overwrite.innerHTML = `<span class="category">${escapeHtml(v.category)}</span>${escapeHtml(v.name)}`;
 			overwrite.addEventListener("click", (ev) => {
 				ev.preventDefault();
 				this._submitSave(v.id, v.name);
@@ -285,20 +286,26 @@ class Patches {
 			parent.appendChild(empty);
 			return;
 		}
+		// Sorted by category (PresetHandler): each category gets a header in
+		// its colour, the rows a stripe of it, so the header names it once.
 		let lastCat = null;
 		for (const item of patches) {
-			if (lastCat !== null && item.category !== lastCat) {
-				const sep = document.createElement("div");
-				sep.className = "patch-sep";
-				parent.appendChild(sep);
+			const color = categoryColor(item.category);
+			if (item.category !== lastCat) {
+				const head = document.createElement("div");
+				head.className = "cat-head";
+				head.style.setProperty("--cat", color);
+				head.textContent = item.category;
+				parent.appendChild(head);
 			}
 			const wrap = document.createElement("div");
-			wrap.className = `patch-row ${item.category}`;
+			wrap.className = "patch-row";
+			wrap.style.setProperty("--cat", color);
 			const link = document.createElement("a");
 			link.href = "#";
 			link.className = "patch-entry";
 			link.dataset.id = item.id;
-			link.innerHTML = `<span class="category">${item.category}</span>${escapeHtml(item.name)}`;
+			link.textContent = item.name;
 			link.addEventListener("click", (ev) => {
 				ev.preventDefault();
 				this.loadPatch(item);
@@ -326,6 +333,27 @@ class Patches {
 		}));
 		this.closeAll();
 	}
+}
+
+// Factory categories get fixed colours; user-made ones a hue from their name,
+// so a category always has the same colour. Muted against the dark rows;
+// none is the teal of the loaded patch's fill (--tint-4).
+const CATEGORY_COLORS = {
+	PAD: "#6a9fd4",
+	KEYS: "#e9c46a",
+	PLUCKED: "#f4a261",
+	POLY: "#b491ff",
+	LEAD: "#e76f51",
+	BASS: "#8fbf5a",
+	VOX: "#e68fb4",
+	EFFECTS: "#c7a98a",
+};
+function categoryColor(cat) {
+	const key = String(cat || "").toUpperCase();
+	if (CATEGORY_COLORS[key]) return CATEGORY_COLORS[key];
+	let h = 0;
+	for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+	return `hsl(${h % 360} 55% 66%)`;
 }
 
 // Tiny HTML-escape; patch names are user-supplied so we can't trust them in

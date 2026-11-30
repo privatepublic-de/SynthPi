@@ -534,9 +534,11 @@ body:not([data-osc-mode="blep"]) .va-dim {
   overflow-y: auto;
   box-shadow: none; /* large blurred shadows are slow to paint on the Pi 3B */
 }
-/* only paint the patch rows that are visible in the scrolling list */
+/* only paint the patch rows that are visible in the scrolling list. Not the
+   headers: WPE WebKit (the Pi's cog) collapsed those text-only divs to zero
+   height and never painted them. */
 .fui .modal .patch-row,
-.fui .modal .listcontent > div {
+.fui .modal .listcontent > div:not(.headline):not(.cat-head) {
   content-visibility: auto;
   contain-intrinsic-size: auto 46px;
 }
@@ -578,12 +580,13 @@ body:not([data-osc-mode="blep"]) .va-dim {
   gap: 4px 6px;
 }
 .fui #patchlistwindow .listcontent > .headline,
-.fui #patchlistwindow .listcontent > .patch-sep,
+.fui #patchlistwindow .listcontent > .cat-head,
 .fui #patchlistwindow .listcontent > .empty {
   grid-column: 1 / -1;
 }
-.fui #patchlistwindow .listcontent > .patch-sep {
-  height: 2px;
+.fui #patchlistwindow .listcontent > .cat-head {
+  margin: 10px 0 0;
+  font-size: 12px;
 }
 .fui .modal .patch-row {
   margin: 0;
@@ -593,7 +596,7 @@ body:not([data-osc-mode="blep"]) .va-dim {
   align-self: stretch;
   min-width: 0;
   font-size: 16px;
-  padding: 4px 10px;
+  padding: 4px 10px 4px 14px;
 }
 /* the loaded patch: filled like a selected option (the select sheets) */
 .fui #patchlistwindow .patch-entry.current,
