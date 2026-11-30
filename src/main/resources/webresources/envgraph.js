@@ -85,7 +85,10 @@ class EnvGraph {
 		const labelIndex = new Map(this.paths.map((p, i) => [`/label${p}`, i]));
 		socket.onPrefix("/label/", (path, value) => {
 			const i = labelIndex.get(path);
-			if (i !== undefined) this.valueEls[i].textContent = value.replace(",", ".");
+			// "0,34s" -> "0.34s"; unitless sustain "100,0" -> "100" (as the faders)
+			if (i === undefined) return;
+			const t = value.trim().replace(",", ".");
+			this.valueEls[i].textContent = /^-?\d+\.\d+$/.test(t) ? String(Math.round(parseFloat(t))) : t;
 		});
 
 		this.svg.addEventListener("pointerdown", (e) => this.down(e));

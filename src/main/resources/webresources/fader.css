@@ -68,9 +68,41 @@ body.fui {
   border-radius: 6px;
   cursor: pointer;
 }
+/* patch name with previous / next steppers, joined into one control */
+#topbar .patchnav {
+  flex: 0 1 270px;
+  min-width: 0;
+  display: flex;
+}
+#topbar .stepbtn {
+  flex: 0 0 40px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+}
+#topbar .stepbtn svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#patch-prev {
+  border-radius: 6px 0 0 6px;
+}
+#patch-next {
+  border-radius: 0 6px 6px 0;
+}
+#topbar .patchnav .patchbtn {
+  border-radius: 0;
+  margin: 0 -1px;
+}
 #topbar .patchbtn {
-  flex: 0 1 210px;
-  min-width: 120px;
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -251,7 +283,6 @@ body.connected #topbar .connstate {
   background: var(--surface-hi);
   border: 1px solid color-mix(in srgb, var(--color) 70%, transparent);
   border-radius: 6px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
 }
 .pick.open .pick-menu {
   display: flex;
@@ -268,6 +299,26 @@ body.connected #topbar .connstate {
 .pick-menu button.on {
   background: var(--color);
   color: #1a1715;
+}
+
+/* header chips are 30 px tall (about 6 mm on the panel): stretch their hit
+   area over the full header height, sideways they keep their own edges */
+.fui .mod > header .chip,
+.fui .mod > header .seg button,
+.fui .mod > header .seg-select .option,
+.fui .mod > header .pick > button {
+  position: relative;
+}
+.fui .mod > header .chip::after,
+.fui .mod > header .seg button::after,
+.fui .mod > header .seg-select .option::after,
+.fui .mod > header .pick > button::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -6px;
+  bottom: -6px;
 }
 
 /* selector / toggle columns: one fader column of large buttons */
@@ -435,16 +486,19 @@ body.connected #topbar .connstate {
   background: var(--surface-hi);
   margin-left: 0;
 }
-.mtx .sources .dot {
+.mtx .sources .dot,
+.fui .seg[data-group="flt"] .dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: transparent;
 }
-.mtx .sources button.routed .dot {
+.mtx .sources button.routed .dot,
+.fui .seg[data-group="flt"] button.routed .dot {
   background: var(--color);
 }
-.mtx .sources button.on.routed .dot {
+.mtx .sources button.on.routed .dot,
+.fui .seg[data-group="flt"] button.on.routed .dot {
   background: #1a1715;
 }
 
@@ -483,6 +537,12 @@ body:not([data-osc-mode="blep"]) .va-dim {
   content-visibility: auto;
   contain-intrinsic-size: auto 46px;
 }
+.fui .modal-close {
+  min-width: 44px;
+  height: 44px;
+  margin: -10px -12px -10px 0;
+  font-size: 26px;
+}
 /* patch browser: two columns of large rows */
 .fui #patchlistwindow {
   width: 660px;
@@ -509,6 +569,10 @@ body:not([data-osc-mode="blep"]) .va-dim {
   min-width: 0;
   font-size: 16px;
   padding: 4px 10px;
+}
+.fui #patchlistwindow .patch-entry.current {
+  box-shadow: inset 4px 0 0 var(--tint-4);
+  background: var(--surface-hi);
 }
 .fui .modal .patch-entry .category {
   min-width: 58px;
@@ -732,7 +796,8 @@ body.osk-open #savepatchwindow .modal-section {
   flex: 1;
   min-width: 0;
 }
-.page[data-page="amp"] {
+.page[data-page="amp"],
+.page[data-page="fx"] {
   grid-template-columns: repeat(9, minmax(0, 1fr));
 }
 #outstrip {
@@ -1051,4 +1116,30 @@ body.osk-open #savepatchwindow .modal-section {
   font-size: 13px;
   line-height: 15px;
   color: var(--ink);
+}
+
+/* ---- no connection to the synth ------------------------------------------- */
+/* Controls would silently do nothing: grey them out, block input and say why.
+   (body.connecting is set by socket.js; the shutdown screen covers its case.) */
+body.fui.connecting #main,
+body.fui.connecting #topbar > :not(.connstate) {
+  opacity: 0.35;
+  pointer-events: none;
+}
+body.fui.connecting:not(.shuttingdown)::after {
+  content: "Waiting for the synth …";
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 300;
+  padding: 14px 22px;
+  font-size: 18px;
+  color: var(--ink);
+  background: var(--surface-hi);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+body.fui.connecting.restarting::after {
+  content: "Synth is restarting …";
 }

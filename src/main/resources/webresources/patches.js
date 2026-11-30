@@ -23,6 +23,15 @@ class Patches {
 		// trip plus a full rebuild (~0.3-0.5 s on the Pi 3B).
 		this.listJSON = null;
 		this.saveJSON = null;
+		// Previous / next stepping (fader.html): patches in list order (user,
+		// then factory) and the one loaded from here. The server only reports
+		// the loaded patch's name, so `currentId` is kept while the names the
+		// server reports are the ones we asked for; any other name (MIDI program
+		// change, init, randomize, another browser) drops it and the position
+		// is found by name instead.
+		this.order = [];
+		this.currentId = null;
+		this.pendingNames = []; // names of loads sent, not yet reported back
 
 		this._wireToolbar();
 		this._wireServerListeners();
@@ -36,6 +45,7 @@ class Patches {
 			this.loadWindow.querySelector(".listcontent").innerHTML = '<div class="loading">Loading patches …</div>';
 		}
 		modal.open(this.loadWindow);
+		this.loadWindow.querySelector(".patch-entry.current")?.scrollIntoView({ block: "center" });
 		socket.send("/command/listpatches", 1);
 	}
 
@@ -59,6 +69,8 @@ class Patches {
 		onClick("btn-load", () => this.openPatchList());
 		onClick("patch-btn", () => this.openPatchList()); // fader.html
 		onClick("btn-save", () => this.openSave());
+		onClick("patch-prev", () => this.step(-1));
+		onClick("patch-next", () => this.step(1));
 		onClick("btn-init", async () => {
 			if (await modal.ask("Start a new patch from scratch?", "Initialize")) {
 				socket.send("/command/initpatch", 1);
@@ -79,7 +91,9 @@ class Patches {
 		socket.onCommand("/patchlist", (path, value) => {
 			if (value === this.listJSON) return; // unchanged: keep the DOM
 			try {
-				this._renderPatchList(JSON.parse(value));
+				const data = JSON.parse(value);
+				this.order = [...(data.user || []), ...(data.factory || [])];
+				this._renderPatchList(data);
 				this.listJSON = value;
 			} catch (e) {
 				console.error("malformed /patchlist payload", e);
@@ -97,6 +111,15 @@ class Patches {
 		// /patch/name carries a string, not a number — handle as command.
 		socket.onCommand("/patch/name", (path, value) => {
 			if (this.patchNameDisplay) this.patchNameDisplay.textContent = value;
+			// quick taps: the reply to an earlier step can arrive after the next
+			// step was sent, so drop pending names up to the one reported
+			const k = this.pendingNames.indexOf(value);
+			if (k >= 0) this.pendingNames.splice(0, k + 1);
+			else {
+				this.pendingNames = [];
+				this.currentId = null;
+			}
+			this._markCurrent();
 		});
 		// Server emits /pagepatch=… after a load/init/randomize completes; close
 		// any open modal so the new sound is immediately audible without an
@@ -106,6 +129,46 @@ class Patches {
 
 	closeAll() {
 		modal.closeAll();
+	}
+
+	/** Load a patch by id and remember it as the current one. */
+	loadPatch(item) {
+		this.currentId = item.id;
+		this.pendingNames.push(item.name);
+		socket.send(`/command/loadpatch/${item.id}`, 1);
+		this._markCurrent();
+	}
+
+	/** Index of the loaded patch in `order`, or -1 (init, random, unknown). */
+	_currentIndex() {
+		if (this.currentId !== null) {
+			const i = this.order.findIndex((p) => p.id === this.currentId);
+			if (i >= 0) return i;
+		}
+		const name = this.patchNameDisplay ? this.patchNameDisplay.textContent : "";
+		return this.order.findIndex((p) => p.name === name);
+	}
+
+	/** Previous (-1) / next (+1) patch in list order, wrapping around. From
+	 * an unlisted sound, next starts at the first patch, previous at the last. */
+	step(dir) {
+		const n = this.order.length;
+		if (n === 0) {
+			socket.send("/command/listpatches", 1); // not loaded yet: try again
+			return;
+		}
+		const i = this._currentIndex();
+		const next = i < 0 ? (dir > 0 ? 0 : n - 1) : (i + dir + n) % n;
+		this.loadPatch(this.order[next]);
+	}
+
+	/** Highlight the loaded patch in the patch list. */
+	_markCurrent() {
+		const i = this._currentIndex();
+		const id = i >= 0 ? this.order[i].id : null;
+		this.loadWindow.querySelectorAll(".patch-entry[data-id]").forEach((el) => {
+			el.classList.toggle("current", el.dataset.id === id);
+		});
 	}
 
 	_renderPatchList(data) {
@@ -128,6 +191,7 @@ class Patches {
 		initWrap.appendChild(initLink);
 		list.appendChild(initWrap);
 		this._appendPatchEntries(list, data.factory, /*loadAndClose=*/true);
+		this._markCurrent();
 	}
 
 	_renderSaveInfo(info) {
@@ -224,10 +288,11 @@ class Patches {
 			const link = document.createElement("a");
 			link.href = "#";
 			link.className = "patch-entry";
+			link.dataset.id = item.id;
 			link.innerHTML = `<span class="category">${item.category}</span>${escapeHtml(item.name)}`;
 			link.addEventListener("click", (ev) => {
 				ev.preventDefault();
-				socket.send(`/command/loadpatch/${item.id}`, 1);
+				this.loadPatch(item);
 				if (loadAndClose) this.closeAll();
 			});
 			wrap.appendChild(link);

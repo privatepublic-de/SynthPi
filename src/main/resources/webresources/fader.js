@@ -342,6 +342,10 @@ document.addEventListener("DOMContentLoaded", () => {
 	document.querySelectorAll(".select").forEach((el) => new Select(el));
 	document.querySelectorAll(".pick").forEach((el) => new PickChip(el));
 	document.querySelectorAll('.seg[data-group="flt"]').forEach((g) => initSegment(g, g.closest(".page")));
+	// segment buttons show whether their filter is switched on
+	document.querySelectorAll(".seg button[data-on]").forEach((b) => {
+		socket.onParam(b.dataset.on, (v) => b.classList.toggle("routed", v > 0));
+	});
 	initTabs();
 	initPatches();
 	initSettings();

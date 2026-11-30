@@ -18,7 +18,11 @@
        .select / .toggle = shared controls.js components. -->
   <body class="connecting fui">
     <div id="topbar">
-      <button id="patch-btn" class="patchbtn" title="Load a patch"><span id="patch-name">INITIAL</span><span class="caret">▾</span></button>
+      <div class="patchnav">
+        <button id="patch-prev" class="stepbtn" title="Previous patch" aria-label="Previous patch"><svg viewBox="0 0 24 24"><path d="M15 5 L8 12 L15 19"/></svg></button>
+        <button id="patch-btn" class="patchbtn" title="Load a patch"><span id="patch-name">INITIAL</span><span class="caret">▾</span></button>
+        <button id="patch-next" class="stepbtn" title="Next patch" aria-label="Next patch"><svg viewBox="0 0 24 24"><path d="M9 5 L16 12 L9 19"/></svg></button>
+      </div>
       <button id="btn-random" class="iconbtn" title="Randomize" aria-label="Randomize">
         <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.4"/><circle cx="15" cy="15" r="1.4"/><circle cx="15" cy="9" r="1.4"/><circle cx="9" cy="15" r="1.4"/></svg>
       </button>
@@ -83,7 +87,7 @@
       <div class="mod" style="--span: 5" data-envmod="filter">
         <header>
           <span class="t">Filter</span>
-          <div class="seg" data-group="flt"><button data-sub="1">1</button><button data-sub="2">2</button></div>
+          <div class="seg" data-group="flt"><button data-sub="1" data-on="/filter/1/enable">1<span class="dot"></span></button><button data-sub="2" data-on="/filter/2/enable">2<span class="dot"></span></button></div>
           <div class="toggle chip sub" data-sub="1" data-osc="/filter/1/enable">On</div>
           <div class="toggle chip sub" data-sub="2" data-osc="/filter/2/enable">On</div>
           <span class="sp"></span>
@@ -107,7 +111,7 @@
       </div>
       <div class="mod" style="--span: 5" data-envmod="flt">
         <header>
-          <span class="t">Envelope</span><span class="sp"></span>
+          <span class="t sub" data-sub="1">Filter 1 env</span><span class="t sub" data-sub="2">Filter 2 env</span><span class="sp"></span>
           <div class="chip envview" title="Graph / faders"><svg viewBox="0 0 24 24"><path d="M3 19 L8 5 L12 12 H17 L21 19"/></svg></div>
           <div class="toggle chip sub" data-sub="1" data-osc="/filter/1/env/loop">Loop</div>
           <div class="toggle chip sub" data-sub="1" data-osc="/filter/1/velocity">Velocity</div>
