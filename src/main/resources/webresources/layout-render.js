@@ -7,7 +7,8 @@
 // modules (Filter 1 / 2) render every instance into one module, marked .sub
 // with data-sub, and a header switch shows one at a time (fader.js
 // initSegment). Faders are touch faders; envelopes and the filter pad can be
-// switched to plain faders (view chip).
+// switched to plain faders (view chip); envelope modules show the graph with
+// its ADSR faders below.
 // Desktop: the pages are rows (DESK_ROWS), instances sit side by side as
 // modules of their own, faders are knobs (controls.js Rotary), envelopes are
 // always graphs, and the matrix is a full grid.
@@ -26,7 +27,6 @@ let desk = false; // rendering for the desktop
 const GHOST_CLASS = { va: "va-dim", parallel: "parallel-only", digital: "digital-only" };
 const VIEW_ICON = {
 	pad: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 4 V20 M4 12 H20"/><circle cx="15" cy="9" r="2"/></svg>',
-	graph: '<svg viewBox="0 0 24 24"><path d="M3 19 L8 5 L12 12 H17 L21 19"/></svg>',
 };
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -194,7 +194,8 @@ function module(mod, inst) {
 	const cls = ["mod"];
 	if (mod.scope) cls.push("has-scope");
 	if (mod.ghost) cls.push(GHOST_CLASS[mod.ghost]);
-	if (desk && mod.controls.some((c) => c.kind === "envelope")) cls.push("graph-view");
+	// envelopes: always the graph; on the Pi with its ADSR faders below
+	if (mod.controls.some((c) => c.kind === "envelope")) cls.push("graph-view", ...(desk ? [] : ["has-env"]));
 	const header = mod.header || [];
 	const left = header.filter((h) => h.left);
 	const right = header.filter((h) => !h.left);

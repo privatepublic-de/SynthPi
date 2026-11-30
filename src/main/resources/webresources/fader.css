@@ -944,6 +944,25 @@ body.osk-open #savepatchwindow .modal-section {
 }
 
 /* ---- envelope graphs (envgraph.js) ---------------------------------------- */
+/* Pi envelope modules (.has-env, layout-render.js): the graph on top, its
+   ADSR faders below in the same columns; other controls (Amount) take both
+   rows. The faders' caps show the values, so the graph's value row goes. */
+.mod.has-env {
+  grid-template-rows: var(--head) auto minmax(0, 1fr);
+}
+.mod.has-env > :not(header) {
+  grid-row: 2 / span 2;
+}
+.mod.has-env > .envgraph {
+  grid-row: 2;
+}
+.mod.has-env.graph-view > .env-fader {
+  grid-row: 3;
+  display: flex !important;
+}
+.mod.has-env .env-values {
+  display: none;
+}
 .mod.graph-view .env-fader,
 .mod:not(.graph-view) .envgraph {
   display: none !important;

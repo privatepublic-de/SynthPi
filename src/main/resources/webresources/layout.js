@@ -13,11 +13,12 @@
 //   ghost     "va" | "parallel" | "digital": shown but inactive unless the
 //             engine is VA / filters run in parallel / the delay is digital
 //   scope     oscillator number: waveform display for that oscillator
-//   view      { id, title, kind: "graph" | "pad" }: the module can show its
-//             envelope / XY pad instead of the plain faders (remembered per id)
+//   view      { id, title, kind: "pad" }: the module can show its XY pad
+//             instead of the plain faders (remembered per id)
 // Control   { kind, path, label, col, ... }
 //   kind      fader | select | toggle | stack (toggles in one column)
-//             | envelope (ADSR: graph + four faders) | pad (XY + knobs)
+//             | envelope (ADSR: graph, with its four faders below on the
+//             Pi) | pad (XY + knobs)
 //   modes     oscillator modes that show it ("blep", "wt", "add", "exc");
 //             missing = all
 //   labels    per mode, e.g. { add: "Timbre", exc: "Excite" }
@@ -130,9 +131,7 @@ export const PAGES = [
 			},
 			{
 				id: "fltenv", title: "Filter {n} env", span: 5, instances: [1, 2], switch: "flt",
-				view: { id: "flt", kind: "graph", title: "Graph / faders" },
 				header: [
-					{ kind: "view" },
 					{ kind: "toggle", path: "/filter/{n}/env/loop", label: "Loop" },
 					{ kind: "toggle", path: "/filter/{n}/velocity", label: "Velocity" },
 				],
@@ -158,9 +157,7 @@ export const PAGES = [
 			},
 			{
 				id: "ampenv", title: "Envelope", span: 4,
-				view: { id: "amp", kind: "graph", title: "Graph / faders" },
 				header: [
-					{ kind: "view" },
 					{ kind: "toggle", path: "/amp/env/loop", label: "Loop" },
 					{ kind: "toggle", path: "/amp/velocity", label: "Velocity" },
 				],
@@ -212,9 +209,7 @@ export const PAGES = [
 			},
 			{
 				id: "modenv1", title: "Env 1", span: 4,
-				view: { id: "mod1", kind: "graph", title: "Graph / faders" },
 				header: [
-					{ kind: "view" },
 					{ kind: "toggle", path: "/mod/env/loop", label: "Loop" },
 					{ kind: "toggle", path: "/mod/env/velsens", label: "Velocity" },
 				],
@@ -222,9 +217,7 @@ export const PAGES = [
 			},
 			{
 				id: "modenv2", title: "Env 2", span: 4,
-				view: { id: "mod2", kind: "graph", title: "Graph / faders" },
 				header: [
-					{ kind: "view" },
 					{ kind: "toggle", path: "/mod/env/2/loop", label: "Loop" },
 					{ kind: "toggle", path: "/mod/env/2/velsens", label: "Velocity" },
 				],
