@@ -145,6 +145,9 @@ public class JettyWebServerInterface {
 			"fader-scope.js",
 			"envgraph.js",
 			"fader-pads.js",
+			// Module layout shared by the UIs; fader-layout.js builds the Pi pages from it
+			"layout.js",
+			"fader-layout.js",
 			// Touch fader UI for the Raspberry Pi 800x480 screen
 			"fader.html",
 			"fader.js",

@@ -6,7 +6,9 @@ import { socket } from "./socket.js";
 import { Toggle, Select } from "./controls.js";
 import { initPatches } from "./patches.js";
 import { initSettings } from "./settings.js";
-import { SOURCES, TARGETS, PATHS } from "./matrix.js";
+import { PATHS } from "./matrix.js";
+import { MATRIX } from "./layout.js";
+import { buildFaderPages } from "./fader-layout.js";
 import { isKiosk, startActivityPing } from "./kiosk.js";
 import { initSelectSheets } from "./selectsheet.js";
 import { initOnScreenKeyboard } from "./osk.js";
@@ -16,16 +18,9 @@ import { initPads } from "./fader-pads.js";
 
 const OSC_MODE_NAMES = ["blep", "wt", "add", "exc"];
 const PAGE_KEY = "synthpi.fader.page";
-// Matrix target groups: [module title, [[target index, fader label], ...]].
-// Indices into matrix.js TARGETS; 15 columns in total.
-const MTX_GROUPS = [
-	["Pitch", [[0, "All"], [1, "OSC 2"]]],
-	["Shape", [[2, "PW 1"], [3, "PW 2"], [4, "Wave 1"], [5, "Wave 2"]]],
-	["Filter", [[6, "Filter 1"], [7, "Filter 2"]]],
-	["Level", [[8, "Noise"], [9, "Ring"], [13, "OSC mix"], [14, "Volume"]]],
-	["Mod", [[10, "Delay"], [11, "LFO amt"], [12, "LFO rate"]]],
-];
-const MTX_SOURCES = ["LFO", "Env 1", "Env 2", "Wheel", "Pressure", "Velocity", "Key"];
+// Matrix sources and target groups come from layout.js (MATRIX).
+const MTX_GROUPS = MATRIX.groups;
+const MTX_SOURCES = MATRIX.sources;
 
 /**
  * Server labels are locale-formatted ("50,0", "0,34s"): use a decimal point,
@@ -350,6 +345,7 @@ document.addEventListener("DOMContentLoaded", () => {
 		startActivityPing();
 		initOnScreenKeyboard([document.getElementById("savename")]);
 	}
+	buildFaderPages(document.getElementById("tabs"), document.getElementById("main"), document.getElementById("outstrip"));
 	buildMatrix();
 	const faders = [...document.querySelectorAll(".tf")].map((el) => new TouchFader(el));
 	document.querySelectorAll(".toggle").forEach((el) => new Toggle(el));

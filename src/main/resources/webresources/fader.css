@@ -177,8 +177,8 @@ body.connected #topbar .connstate {
 .page.shown {
   display: grid;
 }
+/* column counts per page: layout.js (inline style) */
 .page.mtx {
-  grid-template-columns: repeat(15, minmax(0, 1fr));
   grid-template-rows: 36px minmax(0, 1fr);
 }
 .hidden {
@@ -507,18 +507,13 @@ body.connected #topbar .connstate {
 }
 
 /* ---- mode-conditional controls (body data-* set by fader.js) ------------- */
-.va-only,
-.wt-only,
-.exc-only {
-  display: none !important;
-}
-body[data-osc-mode="blep"] .va-only,
-body[data-osc-mode="wt"] .wt-only,
-body[data-osc-mode="exc"] .exc-only {
-  display: flex !important;
-}
-body[data-osc-mode="blep"] .not-va,
-body[data-osc-mode="exc"] .not-exc {
+/* data-modes (layout.js): shown only in the listed oscillator modes;
+   VA until the synth reports its mode */
+body:not([data-osc-mode]) [data-modes]:not([data-modes~="blep"]),
+body[data-osc-mode="blep"] [data-modes]:not([data-modes~="blep"]),
+body[data-osc-mode="wt"] [data-modes]:not([data-modes~="wt"]),
+body[data-osc-mode="add"] [data-modes]:not([data-modes~="add"]),
+body[data-osc-mode="exc"] [data-modes]:not([data-modes~="exc"]) {
   display: none !important;
 }
 /* keep the column, show the control as an inactive ghost */
@@ -827,13 +822,7 @@ body.osk-open #savepatchwindow .modal-section {
   flex: 1;
   min-width: 0;
 }
-.page[data-page="amp"],
-.page[data-page="fx"] {
-  grid-template-columns: repeat(9, minmax(0, 1fr));
-}
-.page[data-page="mod"] {
-  grid-template-columns: repeat(11, minmax(0, 1fr));
-}
+
 #outstrip {
   flex: 0 0 76px;
   min-height: 0;
