@@ -136,10 +136,11 @@ body.fui {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* page tabs on the left, the patch group (and settings) on the right */
 #tabs {
   flex: 1;
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 4px;
 }
 #tabs button {
