@@ -276,6 +276,7 @@ function deskMatrix() {
 			["style", `grid-column: span ${targets.length}`],
 			["data-title", title],
 			["data-title-add", titles?.add],
+			["data-title-exc", titles?.exc],
 		])}>${esc(title)}</span>`;
 	}
 	html += "<span></span>";

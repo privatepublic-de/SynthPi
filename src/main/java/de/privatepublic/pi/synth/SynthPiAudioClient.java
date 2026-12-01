@@ -210,6 +210,7 @@ public class SynthPiAudioClient implements AudioClient {
 		}
 		warmupAdditive(warm, buffers, wL, wR, chord);
 		warmupWavetable(warm, buffers, wL, wR, chord);
+		warmupExciter(warm, buffers, wL, wR, chord);
 		// Then every factory and user patch, switched while the chord is held,
 		// as when playing. Random patches alone left real patches' code paths
 		// out: switching patches with held notes then threw away compiled
@@ -332,6 +333,48 @@ public class SynthPiAudioClient implements AudioClient {
 	private static void noteAll(AnalogSynth warm, int[] chord, int command) {
 		for (int note : chord) {
 			warm.onMidiNoteMessage(null, command, note, command == ShortMessage.NOTE_ON ? 100 : 0, 0);
+		}
+	}
+
+	/**
+	 * Exciter (ExciterOscillator): both strings with their own Excite and
+	 * Damping at the extremes, low and high notes (delay length clamps at
+	 * both ends), vibrato (allpass recalculated per sample), pitch envelope
+	 * down, glide, sync (output tap), ring mod. Same reason as
+	 * {@link #warmupAdditive}.
+	 */
+	private static void warmupExciter(AnalogSynth warm, List<FloatBuffer> buffers, FloatBuffer wL, FloatBuffer wR, int[] chord) {
+		final int[] high = {96, 103, 108, 115, 120, 127};
+		final int[] low = {0, 7, 12, 19, 24, 28};
+		final float[][] steps = {
+			{P.OSC1_WAVE, 0f, P.EXC2_EXCITE, 1f, P.OSC2_WAVE, 0f, P.EXC2_DAMPING, 1f},
+			{P.OSC1_WAVE, 1f, P.EXC2_EXCITE, 0f, P.OSC2_WAVE, 1f, P.EXC2_DAMPING, 0f},
+			{P.MOD_AMOUNT_BASE, .6f, P.MOD_PITCH_AMOUNT, .8f, P.MOD_WAVE1_AMOUNT, 1f, P.MOD_WAVE2_AMOUNT, 0f},
+			{P.MOD_ENV1_PITCH_AMOUNT, 0f, P.MOD_KEY_PITCH1_AMOUNT, 1f},
+			{P.OSC2_SYNC, 1f, P.OSC2_TUNING, .7f},
+			{P.OSC2_SYNC, 0f, P.OSC2_AM, .6f},
+			{P.OSC2_AM, 0f, P.OSC_GLIDE_RATE, .3f},
+		};
+		for (int pass = 0; pass < 2; pass++) {
+			P.setToDefaults();
+			P.setDirectly(P.OSC_MODE, 1f);
+			P.setDirectly(P.AMP_ENV_S, 1f);
+			noteAll(warm, chord, ShortMessage.NOTE_ON);
+			renderBuffers(warm, buffers, wL, wR, 16);
+			for (final float[] step : steps) {
+				for (int i = 0; i < step.length; i += 2) P.set((int) step[i], step[i + 1]);
+				renderBuffers(warm, buffers, wL, wR, 16);
+				for (final int[] notes : new int[][] {high, low, chord}) {
+					noteAll(warm, chord, ShortMessage.NOTE_OFF);
+					noteAll(warm, notes, ShortMessage.NOTE_ON);
+					renderBuffers(warm, buffers, wL, wR, 8);
+					noteAll(warm, notes, ShortMessage.NOTE_OFF);
+				}
+				noteAll(warm, chord, ShortMessage.NOTE_ON);
+				renderBuffers(warm, buffers, wL, wR, 8);
+			}
+			noteAll(warm, chord, ShortMessage.NOTE_OFF);
+			renderBuffers(warm, buffers, wL, wR, 30);
 		}
 	}
 

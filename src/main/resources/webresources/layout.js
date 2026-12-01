@@ -50,6 +50,9 @@ const ADSR = ["Attack", "Decay", "Sustain", "Release"];
 // PW n) modulate, picked in their OSC module (AdditiveOscillator order). The
 // matrix then names those columns after their target, e.g. "Formant 1".
 export const ADD_DESTS = ["Bright", "Odd/Even", "Formant", "Focus", "Stretch", "Comb"];
+/** Exciter mode: what the Shape columns do (only Wave n: string n's Excite,
+ * LFO at note start); PW n do nothing there */
+export const EXC_MTX_NAMES = { 4: "Excite 1", 5: "Excite 2", 2: "—", 3: "—" };
 /** matrix column (matrix.js TARGETS index) → [its destination pick, oscillator, default] */
 export const ADD_MTX_COLUMNS = {
 	2: ["/osc/1/add/pwdest", 1, 1],
@@ -105,20 +108,31 @@ function envelope(base, col) {
 	return { kind: "envelope", paths: [1, 2, 3, 4].map((i) => `${base}/${i}`), labels: ADSR, col };
 }
 
-// The OSC page's modules (VA, Table, Exciter; per-mode controls inside)
+// The OSC page's modules (VA, Table; per-mode controls inside)
 const OSC1_STD = {
-	// Exciter: Excite (/osc/1/wave) and Damping (/osc/2/wave) act on
-	// both strings, so both sit here, titled "OSC 1, 2".
 	id: "osc1", title: "OSC 1", span: 2, scope: 1,
-	titles: { exc: "OSC 1, 2" }, titleTips: { exc: "Exciter: both settings act on both strings" },
 	controls: [
 		{ kind: "select", path: "/osc/1/wave", label: "Wave", options: WAVES, stepFloor: true, col: 1, modes: ["blep"] },
-		{ kind: "fader", path: "/osc/1/wave", label: "Wave", labels: { exc: "Excite" }, col: 1, modes: ["wt", "exc"] },
+		{ kind: "fader", path: "/osc/1/wave", label: "Wave", col: 1, modes: ["wt"] },
 		{ kind: "fader", path: "/osc/1/pw", label: "Width", col: 2, modes: ["blep"] },
-		{ kind: "fader", path: "/osc/2/wave", label: "Damping", col: 2, modes: ["exc"] },
 		{ kind: "select", path: "/osc/1/waveset", label: "Set", options: WAVESETS, stepFloor: true, col: 2, modes: ["wt"] },
 	],
 };
+// Exciter: one module per string, the burst it gets on a note (Excite) and
+// how fast its highs die away (Damping). String 1 keeps the old paths.
+const EXC_PATHS = {
+	1: { excite: "/osc/1/wave", damping: "/osc/2/wave" },
+	2: { excite: "/osc/2/exc/excite", damping: "/osc/2/exc/damping" },
+};
+function excString(n) {
+	return {
+		id: `exc${n}`, title: `String ${n}`, span: 2, scope: n,
+		controls: [
+			{ kind: "fader", path: EXC_PATHS[n].excite, label: "Excite", col: 1 },
+			{ kind: "fader", path: EXC_PATHS[n].damping, label: "Damping", col: 2 },
+		],
+	};
+}
 const OSC2_STD = {
 	id: "osc2", title: "OSC 2", span: 2, scope: 2,
 	header: [
@@ -169,10 +183,9 @@ export const PAGES = [
 		modules: [ENGINE, OSC1_STD, OSC2_STD, OSC2_TUNE, OSC_MIX, GLIDE],
 	},
 	{
-		// Exciter: Excite and Damping act on both strings ("OSC 1, 2"); string 2
-		// differs only by its tuning, so its display sits with OSC 2 tune
-		id: "oscexc", tab: "OSC", tint: "cat3", cols: 8, modes: ["exc"],
-		modules: [ENGINE, OSC1_STD, { ...OSC2_TUNE, scope: 2 }, OSC_MIX, GLIDE],
+		// Exciter: each string with its own Excite and Damping (and display)
+		id: "oscexc", tab: "OSC", tint: "cat3", cols: 10, modes: ["exc"],
+		modules: [ENGINE, excString(1), excString(2), OSC2_TUNE, OSC_MIX, GLIDE],
 	},
 	{
 		// Additive mode's OSC page: every spectrum control of both oscillators
@@ -328,7 +341,7 @@ export const MATRIX = {
 	groups: [
 		["Pitch", [[0, "All"], [1, "OSC 2"]]],
 		// per oscillator: Wave n, PW n (additive: the two targets picked in OSC n, same order)
-		["Shape", [[4, "Wave 1"], [2, "PW 1"], [5, "Wave 2"], [3, "PW 2"]], { add: "Spectrum" }],
+		["Shape", [[4, "Wave 1"], [2, "PW 1"], [5, "Wave 2"], [3, "PW 2"]], { add: "Spectrum", exc: "Strings" }],
 		["Filter", [[6, "Filter 1"], [7, "Filter 2"]]],
 		["Level", [[8, "Noise"], [9, "Ring"], [13, "OSC mix"], [14, "Volume"]]],
 		["Mod", [[10, "Delay"], [11, "LFO amt"], [12, "LFO rate"]]],

@@ -57,6 +57,8 @@ public class FancyParam {
 		NAME[P.ADD2_PW_DEST] = "Osc 2 PW Mod Target";
 		NAME[P.ADD_DECAY] = "Spectral Decay";
 		NAME[P.ADD_SHIMMER] = "Partial Shimmer";
+		NAME[P.EXC2_EXCITE] = "String 2 Excite";
+		NAME[P.EXC2_DAMPING] = "String 2 Damping";
 		
 		// modulation
 		NAME[P.MOD_RATE] = "LFO Frq";

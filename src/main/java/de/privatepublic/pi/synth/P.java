@@ -110,7 +110,7 @@ public class P {
 	public static PatchCategory LAST_LOADED_PATCH_CATEGORY = PatchCategory.WHATEVER;
 	
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 195;
+	public static final int PARAM_STORE_SIZE = 197;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -545,6 +545,12 @@ public class P {
 	public static final int ADD_DECAY = 193;
 	public static final int ADD_SHIMMER = 194;
 
+	// Exciter (ExciterOscillator), string 2's own burst and damping. String 1
+	// keeps OSC1_WAVE (Excite) and OSC2_WAVE (Damping); patches before
+	// version 4 copy those into these (PresetHandler.migrate).
+	public static final int EXC2_EXCITE = 195;
+	public static final int EXC2_DAMPING = 196;
+
 	// Mod wheel as independent matrix source (indices 160-173).
 	// Wheel signal = VAL[MOD_WHEEL] (0..1). Depth knobs are bipolar (0.5 = no mod).
 	// MOD_AMOUNT_COMBINED is now driven by MOD_AMOUNT_BASE only; the wheel no longer
@@ -844,6 +850,8 @@ public class P {
 		OSC_PATH[ADD2_PW_DEST] = "/osc/2/add/pwdest";
 		OSC_PATH[ADD_DECAY] = "/osc/add/decay";
 		OSC_PATH[ADD_SHIMMER] = "/osc/add/shimmer";
+		OSC_PATH[EXC2_EXCITE] = "/osc/2/exc/excite";
+		OSC_PATH[EXC2_DAMPING] = "/osc/2/exc/damping";
 
 		// defaults!
 		setToDefaults();
@@ -1033,6 +1041,9 @@ public class P {
 			// Wave column -> Bright (0), PW column -> Odd/Even (1 of 5)
 			d[ADD1_PW_DEST] = .2f;
 			d[ADD2_PW_DEST] = .2f;
+			// string 2 starts like string 1
+			d[EXC2_EXCITE] = d[OSC1_WAVE];
+			d[EXC2_DAMPING] = d[OSC2_WAVE];
 			DEFAULT_VALUES = d;
 		}
 		return DEFAULT_VALUES;

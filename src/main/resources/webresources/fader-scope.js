@@ -7,8 +7,8 @@
 //  - Exciter (plucked string): calculated here like the engine does it
 //    (ExciterOscillator): the burst Excite puts into the string on each note
 //    (bright), and the same cycle after ~50 trips round the string, filtered
-//    by Damping (dim). OSC 1, 2 shows one cycle of string 1; OSC 2 shows the
-//    same stretch of time for string 2 at its own pitch (Semi / Fine).
+//    by Damping (dim). String 1 shows one cycle; String 2 its own Excite and
+//    Damping over the same stretch of time, at its own pitch (Semi / Fine).
 //    The noise part is random on every note: the drawing shows a typical one.
 //
 // Renders are rAF-debounced (dragging a fader floods updates). The engine
@@ -22,6 +22,12 @@ const state = {
 	2: { wave: 0, pw: 0.5, csv: null },
 };
 const tuning = { semi: 0.5, fine: 0.5 };
+/** Exciter: each string's Excite and Damping (string 1 on the old paths) */
+const EXC_PATHS = {
+	1: { excite: "/osc/1/wave", damping: "/osc/2/wave" },
+	2: { excite: "/osc/2/exc/excite", damping: "/osc/2/exc/damping" },
+};
+const exc = { 1: { excite: 0.33, damping: 0.5 }, 2: { excite: 0.33, damping: 0.5 } };
 
 const EXC_LEN = 120; // samples per drawn string cycle
 const EXC_PASSES = 50; // trips round the string for the dim "rung out" trace
@@ -44,7 +50,12 @@ function exciterBurst(excite) {
 		v += Math.sin(2 * Math.PI * 2 * q) * sineVol * 0.34 + Math.sin(2 * Math.PI * q) * sineVol * 0.67;
 		v *= 1 - q;
 		buf[i] = v;
-		max = Math.max(max, Math.abs(v));
+	}
+	// the engine takes the DC out of the burst
+	const mean = buf.reduce((a, b) => a + b, 0) / EXC_LEN;
+	for (let i = 0; i < EXC_LEN; i++) {
+		buf[i] -= mean;
+		max = Math.max(max, Math.abs(buf[i]));
 	}
 	if (max > 0) for (let i = 0; i < EXC_LEN; i++) buf[i] /= max;
 	return buf;
@@ -72,8 +83,8 @@ function osc2Ratio() {
 }
 
 function renderExciter(num, ctx, W, H, color) {
-	const burst = exciterBurst(state[1].wave);
-	const rung = exciterRungOut(burst, state[2].wave, EXC_PASSES);
+	const burst = exciterBurst(exc[num].excite);
+	const rung = exciterRungOut(burst, Math.min(exc[num].damping, 0.97), EXC_PASSES);
 	// string 2 runs `ratio` cycles in the time string 1 runs one
 	const cycles = num === 1 ? 1 : osc2Ratio();
 	const at = (buf) => (i) => {
@@ -198,6 +209,14 @@ export function initFaderScopes() {
 			state[num].csv = csv;
 			scheduleRender();
 		});
+	}
+	for (const num of [1, 2]) {
+		for (const key of ["excite", "damping"]) {
+			socket.onParam(EXC_PATHS[num][key], (v) => {
+				exc[num][key] = v;
+				if (mode() === "exc") scheduleRender();
+			});
+		}
 	}
 	socket.onParam("/osc/2/tuning", (v) => {
 		tuning.semi = v;

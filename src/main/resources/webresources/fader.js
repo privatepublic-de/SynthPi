@@ -11,7 +11,7 @@ import { Rotary, Toggle, Select } from "./controls.js";
 import { initPatches } from "./patches.js";
 import { initSettings } from "./settings.js";
 import { PATHS } from "./matrix.js";
-import { MATRIX, ADD_DESTS, ADD_MTX_COLUMNS } from "./layout.js";
+import { MATRIX, ADD_DESTS, ADD_MTX_COLUMNS, EXC_MTX_NAMES } from "./layout.js";
 import { buildFaderPages, buildDeskRows } from "./layout-render.js";
 import { initLearn } from "./learn.js";
 import { initKeyboard } from "./keyboard.js";
@@ -324,7 +324,8 @@ function buildMatrix() {
 		const mod = document.createElement("div");
 		mod.className = "mod";
 		mod.style.setProperty("--span", targets.length);
-		mod.innerHTML = `<header><span class="t" data-title="${title}"${titles?.add ? ` data-title-add="${titles.add}"` : ""}>${title}</span></header>`;
+		const modeTitles = Object.entries(titles ?? {}).map(([m, t]) => ` data-title-${m}="${t}"`).join("");
+		mod.innerHTML = `<header><span class="t" data-title="${title}"${modeTitles}>${title}</span></header>`;
 		targets.forEach(([c, label], col) => {
 			MTX_SOURCES.forEach((_name, r) => {
 				const path = PATHS[r][c];
@@ -355,21 +356,25 @@ function buildMatrix() {
 
 /**
  * Additive mode: name the matrix Shape columns after what they modulate
- * (the ADD page picks), e.g. "Formant 1"; group "Spectrum". Other modes
- * keep "PW 1" … "Wave 2". Runs after wireModes' own label reset.
+ * (the ADD page picks), e.g. "Formant 1"; group "Spectrum". Exciter mode:
+ * "Excite 1/2" (EXC_MTX_NAMES); group "Strings". Other modes keep "PW 1" …
+ * "Wave 2". Runs after wireModes' own label reset.
  */
 function wireMatrixTargets(faders) {
 	const dest = {};
 	const relabel = () => {
-		const add = document.body.dataset.oscMode === "add";
+		const mode = document.body.dataset.oscMode;
+		const add = mode === "add";
 		for (const [col, [path, osc, def]] of Object.entries(ADD_MTX_COLUMNS)) {
 			// may break after "/" ("Odd/" + "Even 1"): matrix columns are narrow
-			const name = add ? `${ADD_DESTS[dest[path] ?? def].replace("/", "/\u200b")} ${osc}` : null;
+			const name = add ? `${ADD_DESTS[dest[path] ?? def].replace("/", "/\u200b")} ${osc}`
+				: mode === "exc" ? EXC_MTX_NAMES[col] : null;
 			for (const f of faders) if (f.el.dataset.mtxCol === col) f.setLabel(name ?? f.el.dataset.label);
 			document.querySelectorAll(`.mtx-target[data-mtx-col="${col}"]`).forEach((el) => (el.textContent = name ?? el.dataset.label));
 			document.querySelectorAll(`.rotary[data-mtx-col="${col}"]`).forEach((el) => (el.title = `${el.dataset.src} → ${name ?? el.dataset.target}`));
 		}
-		document.querySelectorAll("[data-title-add]").forEach((el) => (el.textContent = add ? el.dataset.titleAdd : el.dataset.title));
+		const key = `title${mode ? mode[0].toUpperCase() + mode.slice(1) : ""}`;
+		document.querySelectorAll("[data-title-add], [data-title-exc]").forEach((el) => (el.textContent = el.dataset[key] ?? el.dataset.title));
 	};
 	for (const [path] of Object.values(ADD_MTX_COLUMNS)) {
 		socket.onParam(path, (v) => {

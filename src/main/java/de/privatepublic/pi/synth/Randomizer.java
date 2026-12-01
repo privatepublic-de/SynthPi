@@ -36,7 +36,11 @@ public class Randomizer {
 		P.setDirectly(P.OSC1_WAVE, fullRange());
 		P.setDirectly(P.OSC1_WAVE_SET, fullRange());
 		if (P.VAL_OSCILLATOR_MODE == P.OscillatorMode.EXITER) {
+			// Excite / Damping per string; string 2 now and then its own
 			P.setDirectly(P.OSC2_WAVE, range(0, .667f));
+			final boolean own = enable(.5f);
+			P.setDirectly(P.EXC2_EXCITE, own ? fullRange() : P.VAL[P.OSC1_WAVE]);
+			P.setDirectly(P.EXC2_DAMPING, own ? range(0, .667f) : P.VAL[P.OSC2_WAVE]);
 		} else {
 			P.setDirectly(P.OSC2_WAVE, fullRange());
 			P.setDirectly(P.OSC2_WAVE_SET, fullRange());

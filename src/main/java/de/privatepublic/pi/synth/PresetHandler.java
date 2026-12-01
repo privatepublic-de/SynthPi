@@ -79,9 +79,36 @@ public class PresetHandler {
 	 *       {@link #migrateOscModeFromV2} so a v2 wavetable patch still loads
 	 *       as wavetable, etc. v1 patches go through both migrations in order.
 	 *       </li>
+	 *   <li>4 — Exciter string 2 has its own Excite and Damping
+	 *       ({@code EXC2_EXCITE}, {@code EXC2_DAMPING}); before, both strings
+	 *       used string 1's. Older loads copy string 1's values over, and an
+	 *       Exciter patch's LFO depth on Wave 1 (which excited both strings)
+	 *       also goes to Wave 2. See {@link #migrate}.</li>
 	 * </ul>
 	 */
-	private static final int CURRENT_PATCH_VERSION = 3;
+	private static final int CURRENT_PATCH_VERSION = 4;
+
+	/** Brings a patch's assembled parameter values (defaults + its own) from
+	 * {@code version} up to {@link #CURRENT_PATCH_VERSION}. */
+	static void migrate(final float[] v, final int version) {
+		// v1 → v2 expanded OSC_MODE from 3 modes to 4 (BLEP appended). v2 → v3
+		// reordered to put BLEP first and renamed VIRTUAL_ANALOG → WAVETABLE.
+		// v1 patches walk both steps in order.
+		if (version < 2) {
+			v[P.OSC_MODE] = migrateOscModeFromV1(v[P.OSC_MODE]);
+		}
+		if (version < 3) {
+			v[P.OSC_MODE] = migrateOscModeFromV2(v[P.OSC_MODE]);
+		}
+		if (version < 4) {
+			v[P.EXC2_EXCITE] = v[P.OSC1_WAVE];
+			v[P.EXC2_DAMPING] = v[P.OSC2_WAVE];
+			if (P.selectedOscillatorMode(v[P.OSC_MODE]) == P.OscillatorMode.EXITER) {
+				// Wave 2 did nothing in Exciter mode
+				v[P.MOD_WAVE2_AMOUNT] = v[P.MOD_WAVE1_AMOUNT];
+			}
+		}
+	}
 
 	private static JSONObject createJSONFromCurrentPatch(String name, PatchCategory category) {
 		JSONObject preset = new JSONObject();
@@ -298,17 +325,8 @@ public class PresetHandler {
 				v[ix] = patch.val[i];
 			}
 		}
-		// Apply migrations after all params are loaded, so we operate on the
-		// final assembled state. v1 → v2 expanded OSC_MODE from 3 modes
-		// to 4 (BLEP appended). v2 → v3 reordered to put BLEP first
-		// and renamed VIRTUAL_ANALOG → WAVETABLE. v1 patches walk
-		// both steps in order.
-		if (patch.version < 2) {
-			v[P.OSC_MODE] = migrateOscModeFromV1(v[P.OSC_MODE]);
-		}
-		if (patch.version < 3) {
-			v[P.OSC_MODE] = migrateOscModeFromV2(v[P.OSC_MODE]);
-		}
+		// migrations work on the final assembled state
+		migrate(v, patch.version);
 		return v;
 	}
 
@@ -690,27 +708,24 @@ public class PresetHandler {
 
 			JSONArray params = patch.getJSONArray(K.PATCH_PARAMS_LIST.key());
 			final int patchVersion = patch.optInt("version", 1);
-			P.setToDefaults();
+			final float[] v = P.defaultValues().clone();
 			for (int ix=0;ix<params.length();++ix) {
 				try {
 					JSONObject param = params.getJSONObject(ix);
 					int pindex = param.getInt(K.PATCH_PARAM_INDEX.key());
 					float val = (float) param.getDouble(K.PATCH_PARAM_VAL.key());
-					P.set(pindex, val);
+					if (pindex >= 0 && pindex < v.length) {
+						v[pindex] = val;
+					}
 				} catch (JSONException e) {
 					log.debug("Error reading param at pos "+ix, e);
 				}
 			}
 			// Same migration chain as loadPatchWithId — a recent.json written
-			// by an older build (pre-v3 enum reorder) needs OSC_MODE shifted
-			// to the current enum slots, otherwise restoring on startup lands
-			// on the wrong oscillator mode.
-			if (patchVersion < 2) {
-				P.set(P.OSC_MODE, migrateOscModeFromV1(P.VAL[P.OSC_MODE]));
-			}
-			if (patchVersion < 3) {
-				P.set(P.OSC_MODE, migrateOscModeFromV2(P.VAL[P.OSC_MODE]));
-			}
+			// by an older build must land on the same sound.
+			migrate(v, patchVersion);
+			P.setToDefaults();
+			P.setAll(v);
 			P.LAST_LOADED_PATCH_NAME = patch.getString(K.PATCH_NAME.key());
 			P.LAST_LOADED_PATCH_CATEGORY = PatchCategory.find(patch.getString(K.PATCH_CATEGORY.key()));
 			log.debug("Loaded recent patch {}", P.LAST_LOADED_PATCH_NAME);
