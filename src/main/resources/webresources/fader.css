@@ -274,6 +274,9 @@ body.connected #topbar .connstate {
 }
 .fui .pick > button {
   color: var(--ink);
+  /* tighter than other chips: two picks share a narrow header (additive OSC) */
+  padding: 0 5px;
+  gap: 3px;
 }
 .mod > header .pick-label {
   margin-left: 6px;

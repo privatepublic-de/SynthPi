@@ -20,7 +20,7 @@ import { PAGES, MATRIX } from "./layout.js";
 import { PATHS } from "./matrix.js";
 
 /** desktop rows: Pi pages, in tab order, side by side */
-const DESK_ROWS = [["osc"], ["oscx"], ["add"], ["flt"], ["amp", "fx"], ["mod", "mtx"]];
+const DESK_ROWS = [["osc"], ["oscx"], ["oscexc"], ["add"], ["flt"], ["amp", "fx"], ["mod", "mtx"]];
 
 let desk = false; // rendering for the desktop
 

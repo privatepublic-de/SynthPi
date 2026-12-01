@@ -166,9 +166,15 @@ export const PAGES = [
 		modules: [ENGINE, OSC1_STD, OSC2_STD, OSC2_TUNE, OSC_MIX, SUB, GLIDE],
 	},
 	{
-		// Table and Exciter: no sub oscillator. Additive has its own page (below)
-		id: "oscx", tab: "OSC", tint: "cat3", cols: 10, modes: ["wt", "exc"],
+		// Table: no sub oscillator. Additive has its own page (below)
+		id: "oscx", tab: "OSC", tint: "cat3", cols: 10, modes: ["wt"],
 		modules: [ENGINE, OSC1_STD, OSC2_STD, OSC2_TUNE, OSC_MIX, GLIDE],
+	},
+	{
+		// Exciter: Excite and Damping act on both strings ("OSC 1, 2"); string 2
+		// differs only by its tuning, so its display sits with OSC 2 tune
+		id: "oscexc", tab: "OSC", tint: "cat3", cols: 8, modes: ["exc"],
+		modules: [ENGINE, OSC1_STD, { ...OSC2_TUNE, scope: 2 }, OSC_MIX, GLIDE],
 	},
 	{
 		// Additive mode's OSC page: every spectrum control of both oscillators

@@ -141,6 +141,17 @@ body.fui.desk {
 .desk .mtxmod {
   grid-template-rows: var(--head) auto;
 }
+/* narrower windows: the matrix (fixed width) gets its own line under the
+   MOD modules instead of squeezing them */
+@media (max-width: 1400px) {
+  .desk .drow[data-page="mod mtx"] {
+    grid-template-columns: repeat(11, minmax(0, 1fr)) !important;
+  }
+  .desk .drow[data-page="mod mtx"] .mtxmod {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
 .desk .mtxgrid {
   grid-column: 1 / -1;
   display: grid;
@@ -160,12 +171,14 @@ body.fui.desk {
   border-bottom: 1px solid color-mix(in srgb, var(--color) 55%, transparent);
   padding-bottom: 2px;
 }
+/* two lines where needed ("Odd/Even 1"), bottom-aligned over the knobs */
 .desk .mtx-target {
   font-size: 11px;
-  white-space: nowrap;
+  line-height: 12px;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  text-align: center;
+  align-self: end;
+  overflow-wrap: anywhere;
 }
 .desk .mtx-source {
   justify-self: start;
