@@ -1104,7 +1104,8 @@ body.desk #limiter > i {
 .mod.has-env > .envgraph {
   grid-row: 2;
 }
-.mod.has-env.graph-view > .env-fader {
+/* (not .hidden: Filter 1 / 2 envelopes share these cells, the switch hides one) */
+.mod.has-env.graph-view > .env-fader:not(.hidden) {
   grid-row: 3;
   display: flex !important;
 }
