@@ -162,7 +162,7 @@ public class FancyParam {
 			break;
 		case P.OSC1_WAVE_SET:
 		case P.OSC2_WAVE_SET:
-			result = WaveTables.WAVE_SET_NAMES[(int)(value*WaveTables.WAVE_SET_COUNT)];
+			result = WaveTables.WAVE_SET_NAMES[WaveTables.setIndex(value)];
 			break;
 		case P.AMP_ENV_A:
 		case P.AMP_ENV_D:

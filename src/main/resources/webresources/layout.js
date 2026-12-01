@@ -43,7 +43,7 @@
 export const OSC_MODES = ["blep", "wt", "add", "exc"];
 
 const WAVES = ["Sine", "Tri", "Saw", "Pulse"];
-const WAVESETS = ["Analog", "Overtones", "Strings", "Keys", "Voices"];
+const WAVESETS = ["Gap Saw", "Hollow", "Metal", "Octave", "FM", "Vowels", "Keys"];
 const FILTER_TYPES = ["LP24", "LP12", "BP", "HP", "Notch", "Allpass"];
 const ADSR = ["Attack", "Decay", "Sustain", "Release"];
 // Additive mode: what each oscillator's two "Shape" matrix columns (Wave n,

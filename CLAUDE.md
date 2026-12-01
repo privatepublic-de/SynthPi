@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-SynthPi is a polyphonic software synthesizer written in Java. It runs as a standalone JVM process that opens an audio device, listens for MIDI, and serves a browser-based control surface over an embedded Jetty + WebSocket server. The engine supports three oscillator modes — virtual analog wavetables, additive, and Karplus-Strong ("exciter").
+SynthPi is a polyphonic software synthesizer written in Java. It runs as a standalone JVM process that opens an audio device, listens for MIDI, and serves a browser-based control surface over an embedded Jetty + WebSocket server. The engine supports four oscillator modes — BLEP virtual analog, wavetable (single-cycle wave sets, mostly AKWF, in `src/main/resources/audio/wt/`, band-limited at startup by `WaveTables`), additive, and Karplus-Strong ("exciter").
 
 ## Build and run
 

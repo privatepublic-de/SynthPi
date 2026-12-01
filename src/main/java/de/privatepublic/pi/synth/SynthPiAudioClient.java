@@ -209,6 +209,7 @@ public class SynthPiAudioClient implements AudioClient {
 			warmupChord(warm, buffers, wL, wR, chord, 120, 30);
 		}
 		warmupAdditive(warm, buffers, wL, wR, chord);
+		warmupWavetable(warm, buffers, wL, wR, chord);
 		// Then every factory and user patch, switched while the chord is held,
 		// as when playing. Random patches alone left real patches' code paths
 		// out: switching patches with held notes then threw away compiled
@@ -272,6 +273,56 @@ public class SynthPiAudioClient implements AudioClient {
 			for (int s = steps.length - 1; s >= 0; s--) {
 				for (int i = 0; i < steps[s].length; i += 2) P.set((int) steps[s][i], d[(int) steps[s][i]]);
 				renderBuffers(warm, buffers, wL, wR, 16);
+			}
+			noteAll(warm, chord, ShortMessage.NOTE_OFF);
+			renderBuffers(warm, buffers, wL, wR, 30);
+		}
+	}
+
+	/**
+	 * Wavetable oscillator (WaveTableOscillator): every wave set on both
+	 * oscillators, the Wave position pushed past both ends by the LFO, the
+	 * frequency clamp at 0 and at Nyquist (pitch envelope down, ring mod on
+	 * high notes), sync and ring mod on and off. Same reason as
+	 * {@link #warmupAdditive}: branches C2 never saw taken deoptimise the
+	 * oscillator the first time a patch takes them.
+	 */
+	private static void warmupWavetable(AnalogSynth warm, List<FloatBuffer> buffers, FloatBuffer wL, FloatBuffer wR, int[] chord) {
+		final int[] high = {96, 103, 108, 115, 120, 127};
+		final float[][] steps = {
+			{P.MOD_AMOUNT_BASE, .6f, P.MOD_WAVE1_AMOUNT, 1f, P.MOD_WAVE2_AMOUNT, 0f},
+			{P.OSC1_WAVE, 1f, P.OSC2_WAVE, 0f},
+			{P.MOD_ENV1_PITCH_AMOUNT, 0f, P.MOD_PITCH_AMOUNT, 1f, P.MOD_KEY_PITCH1_AMOUNT, 1f},
+			{P.OSC2_SYNC, 1f, P.OSC2_TUNING, .7f},
+			{P.OSC2_SYNC, 0f, P.OSC2_AM, .6f},
+			{P.OSC2_AM, 0f, P.OSC_GLIDE_RATE, .3f},
+		};
+		for (int pass = 0; pass < 2; pass++) {
+			P.setToDefaults();
+			P.setDirectly(P.OSC_MODE, 1f / 3f);
+			P.setDirectly(P.AMP_ENV_S, 1f);
+			P.set(P.OSC1_WAVE, .5f);
+			P.set(P.OSC2_WAVE, .5f);
+			noteAll(warm, chord, ShortMessage.NOTE_ON);
+			for (int set = 0; set < WaveTables.WAVE_SET_COUNT; set++) {
+				P.set(P.OSC1_WAVE_SET, (set + .5f) / WaveTables.WAVE_SET_COUNT);
+				P.set(P.OSC2_WAVE_SET, (WaveTables.WAVE_SET_COUNT - set - .5f) / WaveTables.WAVE_SET_COUNT);
+				renderBuffers(warm, buffers, wL, wR, 12);
+			}
+			for (final float[] step : steps) {
+				for (int i = 0; i < step.length; i += 2) P.set((int) step[i], step[i + 1]);
+				renderBuffers(warm, buffers, wL, wR, 16);
+				noteAll(warm, chord, ShortMessage.NOTE_OFF);
+				noteAll(warm, high, ShortMessage.NOTE_ON);
+				renderBuffers(warm, buffers, wL, wR, 12);
+				noteAll(warm, high, ShortMessage.NOTE_OFF);
+				noteAll(warm, chord, ShortMessage.NOTE_ON);
+				renderBuffers(warm, buffers, wL, wR, 8);
+			}
+			final float[] d = P.defaultValues();
+			for (int s = steps.length - 1; s >= 0; s--) {
+				for (int i = 0; i < steps[s].length; i += 2) P.set((int) steps[s][i], d[(int) steps[s][i]]);
+				renderBuffers(warm, buffers, wL, wR, 12);
 			}
 			noteAll(warm, chord, ShortMessage.NOTE_OFF);
 			renderBuffers(warm, buffers, wL, wR, 30);

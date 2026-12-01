@@ -10,12 +10,23 @@ import de.privatepublic.pi.synth.modules.mod.EnvADSR;
 import de.privatepublic.pi.synth.modules.mod.LFO;
 import de.privatepublic.pi.synth.util.FastCalc;
 
+/**
+ * Wavetable oscillator: reads two neighbouring frames of the selected wave set
+ * (see {@link WaveTables}) in the pitch band of the current frequency and
+ * crossfades them by the Wave position, with a level compensation so the
+ * morph doesn't dip between dissimilar frames. Phase runs 0..1; the frequency
+ * is clamped to 0..Nyquist before the band lookup.
+ */
 public class WaveTableOscillator extends OscillatorBase implements IPitchBendReceiver {
 
-	private float tableIndex = 0;
+	private float phase = 0;
 	private final int wavesetparamindex;
 	private final LFO lfo;
-//	private static float[] ignoreBuffer = new float[P.SAMPLE_BUFFER_SIZE];
+	private boolean ampmod;
+
+	// per-sample fallback (AnalogSynthVoice.USE_BUFFER_PATH = false)
+	private final float[] modEnvScratch = new float[P.SAMPLE_BUFFER_SIZE];
+	private final float[] outScratch = new float[P.SAMPLE_BUFFER_SIZE];
 
 	public WaveTableOscillator(boolean primaryOrSecondary, LFO lfo) {
 		super(primaryOrSecondary);
@@ -23,71 +34,42 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 		wavesetparamindex = primaryOrSecondary?P.OSC1_WAVE_SET:P.OSC2_WAVE_SET;
 		MidiHandler.registerReceiver(this);
 	}
-	
 
-	private boolean ampmod;
-	
-	
 	@Override
 	public float processSample1st(final int sampleNo, final float vol, final boolean[] syncOnFrameBuffer, final float[] am_buffer, final EnvADSR modEnvelope) {
-		if (effectiveFrequency!=targetFrequency) {
-			if (effectiveFrequency<targetFrequency) {
-				effectiveFrequency += glideStepSize;
-			}
-			else if (effectiveFrequency>targetFrequency) {
-				effectiveFrequency -= glideStepSize;
-			}
-			if (Math.abs(effectiveFrequency-targetFrequency)<glideStepSize) {
-				effectiveFrequency = targetFrequency;
-			}
-		}
-		final float freq = effectiveFrequency*LFO.lfoAmount(sampleNo, P.VALXC[P.MOD_PITCH_AMOUNT], modEnvelope, P.VALXC[P.MOD_ENV1_PITCH_AMOUNT])*P.PITCH_BEND_FACTOR;
-		final float waveform = P.VAL[P.OSC1_WAVE] + LFO.lfoAmountAdd(sampleNo, P.VALXC[P.MOD_WAVE1_AMOUNT], modEnvelope, P.VALXC[P.MOD_ENV1_WAVE_AMOUNT]);
-		final float waveformpos;
-		if (waveform>1) {
-			waveformpos = WaveTables.WAVE_INDEX_MAX;
-		}
-		else if (waveform<0) {
-			waveformpos = 0;
-		}
-		else {
-			waveformpos = waveform * WaveTables.WAVE_INDEX_MAX;
-		}
-		final int waveformBase = (int)waveformpos;
-		final float waveformFract = waveformpos-waveformBase;
-		final int wavesetindex = (int)(P.VAL[wavesetparamindex]*WaveTables.WAVE_SET_COUNT);// TODO calculate in P.set
-		final int octindex = WaveTables.OCT_INDEXES_FOR_FREQUENCY[(int)freq];
-		final int indexBase = (int)tableIndex;
-		final float indexFrac = tableIndex-indexBase;
-		final float[] wave1 =   WaveTables.WAVES[wavesetindex][waveformBase][octindex];
-		float val = wave1[indexBase];
-		val += ((wave1[indexBase+1]-val)*indexFrac);
-		if (waveformBase<WaveTables.WAVE_INDEX_MAX) {
-			final float[] wave2 =   WaveTables.WAVES[wavesetindex][waveformBase+1][octindex];
-			float val2 = wave2[indexBase];
-			val2 += ((wave2[indexBase+1]-val2)*indexFrac);
-			val = (val*(1-waveformFract) + val2*waveformFract);
-		}
-		am_buffer[sampleNo] = val;
-		tableIndex += WaveTables.TABLE_INCREMENT*freq;
-		if (tableIndex >= WaveTables.TABLE_LENGTH) {
-			tableIndex -= WaveTables.TABLE_LENGTH;
-			syncOnFrameBuffer[sampleNo] = true;
-		}
-		else {
-			syncOnFrameBuffer[sampleNo] = false;
-		}
-		return val*vol;
+		modEnvScratch[sampleNo] = modEnvelope.outValue;
+		render1st(sampleNo, sampleNo + 1, vol, syncOnFrameBuffer, am_buffer, modEnvScratch, outScratch);
+		return outScratch[sampleNo];
 	}
-	
+
+	@Override
+	public float processSample2nd(final int sampleNo, final float vol, final boolean[] syncOnFrameBuffer, final float[] am_buffer, final EnvADSR modEnvelope) {
+		modEnvScratch[sampleNo] = modEnvelope.outValue;
+		render2nd(sampleNo, sampleNo + 1, vol, syncOnFrameBuffer, am_buffer, modEnvScratch, outScratch);
+		return outScratch[sampleNo];
+	}
+
 	/**
-	 * Buffer-rate variant of {@link #processSample1st}. Runs its own per-sample loop
-	 * with every {@code P.*} read hoisted, so the call site in the voice loop becomes
-	 * a single monomorphic dispatch per audio buffer instead of one virtual call per
-	 * sample. Caller must pre-render {@code modEnvBuf[i] = modEnvelope.nextValue()} so
-	 * both oscillators see the same trajectory.
+	 * Buffer-rate render for OSC 1. Caller must pre-render
+	 * {@code modEnvBuf[i] = modEnvelope.nextValue()} so both oscillators see the
+	 * same trajectory.
 	 */
 	public void processBuffer1st(final int nframes, final float vol, final boolean[] syncOnFrameBuffer, final float[] am_buffer, final float[] modEnvBuf, final float[] outBuf) {
+		render1st(0, nframes, vol, syncOnFrameBuffer, am_buffer, modEnvBuf, outBuf);
+	}
+
+	/**
+	 * Buffer-rate render for OSC 2. Reads {@code am_buffer} and
+	 * {@code syncOnFrameBuffer} filled by OSC 1 earlier in the same buffer.
+	 */
+	public void processBuffer2nd(final int nframes, final float vol, final boolean[] syncOnFrameBuffer, final float[] am_buffer, final float[] modEnvBuf, final float[] outBuf) {
+		render2nd(0, nframes, vol, syncOnFrameBuffer, am_buffer, modEnvBuf, outBuf);
+	}
+
+	// The two render loops are deliberately written out twice: one shared
+	// per-sample helper measured slower on the Pi than the hoisted copies.
+
+	private void render1st(final int from, final int to, final float vol, final boolean[] syncOnFrameBuffer, final float[] am_buffer, final float[] modEnvBuf, final float[] outBuf) {
 		// Hoist parameter reads — these don't change within an audio buffer.
 		final float pitchBend = P.PITCH_BEND_FACTOR;
 		final float pitchDepth = P.VALXC[P.MOD_PITCH_AMOUNT];
@@ -110,20 +92,22 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 		final float wh = P.VAL[P.MOD_WHEEL];
 		final float wfWheelDepth = P.VALXC[P.MOD_WHEEL_WAVE1_AMOUNT];
 		final float pitchWheelDepth = P.VALXC[P.MOD_WHEEL_PITCH1_AMOUNT];
-		final int wavesetindex = (int)(P.VAL[wavesetparamindex]*WaveTables.WAVE_SET_COUNT);
-		final float[][][] wavesetTable = WaveTables.WAVES[wavesetindex];
-		final int waveIndexMax = WaveTables.WAVE_INDEX_MAX;
-		final int tableLen = WaveTables.TABLE_LENGTH;
-		final float tableInc = WaveTables.TABLE_INCREMENT;
-		final int[] octIndexFor = WaveTables.OCT_INDEXES_FOR_FREQUENCY;
+		final int set = WaveTables.setIndex(P.VAL[wavesetparamindex]);
+		final float[][][] frames = WaveTables.TABLES[set];
+		final float[] comp = WaveTables.MORPH_COMP[set];
+		final int frameMax = WaveTables.FRAME_MAX[set];
+		final int frameMaxM1 = frameMax - 1;
+		final int[] bandFor = WaveTables.BAND_FOR_HZ;
+		final float nyq = WaveTables.NYQUIST;
+		final float invSr = WaveTables.INV_SAMPLE_RATE;
 
 		// Pull mutable instance state into locals so the JIT can keep them in registers.
 		float effFreq = effectiveFrequency;
-		float idx = tableIndex;
+		float ph = phase;
 		final float targetFreq = targetFrequency;
 		final float glide = glideStepSize;
 
-		for (int sampleNo=0; sampleNo<nframes; sampleNo++) {
+		for (int sampleNo=from; sampleNo<to; sampleNo++) {
 			if (effFreq != targetFreq) {
 				if (effFreq < targetFreq) effFreq += glide;
 				else if (effFreq > targetFreq) effFreq -= glide;
@@ -136,28 +120,25 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 					+ pressure*pitchModPressDepth + kn*pitchModKeyDepth + wh*pitchWheelDepth) * pitchBend;
 			final float waveform = wfBase + (lfoVal*modAmount*wfDepth) + modEnvVal*wfModEnvDepth
 					+ env2v*wfEnv2Depth + pressure*wfPressDepth + kn*wfKeyDepth + nv*wfVelDepth + wh*wfWheelDepth;
-			final float waveformpos;
-			if (waveform > 1)      waveformpos = waveIndexMax;
-			else if (waveform < 0) waveformpos = 0;
-			else                   waveformpos = waveform * waveIndexMax;
-			final int waveformBase = (int)waveformpos;
-			final float waveformFract = waveformpos - waveformBase;
-			final int octindex = octIndexFor[(int)freq];
-			final int indexBase = (int)idx;
-			final float indexFrac = idx - indexBase;
-			final float[] wave1 = wavesetTable[waveformBase][octindex];
-			float val = wave1[indexBase];
-			val += ((wave1[indexBase+1] - val) * indexFrac);
-			if (waveformBase < waveIndexMax) {
-				final float[] wave2 = wavesetTable[waveformBase+1][octindex];
-				float val2 = wave2[indexBase];
-				val2 += ((wave2[indexBase+1] - val2) * indexFrac);
-				val = val*(1-waveformFract) + val2*waveformFract;
-			}
+			final float pos = waveform > 0 ? (waveform < 1 ? waveform * frameMax : frameMax) : 0;
+			final int wb = Math.min((int)pos, frameMaxM1);
+			final float wf = pos - wb;
+			final float f = freq > 0 ? (freq < nyq ? freq : nyq) : 0;
+			final int band = bandFor[(int)f];
+			final float[] t1 = frames[wb][band];
+			final float[] t2 = frames[wb+1][band];
+			final float x = ph * (t1.length - 1);
+			final int ib = (int)x;
+			final float fr = x - ib;
+			float v1 = t1[ib];
+			v1 += (t1[ib+1] - v1) * fr;
+			float v2 = t2[ib];
+			v2 += (t2[ib+1] - v2) * fr;
+			final float val = (v1 + (v2 - v1) * wf) * (1 + comp[wb] * wf * (1 - wf));
 			am_buffer[sampleNo] = val;
-			idx += tableInc * freq;
-			if (idx >= tableLen) {
-				idx -= tableLen;
+			ph += f * invSr;
+			if (ph >= 1) {
+				ph -= 1;
 				syncOnFrameBuffer[sampleNo] = true;
 			}
 			else {
@@ -167,15 +148,10 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 		}
 
 		effectiveFrequency = effFreq;
-		tableIndex = idx;
+		phase = ph;
 	}
 
-	/**
-	 * Buffer-rate variant of {@link #processSample2nd}. See {@link #processBuffer1st}.
-	 * Reads {@code am_buffer} and {@code syncOnFrameBuffer} that were filled by the
-	 * companion OSC1 call earlier in the same audio buffer.
-	 */
-	public void processBuffer2nd(final int nframes, final float vol, final boolean[] syncOnFrameBuffer, final float[] am_buffer, final float[] modEnvBuf, final float[] outBuf) {
+	private void render2nd(final int from, final int to, final float vol, final boolean[] syncOnFrameBuffer, final float[] am_buffer, final float[] modEnvBuf, final float[] outBuf) {
 		final float pitchBend = P.PITCH_BEND_FACTOR;
 		final float pitchDepth = P.VALXC[P.MOD_PITCH_AMOUNT];
 		final float pitchModEnvDepth = P.VALXC[P.MOD_ENV1_PITCH_AMOUNT];
@@ -213,20 +189,22 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 		final float osc2AmBase = P.VAL[P.OSC2_AM];
 		final boolean osc2AmIs = P.IS[P.OSC2_AM];
 		final boolean osc2SyncIs = P.IS[P.OSC2_SYNC];
-		final int wavesetindex = (int)(P.VAL[wavesetparamindex]*WaveTables.WAVE_SET_COUNT);
-		final float[][][] wavesetTable = WaveTables.WAVES[wavesetindex];
-		final int waveIndexMax = WaveTables.WAVE_INDEX_MAX;
-		final int tableLen = WaveTables.TABLE_LENGTH;
-		final float tableInc = WaveTables.TABLE_INCREMENT;
-		final int[] octIndexFor = WaveTables.OCT_INDEXES_FOR_FREQUENCY;
+		final int set = WaveTables.setIndex(P.VAL[wavesetparamindex]);
+		final float[][][] frames = WaveTables.TABLES[set];
+		final float[] comp = WaveTables.MORPH_COMP[set];
+		final int frameMax = WaveTables.FRAME_MAX[set];
+		final int frameMaxM1 = frameMax - 1;
+		final int[] bandFor = WaveTables.BAND_FOR_HZ;
+		final float nyq = WaveTables.NYQUIST;
+		final float invSr = WaveTables.INV_SAMPLE_RATE;
 
 		float effFreq = effectiveFrequency;
-		float idx = tableIndex;
+		float ph = phase;
 		boolean ampmodLocal = ampmod;
 		final float targetFreq = targetFrequency;
 		final float glide = glideStepSize;
 
-		for (int sampleNo=0; sampleNo<nframes; sampleNo++) {
+		for (int sampleNo=from; sampleNo<to; sampleNo++) {
 			if (ampmodLocal && !osc2AmIs) {
 				effFreq = targetFreq;
 			}
@@ -262,217 +240,44 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 			final float freq = effFreq * pitchLfo * pitchBend * pitchAsymm;
 			final float waveform = wfBase + (lfoVal*modAmount*wfDepth) + modEnvVal*wfModEnvDepth
 					+ env2v*wfEnv2Depth + pressure*wfPressDepth + kn*wfKeyDepth + nv*wfVelDepth + wh*wfWheelDepth;
-			final float waveformpos;
-			if (waveform > 1)      waveformpos = waveIndexMax;
-			else if (waveform < 0) waveformpos = 0;
-			else                   waveformpos = waveform * waveIndexMax;
-			final int waveformBase = (int)waveformpos;
-			final float waveformFract = waveformpos - waveformBase;
-			final int octindex = octIndexFor[(int)freq];
-			final int indexBase = (int)idx;
-			final float indexFrac = idx - indexBase;
-			final float[] wave1 = wavesetTable[waveformBase][octindex];
-			float val = wave1[indexBase];
-			val += ((wave1[indexBase+1] - val) * indexFrac);
-			if (waveformBase < waveIndexMax) {
-				final float[] wave2 = wavesetTable[waveformBase+1][octindex];
-				float val2 = wave2[indexBase];
-				val2 += ((wave2[indexBase+1] - val2) * indexFrac);
-				val = val*(1-waveformFract) + val2*waveformFract;
-			}
-			// Sync: val is the "before" value. Compute afterVal at index 0, set up
-			// correction so output is continuous, then reset the phase.
+			final float pos = waveform > 0 ? (waveform < 1 ? waveform * frameMax : frameMax) : 0;
+			final int wb = Math.min((int)pos, frameMaxM1);
+			final float wf = pos - wb;
+			final float gain = 1 + comp[wb] * wf * (1 - wf);
+			final float f = freq > 0 ? (freq < nyq ? freq : nyq) : 0;
+			final int band = bandFor[(int)f];
+			final float[] t1 = frames[wb][band];
+			final float[] t2 = frames[wb+1][band];
+			final float x = ph * (t1.length - 1);
+			final int ib = (int)x;
+			final float fr = x - ib;
+			float v1 = t1[ib];
+			v1 += (t1[ib+1] - v1) * fr;
+			float v2 = t2[ib];
+			v2 += (t2[ib+1] - v2) * fr;
+			float val = (v1 + (v2 - v1) * wf) * gain;
+			// Sync: val is the "before" value. Take the value at phase 0, set up
+			// a correction so the output stays continuous, then reset the phase.
 			if (!ampmodLocal && osc2SyncIs && syncOnFrameBuffer[sampleNo]) {
-				float afterVal = wave1[0];
-				if (waveformBase < waveIndexMax) {
-					afterVal = afterVal*(1-waveformFract) + wavesetTable[waveformBase+1][octindex][0]*waveformFract;
-				}
+				final float afterVal = (t1[0] + (t2[0] - t1[0]) * wf) * gain;
 				syncCorrection += val - afterVal;
 				syncFadeRemaining = SYNC_FADE_SAMPLES;
 				syncCorrectionStep = syncCorrection / SYNC_FADE_SAMPLES;
-				idx = 0;
+				ph = 0;
 				val = afterVal;
 			}
-			idx += tableInc * freq;
-			if (idx >= tableLen) {
-				idx -= tableLen;
+			ph += f * invSr;
+			if (ph >= 1) {
+				ph -= 1;
 			}
 			outBuf[sampleNo] = ampmodLocal ? am_buffer[sampleNo]*val*vol : (val + applySyncCorrection())*vol;
 		}
 
 		effectiveFrequency = effFreq;
-		tableIndex = idx;
+		phase = ph;
 		ampmod = ampmodLocal;
 	}
 
-	@Override
-	public float processSample2nd(final int sampleNo, final float vol, final boolean[] syncOnFrameBuffer, final float[] am_buffer, final EnvADSR modEnvelope) {
-		// second osc
-		if (ampmod && !P.IS[P.OSC2_AM]) {
-			effectiveFrequency = targetFrequency;
-		}
-		final float ampModAmount = P.VALC[P.MOD_ENV1_AM_AMOUNT];
-		final float ampamount = FastCalc.ensureRange(P.VAL[P.OSC2_AM]+modEnvelope.outValue*ampModAmount, 0, 1);
-		ampmod = ampamount>0 || ampModAmount!=0;
-		if (ampmod) {
-			effectiveFrequency = targetFrequency*((ampamount*4));			
-		}
-		else {
-			if (effectiveFrequency!=targetFrequency) {
-				if (effectiveFrequency<targetFrequency) {
-					effectiveFrequency += glideStepSize;
-				}
-				else if (effectiveFrequency>targetFrequency) {
-					effectiveFrequency -= glideStepSize;
-				}
-				if (Math.abs(effectiveFrequency-targetFrequency)<glideStepSize) {
-					effectiveFrequency = targetFrequency;
-				}
-			}
-		}
-		final float freq =
-				effectiveFrequency*LFO.lfoAmount(sampleNo, P.VALXC[P.MOD_PITCH_AMOUNT], modEnvelope, P.VALXC[P.MOD_ENV1_PITCH_AMOUNT])*P.PITCH_BEND_FACTOR
-				* LFO.lfoAmountAsymm(sampleNo, P.VALXC[P.MOD_PITCH2_AMOUNT], modEnvelope, P.VALXC[P.MOD_ENV1_PITCH2_AMOUNT]);
-
-		final float waveform = P.VAL[P.OSC2_WAVE] + LFO.lfoAmountAdd(sampleNo, P.VALXC[P.MOD_WAVE2_AMOUNT], modEnvelope, P.VALXC[P.MOD_ENV1_WAVE_AMOUNT]);
-		final float waveformpos;
-		if (waveform>1) {
-			waveformpos = WaveTables.WAVE_INDEX_MAX;
-		}
-		else if (waveform<0) {
-			waveformpos = 0;
-		}
-		else {
-			waveformpos = waveform * WaveTables.WAVE_INDEX_MAX;
-		}
-		final int waveformBase = (int)waveformpos;
-		final float waveformFract = waveformpos-waveformBase;
-		final int wavesetindex = (int)(P.VAL[wavesetparamindex]*WaveTables.WAVE_SET_COUNT);// TODO calculate in P.set
-		final int octindex = WaveTables.OCT_INDEXES_FOR_FREQUENCY[(int)freq];
-		final int indexBase = (int)tableIndex;
-		final float indexFrac = tableIndex-indexBase;
-		final float[] wave1 =   WaveTables.WAVES[wavesetindex][waveformBase][octindex];
-		float val = wave1[indexBase];
-		val += ((wave1[indexBase+1]-val)*indexFrac);
-		if (waveformBase<WaveTables.WAVE_INDEX_MAX) {
-			final float[] wave2 =   WaveTables.WAVES[wavesetindex][waveformBase+1][octindex];
-			float val2 = wave2[indexBase];
-			val2 += ((wave2[indexBase+1]-val2)*indexFrac);
-			val = (val*(1-waveformFract) + val2*waveformFract);
-		}
-		if (!ampmod && P.IS[P.OSC2_SYNC] && syncOnFrameBuffer[sampleNo]) {
-			float afterVal = wave1[0];
-			if (waveformBase < WaveTables.WAVE_INDEX_MAX) {
-				afterVal = afterVal*(1-waveformFract) + WaveTables.WAVES[wavesetindex][waveformBase+1][octindex][0]*waveformFract;
-			}
-			syncCorrection += val - afterVal;
-			syncFadeRemaining = SYNC_FADE_SAMPLES;
-			syncCorrectionStep = syncCorrection / SYNC_FADE_SAMPLES;
-			tableIndex = 0;
-			val = afterVal;
-		}
-		tableIndex += WaveTables.TABLE_INCREMENT*freq;
-		if (tableIndex >= WaveTables.TABLE_LENGTH) {
-			tableIndex -= WaveTables.TABLE_LENGTH;
-		}
-		return ampmod ? am_buffer[sampleNo]*val*vol : (val + applySyncCorrection())*vol;
-	}
-	
-	// sadly the above copy & paste coding approach is much more performant!
-	
-//	@Override
-//	public float processSample1st(final int sampleNo, final float vol, final boolean[] syncOnFrameBuffer, final float[] am_buffer, final EnvADSR modEnvelope) {
-//		if (effectiveFrequency!=targetFrequency) {
-//			if (effectiveFrequency<targetFrequency) {
-//				effectiveFrequency += glideStepSize;
-//			}
-//			else if (effectiveFrequency>targetFrequency) {
-//				effectiveFrequency -= glideStepSize;
-//			}
-//			if (Math.abs(effectiveFrequency-targetFrequency)<glideStepSize) {
-//				effectiveFrequency = targetFrequency;
-//			}
-//		}
-//		final float freq = effectiveFrequency*P.lfoAmount(sampleNo, P.VALXC[P.MOD_PITCH_AMOUNT], modEnvelope, P.VALXC[P.MOD_ENV1_PITCH_AMOUNT])*P.PITCH_BEND_FACTOR;
-//		final float waveform = P.VAL[P.OSC1_WAVE] + P.lfoAmountAdd(sampleNo, P.VALXC[P.MOD_WAVE_AMOUNT], modEnvelope, P.VALXC[P.MOD_ENV1_WAVE_AMOUNT]);
-//		return process(freq, waveform, sampleNo, am_buffer, syncOnFrameBuffer)*vol;
-//	}
-//	
-//	@Override
-//	public float processSample2nd(final int sampleNo, final float vol, final boolean[] syncOnFrameBuffer, final float[] am_buffer, final EnvADSR modEnvelope) {
-//		// second osc
-//		final float ampmodVal = P.VAL[P.OSC2_AM];
-//		if (ampmod && ampmodVal==0) {
-//			effectiveFrequency = targetFrequency;
-//		}
-//		ampmod = ampmodVal>0;
-//		if (ampmod) {
-//			effectiveFrequency = targetFrequency*(ampmodVal*4);			
-//		}
-//		else {
-//			if (effectiveFrequency!=targetFrequency) {
-//				if (effectiveFrequency<targetFrequency) {
-//					effectiveFrequency += glideStepSize;
-//				}
-//				else if (effectiveFrequency>targetFrequency) {
-//					effectiveFrequency -= glideStepSize;
-//				}
-//				if (Math.abs(effectiveFrequency-targetFrequency)<glideStepSize) {
-//					effectiveFrequency = targetFrequency;
-//				}
-//			}
-//			if (P.IS[P.OSC2_SYNC] && syncOnFrameBuffer[sampleNo]) {
-//				tableIndex = 0;
-//			}
-//		}
-//		final float freq = 
-//				effectiveFrequency*P.lfoAmount(sampleNo, P.VALXC[P.MOD_PITCH_AMOUNT], modEnvelope, P.VALXC[P.MOD_ENV1_PITCH_AMOUNT])*P.PITCH_BEND_FACTOR
-//				* P.lfoAmountAsymm(sampleNo, P.VALXC[P.MOD_PITCH2_AMOUNT], modEnvelope, P.VALXC[P.MOD_ENV1_PITCH2_AMOUNT]);
-//		final float waveform = P.VAL[P.OSC2_WAVE] + P.lfoAmountAdd(sampleNo, P.VALXC[P.MOD_WAVE_AMOUNT], modEnvelope, P.VALXC[P.MOD_ENV1_WAVE_AMOUNT]);
-//		final float val = process(freq, waveform, sampleNo, ignoreBuffer, syncOnFrameBuffer);
-//		return ampmod ? am_buffer[sampleNo]*val*vol : val*vol;
-//	}
-//	
-//	
-//	private float process(final float freq, final float waveform, final int sampleNo, final float[] am_buffer, final boolean[] syncOnFrameBuffer) {
-//		final float waveformpos;
-//		if (waveform>1) {
-//			waveformpos = WaveTables.WAVE_INDEX_MAX;
-//		}
-//		else if (waveform<0) {
-//			waveformpos = 0;
-//		}
-//		else {
-//			waveformpos = waveform * WaveTables.WAVE_INDEX_MAX;
-//		}
-//		final int waveformBase = (int)waveformpos;
-//		final float waveformFract = waveformpos-waveformBase;
-//		final int wavesetindex = (int)(P.VAL[wavesetparamindex]*WaveTables.WAVE_SET_COUNT);// TODO calculate in P.set
-//		final int octindex = WaveTables.OCT_INDEXES_FOR_FREQUENCY[(int)freq];
-//		final int indexBase = (int)tableIndex;
-//		final float indexFrac = tableIndex-indexBase;
-//		final float[] wave1 =   WaveTables.WAVES[wavesetindex][waveformBase][octindex];
-//		float val = wave1[indexBase];
-//		val += ((wave1[indexBase+1]-val)*indexFrac);
-//		if (waveformBase<WaveTables.WAVE_INDEX_MAX) {
-//			final float[] wave2 =   WaveTables.WAVES[wavesetindex][waveformBase+1][octindex];
-//			float val2 = wave2[indexBase];
-//			val2 += ((wave2[indexBase+1]-val2)*indexFrac);
-//			val = (val*(1-waveformFract) + val2*waveformFract);
-//		}
-//		am_buffer[sampleNo] = val;
-//		tableIndex += WaveTables.TABLE_INCREMENT*freq;
-//		if (tableIndex >= WaveTables.TABLE_LENGTH) {
-//			tableIndex -= WaveTables.TABLE_LENGTH;
-//			syncOnFrameBuffer[sampleNo] = true;
-//		}
-//		else {
-//			syncOnFrameBuffer[sampleNo] = false;
-//		}
-//		return val;
-//	}
-	
-	
 	@SuppressWarnings("unused")
 	private static final Logger log = LoggerFactory.getLogger(WaveTableOscillator.class);
 
@@ -481,5 +286,4 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 		setTargetFrequency(frequency);
 	}
 
-	
 }
