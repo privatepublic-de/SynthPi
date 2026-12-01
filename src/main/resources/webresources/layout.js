@@ -7,8 +7,9 @@
 //           modes as for controls: the tab (and desktop row) only shows in them
 //           (two pages may share a tab name in different modes);
 //           rows: more rows of shorter faders, modules say their `row`
-//           (the desktop's row); piRows/piRow: the Pi's own grid rows
-//           (CSS grid-template-rows / grid-row) when they differ
+//           (the desktop's row); piRows / piRow / piCol: the Pi's own grid
+//           (CSS grid-template-rows / grid-row / grid-column) when it differs
+//           from the desktop's order
 // Module    { id, title, span, header, controls, ... }
 //   title     "OSC 1"; null = no title (the controls name it)
 //   titles    per oscillator mode, e.g. { exc: "OSC 1, 2" }
@@ -19,14 +20,13 @@
 //             engine is VA / filter routing is Parallel or Per OSC (serial
 //             routing is mono: no filter mix, no spread) / the delay is digital
 //   scope     oscillator number: waveform display for that oscillator
-//   scopeOnly the module is just its header and display (no controls)
-//   bare      no header (the title only names it in the source)
 //   view      { id, title, kind: "pad" }: the module can show its XY pad
 //             instead of the plain faders (remembered per id)
 // Control   { kind, path, label, col, ... }
 //   kind      fader | select | toggle | stack (toggles in one column)
 //             | envelope (ADSR: graph, with its four faders below on the
 //             Pi) | pad (XY + knobs)
+//   row       2: a second row of controls under the first (with a scope)
 //   modes     oscillator modes that show it ("blep", "wt", "add", "exc");
 //             missing = all
 //   labels    per mode, e.g. { add: "Timbre", exc: "Excite" }
@@ -57,32 +57,26 @@ export const ADD_MTX_COLUMNS = {
 	5: ["/osc/2/add/wavedest", 2, 0],
 };
 
-/** one oscillator's additive spectrum faders: a row of the additive OSC page,
- * without a header (its title, target picks and display: addOscHead) */
-function addSpectrum(n) {
+/** one oscillator's column on the additive OSC page: title, the targets of
+ * its two matrix columns, spectrum display, then two rows of faders: the
+ * overall shape (Bright, Odd/Even, Comb), the peak and the partials'
+ * positions (Formant, Focus, Stretch) */
+function addOsc(n) {
 	return {
-		id: `add${n}`, title: `OSC ${n}`, bare: true, span: 6, row: n === 1 ? 1 : 3, piRow: n === 1 ? "1" : "4",
-		controls: [
-			{ kind: "fader", path: `/osc/${n}/wave`, label: "Bright", col: 1 },
-			{ kind: "fader", path: `/osc/${n}/pw`, label: "Odd/Even", bipolar: true, col: 2 },
-			{ kind: "fader", path: `/osc/${n}/add/formant`, label: "Formant", col: 3 },
-			{ kind: "fader", path: `/osc/${n}/add/focus`, label: "Focus", col: 4 },
-			{ kind: "fader", path: `/osc/${n}/add/stretch`, label: "Stretch", bipolar: true, col: 5 },
-			{ kind: "fader", path: `/osc/${n}/add/comb`, label: "Comb", col: 6 },
-		],
-	};
-}
-
-/** the strip between the OSC 1 and OSC 2 faders: per oscillator its title,
- * the targets of its two matrix columns and its spectrum display */
-function addOscHead(n) {
-	return {
-		id: `add${n}head`, title: `OSC ${n}`, span: 3, row: 2, piRow: "2 / span 2", scope: n, scopeOnly: true,
+		id: `add${n}`, title: `OSC ${n}`, span: 3, scope: n,
+		piRow: "1 / span 2", piCol: n === 1 ? "3 / span 3" : "6 / span 3",
 		header: [
 			{ kind: "pick", path: `/osc/${n}/add/wavedest`, options: ADD_DESTS, tip: `Target of matrix column 1 of OSC ${n}` },
 			{ kind: "pick", path: `/osc/${n}/add/pwdest`, options: ADD_DESTS, tip: `Target of matrix column 2 of OSC ${n}` },
 		],
-		controls: [],
+		controls: [
+			{ kind: "fader", path: `/osc/${n}/wave`, label: "Bright", col: 1 },
+			{ kind: "fader", path: `/osc/${n}/pw`, label: "Odd/Even", bipolar: true, col: 2 },
+			{ kind: "fader", path: `/osc/${n}/add/comb`, label: "Comb", col: 3 },
+			{ kind: "fader", path: `/osc/${n}/add/formant`, label: "Formant", col: 1, row: 2 },
+			{ kind: "fader", path: `/osc/${n}/add/focus`, label: "Focus", col: 2, row: 2 },
+			{ kind: "fader", path: `/osc/${n}/add/stretch`, label: "Stretch", bipolar: true, col: 3, row: 2 },
+		],
 	};
 }
 
@@ -161,38 +155,33 @@ export const PAGES = [
 	},
 	{
 		// Additive mode's OSC page: every spectrum control of both oscillators
-		// at once. Middle: OSC 1 faders, a strip with each oscillator's title,
-		// matrix target picks and spectrum display, OSC 2 faders; left:
-		// engine and glide over the mix; right: partials over OSC 2 tune.
-		// Pi grid: OSC 1 | strip, strip | OSC 2 rows; the side modules each
-		// take half the strip, so they keep half the page height.
-		// Desktop: three rows (row).
-		id: "add", tab: "OSC", tint: "cat3", cols: 10, rows: 3, modes: ["add"],
-		piRows: "minmax(0, 1fr) 39px 39px minmax(0, 1fr)",
+		// at once, OSC 1 and OSC 2 as columns in the middle; left: engine and
+		// glide over the mix; right: partials over OSC 2 tune. Pi: two rows
+		// (piRow / piCol); desktop: one row in this order.
+		id: "add", tab: "OSC", tint: "cat3", cols: 10, modes: ["add"],
+		piRows: "repeat(2, minmax(0, 1fr))",
 		modules: [
-			{ ...ENGINE, row: 1, piRow: "1 / span 2" },
-			{ ...GLIDE, row: 1, piRow: "1 / span 2" },
-			addSpectrum(1),
-			{
-				id: "partials", title: "Partials", span: 2, row: 1, piRow: "1 / span 2",
-				controls: [
-					{ kind: "fader", path: "/osc/add/decay", label: "Decay", col: 1 },
-					{ kind: "fader", path: "/osc/add/shimmer", label: "Shimmer", col: 2 },
-				],
-			},
-			addOscHead(1),
-			addOscHead(2),
+			{ ...ENGINE, piRow: "1", piCol: "1" },
+			{ ...GLIDE, piRow: "1", piCol: "2" },
 			{
 				// OSC 2 sync sits with the other oscillator interplay
-				id: "addmix", title: "Mix", span: 2, row: 3, piRow: "3 / span 2",
+				id: "addmix", title: "Mix", span: 2, piRow: "2", piCol: "1 / span 2",
 				header: [{ kind: "toggle", path: "/osc/2/sync", label: "Sync" }],
 				controls: [
 					{ kind: "fader", path: "/osc/mix", label: "OSC 1·2", mix: true, col: 1 },
 					{ kind: "fader", path: "/osc/2/am", label: "Ringmod", col: 2 },
 				],
 			},
-			addSpectrum(2),
-			{ ...OSC2_TUNE, row: 3, piRow: "3 / span 2" },
+			addOsc(1),
+			addOsc(2),
+			{
+				id: "partials", title: "Partials", span: 2, piRow: "1", piCol: "9 / span 2",
+				controls: [
+					{ kind: "fader", path: "/osc/add/decay", label: "Decay", col: 1 },
+					{ kind: "fader", path: "/osc/add/shimmer", label: "Shimmer", col: 2 },
+				],
+			},
+			{ ...OSC2_TUNE, piRow: "2", piCol: "9 / span 2" },
 		],
 	},
 	{

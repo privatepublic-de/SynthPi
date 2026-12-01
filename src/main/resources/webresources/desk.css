@@ -121,13 +121,12 @@ body.fui.desk {
 .desk .col {
   gap: 3px;
 }
-/* the additive OSC page's strip of headers + displays: a low row */
-.desk .mod.scope-only {
-  grid-template-rows: var(--head) 36px;
-}
 /* scopes a little lower than on the Pi */
 .desk .mod.has-scope {
   grid-template-rows: var(--head) 36px minmax(0, 1fr);
+}
+.desk .mod.has-scope.two-rows {
+  grid-template-rows: var(--head) 36px auto auto;
 }
 
 /* envelope graphs: lower than on the Pi (rows of knobs) */

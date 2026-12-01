@@ -46,6 +46,7 @@ function attrs(pairs) {
 function common(ctl, base, n) {
 	const cls = [base];
 	if (ctl.ghost) cls.push(GHOST_CLASS[ctl.ghost]);
+	if (ctl.row === 2) cls.push("r2"); // second row of controls in its module
 	if (n !== undefined) cls.push("sub");
 	return [
 		["class", cls.join(" ")],
@@ -193,18 +194,17 @@ function titles(mod, inst) {
 	return `<span class="t">${esc(mod.title)}</span>`;
 }
 
-/** Pi grid-row of a module: its own `piRow`, else its (desktop) row */
-function gridRow(mod) {
+/** Pi grid placement of a module: its own `piRow` / `piCol`, else its (desktop) row */
+function gridPlace(mod) {
 	if (desk) return "";
 	const r = mod.piRow ?? mod.row;
-	return r ? `; grid-row: ${r}` : "";
+	return (r ? `; grid-row: ${r}` : "") + (mod.piCol ? `; grid-column: ${mod.piCol}` : "");
 }
 
 function module(mod, inst) {
 	const cls = ["mod"];
 	if (mod.scope) cls.push("has-scope");
-	if (mod.scopeOnly) cls.push("scope-only");
-	if (mod.bare) cls.push("bare");
+	if (mod.controls.some((c) => c.row === 2)) cls.push("two-rows");
 	if (mod.ghost) cls.push(GHOST_CLASS[mod.ghost]);
 	// envelopes: always the graph; on the Pi with its ADSR faders below
 	if (mod.controls.some((c) => c.kind === "envelope")) cls.push("graph-view", ...(desk ? [] : ["has-env"]));
@@ -212,7 +212,7 @@ function module(mod, inst) {
 	const left = header.filter((h) => h.left);
 	const right = header.filter((h) => !h.left);
 	const untitled = mod.title === null;
-	const head = mod.bare ? "" :
+	const head =
 		`<header${untitled ? ' class="untitled"' : ""}>` +
 		titles(mod, inst) +
 		headerItems(left, mod, inst) +
@@ -229,7 +229,7 @@ function module(mod, inst) {
 	return `<div${attrs([
 		["class", cls.join(" ")],
 		// Pi: the row of a multi-row page (the desktop gives each row its own .drow)
-		["style", `--span: ${mod.span}${gridRow(mod)}`],
+		["style", `--span: ${mod.span}${gridPlace(mod)}`],
 		["data-envmod", desk ? undefined : mod.view?.id],
 	])}>${head}${scope}${body}</div>`;
 }
