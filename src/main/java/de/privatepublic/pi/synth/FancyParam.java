@@ -236,7 +236,7 @@ public class FancyParam {
 			result = P.VAL_OSCILLATOR_MODE.toString();
 			break;
 		case P.OSC2_AM:
-			result = FORMAT_FLOAT.format(P.VAL[P.OSC2_AM]*100);
+			result = FORMAT_FLOAT.format(value*100); // the target: VAL still ramps (SET_INTERPOLATED)
 			break;
 		case P.FILTER1_TYPE:
 		case P.FILTER2_TYPE:
