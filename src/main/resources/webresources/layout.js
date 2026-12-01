@@ -26,7 +26,7 @@
 //   kind      fader | select | toggle | stack (toggles in one column)
 //             | envelope (ADSR: graph, with its four faders below on the
 //             Pi) | pad (XY + knobs)
-//   row       2: a second row of controls under the first (with a scope)
+//   row       2: a second row of controls under the first
 //   modes     oscillator modes that show it ("blep", "wt", "add", "exc");
 //             missing = all
 //   labels    per mode, e.g. { add: "Timbre", exc: "Excite" }
@@ -64,7 +64,7 @@ export const ADD_MTX_COLUMNS = {
 function addOsc(n) {
 	return {
 		id: `add${n}`, title: `OSC ${n}`, span: 3, scope: n,
-		piRow: "1 / span 2", piCol: n === 1 ? "3 / span 3" : "6 / span 3",
+		piRow: "1 / span 2", piCol: n === 1 ? "4 / span 3" : "7 / span 3",
 		header: [
 			{ kind: "pick", path: `/osc/${n}/add/wavedest`, options: ADD_DESTS, tip: `Target of matrix column 1 of OSC ${n}` },
 			{ kind: "pick", path: `/osc/${n}/add/pwdest`, options: ADD_DESTS, tip: `Target of matrix column 2 of OSC ${n}` },
@@ -143,14 +143,16 @@ const SUB = {
 		},
 	],
 };
-// the two oscillators' interplay: balance, ring modulation (both also on the
-// AMP page) and OSC 2 sync
+// everything that goes into the filters: the oscillators' balance, ring
+// modulation, noise and the input gain (2×2), plus OSC 2 sync
 const OSC_MIX = {
 	id: "oscmix", title: "Mix", span: 2,
 	header: [{ kind: "toggle", path: "/osc/2/sync", label: "Sync" }],
 	controls: [
 		{ kind: "fader", path: "/osc/mix", label: "OSC 1·2", mix: true, col: 1 },
 		{ kind: "fader", path: "/osc/2/am", label: "Ringmod", col: 2 },
+		{ kind: "fader", path: "/osc/noiselevel", label: "Noise", col: 1, row: 2 },
+		{ kind: "fader", path: "/osc/gain", label: "Gain", col: 2, row: 2 },
 	],
 };
 
@@ -167,25 +169,25 @@ export const PAGES = [
 	},
 	{
 		// Additive mode's OSC page: every spectrum control of both oscillators
-		// at once, OSC 1 and OSC 2 as columns in the middle; left: engine and
-		// glide over the mix; right: partials over OSC 2 tune. Pi: two rows
-		// (piRow / piCol); desktop: one row in this order.
-		id: "add", tab: "OSC", tint: "cat3", cols: 10, modes: ["add"],
+		// at once, OSC 1 and OSC 2 as columns in the middle; left: engine over
+		// glide, the source mix (2×2); right: partials over OSC 2 tune. Pi: two
+		// rows (piRow / piCol); desktop: one row in this order.
+		id: "add", tab: "OSC", tint: "cat3", cols: 11, modes: ["add"],
 		piRows: "repeat(2, minmax(0, 1fr))",
 		modules: [
 			{ ...ENGINE, piRow: "1", piCol: "1" },
-			{ ...GLIDE, piRow: "1", piCol: "2" },
-			{ ...OSC_MIX, piRow: "2", piCol: "1 / span 2" },
+			{ ...GLIDE, piRow: "2", piCol: "1" },
+			{ ...OSC_MIX, piRow: "1 / span 2", piCol: "2 / span 2" },
 			addOsc(1),
 			addOsc(2),
 			{
-				id: "partials", title: "Partials", span: 2, piRow: "1", piCol: "9 / span 2",
+				id: "partials", title: "Partials", span: 2, piRow: "1", piCol: "10 / span 2",
 				controls: [
 					{ kind: "fader", path: "/osc/add/decay", label: "Decay", col: 1 },
 					{ kind: "fader", path: "/osc/add/shimmer", label: "Shimmer", col: 2 },
 				],
 			},
-			{ ...OSC2_TUNE, piRow: "2", piCol: "9 / span 2" },
+			{ ...OSC2_TUNE, piRow: "2", piCol: "10 / span 2" },
 		],
 	},
 	{
@@ -227,16 +229,13 @@ export const PAGES = [
 		],
 	},
 	{
-		id: "amp", tab: "AMP", tint: "cat4", cols: 9,
+		// after the filters: their mix (the sources are on the OSC page) and the amp
+		id: "amp", tab: "AMP", tint: "cat4", cols: 5,
 		modules: [
 			{
-				id: "mix", title: "Mix", span: 5,
+				id: "mix", title: "Mix", span: 1,
 				controls: [
-					{ kind: "fader", path: "/osc/mix", label: "OSC 1·2", mix: true, col: 1 },
-					{ kind: "fader", path: "/filter/parallelmix", label: "Filter 1·2", mix: true, ghost: "split", col: 2 },
-					{ kind: "fader", path: "/osc/noiselevel", label: "Noise", col: 3 },
-					{ kind: "fader", path: "/osc/2/am", label: "Ringmod", col: 4 },
-					{ kind: "fader", path: "/osc/gain", label: "Gain", col: 5 },
+					{ kind: "fader", path: "/filter/parallelmix", label: "Filter 1·2", mix: true, ghost: "split", col: 1 },
 				],
 			},
 			{

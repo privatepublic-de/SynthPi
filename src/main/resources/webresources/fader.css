@@ -963,8 +963,14 @@ body.desk .meter-ch i {
 .mod.has-scope {
   grid-template-rows: var(--head) 44px minmax(0, 1fr);
 }
-/* two rows of controls under the display (additive OSC modules; layout.js
-   control row: 2) */
+/* two rows of controls (layout.js control row: 2): Mix 2×2, and under the
+   display in the additive OSC modules */
+.mod.two-rows {
+  grid-template-rows: var(--head) minmax(0, 1fr) minmax(0, 1fr);
+}
+.mod.two-rows > .r2 {
+  grid-row: 3;
+}
 .mod.has-scope.two-rows {
   grid-template-rows: var(--head) 30px minmax(0, 1fr) minmax(0, 1fr);
 }
