@@ -3,7 +3,10 @@
 // Pi's fader UI and the desktop are built from this (layout-render.js), so a
 // control is renamed, moved or hidden in one place.
 //
-// Page      { id, tab, tint, cols, modules }      tab = short page name
+// Page      { id, tab, tint, cols, rows, modules, modes }  tab = short page name;
+//           modes as for controls: the tab (and desktop row) only shows in them
+//           (two pages may share a tab name in different modes);
+//           rows: 2 = two rows of shorter faders, modules say their `row`
 // Module    { id, title, span, header, controls, ... }
 //   title     "OSC 1"; null = no title (the controls name it)
 //   titles    per oscillator mode, e.g. { exc: "OSC 1, 2" }
@@ -27,6 +30,7 @@
 //   bipolar   centred value; mix: a two-way balance; serverLabel: show the
 //             synth's own value text (units like "st", "¢", "Hz")
 // Header items: { kind: toggle | pick | segselect | view | switch, ... }
+//   pick: options, label (small text before the chip), tip
 //   modes as for controls; left: true = next to the title (otherwise
 //   pushed to the right edge);
 //   switch = the instance switch (Filter 1 / 2), view = the view toggle
@@ -37,6 +41,59 @@ const WAVES = ["Sine", "Tri", "Saw", "Pulse"];
 const WAVESETS = ["Analog", "Overtones", "Strings", "Keys", "Voices"];
 const FILTER_TYPES = ["LP24", "LP12", "BP", "HP", "Notch", "Allpass"];
 const ADSR = ["Attack", "Decay", "Sustain", "Release"];
+// Additive mode: what each oscillator's two "Shape" matrix columns (Wave n,
+// PW n) modulate, picked in their OSC module (AdditiveOscillator order). The
+// matrix then names those columns after their target, e.g. "Formant 1".
+export const ADD_DESTS = ["Bright", "Odd/Even", "Formant", "Focus", "Stretch", "Comb"];
+/** matrix column (matrix.js TARGETS index) → [its destination pick, oscillator, default] */
+export const ADD_MTX_COLUMNS = {
+	2: ["/osc/1/add/pwdest", 1, 1],
+	3: ["/osc/2/add/pwdest", 2, 1],
+	4: ["/osc/1/add/wavedest", 1, 0],
+	5: ["/osc/2/add/wavedest", 2, 0],
+};
+
+/** one oscillator's additive spectrum: a row of the additive OSC page */
+function addSpectrum(n) {
+	return {
+		id: `add${n}`, title: `OSC ${n}`, span: 6, row: n, scope: n,
+		header: [
+			...(n === 2 ? [{ kind: "toggle", path: "/osc/2/sync", label: "Sync", left: true }] : []),
+			// the oscillator's two matrix columns: what each one modulates
+			{ kind: "pick", path: `/osc/${n}/add/wavedest`, options: ADD_DESTS, label: "Matrix", tip: `Target of matrix column 1 of OSC ${n}` },
+			{ kind: "pick", path: `/osc/${n}/add/pwdest`, options: ADD_DESTS, tip: `Target of matrix column 2 of OSC ${n}` },
+		],
+		controls: [
+			{ kind: "fader", path: `/osc/${n}/wave`, label: "Bright", col: 1 },
+			{ kind: "fader", path: `/osc/${n}/pw`, label: "Odd/Even", bipolar: true, col: 2 },
+			{ kind: "fader", path: `/osc/${n}/add/formant`, label: "Formant", col: 3 },
+			{ kind: "fader", path: `/osc/${n}/add/focus`, label: "Focus", col: 4 },
+			{ kind: "fader", path: `/osc/${n}/add/stretch`, label: "Stretch", bipolar: true, col: 5 },
+			{ kind: "fader", path: `/osc/${n}/add/comb`, label: "Comb", col: 6 },
+		],
+	};
+}
+
+// modules on both OSC pages (the additive one and the others')
+const ENGINE = {
+	id: "engine", title: "Engine", span: 1,
+	controls: [
+		{ kind: "select", path: "/osc/mode", label: "Mode", options: ["VA", "Table", "Additive", "Exciter"], col: 1 },
+	],
+};
+const OSC2_TUNE = {
+	id: "osc2tune", title: "OSC 2 tune", span: 2,
+	controls: [
+		{ kind: "fader", path: "/osc/2/tuning", label: "Semi", bipolar: true, serverLabel: true, col: 1 },
+		{ kind: "fader", path: "/osc/2/tuning/fine", label: "Fine", bipolar: true, serverLabel: true, col: 2 },
+	],
+};
+// Glide and Mono act on the whole voice; the fader names it
+const GLIDE = {
+	id: "glide", title: null, span: 1,
+	header: [{ kind: "toggle", path: "/osc/mono", label: "Mono" }],
+	controls: [{ kind: "fader", path: "/osc/gliderate", label: "Glide", col: 1 }],
+};
 
 /** ADSR envelope control: paths base/1..4 */
 function envelope(base, col) {
@@ -45,14 +102,10 @@ function envelope(base, col) {
 
 export const PAGES = [
 	{
-		id: "osc", tab: "OSC", tint: "cat3", cols: 10,
+		// additive mode has its own OSC page (below)
+		id: "osc", tab: "OSC", tint: "cat3", cols: 10, modes: ["blep", "wt", "exc"],
 		modules: [
-			{
-				id: "engine", title: "Engine", span: 1,
-				controls: [
-					{ kind: "select", path: "/osc/mode", label: "Mode", options: ["VA", "Table", "Additive", "Exciter"], col: 1 },
-				],
-			},
+			ENGINE,
 			{
 				// Exciter: Excite (/osc/1/wave) and Damping (/osc/2/wave) act on
 				// both strings, so both sit here, titled "OSC 1, 2".
@@ -60,9 +113,8 @@ export const PAGES = [
 				titles: { exc: "OSC 1, 2" }, titleTips: { exc: "Exciter: both settings act on both strings" },
 				controls: [
 					{ kind: "select", path: "/osc/1/wave", label: "Wave", options: WAVES, stepFloor: true, col: 1, modes: ["blep"] },
-					{ kind: "fader", path: "/osc/1/wave", label: "Wave", labels: { add: "Bright", exc: "Excite" }, col: 1, modes: ["wt", "add", "exc"] },
+					{ kind: "fader", path: "/osc/1/wave", label: "Wave", labels: { exc: "Excite" }, col: 1, modes: ["wt", "exc"] },
 					{ kind: "fader", path: "/osc/1/pw", label: "Width", col: 2, modes: ["blep"] },
-					{ kind: "fader", path: "/osc/1/pw", label: "Odd/Even", bipolar: true, col: 2, modes: ["add"] },
 					{ kind: "fader", path: "/osc/2/wave", label: "Damping", col: 2, modes: ["exc"] },
 					{ kind: "select", path: "/osc/1/waveset", label: "Set", options: WAVESETS, stepFloor: true, col: 2, modes: ["wt"] },
 				],
@@ -76,19 +128,12 @@ export const PAGES = [
 				],
 				controls: [
 					{ kind: "select", path: "/osc/2/wave", label: "Wave", options: WAVES, stepFloor: true, col: 1, modes: ["blep"] },
-					{ kind: "fader", path: "/osc/2/wave", label: "Wave", labels: { add: "Bright" }, col: 1, modes: ["wt", "add"] },
+					{ kind: "fader", path: "/osc/2/wave", label: "Wave", col: 1, modes: ["wt"] },
 					{ kind: "fader", path: "/osc/2/pw", label: "Width", col: 2, modes: ["blep"] },
-					{ kind: "fader", path: "/osc/2/pw", label: "Odd/Even", bipolar: true, col: 2, modes: ["add"] },
 					{ kind: "select", path: "/osc/2/waveset", label: "Set", options: WAVESETS, stepFloor: true, col: 2, modes: ["wt"] },
 				],
 			},
-			{
-				id: "osc2tune", title: "OSC 2 tune", span: 2,
-				controls: [
-					{ kind: "fader", path: "/osc/2/tuning", label: "Semi", bipolar: true, serverLabel: true, col: 1 },
-					{ kind: "fader", path: "/osc/2/tuning/fine", label: "Fine", bipolar: true, serverLabel: true, col: 2 },
-				],
-			},
+			OSC2_TUNE,
 			{
 				id: "sub", title: "Sub", span: 2, ghost: "va",
 				controls: [
@@ -99,12 +144,35 @@ export const PAGES = [
 					},
 				],
 			},
+			GLIDE,
+		],
+	},
+	{
+		// Additive mode's OSC page: every spectrum control of both oscillators
+		// at once, OSC 1 on the top row, OSC 2 below (shorter faders)
+		id: "add", tab: "OSC", tint: "cat3", cols: 10, rows: 2, modes: ["add"],
+		// left: engine and glide over the mix; middle: the oscillators;
+		// right: partials over OSC 2 tune
+		modules: [
+			{ ...ENGINE, row: 1 },
+			{ ...GLIDE, row: 1 },
+			addSpectrum(1),
 			{
-				// Glide and Mono act on the whole voice; the fader names it
-				id: "glide", title: null, span: 1,
-				header: [{ kind: "toggle", path: "/osc/mono", label: "Mono" }],
-				controls: [{ kind: "fader", path: "/osc/gliderate", label: "Glide", col: 1 }],
+				id: "partials", title: "Partials", span: 2, row: 1,
+				controls: [
+					{ kind: "fader", path: "/osc/add/decay", label: "Decay", col: 1 },
+					{ kind: "fader", path: "/osc/add/shimmer", label: "Shimmer", col: 2 },
+				],
 			},
+			{
+				id: "addmix", title: "Mix", span: 2, row: 2,
+				controls: [
+					{ kind: "fader", path: "/osc/mix", label: "OSC 1·2", mix: true, col: 1 },
+					{ kind: "fader", path: "/osc/2/am", label: "Ringmod", col: 2 },
+				],
+			},
+			addSpectrum(2),
+			{ ...OSC2_TUNE, row: 2 },
 		],
 	},
 	{
@@ -233,12 +301,14 @@ export const PAGES = [
 ];
 
 /** Modulation matrix: sources (rows of matrix.js PATHS) and target groups,
- * [target index into matrix.js TARGETS / PATHS columns, label]. */
+ * [target index into matrix.js TARGETS / PATHS columns, label], optional
+ * group titles per oscillator mode. In additive mode the Shape columns are
+ * named after their targets (ADD_MTX_COLUMNS). */
 export const MATRIX = {
 	sources: ["LFO", "Env 1", "Env 2", "Wheel", "Pressure", "Velocity", "Key"],
 	groups: [
 		["Pitch", [[0, "All"], [1, "OSC 2"]]],
-		["Shape", [[2, "PW 1"], [3, "PW 2"], [4, "Wave 1"], [5, "Wave 2"]]],
+		["Shape", [[2, "PW 1"], [3, "PW 2"], [4, "Wave 1"], [5, "Wave 2"]], { add: "Spectrum" }],
 		["Filter", [[6, "Filter 1"], [7, "Filter 2"]]],
 		["Level", [[8, "Noise"], [9, "Ring"], [13, "OSC mix"], [14, "Volume"]]],
 		["Mod", [[10, "Delay"], [11, "LFO amt"], [12, "LFO rate"]]],

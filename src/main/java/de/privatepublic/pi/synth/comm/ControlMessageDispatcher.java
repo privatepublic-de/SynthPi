@@ -343,7 +343,7 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 			}
 			else if ((P.VAL_OSCILLATOR_MODE==P.OscillatorMode.WAVETABLE || P.VAL_OSCILLATOR_MODE==P.OscillatorMode.ADDITIVE)
 					&& ( paramIndex==P.OSC1_WAVE || paramIndex==P.OSC2_WAVE || paramIndex==P.OSC1_WAVE_SET || paramIndex==P.OSC2_WAVE_SET
-						|| (P.VAL_OSCILLATOR_MODE==P.OscillatorMode.ADDITIVE && (paramIndex==P.OSC1_PULSE_WIDTH || paramIndex==P.OSC2_PULSE_WIDTH)))) {
+						|| (P.VAL_OSCILLATOR_MODE==P.OscillatorMode.ADDITIVE && AdditiveOscillator.displayOscFor(paramIndex)>0))) {
 				// Only WAVETABLE and ADDITIVE engines have a meaningful wave
 				// shape to preview behind the OSC1/OSC2 wave knobs. VA's BLEP
 				// morphs through fixed primitives, and Exciter's wave knobs
@@ -351,7 +351,9 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 				// clears the backdrop on mode change to VA / Exciter so stale
 				// pushes from the previous mode don't linger.
 				// send waveform values	
-				int oscNumber = (paramIndex==P.OSC1_WAVE || paramIndex==P.OSC1_WAVE_SET || paramIndex==P.OSC1_PULSE_WIDTH)?1:2;
+				int oscNumber = P.VAL_OSCILLATOR_MODE==P.OscillatorMode.ADDITIVE
+						? AdditiveOscillator.displayOscFor(paramIndex)
+						: (paramIndex==P.OSC1_WAVE || paramIndex==P.OSC1_WAVE_SET)?1:2;
 				int[] values;
 				if (P.VAL_OSCILLATOR_MODE==P.OscillatorMode.WAVETABLE) {
 					values = (oscNumber==1)?WaveTables.waveValues(50, P.VAL[P.OSC1_WAVE_SET], P.VAL[P.OSC1_WAVE]):WaveTables.waveValues(50, P.VAL[P.OSC2_WAVE_SET],  P.VAL[P.OSC2_WAVE]);

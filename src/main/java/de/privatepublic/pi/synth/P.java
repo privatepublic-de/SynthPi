@@ -106,7 +106,7 @@ public class P {
 	public static PatchCategory LAST_LOADED_PATCH_CATEGORY = PatchCategory.WHATEVER;
 	
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 181;
+	public static final int PARAM_STORE_SIZE = 195;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -520,6 +520,25 @@ public class P {
 	// MK2 bass booster: 80 Hz band-pass added to the voice mix (see BassBooster).
 	public static final int BASS_BOOSTER_LEVEL = 180;
 
+	// Additive spectrum (AdditiveOscillator), per oscillator: formant position
+	// and focus, stretch (bipolar), comb spacing, and which spectrum control
+	// the matrix Wave / PW columns modulate (6 choices, see ADD_MOD_DESTS).
+	public static final int ADD1_FORMANT = 181;
+	public static final int ADD2_FORMANT = 182;
+	public static final int ADD1_FOCUS = 183;
+	public static final int ADD2_FOCUS = 184;
+	public static final int ADD1_STRETCH = 185;
+	public static final int ADD2_STRETCH = 186;
+	public static final int ADD1_COMB = 187;
+	public static final int ADD2_COMB = 188;
+	public static final int ADD1_WAVE_DEST = 189;
+	public static final int ADD2_WAVE_DEST = 190;
+	public static final int ADD1_PW_DEST = 191;
+	public static final int ADD2_PW_DEST = 192;
+	// shared: spectral decay over the note, per-partial random detune
+	public static final int ADD_DECAY = 193;
+	public static final int ADD_SHIMMER = 194;
+
 	// Mod wheel as independent matrix source (indices 160-173).
 	// Wheel signal = VAL[MOD_WHEEL] (0..1). Depth knobs are bipolar (0.5 = no mod).
 	// MOD_AMOUNT_COMBINED is now driven by MOD_AMOUNT_BASE only; the wheel no longer
@@ -558,7 +577,16 @@ public class P {
 		DELAY_RATE_RIGHT,
 		OSC_SUB_VOLUME,
 		OSC1_PULSE_WIDTH,
-		OSC2_PULSE_WIDTH
+		OSC2_PULSE_WIDTH,
+		ADD1_FORMANT,
+		ADD2_FORMANT,
+		ADD1_FOCUS,
+		ADD2_FOCUS,
+		ADD1_STRETCH,
+		ADD2_STRETCH,
+		ADD1_COMB,
+		ADD2_COMB,
+		ADD_SHIMMER
 	};
 	public static final int SET_INTERPOLATED_SIZE = SET_INTERPOLATED.length;
 	private static final boolean[] IS_INTERPOLATED = new boolean[PARAM_STORE_SIZE];
@@ -796,6 +824,21 @@ public class P {
 		OSC_PATH[MOD_WHEEL_LFORATE_AMOUNT] = "/mod/wheel/depth/lforate";
 		OSC_PATH[MOD_WHEEL_DELAY_AMOUNT]   = "/mod/wheel/depth/delaytime";
 
+		OSC_PATH[ADD1_FORMANT] = "/osc/1/add/formant";
+		OSC_PATH[ADD2_FORMANT] = "/osc/2/add/formant";
+		OSC_PATH[ADD1_FOCUS] = "/osc/1/add/focus";
+		OSC_PATH[ADD2_FOCUS] = "/osc/2/add/focus";
+		OSC_PATH[ADD1_STRETCH] = "/osc/1/add/stretch";
+		OSC_PATH[ADD2_STRETCH] = "/osc/2/add/stretch";
+		OSC_PATH[ADD1_COMB] = "/osc/1/add/comb";
+		OSC_PATH[ADD2_COMB] = "/osc/2/add/comb";
+		OSC_PATH[ADD1_WAVE_DEST] = "/osc/1/add/wavedest";
+		OSC_PATH[ADD2_WAVE_DEST] = "/osc/2/add/wavedest";
+		OSC_PATH[ADD1_PW_DEST] = "/osc/1/add/pwdest";
+		OSC_PATH[ADD2_PW_DEST] = "/osc/2/add/pwdest";
+		OSC_PATH[ADD_DECAY] = "/osc/add/decay";
+		OSC_PATH[ADD_SHIMMER] = "/osc/add/shimmer";
+
 		// defaults!
 		setToDefaults();
 		
@@ -977,6 +1020,13 @@ public class P {
 			d[MOD_WHEEL_NOISE_AMOUNT] = .5f;
 			d[MOD_WHEEL_LFORATE_AMOUNT] = .5f;
 			d[MOD_WHEEL_DELAY_AMOUNT] = .5f;
+			d[ADD1_FORMANT] = .5f;
+			d[ADD2_FORMANT] = .5f;
+			d[ADD1_STRETCH] = .5f;
+			d[ADD2_STRETCH] = .5f;
+			// Wave column -> Bright (0), PW column -> Odd/Even (1 of 5)
+			d[ADD1_PW_DEST] = .2f;
+			d[ADD2_PW_DEST] = .2f;
 			DEFAULT_VALUES = d;
 		}
 		return DEFAULT_VALUES;

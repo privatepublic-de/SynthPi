@@ -91,6 +91,7 @@ Served from `src/main/resources/webresources/` via [JettyWebServerInterface](src
 
 Two UIs, **one module layout**: [layout.js](src/main/resources/webresources/layout.js) describes every page, module and control (parameter path, kind, label per oscillator mode, which modes show it, when it's greyed out, filter instances, envelopes, the XY pad, matrix groups). **Rename, move, add or hide controls there, never in the HTML** — [layout-render.js](src/main/resources/webresources/layout-render.js) builds both pages from it:
 
+- Pages (and their tabs / desktop rows) can be bound to oscillator modes (`modes`) and have two rows (`rows: 2`, modules give their `row`): additive mode swaps the OSC tab for its own two-row page with every spectrum control, and in additive mode the matrix "Shape" columns are named after the targets picked there.
 - `fader.html` — the Raspberry Pi's 800×480 touch UI: one page per section (tabs), large vertical touch faders, filter 1/2 switched, envelope graphs with their ADSR faders below, an XY pad view for the filter. `?kiosk` (see `kiosk.js`) adds the on-screen keyboard for patch names and `/command/activity` touch pings for the backlight dimmer (`DisplayDimmer`, CLI `-dimdisplay <s>`).
 - `index.html` (`body.desk`) — the desktop: the same modules as rows of knobs (OSC | FLT | AMP + FX | MOD + matrix), filter 1 and 2 side by side, the full matrix grid, plus the on-screen keyboard (`keyboard.js`) and MIDI learn (`learn.js`).
 

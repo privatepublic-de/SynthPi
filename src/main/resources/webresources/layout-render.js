@@ -20,7 +20,7 @@ import { PAGES, MATRIX } from "./layout.js";
 import { PATHS } from "./matrix.js";
 
 /** desktop rows: Pi pages, in tab order, side by side */
-const DESK_ROWS = [["osc"], ["flt"], ["amp", "fx"], ["mod", "mtx"]];
+const DESK_ROWS = [["osc"], ["add"], ["flt"], ["amp", "fx"], ["mod", "mtx"]];
 
 let desk = false; // rendering for the desktop
 
@@ -135,7 +135,10 @@ function headerItem(item, mod, n) {
 				["data-modes", item.modes ? item.modes.join(" ") : undefined],
 			])}>${esc(item.label)}</div>`;
 		case "pick":
-			return `<div${attrs([["class", "pick chip"], ["data-osc", item.path], ["data-list", item.options.join(",")], ["title", item.tip]])}></div>`;
+			return (
+				(item.label ? `<span class="pick-label">${esc(item.label)}</span>` : "") +
+				`<div${attrs([["class", "pick chip"], ["data-osc", item.path], ["data-list", item.options.join(",")], ["title", item.tip]])}></div>`
+			);
 		case "segselect":
 			return `<div${attrs([["class", "select seg-select"], ["data-osc", item.path], ["data-list", item.options.join(",")]])}></div>`;
 		case "view":
@@ -207,7 +210,7 @@ function module(mod, inst) {
 		(untitled ? "" : '<span class="sp"></span>') +
 		headerItems(right, mod, inst) +
 		"</header>";
-	const scope = mod.scope ? `<div class="scope"><canvas id="fscope-${mod.scope}"></canvas></div>` : "";
+	const scope = mod.scope ? `<div class="scope"><canvas data-scope="${mod.scope}"></canvas></div>` : "";
 	const body = mod.controls
 		.map((ctl) => {
 			if (inst !== undefined) return control(fillCtl(ctl, inst));
@@ -216,7 +219,8 @@ function module(mod, inst) {
 		.join("");
 	return `<div${attrs([
 		["class", cls.join(" ")],
-		["style", `--span: ${mod.span}`],
+		// Pi: the row of a two-row page (the desktop gives each row its own .drow)
+		["style", `--span: ${mod.span}` + (mod.row && !desk ? `; grid-row: ${mod.row}` : "")],
 		["data-envmod", desk ? undefined : mod.view?.id],
 	])}>${head}${scope}${body}</div>`;
 }
@@ -232,15 +236,23 @@ function fillCtl(ctl, n) {
 }
 
 function page(p) {
-	const style = `grid-template-columns: repeat(${p.cols}, minmax(0, 1fr))`;
+	let style = `grid-template-columns: repeat(${p.cols}, minmax(0, 1fr))`;
+	if (p.rows) style += `; grid-template-rows: repeat(${p.rows}, minmax(0, 1fr))`;
 	const body = p.matrix ? '<div class="sources seg" data-group="mtx"></div>' : p.modules.map((m) => module(m)).join("");
-	return `<section class="page ${p.tint}${p.matrix ? " mtx" : ""}" data-page="${p.id}" style="${style}">${body}</section>`;
+	return `<section${attrs([
+		["class", `page ${p.tint}${p.matrix ? " mtx" : ""}${p.rows ? " rows" : ""}`],
+		["data-page", p.id],
+		["data-modes", p.modes ? p.modes.join(" ") : undefined],
+		["style", style],
+	])}>${body}</section>`;
 }
 
 /** Pi: page tabs into `nav`, pages into `main` before `before` (the Out strip). */
 export function buildFaderPages(nav, main, before) {
 	desk = false;
-	nav.innerHTML = PAGES.map((p) => `<button data-page="${p.id}" class="${p.tint}">${esc(p.tab)}</button>`).join("");
+	nav.innerHTML = PAGES.map(
+		(p) => `<button${attrs([["data-page", p.id], ["class", p.tint], ["data-modes", p.modes ? p.modes.join(" ") : undefined]])}>${esc(p.tab)}</button>`,
+	).join("");
 	before.insertAdjacentHTML("beforebegin", PAGES.map(page).join(""));
 }
 
@@ -249,15 +261,22 @@ export function buildFaderPages(nav, main, before) {
 function deskMatrix() {
 	const cols = MATRIX.groups.flatMap(([, targets]) => targets);
 	let html = '<div class="mtxgrid"><span></span>';
-	for (const [title, targets] of MATRIX.groups) html += `<span class="mtx-group" style="grid-column: span ${targets.length}">${esc(title)}</span>`;
+	for (const [title, targets, titles] of MATRIX.groups) {
+		html += `<span${attrs([
+			["class", "mtx-group"],
+			["style", `grid-column: span ${targets.length}`],
+			["data-title", title],
+			["data-title-add", titles?.add],
+		])}>${esc(title)}</span>`;
+	}
 	html += "<span></span>";
-	for (const [, label] of cols) html += `<span class="mtx-target">${esc(label)}</span>`;
+	for (const [c, label] of cols) html += `<span class="mtx-target" data-mtx-col="${c}" data-label="${esc(label)}">${esc(label)}</span>`;
 	MATRIX.sources.forEach((src, r) => {
 		html += `<span class="mtx-source">${esc(src)}</span>`;
 		for (const [c, label] of cols) {
 			const path = PATHS[r][c];
 			html += path
-				? `<div class="rotary" data-size="tiny" data-bipolar data-osc="${esc(path)}" title="${esc(`${src} → ${label}`)}"></div>`
+				? `<div class="rotary" data-size="tiny" data-bipolar data-osc="${esc(path)}" data-mtx-col="${c}" data-src="${esc(src)}" data-target="${esc(label)}" title="${esc(`${src} → ${label}`)}"></div>`
 				: '<span class="mtx-na"></span>';
 		}
 	});
@@ -268,7 +287,13 @@ function deskMatrix() {
 export function buildDeskRows(container) {
 	desk = true;
 	const byId = Object.fromEntries(PAGES.map((p) => [p.id, p]));
-	container.innerHTML = DESK_ROWS.map((ids) => {
+	// a two-row page (additive OSC) becomes one desktop row per page row
+	const split = (ids) => {
+		const p = ids.length === 1 && byId[ids[0]];
+		if (!p?.rows) return [{ ids }];
+		return Array.from({ length: p.rows }, (_, r) => ({ ids, row: r + 1 }));
+	};
+	container.innerHTML = DESK_ROWS.flatMap(split).map(({ ids, row }) => {
 		const tracks = []; // column sizes: knob pages share the width, the matrix is fixed
 		const mods = ids
 			.map((id) => {
@@ -279,16 +304,23 @@ export function buildDeskRows(container) {
 				}
 				// instanced modules side by side: Filter 1, Filter 1 env, Filter 2, ...
 				const list = [];
-				const inst = p.modules.find((m) => m.instances)?.instances;
-				if (inst) for (const n of inst) for (const m of p.modules) list.push(module(m, n));
-				else for (const m of p.modules) list.push(module(m));
+				const mods = row ? p.modules.filter((m) => m.row === row) : p.modules;
+				const inst = mods.find((m) => m.instances)?.instances;
+				if (inst) for (const n of inst) for (const m of mods) list.push(module(m, n));
+				else for (const m of mods) list.push(module(m));
 				let cols = 0;
-				for (const m of p.modules) cols += m.span * (m.instances ? m.instances.length : 1);
+				for (const m of mods) cols += m.span * (m.instances ? m.instances.length : 1);
 				tracks.push(`repeat(${cols}, minmax(0, 1fr))`);
 				return `<div class="dpage ${p.tint}" style="display: contents">${list.join("")}</div>`;
 			})
 			.join("");
-		return `<section class="drow" style="grid-template-columns: ${tracks.join(" ")}">${mods}</section>`;
+		// a row of mode-bound pages (ADD) shows only in those modes
+		const modes = ids.length === 1 ? byId[ids[0]].modes : undefined;
+		return `<section${attrs([
+			["class", "drow"],
+			["data-modes", modes ? modes.join(" ") : undefined],
+			["style", `grid-template-columns: ${tracks.join(" ")}`],
+		])}>${mods}</section>`;
 	}).join("");
 	desk = false;
 }

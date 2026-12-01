@@ -67,6 +67,27 @@ public class Randomizer {
 		P.setDirectly(P.OSC1_PULSE_WIDTH, range(0.35f, 0.65f));
 		P.setDirectly(P.OSC2_PULSE_WIDTH, range(0.35f, 0.65f));
 
+		// Additive spectrum: Odd/Even sits on the PW fader, so roll it wider;
+		// formant, stretch and comb now and then, decay mostly for plucks
+		if (P.VAL_OSCILLATOR_MODE == P.OscillatorMode.ADDITIVE) {
+			final int[][] add = {
+				{P.OSC1_PULSE_WIDTH, P.ADD1_FORMANT, P.ADD1_FOCUS, P.ADD1_STRETCH, P.ADD1_COMB, P.ADD1_WAVE_DEST, P.ADD1_PW_DEST},
+				{P.OSC2_PULSE_WIDTH, P.ADD2_FORMANT, P.ADD2_FOCUS, P.ADD2_STRETCH, P.ADD2_COMB, P.ADD2_WAVE_DEST, P.ADD2_PW_DEST},
+			};
+			for (int[] o : add) {
+				P.setDirectly(o[0], enable(.5f) ? fullRange() : .5f);
+				P.setDirectly(o[1], fullRange());
+				if (enable(.4f)) P.setDirectly(o[2], range(.3f, .9f));
+				if (enable(.3f)) P.setDirectly(o[3], enable() ? range(.5f, .8f) : range(.3f, .5f));
+				if (enable(.2f)) P.setDirectly(o[4], range(.1f, .6f));
+				// matrix columns: mostly Bright / Odd/Even, sometimes Formant or Comb
+				if (enable(.3f)) P.setDirectly(o[5], (RANDOM.nextBoolean() ? 2 : 5) / 5f);
+				if (enable(.3f)) P.setDirectly(o[6], (RANDOM.nextBoolean() ? 2 : 3) / 5f);
+			}
+			if (archetype == Archetype.PLUCK ? enable(.8f) : enable(.15f)) P.setDirectly(P.ADD_DECAY, range(.15f, .6f));
+			if (enable(.25f)) P.setDirectly(P.ADD_SHIMMER, range(.2f, .7f));
+		}
+
 		// Sub oscillator — occasional bass weight
 		if (enable(.25f)) {
 			P.setDirectly(P.OSC_SUB_VOLUME, range(0.1f, 0.4f));

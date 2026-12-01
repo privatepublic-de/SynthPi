@@ -275,6 +275,12 @@ body.connected #topbar .connstate {
 .fui .pick > button {
   color: var(--ink);
 }
+.mod > header .pick-label {
+  margin-left: 6px;
+  color: var(--ink);
+  opacity: 0.7;
+  font-size: 13px;
+}
 .pick-menu {
   display: none;
   position: absolute;
@@ -938,6 +944,10 @@ body.desk .meter-ch i {
 /* ---- waveform / harmonics display in the OSC modules (fader-scope.js) ---- */
 .mod.has-scope {
   grid-template-rows: var(--head) 44px minmax(0, 1fr);
+}
+/* two-row pages (additive OSC): a lower display leaves the faders room */
+.page.rows .mod.has-scope {
+  grid-template-rows: var(--head) 30px minmax(0, 1fr);
 }
 .mod.has-scope > :not(header):not(.scope) {
   grid-row: 3;

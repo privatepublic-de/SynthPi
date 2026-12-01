@@ -43,6 +43,20 @@ public class FancyParam {
 		NAME[P.OSC_GLIDE_RATE] = "Glide Rate";
 		NAME[P.OSC_MONO] = "MONO";
 		NAME[P.OSC_MODE] = "Synthesizer Mode";
+		NAME[P.ADD1_FORMANT] = "Osc 1 Formant";
+		NAME[P.ADD2_FORMANT] = "Osc 2 Formant";
+		NAME[P.ADD1_FOCUS] = "Osc 1 Formant Focus";
+		NAME[P.ADD2_FOCUS] = "Osc 2 Formant Focus";
+		NAME[P.ADD1_STRETCH] = "Osc 1 Stretch";
+		NAME[P.ADD2_STRETCH] = "Osc 2 Stretch";
+		NAME[P.ADD1_COMB] = "Osc 1 Comb";
+		NAME[P.ADD2_COMB] = "Osc 2 Comb";
+		NAME[P.ADD1_WAVE_DEST] = "Osc 1 Wave Mod Target";
+		NAME[P.ADD2_WAVE_DEST] = "Osc 2 Wave Mod Target";
+		NAME[P.ADD1_PW_DEST] = "Osc 1 PW Mod Target";
+		NAME[P.ADD2_PW_DEST] = "Osc 2 PW Mod Target";
+		NAME[P.ADD_DECAY] = "Spectral Decay";
+		NAME[P.ADD_SHIMMER] = "Partial Shimmer";
 		
 		// modulation
 		NAME[P.MOD_RATE] = "LFO Frq";

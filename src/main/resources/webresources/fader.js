@@ -11,7 +11,7 @@ import { Rotary, Toggle, Select } from "./controls.js";
 import { initPatches } from "./patches.js";
 import { initSettings } from "./settings.js";
 import { PATHS } from "./matrix.js";
-import { MATRIX } from "./layout.js";
+import { MATRIX, ADD_DESTS, ADD_MTX_COLUMNS } from "./layout.js";
 import { buildFaderPages, buildDeskRows } from "./layout-render.js";
 import { initLearn } from "./learn.js";
 import { initKeyboard } from "./keyboard.js";
@@ -267,17 +267,21 @@ function initOutStrip() {
 	});
 }
 
-/** Desktop: the Out strip spans the first two rows (OSC, FLT). */
+/** Desktop: the Out strip spans the first two shown rows (OSC, FLT; in
+ * additive mode the two additive OSC rows). */
 function sizeDeskOutStrip() {
 	const strip = document.getElementById("outstrip");
-	const rows = document.querySelectorAll("#rows .drow");
+	const rows = [...document.querySelectorAll("#rows .drow")];
 	if (!strip || rows.length < 2) return;
 	const fit = () => {
-		const h = rows[1].getBoundingClientRect().bottom - rows[0].getBoundingClientRect().top;
+		const shown = rows.filter((r) => r.offsetParent !== null);
+		if (shown.length < 2) return;
+		const h = shown[1].getBoundingClientRect().bottom - shown[0].getBoundingClientRect().top;
 		strip.style.height = `${Math.round(h)}px`;
 	};
-	new ResizeObserver(fit).observe(rows[0]);
-	new ResizeObserver(fit).observe(rows[1]);
+	// hidden rows have no size: showing one (engine switch) fires the observer too
+	const watch = new ResizeObserver(fit);
+	rows.forEach((r) => watch.observe(r));
 	fit();
 }
 
@@ -294,11 +298,11 @@ function buildMatrix() {
 		dots.push(b);
 		seg.appendChild(b);
 	});
-	for (const [title, targets] of MTX_GROUPS) {
+	for (const [title, targets, titles] of MTX_GROUPS) {
 		const mod = document.createElement("div");
 		mod.className = "mod";
 		mod.style.setProperty("--span", targets.length);
-		mod.innerHTML = `<header><span class="t">${title}</span></header>`;
+		mod.innerHTML = `<header><span class="t" data-title="${title}"${titles?.add ? ` data-title-add="${titles.add}"` : ""}>${title}</span></header>`;
 		targets.forEach(([c, label], col) => {
 			MTX_SOURCES.forEach((_name, r) => {
 				const path = PATHS[r][c];
@@ -309,6 +313,7 @@ function buildMatrix() {
 				if (path) {
 					el.dataset.osc = path;
 					el.dataset.label = label;
+					el.dataset.mtxCol = String(c);
 					el.dataset.bipolar = "";
 					// mark sources that modulate something
 					socket.onParam(path, (v) => {
@@ -326,11 +331,45 @@ function buildMatrix() {
 	initSegment(seg, page);
 }
 
+/**
+ * Additive mode: name the matrix Shape columns after what they modulate
+ * (the ADD page picks), e.g. "Formant 1"; group "Spectrum". Other modes
+ * keep "PW 1" … "Wave 2". Runs after wireModes' own label reset.
+ */
+function wireMatrixTargets(faders) {
+	const dest = {};
+	const relabel = () => {
+		const add = document.body.dataset.oscMode === "add";
+		for (const [col, [path, osc, def]] of Object.entries(ADD_MTX_COLUMNS)) {
+			const name = add ? `${ADD_DESTS[dest[path] ?? def]} ${osc}` : null;
+			for (const f of faders) if (f.el.dataset.mtxCol === col) f.setLabel(name ?? f.el.dataset.label);
+			document.querySelectorAll(`.mtx-target[data-mtx-col="${col}"]`).forEach((el) => (el.textContent = name ?? el.dataset.label));
+			document.querySelectorAll(`.rotary[data-mtx-col="${col}"]`).forEach((el) => (el.title = `${el.dataset.src} → ${name ?? el.dataset.target}`));
+		}
+		document.querySelectorAll("[data-title-add]").forEach((el) => (el.textContent = add ? el.dataset.titleAdd : el.dataset.title));
+	};
+	for (const [path] of Object.values(ADD_MTX_COLUMNS)) {
+		socket.onParam(path, (v) => {
+			dest[path] = Math.round(v * (ADD_DESTS.length - 1));
+			relabel();
+		});
+	}
+	socket.onParam("/osc/mode", relabel);
+}
+
 function wireModes(faders) {
 	const knobs = [...document.querySelectorAll(".rotary[data-label]")];
 	socket.onParam("/osc/mode", (v) => {
 		const key = OSC_MODE_NAMES[Math.round(v * 3)] || "blep";
 		document.body.dataset.oscMode = key;
+		// the shown page belongs to another mode: go to its counterpart (the
+		// tab of the same name, e.g. additive OSC <-> OSC), else to OSC
+		const on = document.querySelector("#tabs button.on[data-modes]");
+		if (on && !on.dataset.modes.split(" ").includes(key)) {
+			const shows = (b) => !b.dataset.modes || b.dataset.modes.split(" ").includes(key);
+			const tabs = [...document.querySelectorAll("#tabs button")].filter(shows);
+			(tabs.find((b) => b.textContent === on.textContent) || tabs[0])?.click();
+		}
 		const attr = "label" + key.charAt(0).toUpperCase() + key.slice(1);
 		for (const f of faders) {
 			if (f.el.dataset.label !== undefined) f.setLabel(f.el.dataset[attr] || f.el.dataset.label);
@@ -381,6 +420,7 @@ document.addEventListener("DOMContentLoaded", () => {
 	initPads();
 	initEnvGraphs();
 	wireModes(faders);
+	wireMatrixTargets(faders);
 	if (isDesk) {
 		initLearn();
 		initKeyboard();

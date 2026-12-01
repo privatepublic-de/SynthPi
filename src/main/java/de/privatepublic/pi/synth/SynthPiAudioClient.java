@@ -208,6 +208,7 @@ public class SynthPiAudioClient implements AudioClient {
 			}
 			warmupChord(warm, buffers, wL, wR, chord, 120, 30);
 		}
+		warmupAdditive(warm, buffers, wL, wR, chord);
 		// Then every factory and user patch, switched while the chord is held,
 		// as when playing. Random patches alone left real patches' code paths
 		// out: switching patches with held notes then threw away compiled
@@ -222,6 +223,59 @@ public class SynthPiAudioClient implements AudioClient {
 			renderBuffers(warm, buffers, wL, wR, 4); // next switch during the attack
 		});
 		noteAll(warm, chord, ShortMessage.NOTE_OFF);
+	}
+
+	/**
+	 * Additive spectrum stages (AdditiveOscillator), switched on one after the
+	 * other with the chord held, then off again, twice. Random patches and the
+	 * factory patches rarely use them all: C2 then compiled the control code
+	 * without the branches it never saw taken, and the first patch that used
+	 * them deoptimised it (Pi 3B: ~360% load for ~0.5 s, the overload guard
+	 * faded out voices). Covers every stage on and off, every matrix
+	 * destination, vibrato, sync, ring mod, glide and the mix extremes.
+	 */
+	private static void warmupAdditive(AnalogSynth warm, List<FloatBuffer> buffers, FloatBuffer wL, FloatBuffer wR, int[] chord) {
+		final float[][] steps = {
+			// {parameter, value, ...} applied together, cumulative
+			{P.ADD1_FOCUS, .7f, P.ADD2_FOCUS, .4f},
+			{P.ADD1_COMB, .4f, P.ADD2_COMB, .2f},
+			{P.ADD1_STRETCH, .8f, P.ADD2_STRETCH, .2f},
+			{P.ADD_SHIMMER, .5f},
+			{P.ADD_DECAY, .4f},
+			{P.MOD_AMOUNT_BASE, .5f, P.MOD_PITCH_AMOUNT, .6f, P.MOD_PITCH2_AMOUNT, .6f},
+			{P.MOD_WAVE1_AMOUNT, .8f, P.MOD_WAVE2_AMOUNT, .8f, P.MOD_PW1_AMOUNT, .7f, P.MOD_PW2_AMOUNT, .7f},
+			{P.ADD1_WAVE_DEST, .2f, P.ADD2_WAVE_DEST, .4f, P.ADD1_PW_DEST, .6f, P.ADD2_PW_DEST, .8f},
+			{P.ADD1_WAVE_DEST, .6f, P.ADD2_WAVE_DEST, .8f, P.ADD1_PW_DEST, 1f, P.ADD2_PW_DEST, 0f},
+			{P.ADD1_WAVE_DEST, 1f, P.ADD2_WAVE_DEST, 0f, P.ADD1_PW_DEST, .2f, P.ADD2_PW_DEST, .4f},
+			{P.OSC2_SYNC, 1f, P.OSC2_TUNING, .7f},
+			{P.OSC2_SYNC, 0f, P.OSC2_AM, .4f},
+			{P.OSC2_AM, 0f, P.OSC_GLIDE_RATE, .3f},
+			{P.OSC_1_2_MIX, 0f},
+			{P.OSC_1_2_MIX, 1f},
+		};
+		for (int pass = 0; pass < 2; pass++) {
+			P.setToDefaults();
+			P.setDirectly(P.OSC_MODE, 2f / 3f);
+			P.setDirectly(P.AMP_ENV_S, 1f);
+			noteAll(warm, chord, ShortMessage.NOTE_ON);
+			renderBuffers(warm, buffers, wL, wR, 24);
+			for (final float[] step : steps) {
+				for (int i = 0; i < step.length; i += 2) P.set((int) step[i], step[i + 1]);
+				renderBuffers(warm, buffers, wL, wR, 24);
+				// retrigger: note start (decay clock, glide) with the stage on
+				noteAll(warm, chord, ShortMessage.NOTE_OFF);
+				noteAll(warm, chord, ShortMessage.NOTE_ON);
+				renderBuffers(warm, buffers, wL, wR, 8);
+			}
+			// and everything off again, stage by stage
+			final float[] d = P.defaultValues();
+			for (int s = steps.length - 1; s >= 0; s--) {
+				for (int i = 0; i < steps[s].length; i += 2) P.set((int) steps[s][i], d[(int) steps[s][i]]);
+				renderBuffers(warm, buffers, wL, wR, 16);
+			}
+			noteAll(warm, chord, ShortMessage.NOTE_OFF);
+			renderBuffers(warm, buffers, wL, wR, 30);
+		}
 	}
 
 	private static void noteAll(AnalogSynth warm, int[] chord, int command) {

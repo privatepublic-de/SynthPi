@@ -92,8 +92,9 @@ function mode() {
 	return document.body.dataset.oscMode || "blep";
 }
 
-function canvasFor(num) {
-	return document.getElementById(`fscope-${num}`);
+/** every display of oscillator `num` (OSC page, and the ADD page in additive mode) */
+function canvasesFor(num) {
+	return document.querySelectorAll(`canvas[data-scope="${num}"]`);
 }
 
 function setup(canvas) {
@@ -134,8 +135,10 @@ function trace(ctx, W, H, color, n, yAt) {
 }
 
 function render(num) {
-	const canvas = canvasFor(num);
-	if (!canvas) return;
+	for (const canvas of canvasesFor(num)) draw(canvas, num);
+}
+
+function draw(canvas, num) {
 	const { ctx, W, H, color } = setup(canvas);
 	const s = state[num];
 	const m = mode();
@@ -216,7 +219,9 @@ export function initFaderScopes() {
 		}
 		scheduleRender();
 	}).observe(document.body, { attributes: true, attributeFilter: ["data-osc-mode"] });
-	// sizes are known only once the OSC page is laid out
-	new ResizeObserver(scheduleRender).observe(canvasFor(1));
+	// sizes are known only once a page is laid out: redraw a display when
+	// its page is first shown (hidden pages have no size)
+	const resize = new ResizeObserver(scheduleRender);
+	for (const num of [1, 2]) canvasesFor(num).forEach((c) => resize.observe(c));
 	scheduleRender();
 }
