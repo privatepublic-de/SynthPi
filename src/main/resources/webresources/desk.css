@@ -121,10 +121,9 @@ body.fui.desk {
 .desk .col {
   gap: 3px;
 }
-/* the additive OSC page's strip of displays: a fixed, low row */
-.desk .mod.scope-strip {
-  height: 52px;
-  box-sizing: border-box;
+/* the additive OSC page's strip of headers + displays: a low row */
+.desk .mod.scope-only {
+  grid-template-rows: var(--head) 36px;
 }
 /* scopes a little lower than on the Pi */
 .desk .mod.has-scope {

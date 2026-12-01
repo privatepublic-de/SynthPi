@@ -200,16 +200,11 @@ function gridRow(mod) {
 	return r ? `; grid-row: ${r}` : "";
 }
 
-/** a strip of oscillator displays side by side, no header (additive OSC page) */
-function scopeStrip(mod) {
-	const scopes = mod.scopes.map((n) => `<div class="scope"><canvas data-scope="${n}"></canvas></div>`).join("");
-	return `<div class="mod scope-strip" style="--span: ${mod.span}${gridRow(mod)}">${scopes}</div>`;
-}
-
 function module(mod, inst) {
-	if (mod.scopes) return scopeStrip(mod);
 	const cls = ["mod"];
 	if (mod.scope) cls.push("has-scope");
+	if (mod.scopeOnly) cls.push("scope-only");
+	if (mod.bare) cls.push("bare");
 	if (mod.ghost) cls.push(GHOST_CLASS[mod.ghost]);
 	// envelopes: always the graph; on the Pi with its ADSR faders below
 	if (mod.controls.some((c) => c.kind === "envelope")) cls.push("graph-view", ...(desk ? [] : ["has-env"]));
@@ -217,7 +212,7 @@ function module(mod, inst) {
 	const left = header.filter((h) => h.left);
 	const right = header.filter((h) => !h.left);
 	const untitled = mod.title === null;
-	const head =
+	const head = mod.bare ? "" :
 		`<header${untitled ? ' class="untitled"' : ""}>` +
 		titles(mod, inst) +
 		headerItems(left, mod, inst) +
@@ -320,11 +315,6 @@ export function buildDeskRows(container) {
 				// instanced modules side by side: Filter 1, Filter 1 env, Filter 2, ...
 				const list = [];
 				const mods = row ? p.modules.filter((m) => m.row === row) : p.modules;
-				// a lone strip (scopes) fills its row
-				if (mods.length === 1 && mods[0].scopes) {
-					tracks.push("minmax(0, 1fr)");
-					return `<div class="dpage ${p.tint}" style="display: contents">${module(mods[0])}</div>`;
-				}
 				const inst = mods.find((m) => m.instances)?.instances;
 				if (inst) for (const n of inst) for (const m of mods) list.push(module(m, n));
 				else for (const m of mods) list.push(module(m));

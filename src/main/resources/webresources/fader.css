@@ -945,18 +945,17 @@ body.desk .meter-ch i {
 .mod.has-scope {
   grid-template-rows: var(--head) 44px minmax(0, 1fr);
 }
-/* a strip of displays side by side (additive OSC page, between OSC 1 and 2) */
-.mod.scope-strip {
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: minmax(0, 1fr);
-  column-gap: var(--gap);
-  padding: 4px 6px;
+/* additive OSC page: header + display only (the strip between OSC 1 and 2),
+   and fader modules without a header */
+.mod.scope-only {
+  grid-template-rows: var(--head) minmax(0, 1fr);
 }
-.mod.scope-strip > .scope {
+.mod.bare {
+  grid-template-rows: minmax(0, 1fr);
+  padding-top: 6px;
+}
+.mod.bare > * {
   grid-row: 1;
-  min-height: 0;
-  background: var(--well);
-  border-radius: 6px;
 }
 .mod.has-scope > :not(header):not(.scope) {
   grid-row: 3;

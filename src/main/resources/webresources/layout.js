@@ -19,8 +19,8 @@
 //             engine is VA / filter routing is Parallel or Per OSC (serial
 //             routing is mono: no filter mix, no spread) / the delay is digital
 //   scope     oscillator number: waveform display for that oscillator
-//   scopes    [1, 2]: instead of controls, a strip of oscillator displays
-//             side by side, no header
+//   scopeOnly the module is just its header and display (no controls)
+//   bare      no header (the title only names it in the source)
 //   view      { id, title, kind: "pad" }: the module can show its XY pad
 //             instead of the plain faders (remembered per id)
 // Control   { kind, path, label, col, ... }
@@ -57,17 +57,11 @@ export const ADD_MTX_COLUMNS = {
 	5: ["/osc/2/add/wavedest", 2, 0],
 };
 
-/** one oscillator's additive spectrum: a row of the additive OSC page */
+/** one oscillator's additive spectrum faders: a row of the additive OSC page,
+ * without a header (its title, target picks and display: addOscHead) */
 function addSpectrum(n) {
 	return {
-		// the spectrum displays sit in their own strip between OSC 1 and 2
-		id: `add${n}`, title: `OSC ${n}`, span: 6, row: n === 1 ? 1 : 3, piRow: n === 1 ? "1" : "4",
-		header: [
-			...(n === 2 ? [{ kind: "toggle", path: "/osc/2/sync", label: "Sync", left: true }] : []),
-			// the oscillator's two matrix columns: what each one modulates
-			{ kind: "pick", path: `/osc/${n}/add/wavedest`, options: ADD_DESTS, label: "Matrix", tip: `Target of matrix column 1 of OSC ${n}` },
-			{ kind: "pick", path: `/osc/${n}/add/pwdest`, options: ADD_DESTS, tip: `Target of matrix column 2 of OSC ${n}` },
-		],
+		id: `add${n}`, title: `OSC ${n}`, bare: true, span: 6, row: n === 1 ? 1 : 3, piRow: n === 1 ? "1" : "4",
 		controls: [
 			{ kind: "fader", path: `/osc/${n}/wave`, label: "Bright", col: 1 },
 			{ kind: "fader", path: `/osc/${n}/pw`, label: "Odd/Even", bipolar: true, col: 2 },
@@ -76,6 +70,19 @@ function addSpectrum(n) {
 			{ kind: "fader", path: `/osc/${n}/add/stretch`, label: "Stretch", bipolar: true, col: 5 },
 			{ kind: "fader", path: `/osc/${n}/add/comb`, label: "Comb", col: 6 },
 		],
+	};
+}
+
+/** the strip between the OSC 1 and OSC 2 faders: per oscillator its title,
+ * the targets of its two matrix columns and its spectrum display */
+function addOscHead(n) {
+	return {
+		id: `add${n}head`, title: `OSC ${n}`, span: 3, row: 2, piRow: "2 / span 2", scope: n, scopeOnly: true,
+		header: [
+			{ kind: "pick", path: `/osc/${n}/add/wavedest`, options: ADD_DESTS, tip: `Target of matrix column 1 of OSC ${n}` },
+			{ kind: "pick", path: `/osc/${n}/add/pwdest`, options: ADD_DESTS, tip: `Target of matrix column 2 of OSC ${n}` },
+		],
+		controls: [],
 	};
 }
 
@@ -154,13 +161,14 @@ export const PAGES = [
 	},
 	{
 		// Additive mode's OSC page: every spectrum control of both oscillators
-		// at once. Middle: OSC 1, the two spectrum displays, OSC 2; left:
+		// at once. Middle: OSC 1 faders, a strip with each oscillator's title,
+		// matrix target picks and spectrum display, OSC 2 faders; left:
 		// engine and glide over the mix; right: partials over OSC 2 tune.
 		// Pi grid: OSC 1 | strip, strip | OSC 2 rows; the side modules each
 		// take half the strip, so they keep half the page height.
 		// Desktop: three rows (row).
 		id: "add", tab: "OSC", tint: "cat3", cols: 10, rows: 3, modes: ["add"],
-		piRows: "minmax(0, 1fr) 17px 17px minmax(0, 1fr)",
+		piRows: "minmax(0, 1fr) 39px 39px minmax(0, 1fr)",
 		modules: [
 			{ ...ENGINE, row: 1, piRow: "1 / span 2" },
 			{ ...GLIDE, row: 1, piRow: "1 / span 2" },
@@ -172,9 +180,12 @@ export const PAGES = [
 					{ kind: "fader", path: "/osc/add/shimmer", label: "Shimmer", col: 2 },
 				],
 			},
-			{ id: "addscopes", span: 6, row: 2, piRow: "2 / span 2", scopes: [1, 2], controls: [] },
+			addOscHead(1),
+			addOscHead(2),
 			{
+				// OSC 2 sync sits with the other oscillator interplay
 				id: "addmix", title: "Mix", span: 2, row: 3, piRow: "3 / span 2",
+				header: [{ kind: "toggle", path: "/osc/2/sync", label: "Sync" }],
 				controls: [
 					{ kind: "fader", path: "/osc/mix", label: "OSC 1·2", mix: true, col: 1 },
 					{ kind: "fader", path: "/osc/2/am", label: "Ringmod", col: 2 },

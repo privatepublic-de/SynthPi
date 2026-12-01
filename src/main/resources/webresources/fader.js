@@ -205,6 +205,12 @@ class PickChip {
 		if (willOpen) {
 			this.el.classList.add("open");
 			PickChip.open = this;
+			// keep the whole list on screen (picks mid-page, e.g. the additive
+			// OSC strip): shift it up by what would hang below the bottom edge
+			this.menu.style.transform = "";
+			const r = this.menu.getBoundingClientRect();
+			const over = Math.min(r.bottom - (window.innerHeight - 4), r.top - 4);
+			if (over > 0) this.menu.style.transform = `translateY(${-over}px)`;
 		}
 	}
 	_close() {
