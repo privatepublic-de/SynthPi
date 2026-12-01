@@ -36,14 +36,17 @@ const clamp01 = (v) => Math.min(1, Math.max(0, v));
  * first touch never jumps); double-tap resets bipolar faders to centre.
  * Value display: server label (/label<path>) when available, else 0..127,
  * signed % for bipolar, "a : b" for mix faders.
+ * Mix faders (OSC 1·2, Filter 1·2) are drawn centred and upside down: the
+ * first source at the top ("1"), the second at the bottom ("2"); the value
+ * sent is unchanged (0 = first source only).
  */
 class TouchFader {
 	constructor(el) {
 		this.el = el;
 		this.path = el.dataset.osc;
-		this.bipolar = el.dataset.bipolar !== undefined;
 		this.mix = el.dataset.mix !== undefined;
-		this.useServerLabel = !this.bipolar || el.dataset.serverLabel !== undefined;
+		this.bipolar = el.dataset.bipolar !== undefined || this.mix;
+		this.useServerLabel = !this.bipolar || this.mix || el.dataset.serverLabel !== undefined;
 		this.serverLabel = false;
 		this.active = false;
 		this.lastTap = 0;
@@ -52,6 +55,11 @@ class TouchFader {
 		this.track = el.querySelector(".tf-track");
 		this.fill = el.querySelector(".tf-fill");
 		this.cap = el.querySelector(".tf-cap");
+		if (this.mix) {
+			el.classList.add("mix");
+			// under the cap (before it in the track), so the cap covers them at the ends
+			this.cap.insertAdjacentHTML("beforebegin", '<span class="tf-end top">1</span><span class="tf-end bottom">2</span>');
+		}
 		this.labelEl = el.querySelector("label");
 		this.labelEl.textContent = el.dataset.label || "";
 		this._set(this.bipolar ? 0.5 : 0);
@@ -97,7 +105,8 @@ class TouchFader {
 
 	_move(e) {
 		if (!this.active) return;
-		const v = clamp01(this.startV + (this.startY - e.clientY) / this.travel);
+		const dir = this.mix ? -1 : 1; // mix: up = towards the first source (0)
+		const v = clamp01(this.startV + (dir * (this.startY - e.clientY)) / this.travel);
 		if (v !== this.value) this._user(v);
 	}
 
@@ -108,10 +117,11 @@ class TouchFader {
 
 	_set(v) {
 		this.value = v;
-		this.el.style.setProperty("--v", v);
+		const pos = this.mix ? 1 - v : v; // position on the track, 0 = bottom
+		this.el.style.setProperty("--v", pos);
 		if (this.bipolar) {
-			this.fill.style.bottom = `${Math.min(v, 0.5) * 100}%`;
-			this.fill.style.height = `${Math.abs(v - 0.5) * 100}%`;
+			this.fill.style.bottom = `${Math.min(pos, 0.5) * 100}%`;
+			this.fill.style.height = `${Math.abs(pos - 0.5) * 100}%`;
 		} else {
 			this.fill.style.bottom = "0";
 			this.fill.style.height = `${v * 100}%`;

@@ -106,52 +106,64 @@ function envelope(base, col) {
 	return { kind: "envelope", paths: [1, 2, 3, 4].map((i) => `${base}/${i}`), labels: ADSR, col };
 }
 
+// The OSC page's modules (VA, Table, Exciter; per-mode controls inside)
+const OSC1_STD = {
+	// Exciter: Excite (/osc/1/wave) and Damping (/osc/2/wave) act on
+	// both strings, so both sit here, titled "OSC 1, 2".
+	id: "osc1", title: "OSC 1", span: 2, scope: 1,
+	titles: { exc: "OSC 1, 2" }, titleTips: { exc: "Exciter: both settings act on both strings" },
+	controls: [
+		{ kind: "select", path: "/osc/1/wave", label: "Wave", options: WAVES, stepFloor: true, col: 1, modes: ["blep"] },
+		{ kind: "fader", path: "/osc/1/wave", label: "Wave", labels: { exc: "Excite" }, col: 1, modes: ["wt", "exc"] },
+		{ kind: "fader", path: "/osc/1/pw", label: "Width", col: 2, modes: ["blep"] },
+		{ kind: "fader", path: "/osc/2/wave", label: "Damping", col: 2, modes: ["exc"] },
+		{ kind: "select", path: "/osc/1/waveset", label: "Set", options: WAVESETS, stepFloor: true, col: 2, modes: ["wt"] },
+	],
+};
+const OSC2_STD = {
+	id: "osc2", title: "OSC 2", span: 2, scope: 2,
+	header: [
+		// only the VA oscillator reads OSC 2 keytracking (BlepOscillator)
+		{ kind: "toggle", path: "/osc/2/keytrack", label: "Key", tip: "Keytracking", modes: ["blep"] },
+	],
+	controls: [
+		{ kind: "select", path: "/osc/2/wave", label: "Wave", options: WAVES, stepFloor: true, col: 1, modes: ["blep"] },
+		{ kind: "fader", path: "/osc/2/wave", label: "Wave", col: 1, modes: ["wt"] },
+		{ kind: "fader", path: "/osc/2/pw", label: "Width", col: 2, modes: ["blep"] },
+		{ kind: "select", path: "/osc/2/waveset", label: "Set", options: WAVESETS, stepFloor: true, col: 2, modes: ["wt"] },
+	],
+};
+const SUB = {
+	id: "sub", title: "Sub", span: 2,
+	controls: [
+		{ kind: "fader", path: "/osc/sub/volume", label: "Level", col: 1 },
+		{
+			kind: "stack", label: "Shape", col: 2,
+			items: [{ path: "/osc/sub/low", label: "−2 oct" }, { path: "/osc/sub/square", label: "Square" }],
+		},
+	],
+};
+// the two oscillators' interplay: balance, ring modulation (both also on the
+// AMP page) and OSC 2 sync
+const OSC_MIX = {
+	id: "oscmix", title: "Mix", span: 2,
+	header: [{ kind: "toggle", path: "/osc/2/sync", label: "Sync" }],
+	controls: [
+		{ kind: "fader", path: "/osc/mix", label: "OSC 1·2", mix: true, col: 1 },
+		{ kind: "fader", path: "/osc/2/am", label: "Ringmod", col: 2 },
+	],
+};
+
 export const PAGES = [
 	{
-		// additive mode has its own OSC page (below)
-		id: "osc", tab: "OSC", tint: "cat3", cols: 10, modes: ["blep", "wt", "exc"],
-		modules: [
-			ENGINE,
-			{
-				// Exciter: Excite (/osc/1/wave) and Damping (/osc/2/wave) act on
-				// both strings, so both sit here, titled "OSC 1, 2".
-				id: "osc1", title: "OSC 1", span: 2, scope: 1,
-				titles: { exc: "OSC 1, 2" }, titleTips: { exc: "Exciter: both settings act on both strings" },
-				controls: [
-					{ kind: "select", path: "/osc/1/wave", label: "Wave", options: WAVES, stepFloor: true, col: 1, modes: ["blep"] },
-					{ kind: "fader", path: "/osc/1/wave", label: "Wave", labels: { exc: "Excite" }, col: 1, modes: ["wt", "exc"] },
-					{ kind: "fader", path: "/osc/1/pw", label: "Width", col: 2, modes: ["blep"] },
-					{ kind: "fader", path: "/osc/2/wave", label: "Damping", col: 2, modes: ["exc"] },
-					{ kind: "select", path: "/osc/1/waveset", label: "Set", options: WAVESETS, stepFloor: true, col: 2, modes: ["wt"] },
-				],
-			},
-			{
-				id: "osc2", title: "OSC 2", span: 2, scope: 2,
-				header: [
-					{ kind: "toggle", path: "/osc/2/sync", label: "Sync" },
-					// only the VA oscillator reads OSC 2 keytracking (BlepOscillator)
-					{ kind: "toggle", path: "/osc/2/keytrack", label: "Key", tip: "Keytracking", modes: ["blep"] },
-				],
-				controls: [
-					{ kind: "select", path: "/osc/2/wave", label: "Wave", options: WAVES, stepFloor: true, col: 1, modes: ["blep"] },
-					{ kind: "fader", path: "/osc/2/wave", label: "Wave", col: 1, modes: ["wt"] },
-					{ kind: "fader", path: "/osc/2/pw", label: "Width", col: 2, modes: ["blep"] },
-					{ kind: "select", path: "/osc/2/waveset", label: "Set", options: WAVESETS, stepFloor: true, col: 2, modes: ["wt"] },
-				],
-			},
-			OSC2_TUNE,
-			{
-				id: "sub", title: "Sub", span: 2, ghost: "va",
-				controls: [
-					{ kind: "fader", path: "/osc/sub/volume", label: "Level", col: 1 },
-					{
-						kind: "stack", label: "Shape", col: 2,
-						items: [{ path: "/osc/sub/low", label: "−2 oct" }, { path: "/osc/sub/square", label: "Square" }],
-					},
-				],
-			},
-			GLIDE,
-		],
+		// VA: the only engine with the sub oscillator, so 12 narrower columns
+		id: "osc", tab: "OSC", tint: "cat3", cols: 12, modes: ["blep"],
+		modules: [ENGINE, OSC1_STD, OSC2_STD, OSC2_TUNE, OSC_MIX, SUB, GLIDE],
+	},
+	{
+		// Table and Exciter: no sub oscillator. Additive has its own page (below)
+		id: "oscx", tab: "OSC", tint: "cat3", cols: 10, modes: ["wt", "exc"],
+		modules: [ENGINE, OSC1_STD, OSC2_STD, OSC2_TUNE, OSC_MIX, GLIDE],
 	},
 	{
 		// Additive mode's OSC page: every spectrum control of both oscillators
@@ -163,15 +175,7 @@ export const PAGES = [
 		modules: [
 			{ ...ENGINE, piRow: "1", piCol: "1" },
 			{ ...GLIDE, piRow: "1", piCol: "2" },
-			{
-				// OSC 2 sync sits with the other oscillator interplay
-				id: "addmix", title: "Mix", span: 2, piRow: "2", piCol: "1 / span 2",
-				header: [{ kind: "toggle", path: "/osc/2/sync", label: "Sync" }],
-				controls: [
-					{ kind: "fader", path: "/osc/mix", label: "OSC 1·2", mix: true, col: 1 },
-					{ kind: "fader", path: "/osc/2/am", label: "Ringmod", col: 2 },
-				],
-			},
+			{ ...OSC_MIX, piRow: "2", piCol: "1 / span 2" },
 			addOsc(1),
 			addOsc(2),
 			{

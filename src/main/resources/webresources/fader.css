@@ -413,6 +413,24 @@ body.connected #topbar .connstate {
 .tf.bipolar .tf-mid {
   display: block;
 }
+/* mix faders: which source sits at which end */
+.tf-end {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink);
+  opacity: 0.55;
+  pointer-events: none;
+}
+.tf-end.top {
+  top: 3px;
+}
+.tf-end.bottom {
+  bottom: 3px;
+}
 .tf-cap {
   position: absolute;
   left: -10%;
