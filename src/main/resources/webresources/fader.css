@@ -367,6 +367,11 @@ body.connected #topbar .connstate {
   cursor: pointer;
   overflow: hidden;
 }
+/* buttons under a fader (Sub): their own height, the row fits them */
+.fui .col.r2 .option,
+.fui .col.r2 .toggle {
+  flex: 0 0 40px;
+}
 .fui .col .option.selected,
 .fui .col .toggle.selected {
   background: var(--color);

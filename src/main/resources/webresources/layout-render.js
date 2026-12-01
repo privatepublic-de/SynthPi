@@ -229,7 +229,7 @@ function module(mod, inst) {
 	return `<div${attrs([
 		["class", cls.join(" ")],
 		// Pi: the row of a multi-row page (the desktop gives each row its own .drow)
-		["style", `--span: ${mod.span}${gridPlace(mod)}`],
+		["style", `--span: ${mod.span}${gridPlace(mod)}` + (mod.rowSizes && !desk ? `; grid-template-rows: var(--head) ${mod.rowSizes}` : "")],
 		["data-envmod", desk ? undefined : mod.view?.id],
 	])}>${head}${scope}${body}</div>`;
 }

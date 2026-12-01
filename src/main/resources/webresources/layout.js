@@ -26,7 +26,8 @@
 //   kind      fader | select | toggle | stack (toggles in one column)
 //             | envelope (ADSR: graph, with its four faders below on the
 //             Pi) | pad (XY + knobs)
-//   row       2: a second row of controls under the first
+//   row       2: a second row of controls under the first (module
+//             rowSizes: the Pi's two row heights, default equal)
 //   modes     oscillator modes that show it ("blep", "wt", "add", "exc");
 //             missing = all
 //   labels    per mode, e.g. { add: "Timbre", exc: "Excite" }
@@ -133,12 +134,14 @@ const OSC2_STD = {
 		{ kind: "select", path: "/osc/2/waveset", label: "Set", options: WAVESETS, stepFloor: true, col: 2, modes: ["wt"] },
 	],
 };
+// one column: the level fader over the shape buttons (second row as tall as
+// its buttons: rowSizes)
 const SUB = {
-	id: "sub", title: "Sub", span: 2,
+	id: "sub", title: "Sub", span: 1, rowSizes: "minmax(0, 1fr) auto",
 	controls: [
 		{ kind: "fader", path: "/osc/sub/volume", label: "Level", col: 1 },
 		{
-			kind: "stack", label: "Shape", col: 2,
+			kind: "stack", col: 1, row: 2,
 			items: [{ path: "/osc/sub/low", label: "−2 oct" }, { path: "/osc/sub/square", label: "Square" }],
 		},
 	],
@@ -158,8 +161,8 @@ const OSC_MIX = {
 
 export const PAGES = [
 	{
-		// VA: the only engine with the sub oscillator, so 12 narrower columns
-		id: "osc", tab: "OSC", tint: "cat3", cols: 12, modes: ["blep"],
+		// VA: the only engine with the sub oscillator, so 11 columns
+		id: "osc", tab: "OSC", tint: "cat3", cols: 11, modes: ["blep"],
 		modules: [ENGINE, OSC1_STD, OSC2_STD, OSC2_TUNE, OSC_MIX, SUB, GLIDE],
 	},
 	{
