@@ -136,10 +136,9 @@ function headerItem(item, mod, n) {
 				["data-modes", item.modes ? item.modes.join(" ") : undefined],
 			])}>${esc(item.label)}</div>`;
 		case "pick":
-			return (
-				(item.label ? `<span class="pick-label">${esc(item.label)}</span>` : "") +
-				`<div${attrs([["class", "pick chip"], ["data-osc", item.path], ["data-list", item.options.join(",")], ["title", item.tip]])}></div>`
-			);
+			return `<div${attrs([["class", "pick chip"], ["data-osc", item.path], ["data-list", item.options.join(",")], ["title", item.tip]])}></div>`;
+		case "modbtn":
+			return `<button class="chip modbtn" type="button" data-mod-osc="${item.osc}" title="What the matrix modulates in OSC ${item.osc}">Mod</button>`;
 		case "segselect":
 			return `<div${attrs([["class", "select seg-select"], ["data-osc", item.path], ["data-list", item.options.join(",")]])}></div>`;
 		case "view":

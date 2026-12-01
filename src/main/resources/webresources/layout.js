@@ -35,7 +35,7 @@
 //   bipolar   centred value; mix: a two-way balance; serverLabel: show the
 //             synth's own value text (units like "st", "¢", "Hz")
 // Header items: { kind: toggle | pick | segselect | view | switch, ... }
-//   pick: options, label (small text before the chip), tip
+//   pick: options, tip; modbtn: { osc } the additive "Mod" button
 //   modes as for controls; left: true = next to the title (otherwise
 //   pushed to the right edge);
 //   switch = the instance switch (Filter 1 / 2), view = the view toggle
@@ -66,10 +66,8 @@ function addOsc(n) {
 	return {
 		id: `add${n}`, title: `OSC ${n}`, span: 3, scope: n,
 		piRow: "1 / span 2", piCol: n === 1 ? "4 / span 3" : "7 / span 3",
-		header: [
-			{ kind: "pick", path: `/osc/${n}/add/wavedest`, options: ADD_DESTS, tip: `Target of matrix column 1 of OSC ${n}` },
-			{ kind: "pick", path: `/osc/${n}/add/pwdest`, options: ADD_DESTS, tip: `Target of matrix column 2 of OSC ${n}` },
-		],
+		// what the oscillator's two matrix columns modulate (addmods.js)
+		header: [{ kind: "modbtn", osc: n }],
 		controls: [
 			{ kind: "fader", path: `/osc/${n}/wave`, label: "Bright", col: 1 },
 			{ kind: "fader", path: `/osc/${n}/pw`, label: "Odd/Even", bipolar: true, col: 2 },

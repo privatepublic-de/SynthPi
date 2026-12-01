@@ -278,11 +278,55 @@ body.connected #topbar .connstate {
   padding: 0 5px;
   gap: 3px;
 }
-.mod > header .pick-label {
-  margin-left: 6px;
+/* additive: modulation targets (addmods.js) — a ring after the label of a
+   spectrum control a matrix column is assigned to, filled while a source
+   drives that column */
+.modtarget > label::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 5px;
+  vertical-align: 1px;
+  border: 1.5px solid var(--color);
+  border-radius: 50%;
+}
+.modactive > label::after {
+  background: var(--color);
+}
+.addmods {
+  width: 560px;
+}
+.addmods-row + .addmods-row {
+  margin-top: 18px;
+}
+.addmods-name {
+  font-size: 15px;
   color: var(--ink);
-  opacity: 0.7;
+}
+.addmods-from {
+  margin: 2px 0 8px;
   font-size: 13px;
+  color: var(--ink-dim);
+}
+.addmods-seg {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+.addmods-seg button {
+  height: 44px;
+  padding: 0 4px;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--track);
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.addmods-seg button.on {
+  background: var(--tint-3);
+  color: #1a1715;
 }
 .pick-menu {
   display: none;

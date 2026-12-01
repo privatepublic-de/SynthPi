@@ -132,6 +132,7 @@ public class JettyWebServerInterface {
 			"controls.js",
 			"socket.js",
 			"modal.js",
+			"addmods.js",
 			"patches.js",
 			"settings.js",
 			"learn.js",
