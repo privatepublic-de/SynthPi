@@ -98,7 +98,13 @@ export function initSelectSheets(root = document.body) {
 			childList: true, subtree: true, attributes: true, attributeFilter: ["class"],
 		});
 	});
+	// capture phase: the sheet sits above the dialogs, so Escape closes only
+	// the sheet, not the dialog it was opened from (modal.js)
 	document.addEventListener("keydown", (e) => {
-		if (e.key === "Escape") close();
-	});
+		if (e.key === "Escape" && sheet?.classList.contains("shown")) {
+			close();
+			e.stopImmediatePropagation();
+			e.preventDefault();
+		}
+	}, true);
 }

@@ -235,6 +235,9 @@ class PickChip {
 	}
 }
 document.addEventListener("click", () => PickChip.open && PickChip.open._close());
+document.addEventListener("keydown", (e) => {
+	if (e.key === "Escape" && PickChip.open) PickChip.open._close();
+});
 
 // Instant press feedback: mark tappable things on pointerdown (CSS .pressed),
 // before the click (which only fires on release) runs any action.

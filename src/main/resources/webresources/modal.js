@@ -30,6 +30,21 @@ export function closeAll() {
 	registered.forEach((m) => m.classList.remove("shown"));
 }
 
+// Escape closes the topmost layer: an open confirm (as Cancel), else the
+// dialogs. Option sheets above them handle Escape first (selectsheet.js).
+document.addEventListener("keydown", (e) => {
+	if (e.key !== "Escape") return;
+	if (askEl?.classList.contains("shown")) {
+		askEl.querySelector(".ask-cancel").click();
+		e.preventDefault();
+		return;
+	}
+	if ([...registered].some((m) => m.classList.contains("shown"))) {
+		closeAll();
+		e.preventDefault();
+	}
+});
+
 // In-page replacement for window.confirm(): cog (WPE WebKit, the Pi kiosk
 // browser) has no dialog UI, so confirm() there returns false at once.
 // Resolves true for the OK button, false for Cancel or a tap outside.
