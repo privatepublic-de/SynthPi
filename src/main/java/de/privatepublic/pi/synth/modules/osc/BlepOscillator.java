@@ -39,9 +39,20 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 	private float phase = 0f;
 	private float subPhase = 0f;
 
-	// Drift state — slow random walk added to phase increment
+	// Drift state — slow random walk added to phase increment, stepped once per
+	// processBuffer call (one control chunk). One-pole lowpassed noise with
+	// its corner at DRIFT_CORNER_HZ and DRIFT_RMS deviation, derived from the
+	// control rate (the old fixed 0.95 per chunk made a ~24 Hz pitch jitter
+	// once chunks shrank to 16 samples, not a drift).
+	private static final double DRIFT_CORNER_HZ = 0.5;
+	/** RMS of the frequency ratio deviation, ~0.8 cents */
+	private static final double DRIFT_RMS = 0.00046;
+	private static final float DRIFT_POLE = (float) Math.exp(-2 * Math.PI * DRIFT_CORNER_HZ / P.CONTROL_RATE_HZ);
+	/** uniform -0.5..0.5 has RMS 1/sqrt(12) */
+	private static final float DRIFT_STEP = (float) (DRIFT_RMS * Math.sqrt(1 - (double) DRIFT_POLE * DRIFT_POLE) * Math.sqrt(12));
 	private final SplittableRandom driftRng = new SplittableRandom();
-	private float driftValue = 0f;
+	// starts anywhere in its range and keeps wandering across notes, as a real oscillator's would
+	private float driftValue = (float) ((driftRng.nextDouble() - 0.5) * 2 * DRIFT_RMS);
 
 	// OSC2 ring-mod active flag; matches WaveTableOscillator.ampmod pattern
 	private boolean ampmod;
@@ -92,7 +103,6 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		phase = 0f;
 		subPhase = 0f;
 		ampmod = false;
-		driftValue = 0f;
 	}
 
 	@Override
@@ -172,11 +182,15 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		}
 	}
 
-	/** Sub oscillator: square (or triangle) at half or quarter primary frequency. */
-	private float generateSubSample(final float p) {
+	/**
+	 * Sub oscillator: square (or triangle) at half or quarter primary frequency,
+	 * {@code dt} its own phase increment. The square is PolyBLEP'd like the main
+	 * pulse (a naive square added 10-14 dB of aliasing in the audible band).
+	 */
+	private float generateSubSample(final float p, final float dt) {
 		final boolean useSquare = P.IS[P.OSC_SUB_SQUARE];
 		if (useSquare) {
-			return p < 0.5f ? 1f : -1f;
+			return bandlimitedPulse(p, dt, 0.5f);
 		} else {
 			// Triangle: rising 0..0.5, falling 0.5..1
 			return p < 0.5f ? (4f*p - 1f) : (3f - 4f*p);
@@ -217,7 +231,7 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		// Sub-osc (primary only)
 		float out = val;
 		if (isBase && P.IS[P.OSC_SUB_VOLUME]) {
-			out += generateSubSample(subPhase) * P.VAL[P.OSC_SUB_VOLUME];
+			out += generateSubSample(subPhase, dt * (P.IS[P.OSC_SUB_LOW] ? 0.25f : 0.5f)) * P.VAL[P.OSC_SUB_VOLUME];
 		}
 		am_buffer[sampleNo] = out;
 		// Advance phase
@@ -326,8 +340,8 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		final boolean subOn = isBase && P.IS[P.OSC_SUB_VOLUME];
 		final float subVol = subOn ? P.VAL[P.OSC_SUB_VOLUME] : 0f;
 		final float subFactor = P.IS[P.OSC_SUB_LOW] ? 0.25f : 0.5f;
-		// Drift: very small random walk per chunk, applied as a ratio to phase increment.
-		driftValue = driftValue * 0.95f + (driftRng.nextFloat() - 0.5f) * 0.0005f;
+		// Drift: one step of the slow random walk per chunk, applied as a ratio to phase increment.
+		driftValue = driftValue * DRIFT_POLE + (driftRng.nextFloat() - 0.5f) * DRIFT_STEP;
 		final float driftRatio = 1f + driftValue;
 
 		float effFreq = effectiveFrequency;
@@ -357,7 +371,7 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 			final float val = generateSample(waveSel, p, dt, pw);
 			float out = val;
 			if (subOn) {
-				out += generateSubSample(sp) * subVol;
+				out += generateSubSample(sp, dt * subFactor) * subVol;
 			}
 			am_buffer[sampleNo] = out;
 			outBuf[sampleNo] = out * vol;

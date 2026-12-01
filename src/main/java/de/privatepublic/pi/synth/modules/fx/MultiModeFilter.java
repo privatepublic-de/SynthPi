@@ -14,6 +14,12 @@ public class MultiModeFilter {
 	public static final float MIN_STABLE_FREQUENCY = 40f;
 	public static final float MAX_STABLE_FREQUENCY = 12000f;
 	private static final float DOUBLE_SAMPLE_RATE = P.SAMPLE_RATE_HZ*2;
+	/**
+	 * Least SVF damping: what resonance 0.99 gives. At 1.0 the damping was 0,
+	 * a lossless loop: its level grew without bound and it rang on forever,
+	 * into the voice's next note. Now full resonance rings long (Q ~200) but dies.
+	 */
+	private static final double MIN_DAMP = 2.0*(1.0 - Math.pow(0.99, 0.25));
 	
 	private int p_track_keyboard = P.FILTER1_TRACK_KEYBOARD;
 	private int p_freq = P.FILTER1_FREQ;
@@ -117,7 +123,7 @@ public class MultiModeFilter {
 		else {
 			Q = P.VAL[p_resonance];
 			f1 = (float) (2.0*Math.sin(Math.PI*(frq/DOUBLE_SAMPLE_RATE)));  // the fs*2 is because it's float sampled
-			damp = (float) Math.min(2.0*(1.0 - Math.pow(Q, 0.25)), Math.min(2.0f, 2.0f/f1 - f1*0.5f));
+			damp = (float) Math.min(Math.max(2.0*(1.0 - Math.pow(Q, 0.25)), MIN_DAMP), Math.min(2.0f, 2.0f/f1 - f1*0.5f));
 			}
 	}
 	

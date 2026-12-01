@@ -17,6 +17,8 @@ public class DistortionExp implements IProcessor {
 	private final HalfBandFilter aafL, aafR;
 
 	private boolean wasActive = false;
+	// last input sample of the previous buffer (upsampler interpolation)
+	private float prevL, prevR;
 
 	public DistortionExp() {
 		osL  = new float[P.SAMPLE_BUFFER_SIZE * 2];
@@ -42,6 +44,7 @@ public class DistortionExp implements IProcessor {
 			// Flush stale filter state to avoid a click when overdrive turns on
 			aifL.reset(); aifR.reset();
 			aafL.reset(); aafR.reset();
+			prevL = buffers[0][0]; prevR = buffers[1][0];
 			wasActive = true;
 		}
 
@@ -50,16 +53,23 @@ public class DistortionExp implements IProcessor {
 		final int osLen = bufferLen * 2;
 
 		// --- Upsample: linear interpolation + anti-imaging LP ---
+		// Interpolates from the previous sample (carried across buffers), one
+		// sample late. Looking ahead to x[i+1] had no next sample at the buffer
+		// end: the repeated last sample put sidebands every 375 Hz (48 kHz /
+		// 128) on the signal, −35 dB at 7 kHz, even at minimal drive.
+		float pL = prevL, pR = prevR;
 		for (int i = 0; i < bufferLen; i++) {
 			final float xL  = bufL[i];
 			final float xR  = bufR[i];
-			final float xLn = (i + 1 < bufferLen) ? bufL[i + 1] : xL;
-			final float xRn = (i + 1 < bufferLen) ? bufR[i + 1] : xR;
-			osL[2 * i]     = aifL.process(xL);
-			osL[2 * i + 1] = aifL.process(0.5f * (xL + xLn));
-			osR[2 * i]     = aifR.process(xR);
-			osR[2 * i + 1] = aifR.process(0.5f * (xR + xRn));
+			osL[2 * i]     = aifL.process(0.5f * (pL + xL));
+			osL[2 * i + 1] = aifL.process(xL);
+			osR[2 * i]     = aifR.process(0.5f * (pR + xR));
+			osR[2 * i + 1] = aifR.process(xR);
+			pL = xL;
+			pR = xR;
 		}
+		prevL = pL;
+		prevR = pR;
 
 		// --- Distort at 2× sample rate ---
 		for (int i = 0; i < osLen; i++) {
