@@ -96,7 +96,7 @@ public class SynthPi {
 					private long lastGcCount = 0, lastGcMillis = 0;
 					@Override
 					public void run() {
-						// Clipping diagnostics: when output samples clipped during this
+						// Clipping diagnostics: when output samples went over full scale (soft-clipped) during this
 						// 100 ms tick, log each stage's peak and the time since the
 						// last patch load; then reset the stage peaks.
 						final int clipNow = SynthPiAudioClient.CLIPPED_SAMPLES;
@@ -106,7 +106,7 @@ public class SynthPi {
 								sb.append(AnalogSynth.STAGE_NAMES[s]).append('=')
 									.append(String.format("%.2f", AnalogSynth.STAGE_PEAK[s])).append(' ');
 							}
-							logger.info("Clipped {} samples, {} ms after patch load; stage peaks {}",
+							logger.info("Over full scale {} samples (soft-clipped), {} ms after patch load; stage peaks {}",
 									clipNow - tickClipped,
 									(System.nanoTime() - P.LAST_PATCH_LOAD_NANOS) / 1000000, sb);
 							tickClipped = clipNow;
@@ -139,7 +139,7 @@ public class SynthPi {
 						logger.info("GC: +{} collections, +{} ms", gcCount - lastGcCount, gcMillis - lastGcMillis);
 						lastGcCount = gcCount;
 						lastGcMillis = gcMillis;
-						logger.info("Audio load avg {}% peak {}%, missed deadlines +{} (total {}), buffer {}, output peak {} dBFS, clipped samples +{}",
+						logger.info("Audio load avg {}% peak {}%, missed deadlines +{} (total {}), buffer {}, output peak {} dBFS, soft-clipped samples +{}",
 								Math.round(100 * sum / samples), Math.round(100 * peak),
 								missed - lastMissed, missed, P.SAMPLE_BUFFER_SIZE,
 								outPeak > 0 ? String.format("%.1f", 20 * Math.log10(outPeak)) : "-inf",

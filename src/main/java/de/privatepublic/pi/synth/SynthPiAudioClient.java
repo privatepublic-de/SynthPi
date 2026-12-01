@@ -462,7 +462,8 @@ public class SynthPiAudioClient implements AudioClient {
 	public static volatile int MISSED_DEADLINES = 0;
 	/** Highest output sample magnitude since LoadLog last reset it (1.0 = 0 dBFS). */
 	public static volatile float OUT_PEAK = 0;
-	/** Output samples beyond ±1.0, i.e. hard-clipped by the 16 bit conversion. */
+	/** Output samples beyond ±1.0 before the engine's final soft clip (they would
+	 * have hard-clipped at the 16 bit conversion), plus any still beyond it after. */
 	public static volatile int CLIPPED_SAMPLES = 0;
 	/** Per-channel output peak for the UI level meter (reset by the sender). */
 	public static final float[] METER_PEAK = new float[2];
@@ -499,6 +500,7 @@ public class SynthPiAudioClient implements AudioClient {
 					if (c < 2) METER_PEAK[c] = chPeak;
 				}
 				OUT_PEAK = peak;
+				clipped += AnalogSynth.overFullScale;
 				if (clipped > 0) CLIPPED_SAMPLES += clipped;
 			}
 			catch (Exception e) {

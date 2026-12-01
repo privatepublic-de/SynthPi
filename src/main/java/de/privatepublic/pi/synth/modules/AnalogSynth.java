@@ -45,6 +45,36 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		STAGE_PEAK[stage] = p;
 	}
 
+	/** Soft clip: linear up to this level, then bends smoothly towards ±1.0. */
+	private static final float CLIP_KNEE = 0.9f;
+	private static final float CLIP_RANGE = 1f - CLIP_KNEE;
+	/** Samples of the last {@link #process} call that were beyond ±1.0 before the
+	 * soft clip, i.e. would have hard-clipped at the converter. */
+	public static int overFullScale = 0;
+
+	/**
+	 * Last stage before the converter, after the limiter. The limiter has no
+	 * lookahead (latency), so its 2 ms attack lets note starts and bass peaks
+	 * through: on the Pi typically +0.9 dB over full scale, hard-clipped by the
+	 * 16 bit conversion. Here anything above the knee is rounded off instead:
+	 * y = knee + range·u/(1+u), u = (|x|−knee)/range — slope 1 at the knee,
+	 * never reaching 1.0. Below the knee the signal is untouched.
+	 */
+	private static int softClip(final float[] buf, final int n) {
+		int over = 0;
+		for (int i = 0; i < n; i++) {
+			final float x = buf[i];
+			final float a = Math.abs(x);
+			if (a > CLIP_KNEE) {
+				if (a > 1f) over++;
+				final float u = (a - CLIP_KNEE) * (1f / CLIP_RANGE);
+				final float y = CLIP_KNEE + CLIP_RANGE * u / (1f + u);
+				buf[i] = x < 0 ? -y : y;
+			}
+		}
+		return over;
+	}
+
 	private static final float FINAL_GAIN = P.FINAL_GAIN_FACTOR;
 		
 	private final float[][] outputs = new float[][]{new float[P.SAMPLE_BUFFER_SIZE], new float[P.SAMPLE_BUFFER_SIZE]};
@@ -133,6 +163,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 			limiter.process(nframes, outputs);
 		}
 		stagePeak(6, outputL, outputR, nframes);
+		overFullScale = softClip(outputL, nframes) + softClip(outputR, nframes);
 		final FloatBuffer outL = outbuffers.get(0);
 		final FloatBuffer outR = outbuffers.get(1);
 		for (int i=0;i<nframes;i++) {
