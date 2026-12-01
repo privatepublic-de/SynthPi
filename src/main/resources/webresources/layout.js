@@ -118,18 +118,23 @@ const OSC1_STD = {
 		{ kind: "select", path: "/osc/1/waveset", label: "Set", options: WAVESETS, stepFloor: true, col: 2, modes: ["wt"] },
 	],
 };
-// Exciter: one module per string, the burst it gets on a note (Excite) and
-// how fast its highs die away (Damping). String 1 keeps the old paths.
-const EXC_PATHS = {
-	1: { excite: "/osc/1/wave", damping: "/osc/2/wave" },
-	2: { excite: "/osc/2/exc/excite", damping: "/osc/2/exc/damping" },
+// Exciter: one module per string, the burst it gets on a note (Excite), how
+// fast its highs die away (Damping), how long it rings at all (Decay) and
+// where it's plucked (Position). String 1 keeps the old Excite/Damping paths.
+export const EXC_PATHS = {
+	1: { excite: "/osc/1/wave", damping: "/osc/2/wave", decay: "/osc/1/exc/decay", position: "/osc/1/exc/position" },
+	2: { excite: "/osc/2/exc/excite", damping: "/osc/2/exc/damping", decay: "/osc/2/exc/decay", position: "/osc/2/exc/position" },
 };
+/** one string's column on the Exciter OSC page: display, then 2×2 faders */
 function excString(n) {
 	return {
 		id: `exc${n}`, title: `String ${n}`, span: 2, scope: n,
+		piRow: "1 / span 2", piCol: n === 1 ? "4 / span 2" : "6 / span 2",
 		controls: [
 			{ kind: "fader", path: EXC_PATHS[n].excite, label: "Excite", col: 1 },
 			{ kind: "fader", path: EXC_PATHS[n].damping, label: "Damping", col: 2 },
+			{ kind: "fader", path: EXC_PATHS[n].decay, label: "Decay", col: 1, row: 2 },
+			{ kind: "fader", path: EXC_PATHS[n].position, label: "Position", col: 2, row: 2 },
 		],
 	};
 }
@@ -183,9 +188,20 @@ export const PAGES = [
 		modules: [ENGINE, OSC1_STD, OSC2_STD, OSC2_TUNE, OSC_MIX, GLIDE],
 	},
 	{
-		// Exciter: each string with its own Excite and Damping (and display)
-		id: "oscexc", tab: "OSC", tint: "cat3", cols: 10, modes: ["exc"],
-		modules: [ENGINE, excString(1), excString(2), OSC2_TUNE, OSC_MIX, GLIDE],
+		// Exciter: each string a column of its own (display, Excite, Damping
+		// over Decay, Position). Pi: two rows like the additive page, engine
+		// over glide left, then the mix, the strings, OSC 2 tune; desktop: one
+		// row in this order.
+		id: "oscexc", tab: "OSC", tint: "cat3", cols: 9, modes: ["exc"],
+		piRows: "repeat(2, minmax(0, 1fr))",
+		modules: [
+			{ ...ENGINE, piRow: "1", piCol: "1" },
+			excString(1),
+			excString(2),
+			{ ...OSC2_TUNE, piRow: "1 / span 2", piCol: "8 / span 2" },
+			{ ...OSC_MIX, piRow: "1 / span 2", piCol: "2 / span 2" },
+			{ ...GLIDE, piRow: "2", piCol: "1" },
+		],
 	},
 	{
 		// Additive mode's OSC page: every spectrum control of both oscillators

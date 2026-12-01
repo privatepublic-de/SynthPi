@@ -337,8 +337,9 @@ public class SynthPiAudioClient implements AudioClient {
 	}
 
 	/**
-	 * Exciter (ExciterOscillator): both strings with their own Excite and
-	 * Damping at the extremes, low and high notes (delay length clamps at
+	 * Exciter (ExciterOscillator): both strings with their own Excite,
+	 * Damping, Decay (open and finite: the per-buffer pow) and Position (off,
+	 * on; low notes skip it) at the extremes, low and high notes (delay length clamps at
 	 * both ends), vibrato (allpass recalculated per sample), pitch envelope
 	 * down, glide, sync (output tap), ring mod. Same reason as
 	 * {@link #warmupAdditive}.
@@ -349,6 +350,8 @@ public class SynthPiAudioClient implements AudioClient {
 		final float[][] steps = {
 			{P.OSC1_WAVE, 0f, P.EXC2_EXCITE, 1f, P.OSC2_WAVE, 0f, P.EXC2_DAMPING, 1f},
 			{P.OSC1_WAVE, 1f, P.EXC2_EXCITE, 0f, P.OSC2_WAVE, 1f, P.EXC2_DAMPING, 0f},
+			{P.EXC1_DECAY, 0f, P.EXC2_DECAY, .7f, P.EXC1_POSITION, 1f, P.EXC2_POSITION, .1f},
+			{P.EXC1_DECAY, .5f, P.EXC2_DECAY, 1f, P.EXC1_POSITION, .02f, P.EXC2_POSITION, 0f},
 			{P.MOD_AMOUNT_BASE, .6f, P.MOD_PITCH_AMOUNT, .8f, P.MOD_WAVE1_AMOUNT, 1f, P.MOD_WAVE2_AMOUNT, 0f},
 			{P.MOD_ENV1_PITCH_AMOUNT, 0f, P.MOD_KEY_PITCH1_AMOUNT, 1f},
 			{P.OSC2_SYNC, 1f, P.OSC2_TUNING, .7f},

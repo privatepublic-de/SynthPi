@@ -34,6 +34,18 @@ import de.privatepublic.pi.synth.modules.mod.LFO;
  * The matrix Wave n column (LFO, the global one) shifts string n's Excite at
  * note start.
  *
+ * Decay ({@code EXCn_DECAY}): an even loss per trip round the loop, set from
+ * the pitch so the string falls 60 dB in {@link #decaySeconds} on every key
+ * (Damping on top still shortens the highs, and high notes more). Fully up:
+ * no extra loss, as before. One multiply per sample.
+ *
+ * Position ({@code EXCn_POSITION}): where the string is plucked, as a
+ * fraction β of its length (0..½). The burst minus itself shifted by β of a
+ * period (circularly: the string is periodic) cancels every harmonic that
+ * has a node there: β = ⅕ removes the 5th, 10th, …; ½ every even one. Done
+ * once at note-on; 0 = off. Notes with a period over half the delay line
+ * (below ~12 Hz) skip it.
+ *
  * Sync (string 2): string 1 flags the start of each of its periods; string
  * 2 then jumps its output tap back to the point in its own period where it
  * was at the previous flag, so its waveform restarts at string 1's rate,
@@ -59,10 +71,12 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 	private float tapOff = 0;
 	private int sinceSync = 0;
 	private boolean ampmod;
+	/** Decay's gain per trip, kept until the fader or the pitch changes (a pow per buffer cost ~15%) */
+	private float decayG = 1, decayForV = 1, decayForFreq = 0;
 
 	private final Random random = new Random();
 	private final LFO lfo;
-	private final int exciteIndex, dampingIndex, exciteLfoIndex;
+	private final int exciteIndex, dampingIndex, exciteLfoIndex, decayIndex, positionIndex;
 	/** per-sample fallback scratch (AnalogSynthVoice.USE_BUFFER_PATH = false) */
 	private final float[] modEnvScratch = new float[P.SAMPLE_BUFFER_SIZE];
 	private final float[] outScratch = new float[P.SAMPLE_BUFFER_SIZE];
@@ -73,6 +87,8 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		exciteIndex = isBase ? P.OSC1_WAVE : P.EXC2_EXCITE;
 		dampingIndex = isBase ? P.OSC2_WAVE : P.EXC2_DAMPING;
 		exciteLfoIndex = isBase ? P.MOD_WAVE1_AMOUNT : P.MOD_WAVE2_AMOUNT;
+		decayIndex = isBase ? P.EXC1_DECAY : P.EXC2_DECAY;
+		positionIndex = isBase ? P.EXC1_POSITION : P.EXC2_POSITION;
 		MidiHandler.registerReceiver(this);
 	}
 
@@ -87,9 +103,7 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		final float f0 = Math.max(effectiveFrequency, 1);
 		final int len = Math.max(2, Math.min(Math.round(P.SAMPLE_RATE_HZ / f0), LEN - 8));
 
-		Arrays.fill(dly, 0);
 		w = 0;
-		apX1 = apY1 = lp = 0;
 		periodPos = 0;
 		tapOff = 0;
 		sinceSync = 0;
@@ -102,12 +116,12 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		final float sinevol = Math.max(-waveval, 0);
 		final float sawvol = 1 - Math.abs(waveval);
 		final float noisevol = Math.max(waveval, 0);
-		// the burst sits just behind the write position: the newest `len` samples
+		// the burst is made at 0..len-1, then placed (plucked at Position) just
+		// behind the write position: the newest `len` samples
 		final int start = LEN - len;
 		float ramp = -1;
 		final float rampinc = 2f / len;
 		float prevnoise = 0;
-		double sum = 0;
 		for (int i = 0; i < len; ++i) {
 			float val = ramp * sawvol * .67f;
 			// noise with a simple lowpass (zero mean)
@@ -119,9 +133,31 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 			val += (float) (Math.sin(PI2 * 2 * quotient) * sinevol * 0.34 + Math.sin(PI2 * quotient) * sinevol * .67);
 			// fade out over the burst
 			val *= (1 - quotient);
-			dly[start + i] = val;
-			sum += val;
+			dly[i] = val;
 			ramp += rampinc;
+		}
+		// pluck position: minus itself β of a period later round the string
+		// (fractional: whole-sample shifts left the notches 10-20 dB shallow);
+		// the source (0..len-1) and target (start..) only overlap when len > LEN/2
+		final float shift = len <= LEN / 2 ? positionFraction(P.VAL[positionIndex]) * len : 0;
+		if (shift > 0) {
+			final int k = (int) shift;
+			final float t = shift - k;
+			for (int i = 0; i < len; ++i) {
+				int j = i - k;
+				if (j < 0) j += len;
+				final int j1 = j == 0 ? len - 1 : j - 1;
+				dly[start + i] = dly[i] - (dly[j] * (1 - t) + dly[j1] * t);
+			}
+		}
+		else {
+			System.arraycopy(dly, 0, dly, start, len);
+		}
+		// everything before the burst is the silence before the note
+		Arrays.fill(dly, 0, start, 0);
+		double sum = 0;
+		for (int i = start; i < LEN; ++i) {
+			sum += dly[i];
 		}
 		// no DC: the loop passes DC at full level, it would stay all note long
 		final float mean = (float) (sum / len);
@@ -137,6 +173,33 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 				dly[i] *= factor;
 			}
 		}
+		// filter state as if the string had been ringing: with it at zero the
+		// first trip lost one burst sample, which spread a click over every
+		// harmonic (and kept Position's notches 10-25 dB shallow). Loop length
+		// at the unmodulated pitch, as render() starts.
+		final float damping = Math.min(P.VAL[dampingIndex], MAX_DAMPING);
+		final float base = Math.max(f0 * P.PITCH_BEND_FACTOR, 1);
+		float dl = P.SAMPLE_RATE_HZ / base - phaseDelay(damping, base, P.SAMPLE_RATE_HZ);
+		dl = dl < MIN_DELAY ? MIN_DELAY : (dl > MAX_DELAY ? MAX_DELAY : dl);
+		final int n = (int) (dl - 0.5f);
+		// allpass: its last input, and its last output ≈ the line read (n + 1 + frac) back
+		apX1 = dly[(-n - 1) & MASK];
+		final float back = 1 + dl;
+		final int bi = (int) back;
+		final float bt = back - bi;
+		apY1 = dly[(-bi) & MASK] * (1 - bt) + dly[(-bi - 1) & MASK] * bt;
+		// lowpass: its last output is the newest sample in the line
+		lp = dly[LEN - 1];
+	}
+
+	/** Decay fader (0..1) → seconds to fall 60 dB: 0.05 s … ~30 s, fully up = ∞ (no extra loss) */
+	public static float decaySeconds(final float v) {
+		return v >= 1 ? Float.POSITIVE_INFINITY : (float) (0.05 * Math.pow(600, v));
+	}
+
+	/** Position fader (0..1) → pluck point as a fraction of the string, 0 (off) … ½ (middle) */
+	public static float positionFraction(final float v) {
+		return v * .5f;
 	}
 
 	/**
@@ -197,6 +260,14 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		// the plain form is only exact at low frequencies (−8 cents at 3.5 kHz)
 		final float om = (float) (2 * Math.PI) * baseFreq / sampleRate;
 		final float apK = om * om / 6;
+		// Decay: gain per trip round the string, −60 dB after decaySeconds at this pitch
+		final float decayV = P.VAL[decayIndex];
+		if (decayV != decayForV || baseFreq != decayForFreq) {
+			decayForV = decayV;
+			decayForFreq = baseFreq;
+			decayG = decayV >= 1 ? 1 : (float) Math.pow(0.001, 1 / (decaySeconds(decayV) * baseFreq));
+		}
+		final float g = decayG;
 		float lastFreq = -1;
 		float period = 0, a = 0;
 		int n = 1;
@@ -237,7 +308,7 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 				final float frac = dl - n;
 				a = (1 - frac) / (1 + frac) * (1 + apK * frac);
 			}
-			final float x = d[(wp - n) & MASK];
+			final float x = d[(wp - n) & MASK] * g;
 			final float ap = a * x + ax1 - a * ay1;
 			ax1 = x;
 			ay1 = ap;

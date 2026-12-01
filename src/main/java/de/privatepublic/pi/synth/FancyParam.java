@@ -5,6 +5,7 @@ import java.text.DecimalFormat;
 import de.privatepublic.pi.synth.modules.fx.MultiModeFilter;
 import de.privatepublic.pi.synth.modules.mod.EnvADSR;
 import de.privatepublic.pi.synth.modules.mod.LFO;
+import de.privatepublic.pi.synth.modules.osc.ExciterOscillator;
 import de.privatepublic.pi.synth.modules.osc.WaveTables;
 
 public class FancyParam {
@@ -59,6 +60,10 @@ public class FancyParam {
 		NAME[P.ADD_SHIMMER] = "Partial Shimmer";
 		NAME[P.EXC2_EXCITE] = "String 2 Excite";
 		NAME[P.EXC2_DAMPING] = "String 2 Damping";
+		NAME[P.EXC1_DECAY] = "String 1 Decay";
+		NAME[P.EXC2_DECAY] = "String 2 Decay";
+		NAME[P.EXC1_POSITION] = "String 1 Position";
+		NAME[P.EXC2_POSITION] = "String 2 Position";
 		
 		// modulation
 		NAME[P.MOD_RATE] = "LFO Frq";
@@ -194,6 +199,20 @@ public class FancyParam {
 				seconds = (float) Math.round(millis/1000d * 10) / 10;
 				result = seconds +"s";
 			}
+			break;
+		case P.EXC1_DECAY:
+		case P.EXC2_DECAY: {
+			final float t = ExciterOscillator.decaySeconds(value);
+			if (Float.isInfinite(t)) result = "∞";
+			else if (t < 1) result = Math.round(t * 1000) + "ms";
+			else if (t < 10) result = FORMAT_FLOAT2.format(t) + "s";
+			else result = FORMAT_FLOAT.format(t) + "s";
+			break;
+		}
+		case P.EXC1_POSITION:
+		case P.EXC2_POSITION:
+			// share of the string length from its end; ½ = the middle
+			result = value > 0 ? FORMAT_INT.format(ExciterOscillator.positionFraction(value) * 100) + "%" : "OFF";
 			break;
 		case P.OSC2_SYNC:
 		case P.FILTER1_ENV_VELOCITY_SENS:

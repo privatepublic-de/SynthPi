@@ -41,6 +41,12 @@ public class Randomizer {
 			final boolean own = enable(.5f);
 			P.setDirectly(P.EXC2_EXCITE, own ? fullRange() : P.VAL[P.OSC1_WAVE]);
 			P.setDirectly(P.EXC2_DAMPING, own ? range(0, .667f) : P.VAL[P.OSC2_WAVE]);
+			// Decay: often left open (Damping alone), else 0.2 s … 15 s;
+			// Position: often off, else anywhere up to the middle
+			P.setDirectly(P.EXC1_DECAY, enable(.5f) ? 1 : range(.45f, .9f));
+			P.setDirectly(P.EXC1_POSITION, enable(.5f) ? 0 : range(.04f, 1));
+			P.setDirectly(P.EXC2_DECAY, own ? (enable(.5f) ? 1 : range(.45f, .9f)) : P.VAL[P.EXC1_DECAY]);
+			P.setDirectly(P.EXC2_POSITION, own ? (enable(.5f) ? 0 : range(.04f, 1)) : P.VAL[P.EXC1_POSITION]);
 		} else {
 			P.setDirectly(P.OSC2_WAVE, fullRange());
 			P.setDirectly(P.OSC2_WAVE_SET, fullRange());

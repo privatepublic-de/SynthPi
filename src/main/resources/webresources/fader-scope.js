@@ -7,8 +7,9 @@
 //  - Exciter (plucked string): calculated here like the engine does it
 //    (ExciterOscillator): the burst Excite puts into the string on each note
 //    (bright), and the same cycle after ~50 trips round the string, filtered
-//    by Damping (dim). String 1 shows one cycle; String 2 its own Excite and
-//    Damping over the same stretch of time, at its own pitch (Semi / Fine).
+//    by Damping and shrunk by Decay as a 220 Hz note would be (dim). Position
+//    notches the burst like the engine. String 1 shows one cycle; String 2
+//    its own settings over the same stretch of time, at its own pitch.
 //    The noise part is random on every note: the drawing shows a typical one.
 //
 // Renders are rAF-debounced (dragging a fader floods updates). The engine
@@ -16,25 +17,25 @@
 // Wavetable/Additive the current wave value is re-sent once to get a picture.
 
 import { socket } from "./socket.js";
+import { EXC_PATHS } from "./layout.js";
 
 const state = {
 	1: { wave: 0, pw: 0.5, csv: null },
 	2: { wave: 0, pw: 0.5, csv: null },
 };
 const tuning = { semi: 0.5, fine: 0.5 };
-/** Exciter: each string's Excite and Damping (string 1 on the old paths) */
-const EXC_PATHS = {
-	1: { excite: "/osc/1/wave", damping: "/osc/2/wave" },
-	2: { excite: "/osc/2/exc/excite", damping: "/osc/2/exc/damping" },
+/** Exciter: each string's settings (paths: layout.js EXC_PATHS) */
+const exc = {
+	1: { excite: 0.33, damping: 0.5, decay: 1, position: 0 },
+	2: { excite: 0.33, damping: 0.5, decay: 1, position: 0 },
 };
-const exc = { 1: { excite: 0.33, damping: 0.5 }, 2: { excite: 0.33, damping: 0.5 } };
 
 const EXC_LEN = 120; // samples per drawn string cycle
 const EXC_PASSES = 50; // trips round the string for the dim "rung out" trace
 
 /** Burst the engine writes into the string on a note (ExciterOscillator
  * .trigger): sine + 2nd harmonic <- saw -> lowpassed noise, linear fade. */
-function exciterBurst(excite) {
+function exciterBurst(excite, position) {
 	const w = Math.max(-1, Math.min(1, (excite - 0.5) * 2));
 	const sineVol = Math.max(-w, 0), sawVol = 1 - Math.abs(w), noiseVol = Math.max(w, 0);
 	let seed = 12345; // fixed noise, so the picture doesn't flicker on redraws
@@ -50,6 +51,12 @@ function exciterBurst(excite) {
 		v += Math.sin(2 * Math.PI * 2 * q) * sineVol * 0.34 + Math.sin(2 * Math.PI * q) * sineVol * 0.67;
 		v *= 1 - q;
 		buf[i] = v;
+	}
+	// pluck position (ExciterOscillator.positionFraction): minus itself, shifted round the string
+	const k = Math.round(position * 0.5 * EXC_LEN);
+	if (k > 0) {
+		const src = Float32Array.from(buf);
+		for (let i = 0; i < EXC_LEN; i++) buf[i] = src[i] - src[(i - k + EXC_LEN) % EXC_LEN];
 	}
 	// the engine takes the DC out of the burst
 	const mean = buf.reduce((a, b) => a + b, 0) / EXC_LEN;
@@ -82,9 +89,18 @@ function osc2Ratio() {
 	return 2 ** (cents / 1200);
 }
 
+/** Decay over EXC_PASSES trips of a 220 Hz string (ExciterOscillator.decaySeconds) */
+function decayFactor(decay) {
+	if (decay >= 1) return 1;
+	const seconds = 0.05 * 600 ** decay;
+	return 0.001 ** (EXC_PASSES / 220 / seconds);
+}
+
 function renderExciter(num, ctx, W, H, color) {
-	const burst = exciterBurst(exc[num].excite);
+	const burst = exciterBurst(exc[num].excite, exc[num].position);
 	const rung = exciterRungOut(burst, Math.min(exc[num].damping, 0.97), EXC_PASSES);
+	const fall = decayFactor(exc[num].decay);
+	for (let i = 0; i < EXC_LEN; i++) rung[i] *= fall;
 	// string 2 runs `ratio` cycles in the time string 1 runs one
 	const cycles = num === 1 ? 1 : osc2Ratio();
 	const at = (buf) => (i) => {
@@ -211,7 +227,7 @@ export function initFaderScopes() {
 		});
 	}
 	for (const num of [1, 2]) {
-		for (const key of ["excite", "damping"]) {
+		for (const key of ["excite", "damping", "decay", "position"]) {
 			socket.onParam(EXC_PATHS[num][key], (v) => {
 				exc[num][key] = v;
 				if (mode() === "exc") scheduleRender();

@@ -110,7 +110,7 @@ public class P {
 	public static PatchCategory LAST_LOADED_PATCH_CATEGORY = PatchCategory.WHATEVER;
 	
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 197;
+	public static final int PARAM_STORE_SIZE = 201;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -550,6 +550,13 @@ public class P {
 	// version 4 copy those into these (PresetHandler.migrate).
 	public static final int EXC2_EXCITE = 195;
 	public static final int EXC2_DAMPING = 196;
+	// Exciter, per string: Decay = ring time independent of Damping (1 = no
+	// extra loss, ExciterOscillator.decaySeconds), Position = pluck point along the
+	// string (0 = off, 1 = the middle). Defaults keep the sound of older patches.
+	public static final int EXC1_DECAY = 197;
+	public static final int EXC2_DECAY = 198;
+	public static final int EXC1_POSITION = 199;
+	public static final int EXC2_POSITION = 200;
 
 	// Mod wheel as independent matrix source (indices 160-173).
 	// Wheel signal = VAL[MOD_WHEEL] (0..1). Depth knobs are bipolar (0.5 = no mod).
@@ -852,6 +859,10 @@ public class P {
 		OSC_PATH[ADD_SHIMMER] = "/osc/add/shimmer";
 		OSC_PATH[EXC2_EXCITE] = "/osc/2/exc/excite";
 		OSC_PATH[EXC2_DAMPING] = "/osc/2/exc/damping";
+		OSC_PATH[EXC1_DECAY] = "/osc/1/exc/decay";
+		OSC_PATH[EXC2_DECAY] = "/osc/2/exc/decay";
+		OSC_PATH[EXC1_POSITION] = "/osc/1/exc/position";
+		OSC_PATH[EXC2_POSITION] = "/osc/2/exc/position";
 
 		// defaults!
 		setToDefaults();
@@ -1044,6 +1055,9 @@ public class P {
 			// string 2 starts like string 1
 			d[EXC2_EXCITE] = d[OSC1_WAVE];
 			d[EXC2_DAMPING] = d[OSC2_WAVE];
+			// no extra loss, plucked nowhere in particular: the sound before these existed
+			d[EXC1_DECAY] = 1;
+			d[EXC2_DECAY] = 1;
 			DEFAULT_VALUES = d;
 		}
 		return DEFAULT_VALUES;
