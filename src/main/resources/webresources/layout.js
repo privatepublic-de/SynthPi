@@ -60,8 +60,9 @@ export const PAGES = [
 				titles: { exc: "OSC 1, 2" }, titleTips: { exc: "Exciter: both settings act on both strings" },
 				controls: [
 					{ kind: "select", path: "/osc/1/wave", label: "Wave", options: WAVES, stepFloor: true, col: 1, modes: ["blep"] },
-					{ kind: "fader", path: "/osc/1/wave", label: "Wave", labels: { add: "Timbre", exc: "Excite" }, col: 1, modes: ["wt", "add", "exc"] },
+					{ kind: "fader", path: "/osc/1/wave", label: "Wave", labels: { add: "Bright", exc: "Excite" }, col: 1, modes: ["wt", "add", "exc"] },
 					{ kind: "fader", path: "/osc/1/pw", label: "Width", col: 2, modes: ["blep"] },
+					{ kind: "fader", path: "/osc/1/pw", label: "Odd/Even", bipolar: true, col: 2, modes: ["add"] },
 					{ kind: "fader", path: "/osc/2/wave", label: "Damping", col: 2, modes: ["exc"] },
 					{ kind: "select", path: "/osc/1/waveset", label: "Set", options: WAVESETS, stepFloor: true, col: 2, modes: ["wt"] },
 				],
@@ -75,8 +76,9 @@ export const PAGES = [
 				],
 				controls: [
 					{ kind: "select", path: "/osc/2/wave", label: "Wave", options: WAVES, stepFloor: true, col: 1, modes: ["blep"] },
-					{ kind: "fader", path: "/osc/2/wave", label: "Wave", labels: { add: "Timbre" }, col: 1, modes: ["wt", "add"] },
+					{ kind: "fader", path: "/osc/2/wave", label: "Wave", labels: { add: "Bright" }, col: 1, modes: ["wt", "add"] },
 					{ kind: "fader", path: "/osc/2/pw", label: "Width", col: 2, modes: ["blep"] },
+					{ kind: "fader", path: "/osc/2/pw", label: "Odd/Even", bipolar: true, col: 2, modes: ["add"] },
 					{ kind: "select", path: "/osc/2/waveset", label: "Set", options: WAVESETS, stepFloor: true, col: 2, modes: ["wt"] },
 				],
 			},

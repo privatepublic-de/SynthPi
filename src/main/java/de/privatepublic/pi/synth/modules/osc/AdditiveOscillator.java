@@ -1,371 +1,90 @@
 package de.privatepublic.pi.synth.modules.osc;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import de.privatepublic.pi.synth.P;
 import de.privatepublic.pi.synth.comm.IPitchBendReceiver;
 import de.privatepublic.pi.synth.comm.MidiHandler;
 import de.privatepublic.pi.synth.modules.mod.EnvADSR;
 import de.privatepublic.pi.synth.modules.mod.LFO;
-import de.privatepublic.pi.synth.util.FastCalc;
 
+/**
+ * Additive oscillator: a bank of sine partials whose levels come from a
+ * parametric spectrum instead of fixed drawbar tables.
+ *
+ * <p>Each partial is a quadrature phasor (re, im) rotated every sample by its
+ * own step (cos w, sin w): 4 multiplies and 2 adds, no sine call, no phase
+ * wrap, no branch. Pitch, glide and spectrum are evaluated at control rate,
+ * every {@link #BLOCK} samples (independent of the audio buffer size); partial
+ * levels ramp linearly across the block. Rotation keeps the phase continuous
+ * when the step changes; one Newton step per block keeps each phasor's length
+ * at 1.
+ *
+ * <p>Spectrum (step 1): partial k has level k^-alpha (Bright, on the Wave
+ * fader, modulated by the matrix "Wave" column) times an odd/even balance
+ * (on the PW fader, modulated by the "PW" column). Partials fade out towards
+ * Nyquist and are skipped above it, and the sum is loudness-normalised.
+ *
+ * <p>Allocation- and lock-free after construction.
+ */
 public class AdditiveOscillator extends OscillatorBase implements IPitchBendReceiver {
 
-	@SuppressWarnings("unused")
-	private static final Logger log = LoggerFactory.getLogger(AdditiveOscillator.class);
+	/** Partials per oscillator, a multiple of 4 (the kernel runs 4 at a time). */
+	public static final int PARTIALS = P.LOW_BUDGET_ADDITIVE ? 24 : 32;
+	/** Control rate in samples: pitch, glide, spectrum, level ramps. */
+	private static final int BLOCK = 32;
+	private static final float INV_BLOCK = 1f / BLOCK;
+	/** Partials fade out between these fractions of the sample rate and are silent above. */
+	private static final float NYQ_FADE_START = 0.34f, NYQ_FADE_END = 0.40f;
+	/** Loudness normalisation: RMS of a full-scale saw, and a cap on the worst-case peak. */
+	private static final float NORM_RMS = 0.8165f, NORM_PEAK = 3f;
+	/** Bright fader: alpha = MAX_TILT * (1 - bright)^2 → 0 flat … ~1 saw … 6 almost sine. */
+	private static final float MAX_TILT = 6f;
 
-	// Polynomial sine: replaces a 48001-entry SINE_TABLE with a degree-9 Taylor
-	// approximation of sin(x) on [-π/2, π/2] reached via quadrant-fold of the
-	// phase fraction. Worst-case error ~3.6e-6 — well below the 16-bit audio
-	// LSB (1.5e-5) and inaudible at output. Removes ~192 KB of L2 traffic per
-	// active note and makes the inner harmonic loop a candidate for auto-/
-	// explicit SIMD (no gather).
-	private static final float TWO_PI = (float)(Math.PI * 2);
-	private static final float INV_SR = 1f / P.SAMPLE_RATE_HZ;
-	private static final float C1 = 1f / 6f;
-	private static final float C2 = 1f / 120f;
-	private static final float C3 = 1f / 5040f;
-	private static final float C4 = 1f / 362880f;
-
-	private static float polySin(float phaseSamples) {
-		float q = phaseSamples * INV_SR;          // phase fraction, q in [0, 1)
-		if (q >= 0.5f) q -= 1f;                   // reduce to [-0.5, 0.5)
-		if (q > 0.25f) q = 0.5f - q;              // fold to [-0.25, 0.25]
-		else if (q < -0.25f) q = -0.5f - q;
-		final float x = TWO_PI * q;               // x in [-π/2, π/2]
-		final float x2 = x * x;
-		return x * (1f - x2 * (C1 - x2 * (C2 - x2 * (C3 - x2 * C4))));
+	private static final float[] LOG2K = new float[PARTIALS];
+	static {
+		for (int i = 0; i < PARTIALS; i++) LOG2K[i] = (float) (Math.log(i + 1) / Math.log(2));
 	}
-	/*
 
- No.  	 Harmonic		Interval  	 	Footage 
- 1  	 Sub-Fund		Sub-Octave		16' 
- 2  	 Sub-Third		Sub-Third		5 1/3' 
- 3  	 Fundamental	Unison			8' 
- 4  	 2nd Harmonic	Octave			4' 
- 5  	 3rd Harmonic	Twelfth			2 2/3' 
- 6  	 4th Harmonic	Fifteenth		2' 
- 7  	 5th Harmonic	Seventeenth		1 3/5' 
- 8  	 6th Harmonic	Nineteenth		1 1/3' 
- 9  	 8th Harmonic	Twenty-Second	1' 
-	 
-	 semi
-	 sub-oct	-12
-	 sub-third	+7 
-	 twelfth	+19
-	 seventnth	+28
-	 ninetnth	+31
-	 */
-	
-	private static final int[] HARMONIC_FACTORS_SEMIS = new int[] {
-			-12, // sub octave 
-			7, 19, 28, 31, // drawbar harmonics
-			0, // fundamental
-			0, 0, 0, 0, 0, 0, 0, 0, 0 //,
-			// 0, 0, 0, 0, 0, 0
-		};
-	
-	private static final float[][] VOLUME_MAP = new float[][]{
-		// sub, sub3rd, 12th, 17th, 19th, fund, ...octaves...
-		new float[] { 1, 1, 0, 0, 0,  1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-		new float[] { 1,.5f, 0,.5f,.8f,  0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-		new float[] { 1, 0, 0, 0, 0, .3f, 0,.6f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-		new float[] {.6f,.6f,.5f,.5f, 1,  1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-		
-		// saw
-		new float[] { 0, 0, 0, 0, 0,  1, 1f/2, 1f/3, 1f/4, 1f/5, 1f/6, 1f/7, 1f/8, 1f/9, 1f/10, 1f/11, 1f/12, 1f/13, 1f/14, 1f/15, 1f/16, 1f/17 },
-		new float[] { 1, 0, 0, 0, 0,  1, 1f/2, 1f/3, 1f/4, 1f/5, 1f/6, 1f/7, 1f/8, 1f/9, 1f/10, 1f/11, 1f/12, 1f/13, 1f/14, 1f/15, 1f/16, 1f/17 },
-		// square
-		new float[] { 0, 0, 0, 0, 0,  1, 0, 1f/3, 0, 1f/5, 0, 1f/7, 0, 1f/9, 0, 1f/11, 0, 1f/13, 0, 1f/15, 0, 1f/17 },
-		new float[] { 1, 0, 0, 0, 0,  1, 0, 1f/3, 0, 1f/5, 0, 1f/7, 0, 1f/9, 0, 1f/11, 0, 1f/13, 0, 1f/15, 0, 1f/17 },
-		// bright saw: 1/sqrt(n) rolloff — much less high-harmonic attenuation than 1/n
-		new float[] { 0, 0, 0, 0, 0,  1, 0.707f, 0.577f, 0.500f, 0.447f, 0.408f, 0.378f, 0.354f, 0.333f, 0.316f, 0, 0, 0, 0, 0, 0, 0 },
-		// buzz cluster: only high harmonics (8th–10th at peak, fundamental nearly absent)
-		new float[] { 0, 0, 0, 0, 0,  0.0f, 0.0f, 0.1f, 0.2f, 0.4f, 0.7f, 0.9f, 1.0f, 1.0f, 1.0f, 0, 0, 0, 0, 0, 0, 0 },
-		// last is doubled for array access
-		new float[] { 0, 0, 0, 0, 0,  0.0f, 0.0f, 0.1f, 0.2f, 0.4f, 0.7f, 0.9f, 1.0f, 1.0f, 1.0f, 0, 0, 0, 0, 0, 0, 0 }
-	};
-	private static final int HARMONICS_COUNT = HARMONIC_FACTORS_SEMIS.length;
-	private static final int HARMONICS_COUNT_EFFECTIVE = P.LOW_BUDGET_ADDITIVE?HARMONIC_FACTORS_SEMIS.length/2:HARMONIC_FACTORS_SEMIS.length;
-	private static final int VOLUMES_COUNT = VOLUME_MAP.length-2;
-	
-	private Sine[] sines = new Sine[HARMONICS_COUNT];
+	// phasor state and per-block coefficients, one slot per partial
+	private final float[] re = new float[PARTIALS];
+	private final float[] im = new float[PARTIALS];
+	private final float[] cr = new float[PARTIALS];
+	private final float[] ci = new float[PARTIALS];
+	private final float[] amp = new float[PARTIALS];
+	private final float[] dAmp = new float[PARTIALS];
+	private final float[] target = new float[PARTIALS];
+	/** frequency ratio of partial k to the fundamental (k for now; stretch later) */
+	private final float[] ratio = new float[PARTIALS];
+
 	private final LFO lfo;
+	/** Raw (pre-volume) sum for OSC 2; OSC 1 renders straight into am_buffer. */
+	private final float[] accBuf = new float[P.SAMPLE_BUFFER_SIZE];
+	/** OSC 2: output value just before a sync reset, per sample. */
+	private final float[] syncJump = new float[P.SAMPLE_BUFFER_SIZE];
+	/** per-sample fallback path: mod-envelope value and output scratch */
+	private final float[] modEnvScratch = new float[P.SAMPLE_BUFFER_SIZE];
+	private final float[] outScratch = new float[P.SAMPLE_BUFFER_SIZE];
+
+	private int active = 0;          // partials rendered this block (multiple of 4)
+	private int blockLeft = 0;       // samples until the next control step
+	private float fundPhase = 0;     // OSC 1: fundamental cycle 0..1 for hard sync
+	private float fundInc = 0;
+	private float lastF0 = -1, lastBright = -1, lastOddEven = -2;
+	private boolean ampmod;
 
 	public AdditiveOscillator(boolean primaryOrSecondary, LFO lfo) {
 		super(primaryOrSecondary);
 		this.lfo = lfo;
 		MidiHandler.registerReceiver(this);
-		for (int i=0;i<HARMONICS_COUNT;i++) {
-			int semis = HARMONIC_FACTORS_SEMIS[i];
-			float factor;
-			if (semis!=0) {
-				factor = (float) Math.pow(Math.pow(2d, HARMONIC_FACTORS_SEMIS[i]), 1/12d);
-			}
-			else {
-				factor = i-4;
-			}
-			sines[i] = new Sine(i, factor);
+		for (int i = 0; i < PARTIALS; i++) {
+			re[i] = 1f;
+			ratio[i] = i + 1;
 		}
-	}
-
-	private float frequencyStepSize = 0;
-	private float outValue;
-	private float prevSample2 = 0;
-	private boolean ampmod, sync;
-	private float ampModAmount, ampamount, modwave1amount, modwave2amount, modenv1waveamount;
-
-	@Override
-	public float processSample1st(int sampleNo, float volume, boolean[] syncOnFrameBuffer, float[] am_buffer, EnvADSR modEnvelope) {
-		if (effectiveFrequency!=targetFrequency) {
-			if (effectiveFrequency<targetFrequency) {
-				effectiveFrequency += glideStepSize;
-			}
-			else if (effectiveFrequency>targetFrequency) {
-				effectiveFrequency -= glideStepSize;
-			}
-			if (Math.abs(effectiveFrequency-targetFrequency)<glideStepSize) {
-				effectiveFrequency = targetFrequency;
-			}
-		}
-		frequencyStepSize = effectiveFrequency*LFO.lfoAmount(sampleNo, P.VALXC[P.MOD_PITCH_AMOUNT], modEnvelope, P.VALXC[P.MOD_ENV1_PITCH_AMOUNT])*P.PITCH_BEND_FACTOR;
-		outValue = 0;
-		modwave1amount = P.VALXC[P.MOD_WAVE1_AMOUNT];
-		modenv1waveamount = P.VALXC[P.MOD_ENV1_WAVE_AMOUNT];
-		for (int i=0;i<HARMONICS_COUNT_EFFECTIVE;i++) {
-			outValue += sines[i].value(P.OSC1_WAVE, LFO.lfoAmountAdd(sampleNo, modwave1amount, modEnvelope, modenv1waveamount), false);
-		}
-		am_buffer[sampleNo] = outValue;
-		syncOnFrameBuffer[sampleNo] = sines[5].cycleStart;
-		return outValue * volume;
 	}
 
 	@Override
-	public float processSample2nd(int sampleNo, float volume, boolean[] syncOnFrameBuffer, float[] am_buffer, EnvADSR modEnvelope) {
-		// second osc
-		if (ampmod && !P.IS[P.OSC2_AM]) {
-			effectiveFrequency = targetFrequency;
-		}
-		ampModAmount = P.VALC[P.MOD_ENV1_AM_AMOUNT];
-		ampamount = FastCalc.ensureRange(P.VAL[P.OSC2_AM]+modEnvelope.outValue*ampModAmount, 0, 1);
-		ampmod = ampamount>0 || ampModAmount!=0;
-		if (ampmod) {
-			effectiveFrequency = targetFrequency*((ampamount*4));			
-		}
-		else {
-			if (effectiveFrequency!=targetFrequency) {
-				if (effectiveFrequency<targetFrequency) {
-					effectiveFrequency += glideStepSize;
-				}
-				else if (effectiveFrequency>targetFrequency) {
-					effectiveFrequency -= glideStepSize;
-				}
-				if (Math.abs(effectiveFrequency-targetFrequency)<glideStepSize) {
-					effectiveFrequency = targetFrequency;
-				}
-			}
-		}
-		frequencyStepSize = 
-				effectiveFrequency*LFO.lfoAmount(sampleNo, P.VALXC[P.MOD_PITCH_AMOUNT], modEnvelope, P.VALXC[P.MOD_ENV1_PITCH_AMOUNT])*P.PITCH_BEND_FACTOR
-				* LFO.lfoAmountAsymm(sampleNo, P.VALXC[P.MOD_PITCH2_AMOUNT], modEnvelope, P.VALXC[P.MOD_ENV1_PITCH2_AMOUNT]);
-		sync = P.IS[P.OSC2_SYNC] && syncOnFrameBuffer[sampleNo];
-		if (sync && !ampmod) {
-			// afterVal = 0 (polySin(0) = 0 for all harmonics); correction bridges from prev output
-			syncCorrection += prevSample2;
-			syncFadeRemaining = SYNC_FADE_SAMPLES;
-			syncCorrectionStep = syncCorrection / SYNC_FADE_SAMPLES;
-		}
-		outValue = 0;
-		modwave2amount = P.VALXC[P.MOD_WAVE2_AMOUNT];
-		modenv1waveamount = P.VALXC[P.MOD_ENV1_WAVE_AMOUNT];
-		for (int i=0;i<HARMONICS_COUNT_EFFECTIVE;i++) {
-			outValue += sines[i].value(P.OSC2_WAVE, LFO.lfoAmountAdd(sampleNo, modwave2amount, modEnvelope, modenv1waveamount), sync);
-		}
-		prevSample2 = outValue;
-		if (ampmod) {
-			return (am_buffer[sampleNo]*outValue*volume);
-		}
-		else {
-			return (outValue + applySyncCorrection())*volume;
-		}
-	}
-
-	/**
-	 * Buffer-rate variant of {@link #processSample1st}. Caller pre-renders
-	 * {@code modEnvBuf}.
-	 */
-	public void processBuffer1st(final int nframes, final float volume, final boolean[] syncOnFrameBuffer, final float[] am_buffer, final float[] modEnvBuf, final float[] outBuf) {
-		final float pitchBend = P.PITCH_BEND_FACTOR;
-		final float pitchDepth = P.VALXC[P.MOD_PITCH_AMOUNT];
-		final float pitchModEnvDepth = P.VALXC[P.MOD_ENV1_PITCH_AMOUNT];
-		final float pitchModEnv2Depth = P.VALXC[P.MOD_ENV2_PITCH_AMOUNT];
-		final float pitchModPressDepth = P.VALXC[P.MOD_PRESS_PITCH_AMOUNT];
-		final float pitchModKeyDepth = P.VALXC[P.MOD_KEY_PITCH1_AMOUNT];
-		final float wfDepth = P.VALXC[P.MOD_WAVE1_AMOUNT];
-		final float wfModEnvDepth = P.VALXC[P.MOD_ENV1_WAVE_AMOUNT];
-		final float wfEnv2Depth = P.VALXC[P.MOD_ENV2_WAVE1_AMOUNT];
-		final float wfPressDepth = P.VALXC[P.MOD_PRESS_WAVE1_AMOUNT];
-		final float wfKeyDepth = P.VALXC[P.MOD_KEY_WAVE1_AMOUNT];
-		final float wfVelDepth = P.VALXC[P.MOD_VEL_WAVE1_AMOUNT];
-		final float modAmount = P.MOD_AMOUNT_COMBINED;
-		final float env2v = env2Val;
-		final float pressure = P.CHANNEL_PRESSURE;
-		final float kn = keyNorm;
-		final float nv = noteVelocity;
-		final float wh = P.VAL[P.MOD_WHEEL];
-		final float pitchWheelDepth = P.VALXC[P.MOD_WHEEL_PITCH1_AMOUNT];
-		final float wfWheelDepth    = P.VALXC[P.MOD_WHEEL_WAVE1_AMOUNT];
-		final float wfBase = P.VAL[P.OSC1_WAVE];
-		final int harmonicsN = HARMONICS_COUNT_EFFECTIVE;
-		final Sine[] s = sines;
-
-		float effFreq = effectiveFrequency;
-		final float targetFreq = targetFrequency;
-		final float glide = glideStepSize;
-
-		for (int sampleNo=0; sampleNo<nframes; sampleNo++) {
-			if (effFreq != targetFreq) {
-				if (effFreq < targetFreq) effFreq += glide;
-				else if (effFreq > targetFreq) effFreq -= glide;
-				if (Math.abs(effFreq - targetFreq) < glide) effFreq = targetFreq;
-			}
-			final float lfoVal = lfo.bufferedValueAt(sampleNo);
-			final float modEnvVal = modEnvBuf[sampleNo];
-			frequencyStepSize = effFreq * ((1 - lfoVal*modAmount*pitchDepth)
-					+ modEnvVal*pitchModEnvDepth + env2v*pitchModEnv2Depth
-					+ pressure*pitchModPressDepth + kn*pitchModKeyDepth + wh*pitchWheelDepth) * pitchBend;
-			final float waveformMod = lfoVal*modAmount*wfDepth + modEnvVal*wfModEnvDepth
-					+ env2v*wfEnv2Depth + pressure*wfPressDepth + kn*wfKeyDepth + nv*wfVelDepth + wh*wfWheelDepth;
-			// Hoist VOLUME_MAP index/fract once per sample — same for all 15 harmonics.
-			final float vIndex = FastCalc.ensureRange(wfBase + waveformMod, 0f, 1f) * VOLUMES_COUNT;
-			final int volBase = (int)vIndex;
-			final float volFract = vIndex - volBase;
-			float acc = 0;
-			for (int i=0; i<harmonicsN; i++) {
-				acc += s[i].valueOfPrecomputed(volBase, volFract, false);
-			}
-			outValue = acc;
-			am_buffer[sampleNo] = acc;
-			syncOnFrameBuffer[sampleNo] = s[5].cycleStart;
-			outBuf[sampleNo] = acc * volume;
-		}
-
-		effectiveFrequency = effFreq;
-	}
-
-	/**
-	 * Buffer-rate variant of {@link #processSample2nd}. See {@link #processBuffer1st}.
-	 */
-	public void processBuffer2nd(final int nframes, final float volume, final boolean[] syncOnFrameBuffer, final float[] am_buffer, final float[] modEnvBuf, final float[] outBuf) {
-		if (volume == 0f) {
-			// Mix fader fully on OSC 1: every output term (plain and ring mod) is
-			// scaled by volume, so skip the harmonics. Phases pause until it returns.
-			java.util.Arrays.fill(outBuf, 0, nframes, 0f);
-			return;
-		}
-		final float pitchBend = P.PITCH_BEND_FACTOR;
-		final float pitchDepth = P.VALXC[P.MOD_PITCH_AMOUNT];
-		final float pitchModEnvDepth = P.VALXC[P.MOD_ENV1_PITCH_AMOUNT];
-		final float pitchModEnv2Depth = P.VALXC[P.MOD_ENV2_PITCH_AMOUNT];
-		final float pitchModPressDepth = P.VALXC[P.MOD_PRESS_PITCH_AMOUNT];
-		final float pitchModKeyDepth = P.VALXC[P.MOD_KEY_PITCH1_AMOUNT];
-		final float pitch2Depth = P.VALXC[P.MOD_PITCH2_AMOUNT];
-		final float pitch2ModEnvDepth = P.VALXC[P.MOD_ENV1_PITCH2_AMOUNT];
-		final float pitch2ModEnv2Depth = P.VALXC[P.MOD_ENV2_PITCH2_AMOUNT];
-		final float pitch2ModPressDepth = P.VALXC[P.MOD_PRESS_PITCH2_AMOUNT];
-		final float pitch2ModKeyDepth = P.VALXC[P.MOD_KEY_PITCH2_AMOUNT];
-		final float wfDepth = P.VALXC[P.MOD_WAVE2_AMOUNT];
-		final float wfModEnvDepth = P.VALXC[P.MOD_ENV1_WAVE2_AMOUNT];
-		final float wfEnv2Depth = P.VALXC[P.MOD_ENV2_WAVE2_AMOUNT];
-		final float wfPressDepth = P.VALXC[P.MOD_PRESS_WAVE2_AMOUNT];
-		final float wfKeyDepth = P.VALXC[P.MOD_KEY_WAVE2_AMOUNT];
-		final float wfVelDepth = P.VALXC[P.MOD_VEL_WAVE2_AMOUNT];
-		final float modAmount = P.MOD_AMOUNT_COMBINED;
-		final float ampModAmt = P.VALC[P.MOD_ENV1_AM_AMOUNT];
-		final float lfoRingAmt = P.VALXC[P.MOD_LFO_RING_AMOUNT];
-		final float env2RingAmt = P.VALXC[P.MOD_ENV2_RING_AMOUNT];
-		final float pressRingAmt = P.VALXC[P.MOD_PRESS_RING_AMOUNT];
-		final float keyRingAmt = P.VALXC[P.MOD_KEY_RING_AMOUNT];
-		final float velRingAmt = P.VALXC[P.MOD_VEL_RING_AMOUNT];
-		final float wheelRingAmt = P.VALXC[P.MOD_WHEEL_RING_AMOUNT];
-		final float env2v = env2Val;
-		final float pressure = P.CHANNEL_PRESSURE;
-		final float kn = keyNorm;
-		final float nv = noteVelocity;
-		final float wh = P.VAL[P.MOD_WHEEL];
-		final float pitchWheelDepth  = P.VALXC[P.MOD_WHEEL_PITCH1_AMOUNT];
-		final float pitch2WheelDepth = P.VALXC[P.MOD_WHEEL_PITCH2_AMOUNT];
-		final float wfWheelDepth     = P.VALXC[P.MOD_WHEEL_WAVE2_AMOUNT];
-		final float osc2AmBase = P.VAL[P.OSC2_AM];
-		final boolean osc2AmIs = P.IS[P.OSC2_AM];
-		final boolean osc2SyncIs = P.IS[P.OSC2_SYNC];
-		final float wfBase = P.VAL[P.OSC2_WAVE];
-		final int harmonicsN = HARMONICS_COUNT_EFFECTIVE;
-		final Sine[] s = sines;
-
-		float effFreq = effectiveFrequency;
-		boolean ampmodLocal = ampmod;
-		final float targetFreq = targetFrequency;
-		final float glide = glideStepSize;
-
-		for (int sampleNo=0; sampleNo<nframes; sampleNo++) {
-			if (ampmodLocal && !osc2AmIs) {
-				effFreq = targetFreq;
-			}
-			final float modEnvVal = modEnvBuf[sampleNo];
-			final float lfoVal = lfo.bufferedValueAt(sampleNo);
-			final float ampamt = FastCalc.ensureRange(osc2AmBase
-					+ lfoVal*modAmount*lfoRingAmt
-					+ modEnvVal*ampModAmt
-					+ env2v*env2RingAmt
-					+ pressure*pressRingAmt
-					+ kn*keyRingAmt
-					+ nv*velRingAmt
-					+ wh*wheelRingAmt, 0, 1);
-			ampmodLocal = ampamt > 0 || ampModAmt != 0 || lfoRingAmt != 0
-					|| env2RingAmt != 0 || pressRingAmt != 0 || keyRingAmt != 0
-					|| velRingAmt != 0 || wheelRingAmt != 0;
-			if (ampmodLocal) {
-				effFreq = targetFreq * (ampamt * 4);
-			}
-			else {
-				if (effFreq != targetFreq) {
-					if (effFreq < targetFreq) effFreq += glide;
-					else if (effFreq > targetFreq) effFreq -= glide;
-					if (Math.abs(effFreq - targetFreq) < glide) effFreq = targetFreq;
-				}
-			}
-			final float pitchLfo = (1 - lfoVal*modAmount*pitchDepth)
-					+ modEnvVal*pitchModEnvDepth + env2v*pitchModEnv2Depth
-					+ pressure*pitchModPressDepth + kn*pitchModKeyDepth + wh*pitchWheelDepth;
-			final float pitchAsymm = ((lfoVal+1)*modAmount*0.5f*pitch2Depth) + 1
-					+ modEnvVal*pitch2ModEnvDepth + env2v*pitch2ModEnv2Depth
-					+ pressure*pitch2ModPressDepth + kn*pitch2ModKeyDepth + wh*pitch2WheelDepth;
-			frequencyStepSize = effFreq * pitchLfo * pitchBend * pitchAsymm;
-			final boolean sync = osc2SyncIs && syncOnFrameBuffer[sampleNo];
-			if (sync && !ampmodLocal) {
-				// afterVal = 0 (polySin(0) = 0 for all harmonics); outValue = prev sample's sum
-				syncCorrection += outValue;
-				syncFadeRemaining = SYNC_FADE_SAMPLES;
-				syncCorrectionStep = syncCorrection / SYNC_FADE_SAMPLES;
-			}
-			final float waveformMod = lfoVal*modAmount*wfDepth + modEnvVal*wfModEnvDepth
-					+ env2v*wfEnv2Depth + pressure*wfPressDepth + kn*wfKeyDepth + nv*wfVelDepth + wh*wfWheelDepth;
-			// Hoist VOLUME_MAP index/fract once per sample — same for all 15 harmonics.
-			final float vIndex = FastCalc.ensureRange(wfBase + waveformMod, 0f, 1f) * VOLUMES_COUNT;
-			final int volBase = (int)vIndex;
-			final float volFract = vIndex - volBase;
-			float acc = 0;
-			for (int i=0; i<harmonicsN; i++) {
-				acc += s[i].valueOfPrecomputed(volBase, volFract, sync);
-			}
-			outValue = acc;
-			outBuf[sampleNo] = ampmodLocal ? am_buffer[sampleNo]*acc*volume : (acc + applySyncCorrection())*volume;
-		}
-
-		effectiveFrequency = effFreq;
-		ampmod = ampmodLocal;
+	public void trigger(final float frequency, final float velocity) {
+		super.trigger(frequency, velocity);
+		blockLeft = 0; // new pitch and key/velocity mods from the first sample
 	}
 
 	@Override
@@ -373,71 +92,395 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 		setTargetFrequency(frequency);
 	}
 
+	// ------------------------------------------------------------------ math
 
-	private class Sine {
-		private final float factor;
-		private float lphase = 0;
-		private int harmIndex = 0;
-		private boolean cycleStart = true;
-		
-		public Sine(int harmIndex, float factor) {
-			this.factor = factor;
-			this.harmIndex = harmIndex;
-		}
-		
-		public final float value(final int waveformparaindex, final float waveformmod, final boolean sync) {
-			return valueOf(P.VAL[waveformparaindex], waveformmod, sync);
-		}
-
-		/**
-		 * Same as {@link #value(int, float, boolean)} but takes the waveform parameter
-		 * value directly. The buffer-rate caller hoists {@code P.VAL[OSC*_WAVE]} once
-		 * per sample instead of re-reading it for every harmonic.
-		 */
-		public final float valueOf(final float waveformval, final float waveformmod, final boolean sync) {
-			final float vIndex = FastCalc.ensureRange((waveformval+waveformmod), 0f, 1f)*VOLUMES_COUNT;
-			final int vBase = (int)vIndex;
-			return valueOfPrecomputed(vBase, vIndex - vBase, sync);
-		}
-
-		/**
-		 * Per-harmonic kernel with {@code volBase}/{@code volFract} already computed
-		 * by the caller. Used by the buffer-rate path so the
-		 * {@code FastCalc.ensureRange + multiply + cast + subtract} chain runs once
-		 * per sample instead of once per harmonic (×{@code HARMONICS_COUNT_EFFECTIVE}).
-		 */
-		public final float valueOfPrecomputed(final int volBase, final float volFract, final boolean sync) {
-			float vol = VOLUME_MAP[volBase][harmIndex];
-			vol += ((VOLUME_MAP[volBase+1][harmIndex]-vol)*volFract);
-			if (sync) {
-				lphase = 0;
-			}
-			final float outValue = polySin(lphase);
-			lphase = lphase+frequencyStepSize*factor;
-			cycleStart = false;
-			while (lphase>=P.SAMPLE_RATE_HZ) {
-				lphase -= P.SAMPLE_RATE_HZ;
-				cycleStart = true;
-			}
-			return outValue * vol;
-		}
-		
+	/** sin(2π q) for q in [0, 1): quadrant fold + degree-9 polynomial, |err| < 4e-6. */
+	private static float sin2pi(float q) {
+		if (q >= 0.5f) q -= 1f;
+		if (q > 0.25f) q = 0.5f - q;
+		else if (q < -0.25f) q = -0.5f - q;
+		final float x = PI2 * q;
+		final float x2 = x * x;
+		return x * (1f - x2 * (1f / 6f - x2 * (1f / 120f - x2 * (1f / 5040f - x2 * (1f / 362880f)))));
 	}
-	
-	public static int[] renderVolumes(int oscno) {
-		int[] result = new int[50];
-		float harmVal = (oscno==1)?P.VAL[P.OSC1_WAVE]:P.VAL[P.OSC2_WAVE];
-		float volIndex = FastCalc.ensureRange(harmVal, 0f, 1f)*VOLUMES_COUNT;
-		int volBase = (int)volIndex;
-		float volFract = volIndex-volBase;
-		float div = HARMONICS_COUNT/50f;
-		for (int i=0;i<50;i++) {
-			int harmIndex = (int)(i*div);
-			float vol = VOLUME_MAP[volBase][harmIndex];
-			vol += ((VOLUME_MAP[volBase+1][harmIndex]-vol)*volFract);
-			result[i] = -1-(int)Math.round((vol)*36);
+
+	/** 2^x for x <= 0, relative error ~1e-4; 0 below 2^-126. */
+	private static float exp2(final float x) {
+		if (x < -126f) return 0f;
+		final float fl = (float) Math.floor(x);
+		final float f = x - fl;
+		final float p = 1f + f * (0.6951786f + f * (0.2261850f + f * 0.0780237f));
+		return Float.intBitsToFloat(((int) fl + 127) << 23) * p;
+	}
+
+	/**
+	 * Un-normalised level of partial i (0-based) for the given Bright (0..1)
+	 * and Odd/Even (-1 odd only … 0 neutral … +1 even only) settings.
+	 */
+	private static float spectrum(final int i, final float alpha, final float oddGain, final float evenGain) {
+		float a = exp2(-alpha * LOG2K[i]);
+		if (i > 0) a *= ((i & 1) == 1) ? evenGain : oddGain; // i odd ↔ k even
+		return a;
+	}
+
+	private static float alphaOf(final float bright) {
+		final float d = 1f - bright;
+		return MAX_TILT * d * d;
+	}
+
+	// ------------------------------------------------------------ parameters
+
+	// hoisted once per render call (see hoist())
+	private float sr, invSr, pitchBend, pitchDepth, pitchEnv1, pitchEnv2, pitchPress, pitchKey, pitchWheel;
+	private float pitch2Depth, pitch2Env1, pitch2Env2, pitch2Press, pitch2Key, pitch2Wheel;
+	private float wfBase, wfLfo, wfEnv1, wfEnv2, wfPress, wfKey, wfVel, wfWheel;
+	private float oeBase, oeLfo, oeEnv1, oeEnv2, oePress, oeKey, oeVel, oeWheel;
+	private float modAmount, env2v, pressure, wheel;
+	private float amBase, amEnv1, amLfo, amEnv2, amPress, amKey, amVel, amWheel;
+	private boolean amIs, syncIs;
+
+	private void hoist() {
+		sr = P.SAMPLE_RATE_HZ;
+		invSr = 1f / sr;
+		pitchBend = P.PITCH_BEND_FACTOR;
+		pitchDepth = P.VALXC[P.MOD_PITCH_AMOUNT];
+		pitchEnv1 = P.VALXC[P.MOD_ENV1_PITCH_AMOUNT];
+		pitchEnv2 = P.VALXC[P.MOD_ENV2_PITCH_AMOUNT];
+		pitchPress = P.VALXC[P.MOD_PRESS_PITCH_AMOUNT];
+		pitchKey = P.VALXC[P.MOD_KEY_PITCH1_AMOUNT];
+		pitchWheel = P.VALXC[P.MOD_WHEEL_PITCH1_AMOUNT];
+		modAmount = P.MOD_AMOUNT_COMBINED;
+		env2v = env2Val;
+		pressure = P.CHANNEL_PRESSURE;
+		wheel = P.VAL[P.MOD_WHEEL];
+		if (isBase) {
+			wfBase = P.VAL[P.OSC1_WAVE];
+			wfLfo = P.VALXC[P.MOD_WAVE1_AMOUNT];
+			wfEnv1 = P.VALXC[P.MOD_ENV1_WAVE_AMOUNT];
+			wfEnv2 = P.VALXC[P.MOD_ENV2_WAVE1_AMOUNT];
+			wfPress = P.VALXC[P.MOD_PRESS_WAVE1_AMOUNT];
+			wfKey = P.VALXC[P.MOD_KEY_WAVE1_AMOUNT];
+			wfVel = P.VALXC[P.MOD_VEL_WAVE1_AMOUNT];
+			wfWheel = P.VALXC[P.MOD_WHEEL_WAVE1_AMOUNT];
+			oeBase = P.VAL[P.OSC1_PULSE_WIDTH];
+			oeLfo = P.VALXC[P.MOD_PW1_AMOUNT];
+			oeEnv1 = P.VALC[P.MOD_ENV1_PW1_AMOUNT];
+			oeEnv2 = P.VALC[P.MOD_ENV2_PW1_AMOUNT];
+			oePress = P.VALXC[P.MOD_PRESS_PW1_AMOUNT];
+			oeKey = P.VALXC[P.MOD_KEY_PW1_AMOUNT];
+			oeVel = P.VALXC[P.MOD_VEL_PW1_AMOUNT];
+			oeWheel = P.VALXC[P.MOD_WHEEL_PW1_AMOUNT];
 		}
+		else {
+			pitch2Depth = P.VALXC[P.MOD_PITCH2_AMOUNT];
+			pitch2Env1 = P.VALXC[P.MOD_ENV1_PITCH2_AMOUNT];
+			pitch2Env2 = P.VALXC[P.MOD_ENV2_PITCH2_AMOUNT];
+			pitch2Press = P.VALXC[P.MOD_PRESS_PITCH2_AMOUNT];
+			pitch2Key = P.VALXC[P.MOD_KEY_PITCH2_AMOUNT];
+			pitch2Wheel = P.VALXC[P.MOD_WHEEL_PITCH2_AMOUNT];
+			wfBase = P.VAL[P.OSC2_WAVE];
+			wfLfo = P.VALXC[P.MOD_WAVE2_AMOUNT];
+			wfEnv1 = P.VALXC[P.MOD_ENV1_WAVE2_AMOUNT];
+			wfEnv2 = P.VALXC[P.MOD_ENV2_WAVE2_AMOUNT];
+			wfPress = P.VALXC[P.MOD_PRESS_WAVE2_AMOUNT];
+			wfKey = P.VALXC[P.MOD_KEY_WAVE2_AMOUNT];
+			wfVel = P.VALXC[P.MOD_VEL_WAVE2_AMOUNT];
+			wfWheel = P.VALXC[P.MOD_WHEEL_WAVE2_AMOUNT];
+			oeBase = P.VAL[P.OSC2_PULSE_WIDTH];
+			oeLfo = P.VALXC[P.MOD_PW2_AMOUNT];
+			oeEnv1 = P.VALC[P.MOD_ENV1_PW2_AMOUNT];
+			oeEnv2 = P.VALC[P.MOD_ENV2_PW2_AMOUNT];
+			oePress = P.VALXC[P.MOD_PRESS_PW2_AMOUNT];
+			oeKey = P.VALXC[P.MOD_KEY_PW2_AMOUNT];
+			oeVel = P.VALXC[P.MOD_VEL_PW2_AMOUNT];
+			oeWheel = P.VALXC[P.MOD_WHEEL_PW2_AMOUNT];
+			amBase = P.VAL[P.OSC2_AM];
+			amIs = P.IS[P.OSC2_AM];
+			amEnv1 = P.VALC[P.MOD_ENV1_AM_AMOUNT];
+			amLfo = P.VALXC[P.MOD_LFO_RING_AMOUNT];
+			amEnv2 = P.VALXC[P.MOD_ENV2_RING_AMOUNT];
+			amPress = P.VALXC[P.MOD_PRESS_RING_AMOUNT];
+			amKey = P.VALXC[P.MOD_KEY_RING_AMOUNT];
+			amVel = P.VALXC[P.MOD_VEL_RING_AMOUNT];
+			amWheel = P.VALXC[P.MOD_WHEEL_RING_AMOUNT];
+			syncIs = P.IS[P.OSC2_SYNC];
+		}
+	}
+
+	// ----------------------------------------------------------- control rate
+
+	/** Control step at sample s: pitch, glide, spectrum, level ramps. */
+	private void control(final int s, final float modEnvVal) {
+		// the previous block's ramps have arrived: snap to their targets
+		int sounding = 0;
+		for (int i = 0; i < active; i++) {
+			final float t = target[i];
+			amp[i] = t;
+			if (t != 0) sounding = i + 1;
+		}
+
+		final float lfoVal = lfo.bufferedValueAt(s);
+		final float kn = keyNorm, nv = noteVelocity;
+		final float pitchLfo = (1 - lfoVal * modAmount * pitchDepth)
+				+ modEnvVal * pitchEnv1 + env2v * pitchEnv2
+				+ pressure * pitchPress + kn * pitchKey + wheel * pitchWheel;
+
+		float pitch;
+		if (isBase) {
+			glide();
+			pitch = effectiveFrequency * pitchLfo * pitchBend;
+		}
+		else {
+			if (ampmod && !amIs) effectiveFrequency = targetFrequency;
+			final float ampamt = clamp01(amBase + lfoVal * modAmount * amLfo + modEnvVal * amEnv1
+					+ env2v * amEnv2 + pressure * amPress + kn * amKey + nv * amVel + wheel * amWheel);
+			ampmod = ampamt > 0 || amEnv1 != 0 || amLfo != 0 || amEnv2 != 0 || amPress != 0
+					|| amKey != 0 || amVel != 0 || amWheel != 0;
+			if (ampmod) effectiveFrequency = targetFrequency * (ampamt * 4);
+			else glide();
+			final float pitch2 = ((lfoVal + 1) * modAmount * 0.5f * pitch2Depth) + 1
+					+ modEnvVal * pitch2Env1 + env2v * pitch2Env2
+					+ pressure * pitch2Press + kn * pitch2Key + wheel * pitch2Wheel;
+			pitch = effectiveFrequency * pitchLfo * pitchBend * pitch2;
+		}
+		final float f0 = pitch > 0 ? pitch : 0;
+		fundInc = f0 * invSr;
+
+		final float bright = clamp01(wfBase + lfoVal * modAmount * wfLfo + modEnvVal * wfEnv1 + env2v * wfEnv2
+				+ pressure * wfPress + kn * wfKey + nv * wfVel + wheel * wfWheel);
+		final float oddEven = clampPM1((oeBase - 0.5f) * 2 + lfoVal * modAmount * oeLfo + modEnvVal * oeEnv1
+				+ env2v * oeEnv2 + pressure * oePress + kn * oeKey + nv * oeVel + wheel * oeWheel);
+
+		final int prevActive = active;
+		if (f0 != lastF0 || bright != lastBright || oddEven != lastOddEven) {
+			final float alpha = alphaOf(bright);
+			final float oddGain = oddEven > 0 ? 1 - oddEven : 1;
+			final float evenGain = oddEven < 0 ? 1 + oddEven : 1;
+			final float fadeStart = NYQ_FADE_START * sr, fadeEnd = NYQ_FADE_END * sr;
+			final float fadeScale = 1f / (fadeEnd - fadeStart);
+			float sumSq = 0, sumA = 0;
+			int last = 0;
+			for (int i = 0; i < PARTIALS; i++) {
+				final float fk = f0 * ratio[i];
+				float a = 0;
+				if (fk < fadeEnd) {
+					a = spectrum(i, alpha, oddGain, evenGain);
+					if (fk > fadeStart) a *= (fadeEnd - fk) * fadeScale;
+					if (a > 0) last = i + 1;
+				}
+				target[i] = a;
+				sumSq += a * a;
+				sumA += a;
+			}
+			if (sumSq > 0) {
+				final float norm = Math.min(NORM_RMS / (float) Math.sqrt(sumSq), NORM_PEAK / sumA);
+				for (int i = 0; i < last; i++) target[i] *= norm;
+			}
+			// keep partials that are still fading out in the loop for this block
+			final int need = Math.max(last, sounding);
+			active = Math.min(PARTIALS, (need + 3) & ~3);
+			if (f0 != lastF0) {
+				for (int i = 0; i < active; i++) {
+					float q = f0 * ratio[i] * invSr;
+					q -= (float) Math.floor(q);
+					ci[i] = sin2pi(q);
+					float qc = q + 0.25f;
+					if (qc >= 1f) qc -= 1f;
+					cr[i] = sin2pi(qc);
+				}
+			}
+			else if (active > prevActive) {
+				for (int i = prevActive; i < active; i++) {
+					float q = f0 * ratio[i] * invSr;
+					q -= (float) Math.floor(q);
+					ci[i] = sin2pi(q);
+					float qc = q + 0.25f;
+					if (qc >= 1f) qc -= 1f;
+					cr[i] = sin2pi(qc);
+				}
+			}
+			lastF0 = f0;
+			lastBright = bright;
+			lastOddEven = oddEven;
+			for (int i = 0; i < active; i++) dAmp[i] = (target[i] - amp[i]) * INV_BLOCK;
+		}
+		else {
+			// nothing moved: hold levels; shrink the loop once fades have finished
+			for (int i = 0; i < active; i++) dAmp[i] = 0;
+			active = (sounding + 3) & ~3;
+		}
+		// one Newton step keeps every phasor on the unit circle
+		for (int i = 0; i < active; i++) {
+			final float r = re[i], m = im[i];
+			final float g = 1.5f - 0.5f * (r * r + m * m);
+			re[i] = r * g;
+			im[i] = m * g;
+		}
+	}
+
+	private void glide() {
+		final float eff = effectiveFrequency, tgt = targetFrequency;
+		if (eff != tgt) {
+			final float step = glideStepSize * BLOCK;
+			if (Math.abs(tgt - eff) <= step) effectiveFrequency = tgt;
+			else effectiveFrequency = eff < tgt ? eff + step : eff - step;
+		}
+	}
+
+	private static float clamp01(final float v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
+	private static float clampPM1(final float v) { return v < -1 ? -1 : (v > 1 ? 1 : v); }
+
+	// ------------------------------------------------------------- audio rate
+
+	/** Sum of all active partials into acc[from, to): rotate, weight, ramp. */
+	private void kernel(final int from, final int to, final float[] acc) {
+		for (int s = from; s < to; s++) acc[s] = 0f;
+		final int n = active;
+		for (int i = 0; i < n; i += 4) {
+			float r0 = re[i],   i0 = im[i],   c0 = cr[i],   s0 = ci[i],   a0 = amp[i],   d0 = dAmp[i];
+			float r1 = re[i+1], i1 = im[i+1], c1 = cr[i+1], s1 = ci[i+1], a1 = amp[i+1], d1 = dAmp[i+1];
+			float r2 = re[i+2], i2 = im[i+2], c2 = cr[i+2], s2 = ci[i+2], a2 = amp[i+2], d2 = dAmp[i+2];
+			float r3 = re[i+3], i3 = im[i+3], c3 = cr[i+3], s3 = ci[i+3], a3 = amp[i+3], d3 = dAmp[i+3];
+			for (int s = from; s < to; s++) {
+				acc[s] += i0 * a0 + i1 * a1 + i2 * a2 + i3 * a3;
+				float t;
+				t = r0 * c0 - i0 * s0; i0 = r0 * s0 + i0 * c0; r0 = t;
+				t = r1 * c1 - i1 * s1; i1 = r1 * s1 + i1 * c1; r1 = t;
+				t = r2 * c2 - i2 * s2; i2 = r2 * s2 + i2 * c2; r2 = t;
+				t = r3 * c3 - i3 * s3; i3 = r3 * s3 + i3 * c3; r3 = t;
+				a0 += d0; a1 += d1; a2 += d2; a3 += d3;
+			}
+			re[i] = r0;   im[i] = i0;   amp[i] = a0;
+			re[i+1] = r1; im[i+1] = i1; amp[i+1] = a1;
+			re[i+2] = r2; im[i+2] = i2; amp[i+2] = a2;
+			re[i+3] = r3; im[i+3] = i3; amp[i+3] = a3;
+		}
+	}
+
+	/** Value the bank outputs at the current state (before a sync reset). */
+	private float currentValue() {
+		float v = 0;
+		for (int i = 0; i < active; i++) v += im[i] * amp[i];
+		return v;
+	}
+
+	/**
+	 * Renders samples [from, to). OSC 1 writes its raw sum to am_buffer and
+	 * its fundamental cycle starts to syncOnFrameBuffer; OSC 2 reads both.
+	 */
+	private void render(final int from, final int to, final float volume, final boolean[] sync,
+			final float[] am_buffer, final float[] modEnvBuf, final float[] outBuf) {
+		if (isSecond && volume == 0f) {
+			// Mix fader fully on OSC 1: every OSC 2 output term is scaled by volume.
+			// The bank pauses until it returns.
+			for (int s = from; s < to; s++) outBuf[s] = 0f;
+			return;
+		}
+		hoist();
+		final float[] acc = isBase ? am_buffer : accBuf;
+		boolean syncNow = false;
+		int s = from;
+		while (s < to) {
+			if (blockLeft == 0) {
+				control(s, modEnvBuf[s]);
+				blockLeft = BLOCK;
+			}
+			int end = Math.min(to, s + blockLeft);
+			if (isSecond) {
+				syncNow = syncIs && !ampmod;
+				if (syncNow) {
+					if (sync[s]) {
+						syncJump[s] = currentValue();
+						for (int i = 0; i < PARTIALS; i++) { re[i] = 1f; im[i] = 0f; }
+					}
+					for (int k = s + 1; k < end; k++) {
+						if (sync[k]) { end = k; break; }
+					}
+				}
+			}
+			kernel(s, end, acc);
+			if (isBase) {
+				float p = fundPhase;
+				final float inc = fundInc;
+				for (int k = s; k < end; k++) {
+					p += inc;
+					if (p >= 1f) { p -= 1f; sync[k] = true; }
+					else sync[k] = false;
+				}
+				fundPhase = p;
+			}
+			blockLeft -= end - s;
+			s = end;
+		}
+		if (isBase) {
+			for (int k = from; k < to; k++) outBuf[k] = acc[k] * volume;
+		}
+		else if (ampmod) {
+			for (int k = from; k < to; k++) outBuf[k] = am_buffer[k] * acc[k] * volume;
+		}
+		else {
+			for (int k = from; k < to; k++) {
+				if (syncNow && sync[k]) {
+					// the bank restarted at 0: bridge the jump, fading out over a few samples
+					syncCorrection += syncJump[k];
+					syncFadeRemaining = SYNC_FADE_SAMPLES;
+					syncCorrectionStep = syncCorrection / SYNC_FADE_SAMPLES;
+				}
+				outBuf[k] = (acc[k] + applySyncCorrection()) * volume;
+			}
+		}
+	}
+
+	/** Buffer-rate render for OSC 1; the caller pre-renders {@code modEnvBuf}. */
+	public void processBuffer1st(final int nframes, final float volume, final boolean[] syncOnFrameBuffer,
+			final float[] am_buffer, final float[] modEnvBuf, final float[] outBuf) {
+		render(0, nframes, volume, syncOnFrameBuffer, am_buffer, modEnvBuf, outBuf);
+	}
+
+	/** Buffer-rate render for OSC 2. */
+	public void processBuffer2nd(final int nframes, final float volume, final boolean[] syncOnFrameBuffer,
+			final float[] am_buffer, final float[] modEnvBuf, final float[] outBuf) {
+		render(0, nframes, volume, syncOnFrameBuffer, am_buffer, modEnvBuf, outBuf);
+	}
+
+	// Per-sample fallback (AnalogSynthVoice.USE_BUFFER_PATH = false): one-sample renders.
+	@Override
+	public float processSample1st(int sampleNo, float volume, boolean[] syncOnFrameBuffer, float[] am_buffer, EnvADSR modEnvelope) {
+		modEnvScratch[sampleNo] = modEnvelope.outValue;
+		render(sampleNo, sampleNo + 1, volume, syncOnFrameBuffer, am_buffer, modEnvScratch, outScratch);
+		return outScratch[sampleNo];
+	}
+
+	@Override
+	public float processSample2nd(int sampleNo, float volume, boolean[] syncOnFrameBuffer, float[] am_buffer, EnvADSR modEnvelope) {
+		modEnvScratch[sampleNo] = modEnvelope.outValue;
+		render(sampleNo, sampleNo + 1, volume, syncOnFrameBuffer, am_buffer, modEnvScratch, outScratch);
+		return outScratch[sampleNo];
+	}
+
+	// -------------------------------------------------------------- display
+
+	/**
+	 * Partial levels for the spectrum display behind the OSC fader: one
+	 * negative value per partial (the client draws negative CSV values as
+	 * bars scaled to the strongest), from the unmodulated settings.
+	 */
+	public static int[] renderVolumes(int oscno) {
+		// TARGET_VAL: the PW parameter is interpolated, VAL is still ramping when this runs
+		final float bright = P.TARGET_VAL[oscno == 1 ? P.OSC1_WAVE : P.OSC2_WAVE];
+		final float oddEven = clampPM1((P.TARGET_VAL[oscno == 1 ? P.OSC1_PULSE_WIDTH : P.OSC2_PULSE_WIDTH] - 0.5f) * 2);
+		final float alpha = alphaOf(clamp01(bright));
+		final float oddGain = oddEven > 0 ? 1 - oddEven : 1;
+		final float evenGain = oddEven < 0 ? 1 + oddEven : 1;
+		final float[] a = new float[PARTIALS];
+		float max = 0;
+		for (int i = 0; i < PARTIALS; i++) {
+			a[i] = spectrum(i, alpha, oddGain, evenGain);
+			max = Math.max(max, a[i]);
+		}
+		final int[] result = new int[PARTIALS];
+		for (int i = 0; i < PARTIALS; i++) result[i] = -1 - Math.round(max > 0 ? a[i] / max * 100 : 0);
 		return result;
 	}
-	
+
 }
