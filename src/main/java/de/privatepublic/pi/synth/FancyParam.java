@@ -246,13 +246,9 @@ public class FancyParam {
 			break;
 		case P.OSC_1_2_MIX:
 		case P.FILTER_PARALLEL_MIX:
-			// need to recalculate to use target_value instead of precalculated valmixhigh/low
-			float vxc = (value-.5f)*2f;
-			float sign = Math.signum(vxc);
-			vxc = 1+sign*(vxc*vxc*vxc*vxc);
-			float v2 = vxc/2;
-			float v1 = 1 - v2;
-			result = FORMAT_INT.format(v1*100)+"/"+FORMAT_INT.format(v2*100);
+			// power share of source 1 / source 2: the equal-power law of P.setDirectly
+			// is linear in position, so the shares are the position itself
+			result = FORMAT_INT.format((1-value)*100)+"/"+FORMAT_INT.format(value*100);
 			break;
 		case P.DELAY_RATE:
 		case P.DELAY_RATE_RIGHT: {

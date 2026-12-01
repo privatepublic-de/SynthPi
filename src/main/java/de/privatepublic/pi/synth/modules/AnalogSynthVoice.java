@@ -525,10 +525,8 @@ public class AnalogSynthVoice {
 				+ noteVelocity * P.VALXC[P.MOD_VEL_OSC2VOL_AMOUNT]
 				+ P.VAL[P.MOD_WHEEL] * P.VALXC[P.MOD_WHEEL_OSC2VOL_AMOUNT];
 		final float mixPos = Math.max(0f, Math.min(1f, P.VAL[P.OSC_1_2_MIX] + mixMod));
-		// Equal-power crossfade — same formula as P.setDirectly VALMIXLOW/VALMIXHIGH
-		final float mixC = (mixPos - 0.5f) * 2f;
-		final float mixX2 = Math.abs(mixC) - 1f;
-		final float mixCv = Math.signum(mixC) * (1f - mixX2 * mixX2 * mixX2 * mixX2);
+		// Equal-power crossfade, linear in position — as P.setDirectly for the mix faders
+		final float mixCv = (mixPos - 0.5f) * 2f;
 		final float gain = P.VALX[P.OSC_GAIN] * .75f;
 		final float osc2Vol = (float) Math.sqrt(0.5 * (1.0 + mixCv)) * gain;
 		final float osc1Vol = (float) Math.sqrt(0.5 * (1.0 - mixCv)) * gain;

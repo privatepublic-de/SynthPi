@@ -128,6 +128,8 @@ public class P {
 	 * _____________________________
 	 * lowmix   1   1     1  0.25  0
 	 * highmix  0   0.25  1  1     1</pre>
+	 * Exception: OSC_1_2_MIX and FILTER_PARALLEL_MIX use the plain centered
+	 * value (equal power, linear in position).
 	 * @see VALMIXHIGH, VALXC
 	 */
 	public static final float[] VALMIXLOW = new float[PARAM_STORE_SIZE];
@@ -1165,9 +1167,18 @@ public class P {
 		VALXC[index] = Math.signum(VALC[index])*(VALC[index]*VALC[index]*VALC[index]*VALC[index]);
 		IS[index] = (val>0);
 		VAL_RAW_MIDI[index] = (int)Math.round(val*127);
-		final float x2 = Math.abs(VALC[index])-1;
-		final float y = -(x2*x2*x2*x2) + 1;
-		final float cv = Math.signum(VALC[index])*y;
+		// Equal-power crossfade pair. The two mix faders (OSC 1·2, Filter 1·2)
+		// move linearly in power across their travel (-3 dB each at the
+		// centre); the dry/wet blends (filter drive, overdrive) keep their
+		// steep-at-the-centre curve.
+		final float cv;
+		if (index==OSC_1_2_MIX || index==FILTER_PARALLEL_MIX) {
+			cv = VALC[index];
+		}
+		else {
+			final float x2 = Math.abs(VALC[index])-1;
+			cv = Math.signum(VALC[index])*(-(x2*x2*x2*x2) + 1);
+		}
 		VALMIXLOW[index] = (float) Math.sqrt(0.5*(1+cv));
 		VALMIXHIGH[index]  = (float) Math.sqrt(0.5*(1-cv));
 		
