@@ -203,6 +203,7 @@ function gridPlace(mod) {
 function module(mod, inst) {
 	const cls = ["mod"];
 	if (mod.scope) cls.push("has-scope");
+	if (mod.core) cls.push("core");
 	if (mod.controls.some((c) => c.row === 2)) cls.push("two-rows");
 	if (mod.ghost) cls.push(GHOST_CLASS[mod.ghost]);
 	// envelopes: always the graph; on the Pi with its ADSR faders below
@@ -228,7 +229,7 @@ function module(mod, inst) {
 	return `<div${attrs([
 		["class", cls.join(" ")],
 		// Pi: the row of a multi-row page (the desktop gives each row its own .drow)
-		["style", `--span: ${mod.span}${gridPlace(mod)}` + (mod.rowSizes && !desk ? `; grid-template-rows: var(--head) ${mod.rowSizes}` : "")],
+		["style", `--span: ${mod.span}${gridPlace(mod)}` + (mod.inner && !desk ? `; grid-template-columns: repeat(${mod.inner}, minmax(0, 1fr))` : "")],
 		["data-envmod", desk ? undefined : mod.view?.id],
 	])}>${head}${scope}${body}</div>`;
 }

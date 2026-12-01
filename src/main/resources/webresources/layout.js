@@ -20,14 +20,16 @@
 //             engine is VA / filter routing is Parallel or Per OSC (serial
 //             routing is mono: no filter mix, no spread) / the delay is digital
 //   scope     oscillator number: waveform display for that oscillator
+//   core      the engine's main modules (OSC 1 / 2, String 1 / 2): set apart
+//   inner     Pi: the module's slot is wider than its control columns; its
+//             own grid of this many columns instead of the page's (oscPage)
 //   view      { id, title, kind: "pad" }: the module can show its XY pad
 //             instead of the plain faders (remembered per id)
 // Control   { kind, path, label, col, ... }
 //   kind      fader | select | toggle | stack (toggles in one column)
 //             | envelope (ADSR: graph, with its four faders below on the
 //             Pi) | pad (XY + knobs)
-//   row       2: a second row of controls under the first (module
-//             rowSizes: the Pi's two row heights, default equal)
+//   row       2: a second row of controls under the first
 //   modes     oscillator modes that show it ("blep", "wt", "add", "exc");
 //             missing = all
 //   labels    per mode, e.g. { add: "Timbre", exc: "Excite" }
@@ -67,8 +69,7 @@ export const ADD_MTX_COLUMNS = {
  * positions (Formant, Focus, Stretch) */
 function addOsc(n) {
 	return {
-		id: `add${n}`, title: `OSC ${n}`, span: 3, scope: n,
-		piRow: "1 / span 2", piCol: n === 1 ? "4 / span 3" : "7 / span 3",
+		id: `add${n}`, title: `OSC ${n}`, span: 3, scope: n, core: true,
 		// what the oscillator's two matrix columns modulate (addmods.js)
 		header: [{ kind: "modbtn", osc: n }],
 		controls: [
@@ -110,7 +111,7 @@ function envelope(base, col) {
 
 // The OSC page's modules (VA, Table; per-mode controls inside)
 const OSC1_STD = {
-	id: "osc1", title: "OSC 1", span: 2, scope: 1,
+	id: "osc1", title: "OSC 1", span: 2, scope: 1, core: true,
 	controls: [
 		{ kind: "select", path: "/osc/1/wave", label: "Wave", options: WAVES, stepFloor: true, col: 1, modes: ["blep"] },
 		{ kind: "fader", path: "/osc/1/wave", label: "Wave", col: 1, modes: ["wt"] },
@@ -128,8 +129,7 @@ export const EXC_PATHS = {
 /** one string's column on the Exciter OSC page: display, then 2×2 faders */
 function excString(n) {
 	return {
-		id: `exc${n}`, title: `String ${n}`, span: 2, scope: n,
-		piRow: "1 / span 2", piCol: n === 1 ? "4 / span 2" : "6 / span 2",
+		id: `exc${n}`, title: `String ${n}`, span: 2, scope: n, core: true,
 		controls: [
 			{ kind: "fader", path: EXC_PATHS[n].excite, label: "Excite", col: 1 },
 			{ kind: "fader", path: EXC_PATHS[n].damping, label: "Damping", col: 2 },
@@ -139,7 +139,7 @@ function excString(n) {
 	};
 }
 const OSC2_STD = {
-	id: "osc2", title: "OSC 2", span: 2, scope: 2,
+	id: "osc2", title: "OSC 2", span: 2, scope: 2, core: true,
 	header: [
 		// only the VA oscillator reads OSC 2 keytracking (BlepOscillator)
 		{ kind: "toggle", path: "/osc/2/keytrack", label: "Key", tip: "Keytracking", modes: ["blep"] },
@@ -151,14 +151,13 @@ const OSC2_STD = {
 		{ kind: "select", path: "/osc/2/waveset", label: "Set", options: WAVESETS, stepFloor: true, col: 2, modes: ["wt"] },
 	],
 };
-// one column: the level fader over the shape buttons (second row as tall as
-// its buttons: rowSizes)
+// the level fader next to its shape buttons
 const SUB = {
-	id: "sub", title: "Sub", span: 1, rowSizes: "minmax(0, 1fr) auto",
+	id: "sub", title: "Sub", span: 2,
 	controls: [
 		{ kind: "fader", path: "/osc/sub/volume", label: "Level", col: 1 },
 		{
-			kind: "stack", col: 1, row: 2,
+			kind: "stack", col: 2,
 			items: [{ path: "/osc/sub/low", label: "−2 oct" }, { path: "/osc/sub/square", label: "Square" }],
 		},
 	],
@@ -176,56 +175,67 @@ const OSC_MIX = {
 	],
 };
 
+/** Every engine's OSC page on the Pi: one 11-column, two-row grid with the
+ * same slots, so switching engines keeps everything shared in place: engine
+ * over mono/glide on the left, the two oscillators (strings) in the middle,
+ * OSC 2 tune and an engine extra (Sub, Partials) next to them, the source
+ * mix on the right. A slot is wider than some modules: those spread their
+ * controls over it (`inner`), the faders keep their width. */
+const OSC_SLOTS = {
+	engine: ["1", "1"],
+	glide: ["2", "1"],
+	osc1: ["1 / span 2", "2 / span 3"],
+	osc2: ["1 / span 2", "5 / span 3"],
+	tune: ["1", "8 / span 2"],
+	extra: ["2", "8 / span 2"],
+	mix: ["1 / span 2", "10 / span 2"],
+};
+/** an OSC page: modules in desktop order, each [slot, module] */
+function oscPage(id, modes, mods) {
+	return {
+		id, tab: "OSC", tint: "cat3", cols: 11, modes,
+		piRows: "repeat(2, minmax(0, 1fr))",
+		modules: mods.map(([slot, mod]) => {
+			const [piRow, piCol] = OSC_SLOTS[slot];
+			const slotCols = Number(piCol.split("span ")[1] || 1);
+			// fewer control columns than the slot: own grid on the Pi
+			const inner = slotCols > mod.span ? mod.span : undefined;
+			return { ...mod, piRow, piCol, inner };
+		}),
+	};
+}
+
 export const PAGES = [
-	{
-		// VA: the only engine with the sub oscillator, so 11 columns
-		id: "osc", tab: "OSC", tint: "cat3", cols: 11, modes: ["blep"],
-		modules: [ENGINE, OSC1_STD, OSC2_STD, OSC2_TUNE, OSC_MIX, SUB, GLIDE],
-	},
-	{
-		// Table: no sub oscillator. Additive has its own page (below)
-		id: "oscx", tab: "OSC", tint: "cat3", cols: 10, modes: ["wt"],
-		modules: [ENGINE, OSC1_STD, OSC2_STD, OSC2_TUNE, OSC_MIX, GLIDE],
-	},
-	{
-		// Exciter: each string a column of its own (display, Excite, Damping
-		// over Decay, Position). Pi: two rows like the additive page, engine
-		// over glide left, then the mix, the strings, OSC 2 tune; desktop: one
-		// row in this order.
-		id: "oscexc", tab: "OSC", tint: "cat3", cols: 9, modes: ["exc"],
-		piRows: "repeat(2, minmax(0, 1fr))",
-		modules: [
-			{ ...ENGINE, piRow: "1", piCol: "1" },
-			excString(1),
-			excString(2),
-			{ ...OSC2_TUNE, piRow: "1 / span 2", piCol: "8 / span 2" },
-			{ ...OSC_MIX, piRow: "1 / span 2", piCol: "2 / span 2" },
-			{ ...GLIDE, piRow: "2", piCol: "1" },
-		],
-	},
-	{
-		// Additive mode's OSC page: every spectrum control of both oscillators
-		// at once, OSC 1 and OSC 2 as columns in the middle; left: engine over
-		// glide, the source mix (2×2); right: partials over OSC 2 tune. Pi: two
-		// rows (piRow / piCol); desktop: one row in this order.
-		id: "add", tab: "OSC", tint: "cat3", cols: 11, modes: ["add"],
-		piRows: "repeat(2, minmax(0, 1fr))",
-		modules: [
-			{ ...ENGINE, piRow: "1", piCol: "1" },
-			{ ...GLIDE, piRow: "2", piCol: "1" },
-			{ ...OSC_MIX, piRow: "1 / span 2", piCol: "2 / span 2" },
-			addOsc(1),
-			addOsc(2),
-			{
-				id: "partials", title: "Partials", span: 2, piRow: "1", piCol: "10 / span 2",
-				controls: [
-					{ kind: "fader", path: "/osc/add/decay", label: "Decay", col: 1 },
-					{ kind: "fader", path: "/osc/add/shimmer", label: "Shimmer", col: 2 },
-				],
-			},
-			{ ...OSC2_TUNE, piRow: "2", piCol: "10 / span 2" },
-		],
-	},
+	// VA: the only engine with the sub oscillator
+	oscPage("osc", ["blep"], [
+		["engine", ENGINE], ["glide", GLIDE], ["osc1", OSC1_STD], ["osc2", OSC2_STD],
+		["tune", OSC2_TUNE], ["extra", SUB], ["mix", OSC_MIX],
+	]),
+	// Table: no extra
+	oscPage("oscx", ["wt"], [
+		["engine", ENGINE], ["glide", GLIDE], ["osc1", OSC1_STD], ["osc2", OSC2_STD],
+		["tune", OSC2_TUNE], ["mix", OSC_MIX],
+	]),
+	// Exciter: each string a column of its own (display, Excite, Damping
+	// over Decay, Position)
+	oscPage("oscexc", ["exc"], [
+		["engine", ENGINE], ["glide", GLIDE], ["osc1", excString(1)], ["osc2", excString(2)],
+		["tune", OSC2_TUNE], ["mix", OSC_MIX],
+	]),
+	// Additive: every spectrum control of both oscillators at once, and the
+	// partials' decay and shimmer as the extra
+	oscPage("add", ["add"], [
+		["engine", ENGINE], ["glide", GLIDE], ["osc1", addOsc(1)], ["osc2", addOsc(2)],
+		["tune", OSC2_TUNE],
+		["extra", {
+			id: "partials", title: "Partials", span: 2,
+			controls: [
+				{ kind: "fader", path: "/osc/add/decay", label: "Decay", col: 1 },
+				{ kind: "fader", path: "/osc/add/shimmer", label: "Shimmer", col: 2 },
+			],
+		}],
+		["mix", OSC_MIX],
+	]),
 	{
 		id: "flt", tab: "FLT", tint: "cat1", cols: 10,
 		modules: [
