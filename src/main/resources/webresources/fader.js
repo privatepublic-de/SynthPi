@@ -30,6 +30,12 @@ const MTX_GROUPS = MATRIX.groups;
 const MTX_SOURCES = MATRIX.sources;
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
+// Fader detents, in px of finger travel. The touch panel reports a last move
+// of a few px as the finger lifts, which nudged a fader just set to 0 back to
+// 1..3 (worst on short faders: ~1.4 of 127 per px on a half-height one). The
+// ends hold for END_DETENT px, the centre of bipolar faders for 2 × MID_DETENT.
+const END_DETENT = 8;
+const MID_DETENT = 5;
 
 
 /**
@@ -99,16 +105,54 @@ class TouchFader {
 		this.lastTap = now;
 		this.el.setPointerCapture(e.pointerId);
 		this.active = true;
-		this.startY = e.clientY;
-		this.startV = this.value;
+		this.lastY = e.clientY;
 		this.travel = Math.max(40, this.track.clientHeight - this.cap.offsetHeight);
+		this.mid = this.bipolar ? 2 * MID_DETENT : 0;
+		this.span = this.travel + 2 * END_DETENT + this.mid; // finger range, detents included
+		this.pos = this._posOf(this.value);
 	}
 
 	_move(e) {
 		if (!this.active) return;
 		const dir = this.mix ? -1 : 1; // mix: up = towards the first source (0)
-		const v = clamp01(this.startV + (dir * (this.startY - e.clientY)) / this.travel);
-		if (v !== this.value) this._user(v);
+		// dragging past an end moves nothing
+		this.pos = Math.min(this.span, Math.max(0, this.pos + dir * (this.lastY - e.clientY)));
+		this.lastY = e.clientY;
+		const v = this._valueOf(this.pos);
+		if (v === this.value) return;
+		// arriving at an end (or the centre) snaps into its detent: leaving it
+		// takes the whole detent's travel, however briefly the finger got there
+		const held = v === 0 || v === 1 || (this.mid && v === 0.5);
+		if (held) this.pos = this._posOf(v);
+		this._user(v);
+	}
+
+	/** finger position (0..span) → value: flat at both ends and (bipolar) at the centre */
+	_valueOf(pos) {
+		const v = this._rawValueOf(pos);
+		// within half a 0..127 step of an end counts as the end: the cap shows 0 there
+		return v < 1 / 254 ? 0 : v > 1 - 1 / 254 ? 1 : v;
+	}
+
+	_rawValueOf(pos) {
+		const u = pos - END_DETENT;
+		const half = this.travel / 2;
+		if (!this.mid) return clamp01(u / this.travel);
+		if (u <= half) return 0.5 * clamp01(u / half);
+		if (u <= half + this.mid) return 0.5;
+		return 0.5 + 0.5 * clamp01((u - half - this.mid) / half);
+	}
+
+	/** value → finger position; at an end: the far side of its detent, at the
+	 * centre: the middle of it, so a touch ending in a small twitch keeps it */
+	_posOf(v) {
+		if (v <= 0) return 0;
+		if (v >= 1) return this.span;
+		const half = this.travel / 2;
+		if (!this.mid) return END_DETENT + v * this.travel;
+		if (v < 0.5) return END_DETENT + 2 * v * half;
+		if (v === 0.5) return END_DETENT + half + this.mid / 2;
+		return END_DETENT + half + this.mid + 2 * (v - 0.5) * half;
 	}
 
 	_user(v) {
