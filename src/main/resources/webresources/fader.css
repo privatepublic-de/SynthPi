@@ -287,6 +287,10 @@ body.connected #topbar .connstate {
   border-radius: 4px;
   cursor: pointer;
 }
+/* the Filter 1 / 2 switch: wider, the page's main choice */
+.fui .seg[data-group="flt"] button {
+  min-width: 56px;
+}
 .fui .toggle.chip.selected,
 .fui .seg button.on,
 .fui .seg-select .option.selected {
