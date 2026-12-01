@@ -12,6 +12,8 @@
 //           from the desktop's order
 // Module    { id, title, span, header, controls, ... }
 //   title     "OSC 1"; null = no title (the controls name it)
+//   header    items (below); false = no header strip, the first control
+//             (a stack) sits in its place
 //   titles    per oscillator mode, e.g. { exc: "OSC 1, 2" }
 //   instances [1, 2]: one module per filter; "{n}" in paths and titles is
 //             the instance. A UI may show them side by side or switch
@@ -97,11 +99,14 @@ const OSC2_TUNE = {
 		{ kind: "fader", path: "/osc/2/tuning/fine", label: "Fine", bipolar: true, serverLabel: true, col: 2 },
 	],
 };
-// Glide and Mono act on the whole voice; the fader names it
+// Glide and Mono act on the whole voice; no header: the Mono toggle takes
+// its place, the fader names itself
 const GLIDE = {
-	id: "glide", title: null, span: 1,
-	header: [{ kind: "toggle", path: "/osc/mono", label: "Mono" }],
-	controls: [{ kind: "fader", path: "/osc/gliderate", label: "Glide", col: 1 }],
+	id: "glide", title: null, span: 1, header: false,
+	controls: [
+		{ kind: "stack", col: 1, items: [{ path: "/osc/mono", label: "Mono" }] },
+		{ kind: "fader", path: "/osc/gliderate", label: "Glide", col: 1 },
+	],
 };
 
 /** ADSR envelope control: paths base/1..4 */

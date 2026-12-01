@@ -204,6 +204,8 @@ function module(mod, inst) {
 	const cls = ["mod"];
 	if (mod.scope) cls.push("has-scope");
 	if (mod.core) cls.push("core");
+	if (mod.span === 1) cls.push("one-col"); // title centred over its one column
+	if (mod.header === false) cls.push("headless");
 	if (mod.controls.some((c) => c.row === 2)) cls.push("two-rows");
 	if (mod.ghost) cls.push(GHOST_CLASS[mod.ghost]);
 	// envelopes: always the graph; on the Pi with its ADSR faders below
@@ -212,7 +214,7 @@ function module(mod, inst) {
 	const left = header.filter((h) => h.left);
 	const right = header.filter((h) => !h.left);
 	const untitled = mod.title === null;
-	const head =
+	const head = mod.header === false ? "" :
 		`<header${untitled ? ' class="untitled"' : ""}>` +
 		titles(mod, inst) +
 		headerItems(left, mod, inst) +
