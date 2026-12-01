@@ -1022,17 +1022,13 @@ body.desk #midi-led:not(.on) {
 body.desk .meter-ch i {
   transition: height 0.09s linear;
 }
-/* limiter gain reduction: a meter hanging from the top (0 to -24 dB),
-   set apart from the level meters by a small gap */
-.meter-ch.gr {
-  margin-left: 2px;
-  background: var(--track);
+body.desk #limiter > i {
+  transition: width 0.09s linear;
 }
-.meter-ch.gr i {
-  height: 0; /* reduction, set by fader.js */
-  background: #e05a4f;
-}
+/* limiter: the LIM box, while limiting its gain reduction in dB and a red
+   bar filling it from the right (0 to -12 dB, set by fader.js) */
 #limiter {
+  position: relative;
   margin: 0 6px;
   height: 26px;
   display: grid;
@@ -1041,12 +1037,23 @@ body.desk .meter-ch i {
   color: var(--ink-dim);
   border: 1px solid var(--line);
   border-radius: 5px;
+  overflow: hidden;
   font-variant-numeric: tabular-nums;
 }
-#limiter.active {
+#limiter > i {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 0;
   background: #e05a4f;
+}
+#limiter > span {
+  position: relative; /* over the bar */
+}
+#limiter.active {
   border-color: #e05a4f;
-  color: #1a1715;
+  color: var(--ink);
 }
 
 /* ---- waveform / harmonics display in the OSC modules (fader-scope.js) ---- */
