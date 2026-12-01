@@ -267,8 +267,8 @@ function initOutStrip() {
 	});
 }
 
-/** Desktop: the Out strip spans the first two shown rows (OSC, FLT; in
- * additive mode the two additive OSC rows). */
+/** Desktop: the Out strip spans the first shown page's rows, and at least
+ * two rows (OSC + FLT; in additive mode the three additive OSC rows). */
 function sizeDeskOutStrip() {
 	const strip = document.getElementById("outstrip");
 	const rows = [...document.querySelectorAll("#rows .drow")];
@@ -276,7 +276,9 @@ function sizeDeskOutStrip() {
 	const fit = () => {
 		const shown = rows.filter((r) => r.offsetParent !== null);
 		if (shown.length < 2) return;
-		const h = shown[1].getBoundingClientRect().bottom - shown[0].getBoundingClientRect().top;
+		let last = 1;
+		while (last + 1 < shown.length && shown[last + 1].dataset.page === shown[0].dataset.page) last++;
+		const h = shown[last].getBoundingClientRect().bottom - shown[0].getBoundingClientRect().top;
 		strip.style.height = `${Math.round(h)}px`;
 	};
 	// hidden rows have no size: showing one (engine switch) fires the observer too

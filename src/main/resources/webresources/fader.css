@@ -945,9 +945,18 @@ body.desk .meter-ch i {
 .mod.has-scope {
   grid-template-rows: var(--head) 44px minmax(0, 1fr);
 }
-/* two-row pages (additive OSC): a lower display leaves the faders room */
-.page.rows .mod.has-scope {
-  grid-template-rows: var(--head) 30px minmax(0, 1fr);
+/* a strip of displays side by side (additive OSC page, between OSC 1 and 2) */
+.mod.scope-strip {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: minmax(0, 1fr);
+  column-gap: var(--gap);
+  padding: 4px 6px;
+}
+.mod.scope-strip > .scope {
+  grid-row: 1;
+  min-height: 0;
+  background: var(--well);
+  border-radius: 6px;
 }
 .mod.has-scope > :not(header):not(.scope) {
   grid-row: 3;

@@ -6,7 +6,9 @@
 // Page      { id, tab, tint, cols, rows, modules, modes }  tab = short page name;
 //           modes as for controls: the tab (and desktop row) only shows in them
 //           (two pages may share a tab name in different modes);
-//           rows: 2 = two rows of shorter faders, modules say their `row`
+//           rows: more rows of shorter faders, modules say their `row`
+//           (the desktop's row); piRows/piRow: the Pi's own grid rows
+//           (CSS grid-template-rows / grid-row) when they differ
 // Module    { id, title, span, header, controls, ... }
 //   title     "OSC 1"; null = no title (the controls name it)
 //   titles    per oscillator mode, e.g. { exc: "OSC 1, 2" }
@@ -17,6 +19,8 @@
 //             engine is VA / filter routing is Parallel or Per OSC (serial
 //             routing is mono: no filter mix, no spread) / the delay is digital
 //   scope     oscillator number: waveform display for that oscillator
+//   scopes    [1, 2]: instead of controls, a strip of oscillator displays
+//             side by side, no header
 //   view      { id, title, kind: "pad" }: the module can show its XY pad
 //             instead of the plain faders (remembered per id)
 // Control   { kind, path, label, col, ... }
@@ -56,7 +60,8 @@ export const ADD_MTX_COLUMNS = {
 /** one oscillator's additive spectrum: a row of the additive OSC page */
 function addSpectrum(n) {
 	return {
-		id: `add${n}`, title: `OSC ${n}`, span: 6, row: n, scope: n,
+		// the spectrum displays sit in their own strip between OSC 1 and 2
+		id: `add${n}`, title: `OSC ${n}`, span: 6, row: n === 1 ? 1 : 3, piRow: n === 1 ? "1" : "4",
 		header: [
 			...(n === 2 ? [{ kind: "toggle", path: "/osc/2/sync", label: "Sync", left: true }] : []),
 			// the oscillator's two matrix columns: what each one modulates
@@ -149,30 +154,34 @@ export const PAGES = [
 	},
 	{
 		// Additive mode's OSC page: every spectrum control of both oscillators
-		// at once, OSC 1 on the top row, OSC 2 below (shorter faders)
-		id: "add", tab: "OSC", tint: "cat3", cols: 10, rows: 2, modes: ["add"],
-		// left: engine and glide over the mix; middle: the oscillators;
-		// right: partials over OSC 2 tune
+		// at once. Middle: OSC 1, the two spectrum displays, OSC 2; left:
+		// engine and glide over the mix; right: partials over OSC 2 tune.
+		// Pi grid: OSC 1 | strip, strip | OSC 2 rows; the side modules each
+		// take half the strip, so they keep half the page height.
+		// Desktop: three rows (row).
+		id: "add", tab: "OSC", tint: "cat3", cols: 10, rows: 3, modes: ["add"],
+		piRows: "minmax(0, 1fr) 17px 17px minmax(0, 1fr)",
 		modules: [
-			{ ...ENGINE, row: 1 },
-			{ ...GLIDE, row: 1 },
+			{ ...ENGINE, row: 1, piRow: "1 / span 2" },
+			{ ...GLIDE, row: 1, piRow: "1 / span 2" },
 			addSpectrum(1),
 			{
-				id: "partials", title: "Partials", span: 2, row: 1,
+				id: "partials", title: "Partials", span: 2, row: 1, piRow: "1 / span 2",
 				controls: [
 					{ kind: "fader", path: "/osc/add/decay", label: "Decay", col: 1 },
 					{ kind: "fader", path: "/osc/add/shimmer", label: "Shimmer", col: 2 },
 				],
 			},
+			{ id: "addscopes", span: 6, row: 2, piRow: "2 / span 2", scopes: [1, 2], controls: [] },
 			{
-				id: "addmix", title: "Mix", span: 2, row: 2,
+				id: "addmix", title: "Mix", span: 2, row: 3, piRow: "3 / span 2",
 				controls: [
 					{ kind: "fader", path: "/osc/mix", label: "OSC 1·2", mix: true, col: 1 },
 					{ kind: "fader", path: "/osc/2/am", label: "Ringmod", col: 2 },
 				],
 			},
 			addSpectrum(2),
-			{ ...OSC2_TUNE, row: 2 },
+			{ ...OSC2_TUNE, row: 3, piRow: "3 / span 2" },
 		],
 	},
 	{

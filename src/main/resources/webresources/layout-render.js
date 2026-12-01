@@ -193,7 +193,21 @@ function titles(mod, inst) {
 	return `<span class="t">${esc(mod.title)}</span>`;
 }
 
+/** Pi grid-row of a module: its own `piRow`, else its (desktop) row */
+function gridRow(mod) {
+	if (desk) return "";
+	const r = mod.piRow ?? mod.row;
+	return r ? `; grid-row: ${r}` : "";
+}
+
+/** a strip of oscillator displays side by side, no header (additive OSC page) */
+function scopeStrip(mod) {
+	const scopes = mod.scopes.map((n) => `<div class="scope"><canvas data-scope="${n}"></canvas></div>`).join("");
+	return `<div class="mod scope-strip" style="--span: ${mod.span}${gridRow(mod)}">${scopes}</div>`;
+}
+
 function module(mod, inst) {
+	if (mod.scopes) return scopeStrip(mod);
 	const cls = ["mod"];
 	if (mod.scope) cls.push("has-scope");
 	if (mod.ghost) cls.push(GHOST_CLASS[mod.ghost]);
@@ -219,8 +233,8 @@ function module(mod, inst) {
 		.join("");
 	return `<div${attrs([
 		["class", cls.join(" ")],
-		// Pi: the row of a two-row page (the desktop gives each row its own .drow)
-		["style", `--span: ${mod.span}` + (mod.row && !desk ? `; grid-row: ${mod.row}` : "")],
+		// Pi: the row of a multi-row page (the desktop gives each row its own .drow)
+		["style", `--span: ${mod.span}${gridRow(mod)}`],
 		["data-envmod", desk ? undefined : mod.view?.id],
 	])}>${head}${scope}${body}</div>`;
 }
@@ -237,7 +251,8 @@ function fillCtl(ctl, n) {
 
 function page(p) {
 	let style = `grid-template-columns: repeat(${p.cols}, minmax(0, 1fr))`;
-	if (p.rows) style += `; grid-template-rows: repeat(${p.rows}, minmax(0, 1fr))`;
+	if (p.piRows) style += `; grid-template-rows: ${p.piRows}`;
+	else if (p.rows) style += `; grid-template-rows: repeat(${p.rows}, minmax(0, 1fr))`;
 	const body = p.matrix ? '<div class="sources seg" data-group="mtx"></div>' : p.modules.map((m) => module(m)).join("");
 	return `<section${attrs([
 		["class", `page ${p.tint}${p.matrix ? " mtx" : ""}${p.rows ? " rows" : ""}`],
@@ -305,6 +320,11 @@ export function buildDeskRows(container) {
 				// instanced modules side by side: Filter 1, Filter 1 env, Filter 2, ...
 				const list = [];
 				const mods = row ? p.modules.filter((m) => m.row === row) : p.modules;
+				// a lone strip (scopes) fills its row
+				if (mods.length === 1 && mods[0].scopes) {
+					tracks.push("minmax(0, 1fr)");
+					return `<div class="dpage ${p.tint}" style="display: contents">${module(mods[0])}</div>`;
+				}
 				const inst = mods.find((m) => m.instances)?.instances;
 				if (inst) for (const n of inst) for (const m of mods) list.push(module(m, n));
 				else for (const m of mods) list.push(module(m));
@@ -318,6 +338,7 @@ export function buildDeskRows(container) {
 		const modes = ids.length === 1 ? byId[ids[0]].modes : undefined;
 		return `<section${attrs([
 			["class", "drow"],
+			["data-page", ids.join(" ")],
 			["data-modes", modes ? modes.join(" ") : undefined],
 			["style", `grid-template-columns: ${tracks.join(" ")}`],
 		])}>${mods}</section>`;
