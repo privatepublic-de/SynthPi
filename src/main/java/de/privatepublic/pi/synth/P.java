@@ -89,7 +89,11 @@ public class P {
 	public static boolean LIMITER_ENABLED = true;
 	/** -allowshutdown: the UI may power off / reboot the machine (Pi kiosk). */
 	public static boolean ALLOW_SHUTDOWN = false;
-	public static boolean LOW_BUDGET_ADDITIVE = false;
+	/** Additive oscillator: sine partials per oscillator (-additivepartials,
+	 * multiple of 4). The same count everywhere keeps patches sounding the
+	 * same on the Mac and the Pi; 24 fits the Pi 3B with every spectrum stage
+	 * on, 32 doesn't. */
+	public static int ADDITIVE_PARTIALS = 24;
 
 	public static final float ROOT_FREQUENCY = 440;	
 	public static final float OCTAVE_CENTS = 1200f;

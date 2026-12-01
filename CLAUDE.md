@@ -36,7 +36,7 @@ Useful CLI options (parsed in [SynthPi.java](src/main/java/de/privatepublic/pi/s
 - `-httpport <port>` (default 31415)
 - `-midich <1-16>`, `-pitchbendmode 0|1` (use 0 on macOS), `-midifile <path>`
 - `-disablewebcache`, `-disablebrowserstart`, `-openbrowsercmd <cmd>`
-- `-lowbudgetadditive` — cheaper additive synthesis (Raspberry Pi)
+- `-additivepartials <N>` — sine partials per additive oscillator (default 24, fits the Pi 3B; patches sound different with another count). `-lowbudgetadditive` is deprecated and ignored
 - `-help`
 
 User data lives in `~/synthpi/`: `user-patches.json`, `settings.json`, `recent.json` (auto-saved on shutdown). Factory patches ship as `src/main/resources/factory-patches.json`.

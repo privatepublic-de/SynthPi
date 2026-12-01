@@ -282,7 +282,8 @@ public class SynthPi {
 		final String ARG_USE_JACK_AUDIO_SERVER = "usejackaudioserver";
 		final String ARG_AUDIO_BUFFER_SIZE = "audiobuffersize";
 		final String ARG_OPEN_BROWSER_COMMAND = "openbrowsercmd";
-		final String ARG_LOW_BUDGET_ADDITIVE = "lowbudgetadditive";
+		final String ARG_ADDITIVE_PARTIALS = "additivepartials";
+		final String ARG_LOW_BUDGET_ADDITIVE = "lowbudgetadditive"; // deprecated, ignored
 		final String ARG_DIM_DISPLAY = "dimdisplay";
 		final String ARG_ALLOW_SHUTDOWN = "allowshutdown";
 		final String ARG_BACKLIGHT = "backlight";
@@ -296,7 +297,8 @@ public class SynthPi {
 		options.addOption(Option.builder(ARG_DISABLE_BROWSER_START).desc("Don't start web browser on launch").get());
 		options.addOption(Option.builder(ARG_HEADLESS).desc("Don't open user interface window").get());
 		options.addOption(Option.builder(ARG_USE_JACK_AUDIO_SERVER).desc("Use JACK audio server for playback. Fails if JACK isn't installed and started.").get());
-		options.addOption(Option.builder(ARG_LOW_BUDGET_ADDITIVE).desc("Low budget additive (more description please).").get());
+		options.addOption(Option.builder(ARG_ADDITIVE_PARTIALS).argName("count").hasArg().desc("Sine partials per additive oscillator (8-64, multiple of 4, default "+P.ADDITIVE_PARTIALS+"). More is brighter for low notes and costs CPU; patches sound different with another count.").get());
+		options.addOption(Option.builder(ARG_LOW_BUDGET_ADDITIVE).desc("Deprecated, ignored (the additive oscillator's default fits the Raspberry Pi; see -"+ARG_ADDITIVE_PARTIALS+").").get());
 		options.addOption(Option.builder(ARG_AUDIO_BUFFER_SIZE).argName("size").hasArg().desc("Playback audio buffer size. Smaller values for less latency, higher values for less drop-outs and crackles (default 64)").get());
 		options.addOption(Option.builder(ARG_OPEN_BROWSER_COMMAND).argName("cmd").hasArg().desc("Command line to open web browser.").get());
 		options.addOption(Option.builder(ARG_DIM_DISPLAY).argName("seconds").hasArg().desc("Dim the display backlight (Linux sysfs, e.g. Raspberry Pi touchscreen) after this many seconds without MIDI or UI activity.").get());
@@ -319,7 +321,15 @@ public class SynthPi {
 				P.AUDIO_SYSTEM_NAME = "JACK";
 			}
 			
-			P.LOW_BUDGET_ADDITIVE = commandline.hasOption(ARG_LOW_BUDGET_ADDITIVE);
+			if (commandline.hasOption(ARG_LOW_BUDGET_ADDITIVE)) {
+				logger.warn("-{} is deprecated and ignored: additive uses {} partials, see -{}",
+						ARG_LOW_BUDGET_ADDITIVE, P.ADDITIVE_PARTIALS, ARG_ADDITIVE_PARTIALS);
+			}
+			Integer partials = getOptionInt(commandline, ARG_ADDITIVE_PARTIALS, 8, 64);
+			if (partials!=null) {
+				P.ADDITIVE_PARTIALS = (partials + 3) & ~3;
+			}
+			logger.info("Additive oscillator: {} partials", P.ADDITIVE_PARTIALS);
 			
 			Integer bufferSize = getOptionInt(commandline, ARG_AUDIO_BUFFER_SIZE, 16, 4096);
 			if (bufferSize!=null) {

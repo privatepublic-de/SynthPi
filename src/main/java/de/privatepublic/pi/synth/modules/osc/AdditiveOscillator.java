@@ -43,8 +43,8 @@ import de.privatepublic.pi.synth.modules.mod.LFO;
  */
 public class AdditiveOscillator extends OscillatorBase implements IPitchBendReceiver {
 
-	/** Partials per oscillator, a multiple of 4 (the kernel runs 4 at a time). */
-	public static final int PARTIALS = P.LOW_BUDGET_ADDITIVE ? 24 : 32;
+	/** Partials per oscillator (P.ADDITIVE_PARTIALS), a multiple of 4: the kernel runs 4 at a time. */
+	public static final int PARTIALS = Math.max(4, P.ADDITIVE_PARTIALS & ~3);
 	/** Control rate in samples: pitch, glide, spectrum, level ramps. */
 	private static final int BLOCK = 32;
 	private static final float INV_BLOCK = 1f / BLOCK;
