@@ -64,9 +64,10 @@ public class DigitalDelay extends DelayBase {
 			if (readindexL<0) readindexL += delayLineSize;
 			readindexR = (writeIndex - lastrateR);
 			if (readindexR<0) readindexR += delayLineSize;
-			indexBaseL = (int)readindexL;
+			// clamp: a hair below 0 plus the line length rounds to delayLineSize (as in TapeDelay)
+			indexBaseL = Math.min((int)readindexL, delayLineSize - 1);
 			indexFractL = readindexL - indexBaseL;
-			indexBaseR = (int)readindexR;
+			indexBaseR = Math.min((int)readindexR, delayLineSize - 1);
 			indexFractR = readindexR - indexBaseR;
 			final int indexBase1L = indexBaseL+1 < delayLineSize ? indexBaseL+1 : 0;
 			final int indexBase1R = indexBaseR+1 < delayLineSize ? indexBaseR+1 : 0;

@@ -58,7 +58,9 @@ public class TapeDelay extends DelayBase {
 			if (++writeIndex==delayLineSize) writeIndex=0;
 			readindex = (writeIndex - lastrate);
 			if (readindex<0) readindex += delayLineSize;
-			indexBase = (int)readindex;
+			// a read position a hair below 0 plus the line length rounds to
+			// exactly delayLineSize in float: clamp (crashed the audio thread)
+			indexBase = Math.min((int)readindex, delayLineSizeUnder);
 			indexFract = readindex-indexBase;
 			final int indexBase1 = indexBase+1 < delayLineSize ? indexBase+1 : 0;
 			valL0 = delayLineL[indexBase];

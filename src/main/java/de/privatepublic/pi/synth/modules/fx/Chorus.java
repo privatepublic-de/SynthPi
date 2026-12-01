@@ -50,12 +50,13 @@ public class Chorus implements IProcessor {
 			
 			readindexL = (writeIndex - delayLineSizeUnder*modval);
 			if (readindexL<0) {	readindexL += delayLineSize; }
-			indexBaseL = (int)readindexL;
+			// clamp: a hair below 0 plus the line length rounds to delayLineSize (as in TapeDelay)
+			indexBaseL = Math.min((int)readindexL, delayLineSize - 1);
 			
 			modval = (1+lfoval*-1)*.5f;
 			readindexR = (writeIndex - delayLineSizeUnder*modval);
 			if (readindexR<0) {	readindexR += delayLineSize; }
-			indexBaseR = (int)readindexR;
+			indexBaseR = Math.min((int)readindexR, delayLineSize - 1);
 			
 			delayLineL[writeIndex] = delayLineL[indexBaseL]*feedback + sampleval;
 			delayLineR[writeIndex] = delayLineR[indexBaseR]*feedback + sampleval;
