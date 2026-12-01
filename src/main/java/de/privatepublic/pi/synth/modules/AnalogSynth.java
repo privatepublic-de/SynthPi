@@ -79,7 +79,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 	@Override
 	public void process(final List<FloatBuffer> outbuffers, final int nframes) {
 		// Control-rate chunking: slice the audio buffer into fixed CONTROL_BUFFER_SIZE
-		// chunks. For each chunk, render LFO.GLOBAL for the chunk's worth of samples,
+		// chunks. For each chunk, render LFO.GLOBAL / GLOBAL2 for the chunk's worth of samples,
 		// run all voices on that chunk, then advance LFO state. This puts every voice's
 		// per-chunk hoisted reads (in their processBuffer1st/2nd) at control rate
 		// (~3 kHz at default settings) — a finer modulation grain than the previous
@@ -92,10 +92,13 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 			// -audiobuffersize that isn't a multiple of 16 would write past nframes.
 			final int thisChunkLen = Math.min(chunkLen, nframes - chunkStart);
 			LFO.GLOBAL.renderBuffer(thisChunkLen);
+			LFO.GLOBAL2.renderBuffer(1); // LFO 2 is control rate: one value per chunk
 			for (int v = 0; v < P.POLYPHONY; v++) {
 				voices[v].process(outputs, chunkStart, thisChunkLen);
 			}
+			// both rendered before either advances (cross rate modulation)
 			LFO.GLOBAL.nextBufferSlice(thisChunkLen);
+			LFO.GLOBAL2.nextBufferSlice(thisChunkLen);
 		}
 		stagePeak(0, outputL, outputR, nframes);
 		distort.process(nframes, outputs);
@@ -226,6 +229,9 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 			}
 			if (P.IS[P.MOD_LFO_RESET]) {
 				LFO.GLOBAL.reset();
+			}
+			if (P.IS[P.LFO2_RESET]) {
+				LFO.GLOBAL2.reset();
 			}
 //			lastTriggeredFrequency = pk.frequency;
 		}

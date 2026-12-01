@@ -333,12 +333,15 @@ export const PAGES = [
 		id: "mod", tab: "MOD", tint: "cat2", cols: 11,
 		modules: [
 			{
-				id: "lfo", title: "LFO", span: 3,
-				header: [{ kind: "toggle", path: "/mod/1/reset", label: "Key trig", tip: "Restart the LFO on each note" }],
+				id: "lfo", title: "LFO", span: 3, instances: [1, 2], switch: "lfo",
+				header: [
+					{ kind: "switch", onPath: "/mod/{n}/amount", left: true },
+					{ kind: "toggle", path: "/mod/{n}/reset", label: "Key trig", tip: "Restart the LFO on each note" },
+				],
 				controls: [
-					{ kind: "select", path: "/mod/1/type", label: "Shape", options: ["Sine", "Tri", "Down", "Up", "Square", "S&H"], col: 1 },
-					{ kind: "fader", path: "/mod/1/rate", label: "Rate", col: 2 },
-					{ kind: "fader", path: "/mod/1/amount", label: "Amount", col: 3 },
+					{ kind: "select", path: "/mod/{n}/type", label: "Shape", options: ["Sine", "Tri", "Down", "Up", "Square", "S&H"], col: 1 },
+					{ kind: "fader", path: "/mod/{n}/rate", label: "Rate", col: 2 },
+					{ kind: "fader", path: "/mod/{n}/amount", label: "Amount", col: 3 },
 				],
 			},
 			{
@@ -360,7 +363,7 @@ export const PAGES = [
 		],
 	},
 	// MTX: built from MATRIX below (one module per target group)
-	{ id: "mtx", tab: "MTX", tint: "catv", cols: 15, matrix: true, modules: [] },
+	{ id: "mtx", tab: "MTX", tint: "catv", cols: 17, matrix: true, modules: [] },
 ];
 
 /** Modulation matrix: sources (rows of matrix.js PATHS) and target groups,
@@ -368,13 +371,13 @@ export const PAGES = [
  * group titles per oscillator mode. In additive mode the Shape columns are
  * named after their targets (ADD_MTX_COLUMNS). */
 export const MATRIX = {
-	sources: ["LFO", "Env 1", "Env 2", "Wheel", "Pressure", "Velocity", "Key"],
+	sources: ["LFO 1", "LFO 2", "Env 1", "Env 2", "Wheel", "Pressure", "Velocity", "Key"],
 	groups: [
 		["Pitch", [[0, "All"], [1, "OSC 2"]]],
 		// per oscillator: Wave n, PW n (additive: the two targets picked in OSC n, same order)
 		["Shape", [[4, "Wave 1"], [2, "PW 1"], [5, "Wave 2"], [3, "PW 2"]], { add: "Spectrum", exc: "Strings" }],
 		["Filter", [[6, "Filter 1"], [7, "Filter 2"]]],
 		["Level", [[8, "Noise"], [9, "Ring"], [13, "OSC mix"], [14, "Volume"]]],
-		["Mod", [[10, "Delay"], [11, "LFO amt"], [12, "LFO rate"]]],
+		["Mod", [[10, "Delay"], [11, "LFO 1 amt"], [12, "LFO 1 rate"], [15, "LFO 2 amt"], [16, "LFO 2 rate"]]],
 	],
 };

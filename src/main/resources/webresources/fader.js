@@ -479,8 +479,9 @@ document.addEventListener("DOMContentLoaded", () => {
 	document.querySelectorAll(".toggle").forEach((el) => new Toggle(el));
 	document.querySelectorAll(".select").forEach((el) => new Select(el));
 	document.querySelectorAll(".pick").forEach((el) => new PickChip(el));
-	document.querySelectorAll('.seg[data-group="flt"]').forEach((g) => initSegment(g, g.closest(".page")));
-	// segment buttons show whether their filter is switched on
+	// instance switches (Filter 1 / 2, LFO 1 / 2), one per module group of a page
+	document.querySelectorAll(".mod .seg[data-group]").forEach((g) => initSegment(g, g.closest(".page")));
+	// segment buttons show whether their filter is on / their LFO has an amount
 	document.querySelectorAll(".seg button[data-on]").forEach((b) => {
 		socket.onParam(b.dataset.on, (v) => b.classList.toggle("routed", v > 0));
 	});

@@ -98,6 +98,7 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 	private final float[] shimmerRnd = new float[PARTIALS];
 
 	private final LFO lfo;
+	private final LFO lfo2;
 	/** Raw (pre-volume) sum for OSC 2; OSC 1 renders straight into am_buffer. */
 	private final float[] accBuf = new float[P.SAMPLE_BUFFER_SIZE];
 	/** OSC 2: output value just before a sync reset, per sample. */
@@ -118,9 +119,10 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 	private float noteTime = 0;      // seconds since the note started (Decay)
 	private boolean ampmod;
 
-	public AdditiveOscillator(boolean primaryOrSecondary, LFO lfo) {
+	public AdditiveOscillator(boolean primaryOrSecondary, LFO lfo, LFO lfo2) {
 		super(primaryOrSecondary);
 		this.lfo = lfo;
+		this.lfo2 = lfo2;
 		MidiHandler.registerReceiver(this);
 		final Random rnd = new Random(0x5EED + 31L * instances++);
 		for (int i = 0; i < PARTIALS; i++) {
@@ -243,6 +245,8 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 	private float modAmount, env2v, pressure, wheel;
 	private float amBase, amEnv1, amLfo, amEnv2, amPress, amKey, amVel, amWheel;
 	private boolean amIs, syncIs;
+	// LFO 2: its amount times each depth (amLfo2Depth unscaled, for the ring-mod switch)
+	private float pitchLfo2, pitch2Lfo2Half, wfLfo2, pwLfo2, amLfo2, amLfo2Depth;
 
 	private void hoist() {
 		sr = P.SAMPLE_RATE_HZ;
@@ -255,6 +259,10 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 		pitchKey = P.VALXC[P.MOD_KEY_PITCH1_AMOUNT];
 		pitchWheel = P.VALXC[P.MOD_WHEEL_PITCH1_AMOUNT];
 		modAmount = P.MOD_AMOUNT_COMBINED;
+		final float mod2Amount = P.MOD2_AMOUNT_COMBINED;
+		// LFO 2 runs at control rate: one value per block, folded into the hoisted terms
+		final float lfo2Val = lfo2.bufferedValueAt(0);
+		pitchLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PITCH_AMOUNT] * lfo2Val;
 		env2v = env2Val;
 		pressure = P.CHANNEL_PRESSURE;
 		wheel = P.VAL[P.MOD_WHEEL];
@@ -286,6 +294,8 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 			pwKey = P.VALXC[P.MOD_KEY_PW1_AMOUNT];
 			pwVel = P.VALXC[P.MOD_VEL_PW1_AMOUNT];
 			pwWheel = P.VALXC[P.MOD_WHEEL_PW1_AMOUNT];
+			wfLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_WAVE1_AMOUNT] * lfo2Val;
+			pwLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PW1_AMOUNT] * lfo2Val;
 		}
 		else {
 			pitch2Depth = P.VALXC[P.MOD_PITCH2_AMOUNT];
@@ -325,6 +335,11 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 			amKey = P.VALXC[P.MOD_KEY_RING_AMOUNT];
 			amVel = P.VALXC[P.MOD_VEL_RING_AMOUNT];
 			amWheel = P.VALXC[P.MOD_WHEEL_RING_AMOUNT];
+			pitch2Lfo2Half = mod2Amount * 0.5f * P.VALXC[P.MOD_LFO2_PITCH2_AMOUNT] * (lfo2Val + 1);
+			wfLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_WAVE2_AMOUNT] * lfo2Val;
+			pwLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PW2_AMOUNT] * lfo2Val;
+			amLfo2Depth = P.VALXC[P.MOD_LFO2_RING_AMOUNT];
+			amLfo2 = mod2Amount * amLfo2Depth * lfo2Val;
 			syncIs = P.IS[P.OSC2_SYNC];
 		}
 	}
@@ -346,7 +361,8 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 		final float kn = keyNorm, nv = noteVelocity;
 		final float pitchLfo = (1 - lfoMod * pitchDepth)
 				+ modEnvVal * pitchEnv1 + env2v * pitchEnv2
-				+ pressure * pitchPress + kn * pitchKey + wheel * pitchWheel;
+				+ pressure * pitchPress + kn * pitchKey + wheel * pitchWheel
+				- pitchLfo2;
 
 		float pitch;
 		if (isBase) {
@@ -356,14 +372,16 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 		else {
 			if (ampmod && !amIs) effectiveFrequency = targetFrequency;
 			final float ampamt = clamp01(amBase + lfoMod * amLfo + modEnvVal * amEnv1
-					+ env2v * amEnv2 + pressure * amPress + kn * amKey + nv * amVel + wheel * amWheel);
+					+ env2v * amEnv2 + pressure * amPress + kn * amKey + nv * amVel + wheel * amWheel
+					+ amLfo2);
 			ampmod = ampamt > 0 || amEnv1 != 0 || amLfo != 0 || amEnv2 != 0 || amPress != 0
-					|| amKey != 0 || amVel != 0 || amWheel != 0;
+					|| amKey != 0 || amVel != 0 || amWheel != 0 || amLfo2Depth != 0;
 			if (ampmod) effectiveFrequency = targetFrequency * (ampamt * 4);
 			else glide();
 			final float pitch2 = ((lfoVal + 1) * modAmount * 0.5f * pitch2Depth) + 1
 					+ modEnvVal * pitch2Env1 + env2v * pitch2Env2
-					+ pressure * pitch2Press + kn * pitch2Key + wheel * pitch2Wheel;
+					+ pressure * pitch2Press + kn * pitch2Key + wheel * pitch2Wheel
+					+ pitch2Lfo2Half;
 			pitch = effectiveFrequency * pitchLfo * pitchBend * pitch2;
 		}
 		final float f0 = pitch > 0 ? pitch : 0;
@@ -371,9 +389,11 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 
 		// spectrum controls: fader + the Wave / PW matrix columns at their destinations
 		final float waveMod = lfoMod * wfLfo + modEnvVal * wfEnv1 + env2v * wfEnv2
-				+ pressure * wfPress + kn * wfKey + nv * wfVel + wheel * wfWheel;
+				+ pressure * wfPress + kn * wfKey + nv * wfVel + wheel * wfWheel
+				+ wfLfo2;
 		final float pwMod = lfoMod * pwLfo + modEnvVal * pwEnv1 + env2v * pwEnv2
-				+ pressure * pwPress + kn * pwKey + nv * pwVel + wheel * pwWheel;
+				+ pressure * pwPress + kn * pwKey + nv * pwVel + wheel * pwWheel
+				+ pwLfo2;
 		boolean shapeChanged = false;
 		for (int c = 0; c < CONTROLS; c++) {
 			float v = ctlBase[c];

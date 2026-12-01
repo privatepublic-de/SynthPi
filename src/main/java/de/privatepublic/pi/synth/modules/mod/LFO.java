@@ -87,6 +87,13 @@ public class LFO {
 	private float[] currentWave = TABLES[0];
 	private final int paraIndexLfoType;
 	private final int paraIndexLfoRate;
+	/** 1 = LFO 1, 2 = LFO 2 (matrix rate modulation, cross-modulation with
+	 * {@link #other}); 0 = no rate modulation (chorus). */
+	private final int slot;
+	// rate modulation depths: own output, the other LFO, pressure, wheel, env 1, env 2, key
+	private final int depthSelf, depthOther, depthPress, depthWheel, depthEnv1, depthEnv2, depthKey;
+	/** The other LFO of the pair (LFO 1 ↔ LFO 2), for cross rate modulation. */
+	private LFO other = this;
 	/**
 	 * Pre-rendered LFO values for the current audio buffer. Populated by
 	 * {@link #renderBuffer(int)} at the start of each {@link de.privatepublic.pi.synth.modules.AnalogSynth#process}
@@ -98,7 +105,20 @@ public class LFO {
 	// index 0 of an empty array and killed the audio server.
 	private float[] bufferValues = new float[4096];
 
-	public static final LFO GLOBAL = new LFO();
+	/** Synth-wide LFO 1 and 2 (delay time, exciter's excite at note start);
+	 * voices run their own pair. */
+	public static final LFO GLOBAL = new LFO(1);
+	public static final LFO GLOBAL2 = new LFO(2);
+	static {
+		link(GLOBAL, GLOBAL2);
+	}
+
+	/** Pairs LFO 1 and LFO 2 for cross rate modulation. Render both before
+	 * advancing either ({@link #nextBufferSlice} reads the other's block). */
+	public static void link(final LFO lfo1, final LFO lfo2) {
+		lfo1.other = lfo2;
+		lfo2.other = lfo1;
+	}
 
 	/**
 	 * Renders {@code nframes} of LFO output into {@link #bufferValues} using the
@@ -151,6 +171,12 @@ public class LFO {
 		return (GLOBAL.bufferedValueAt(sampleIndex)*P.MOD_AMOUNT_COMBINED*depth);
 	}
 
+	// -1 - 1, LFO 2 (GLOBAL2) with its amount
+	// delay time modulation
+	public static float lfo2AmountAdd(final int sampleIndex, final float depth) {
+		return (GLOBAL2.bufferedValueAt(sampleIndex)*P.MOD2_AMOUNT_COMBINED*depth);
+	}
+
 	// 0 - 2 + env
 	// oscillators pitch2 modulation
 	public static float lfoAmountAsymm(final int sampleIndex, final float depth, final EnvADSR modEnv, final float modEnvDepth) {
@@ -158,33 +184,61 @@ public class LFO {
 		return (((GLOBAL.bufferedValueAt(sampleIndex)+1)*P.MOD_AMOUNT_COMBINED*.5f*depth)+1)+modEnv.outValue*modEnvDepth;
 	}
 	
-	public LFO() {
+	/** LFO 1 ({@code slot} 1) or LFO 2 ({@code slot} 2) with its matrix rate
+	 * modulation; pair them with {@link #link}. */
+	public LFO(final int slot) {
 		init();
-		paraIndexLfoRate = P.MOD_RATE;
-		paraIndexLfoType = P.MOD_LFO_TYPE;
+		this.slot = slot;
+		if (slot == 2) {
+			paraIndexLfoRate = P.LFO2_RATE;
+			paraIndexLfoType = P.LFO2_TYPE;
+			depthSelf = P.MOD_LFO2_LFO2RATE_AMOUNT;
+			depthOther = P.MOD_LFO_LFO2RATE_AMOUNT;
+			depthPress = P.MOD_PRESS_LFO2RATE_AMOUNT;
+			depthWheel = P.MOD_WHEEL_LFO2RATE_AMOUNT;
+			depthEnv1 = P.MOD_ENV1_LFO2RATE_AMOUNT;
+			depthEnv2 = P.MOD_ENV2_LFO2RATE_AMOUNT;
+			depthKey = P.MOD_KEY_LFO2RATE_AMOUNT;
+		} else {
+			paraIndexLfoRate = P.MOD_RATE;
+			paraIndexLfoType = P.MOD_LFO_TYPE;
+			depthSelf = P.MOD_LFO_LFORATE_AMOUNT;
+			depthOther = P.MOD_LFO2_LFORATE_AMOUNT;
+			depthPress = P.MOD_PRESS_LFO_AMOUNT;
+			depthWheel = P.MOD_WHEEL_LFORATE_AMOUNT;
+			depthEnv1 = P.MOD_ENV1_LFORATE_AMOUNT;
+			depthEnv2 = P.MOD_ENV2_LFORATE_AMOUNT;
+			depthKey = P.MOD_KEY_LFORATE_AMOUNT;
+		}
 		currentWave = TABLES[(int)(P.VAL[paraIndexLfoType]*WAVE_COUNT_CALC)];
 	}
 	
+	/** A plain LFO without matrix modulation (chorus). */
 	public LFO(int paraIndexLfoRate, int paraIndexLfoType) {
 		init();
+		this.slot = 0;
 		this.paraIndexLfoRate = paraIndexLfoRate;
 		this.paraIndexLfoType = paraIndexLfoType;
+		depthSelf = depthOther = depthPress = depthWheel = depthEnv1 = depthEnv2 = depthKey = 0;
 		currentWave = TABLES[(int)(P.VAL[paraIndexLfoType]*WAVE_COUNT_CALC)];
 	}
 	
 	public void nextBufferSlice(final int nframes) {
 		currentWave = TABLES[(int)(P.VAL[paraIndexLfoType]*WAVE_COUNT_CALC)];
 		tableIndexIncrement = LOW_FREQ * (float) Math.pow(HI_FREQ / LOW_FREQ, P.VAL[paraIndexLfoRate]);
-		if (paraIndexLfoRate == P.MOD_RATE) {
-			final float selfMod = bufferValues.length > 0 ? bufferValues[0] : 0f;
+		if (slot != 0) {
+			// amounts of this LFO and the other one (the voice's, see AnalogSynthVoice)
+			final float ownAmount = slot == 1 ? P.MOD_AMOUNT_COMBINED : P.MOD2_AMOUNT_COMBINED;
+			final float otherAmount = slot == 1 ? P.MOD2_AMOUNT_COMBINED : P.MOD_AMOUNT_COMBINED;
 			tableIndexIncrement = FastCalc.ensureRange(
 				tableIndexIncrement
-					+ P.CHANNEL_PRESSURE * P.VALXC[P.MOD_PRESS_LFO_AMOUNT] * FREQ_RANGE
-					+ selfMod * P.MOD_AMOUNT_COMBINED * P.VALXC[P.MOD_LFO_LFORATE_AMOUNT] * FREQ_RANGE
-					+ P.VAL[P.MOD_WHEEL] * P.VALXC[P.MOD_WHEEL_LFORATE_AMOUNT] * FREQ_RANGE
-					+ P.MOD_ENV1_GLOBAL * P.VALXC[P.MOD_ENV1_LFORATE_AMOUNT] * FREQ_RANGE
-					+ P.MOD_ENV2_GLOBAL * P.VALXC[P.MOD_ENV2_LFORATE_AMOUNT] * FREQ_RANGE
-					+ P.KEY_NORM_GLOBAL * P.VALXC[P.MOD_KEY_LFORATE_AMOUNT] * FREQ_RANGE,
+					+ P.CHANNEL_PRESSURE * P.VALXC[depthPress] * FREQ_RANGE
+					+ bufferValues[0] * ownAmount * P.VALXC[depthSelf] * FREQ_RANGE
+					+ P.VAL[P.MOD_WHEEL] * P.VALXC[depthWheel] * FREQ_RANGE
+					+ P.MOD_ENV1_GLOBAL * P.VALXC[depthEnv1] * FREQ_RANGE
+					+ P.MOD_ENV2_GLOBAL * P.VALXC[depthEnv2] * FREQ_RANGE
+					+ P.KEY_NORM_GLOBAL * P.VALXC[depthKey] * FREQ_RANGE
+					+ other.bufferValues[0] * otherAmount * P.VALXC[depthOther] * FREQ_RANGE,
 				LOW_FREQ, LOW_FREQ + FREQ_RANGE);
 		}
 		if (currentWave==TABLES[5]) {

@@ -143,9 +143,9 @@ body.fui.desk {
 }
 /* narrower windows: the matrix (fixed width) gets its own line under the
    MOD modules instead of squeezing them */
-@media (max-width: 1400px) {
+@media (max-width: 1560px) {
   .desk .drow[data-page="mod mtx"] {
-    grid-template-columns: repeat(11, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(14, minmax(0, 1fr)) !important;
   }
   .desk .drow[data-page="mod mtx"] .mtxmod {
     grid-column: 1 / -1;
@@ -155,7 +155,8 @@ body.fui.desk {
 .desk .mtxgrid {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: auto repeat(15, 38px);
+  grid-template-columns: auto repeat(17, 38px);
+  justify-content: start; /* on its own line (narrow windows): no stretched label column */
   align-items: center;
   justify-items: center;
   column-gap: 2px;

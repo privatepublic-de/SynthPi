@@ -315,12 +315,20 @@ export function buildDeskRows(container) {
 					tracks.push("auto"); // the grid's own width (desk.css)
 					return `<div class="dpage ${p.tint}" style="display: contents">${deskMatrix()}</div>`;
 				}
-				// instanced modules side by side: Filter 1, Filter 1 env, Filter 2, ...
+				// instanced modules side by side, a run of them per instance:
+				// Filter 1, Filter 1 env, Filter 2, ...; LFO 1, LFO 2, Env 1, Env 2
 				const list = [];
 				const mods = row ? p.modules.filter((m) => m.row === row) : p.modules;
-				const inst = mods.find((m) => m.instances)?.instances;
-				if (inst) for (const n of inst) for (const m of mods) list.push(module(m, n));
-				else for (const m of mods) list.push(module(m));
+				for (let i = 0; i < mods.length; ) {
+					if (!mods[i].instances) {
+						list.push(module(mods[i++]));
+						continue;
+					}
+					let j = i;
+					while (j < mods.length && mods[j].instances) j++;
+					for (const n of mods[i].instances) for (const m of mods.slice(i, j)) list.push(module(m, n));
+					i = j;
+				}
 				let cols = 0;
 				for (const m of mods) cols += m.span * (m.instances ? m.instances.length : 1);
 				tracks.push(`repeat(${cols}, minmax(0, 1fr))`);

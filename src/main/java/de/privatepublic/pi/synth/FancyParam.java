@@ -76,6 +76,16 @@ public class FancyParam {
 		NAME[P.MOD_PITCH2_AMOUNT] = "LFO > Pitch2";
 		NAME[P.MOD_WAVE1_AMOUNT] = "LFO > Waveform 1";
 		NAME[P.MOD_WAVE2_AMOUNT] = "LFO > Waveform 2";
+		NAME[P.LFO2_RATE] = "LFO 2 Frq";
+		NAME[P.LFO2_AMOUNT_BASE] = "LFO 2 Amount";
+		NAME[P.LFO2_TYPE] = "LFO 2 Type";
+		NAME[P.LFO2_RESET] = "Reset LFO 2 on Key";
+		NAME[P.MOD_LFO2_FILTER1_AMOUNT] = "LFO 2 > Filter1";
+		NAME[P.MOD_LFO2_FILTER2_AMOUNT] = "LFO 2 > Filter2";
+		NAME[P.MOD_LFO2_PITCH_AMOUNT] = "LFO 2 > Pitch";
+		NAME[P.MOD_LFO2_PITCH2_AMOUNT] = "LFO 2 > Pitch2";
+		NAME[P.MOD_LFO2_WAVE1_AMOUNT] = "LFO 2 > Waveform 1";
+		NAME[P.MOD_LFO2_WAVE2_AMOUNT] = "LFO 2 > Waveform 2";
 		NAME[P.MOD_ENV1_A] = "Mod Env. Attack";
 		NAME[P.MOD_ENV1_D] = "Mod Env. Decay";
 		NAME[P.MOD_ENV1_S] = "Mod Env. Sustain";
@@ -146,7 +156,8 @@ public class FancyParam {
 			result = Math.round(P.VALC[P.OSC2_TUNING]*24)+" st";
 			break;
 		case P.MOD_RATE:
-			calculatedVal = LFO.LOW_FREQ * (float)Math.pow(LFO.HI_FREQ / LFO.LOW_FREQ, P.VAL[P.MOD_RATE]);
+		case P.LFO2_RATE:
+			calculatedVal = LFO.LOW_FREQ * (float)Math.pow(LFO.HI_FREQ / LFO.LOW_FREQ, P.VAL[paramindex]);
 			if (calculatedVal < 10) {
 				result = FORMAT_FLOAT2.format(calculatedVal) + " Hz";
 			}
@@ -155,7 +166,8 @@ public class FancyParam {
 			}
 			break;
 		case P.MOD_LFO_TYPE:
-			result = LFO.WAVE_NAMES[(int)(P.VAL[P.MOD_LFO_TYPE]*LFO.WAVE_COUNT_CALC)];
+		case P.LFO2_TYPE:
+			result = LFO.WAVE_NAMES[(int)(P.VAL[paramindex]*LFO.WAVE_COUNT_CALC)];
 			break;
 		case P.FILTER1_FREQ:
 		case P.FILTER2_FREQ:

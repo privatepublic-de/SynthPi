@@ -39,18 +39,23 @@ public class AnalogSynthVoice {
 	 * naturally over time. Reset to phase 0 on note-on when
 	 * {@link P#MOD_LFO_RESET} is enabled.
 	 */
-	private final LFO lfo = new LFO();
+	private final LFO lfo = new LFO(1);
+	/** Per-voice LFO 2, as {@link #lfo} (key trig: {@link P#LFO2_RESET}). */
+	private final LFO lfo2 = new LFO(2);
+	{
+		LFO.link(lfo, lfo2);
+	}
 
-	// All oscillator types receive the per-voice lfo (declared above in source
+	// All oscillator types receive the per-voice LFOs (declared above in source
 	// order so it is already initialized when these field initializers run).
-	private final WaveTableOscillator osc1_va = new WaveTableOscillator(IOscillator.PRIMARY_OSC, lfo);
-	private final WaveTableOscillator osc2_va = new WaveTableOscillator(IOscillator.SECONDARY_OSC, lfo);
-	private final AdditiveOscillator osc1_add = new AdditiveOscillator(IOscillator.PRIMARY_OSC, lfo);
-	private final AdditiveOscillator osc2_add = new AdditiveOscillator(IOscillator.SECONDARY_OSC, lfo);
-	private final ExciterOscillator osc1_pluck = new ExciterOscillator(IOscillator.PRIMARY_OSC, lfo);
-	private final ExciterOscillator osc2_pluck = new ExciterOscillator(IOscillator.SECONDARY_OSC, lfo);
-	private final BlepOscillator osc1_blep = new BlepOscillator(IOscillator.PRIMARY_OSC, env2, lfo);
-	private final BlepOscillator osc2_blep = new BlepOscillator(IOscillator.SECONDARY_OSC, env2, lfo);
+	private final WaveTableOscillator osc1_va = new WaveTableOscillator(IOscillator.PRIMARY_OSC, lfo, lfo2);
+	private final WaveTableOscillator osc2_va = new WaveTableOscillator(IOscillator.SECONDARY_OSC, lfo, lfo2);
+	private final AdditiveOscillator osc1_add = new AdditiveOscillator(IOscillator.PRIMARY_OSC, lfo, lfo2);
+	private final AdditiveOscillator osc2_add = new AdditiveOscillator(IOscillator.SECONDARY_OSC, lfo, lfo2);
+	private final ExciterOscillator osc1_pluck = new ExciterOscillator(IOscillator.PRIMARY_OSC, lfo, lfo2);
+	private final ExciterOscillator osc2_pluck = new ExciterOscillator(IOscillator.SECONDARY_OSC, lfo, lfo2);
+	private final BlepOscillator osc1_blep = new BlepOscillator(IOscillator.PRIMARY_OSC, env2, lfo, lfo2);
+	private final BlepOscillator osc2_blep = new BlepOscillator(IOscillator.SECONDARY_OSC, env2, lfo, lfo2);
 	
 	private final MultiModeFilter filter1 = new MultiModeFilter(
 			P.FILTER1_FREQ, 
@@ -118,6 +123,7 @@ public class AnalogSynthVoice {
 			modEnvelope.noteOn(P.IS[P.MOD_ENV1_VEL_SENS] ? pendingVelocity : 1);
 			env2.noteOn(P.IS[P.MOD_ENV2_VEL_SENS] ? pendingVelocity : 1);
 			if (P.IS[P.MOD_LFO_RESET]) lfo.reset();
+			if (P.IS[P.LFO2_RESET]) lfo2.reset();
 			AnalogSynth.lastTriggeredFrequency = pendingFreq;
 		}
 	};
@@ -422,6 +428,7 @@ public class AnalogSynthVoice {
 			modEnvelope.noteOn(P.IS[P.MOD_ENV1_VEL_SENS] ? velocity : 1);
 			env2.noteOn(P.IS[P.MOD_ENV2_VEL_SENS] ? velocity : 1);
 			if (P.IS[P.MOD_LFO_RESET]) lfo.reset();
+			if (P.IS[P.LFO2_RESET]) lfo2.reset();
 			AnalogSynth.lastTriggeredFrequency = frequency;
 		}
 		else {
@@ -512,18 +519,49 @@ public class AnalogSynthVoice {
 			osc2=osc2_va;
 			break;
 		}
-		// Render per-voice LFO for this chunk before any bufferedValueAt() reads below.
+		// Render per-voice LFOs for this chunk before any bufferedValueAt() reads below.
 		lfo.renderBuffer(nframes);
+		lfo2.renderBuffer(1); // control rate: the block's one value
 		final float env2OutForMix = env2.outValue;
+		final float lfoVal0 = lfo.bufferedValueAt(0);
+		final float lfo2Val0 = lfo2.bufferedValueAt(0);
+		// Per-voice effective LFO amounts: base knob + additive modulations (each
+		// LFO's amount also by the other LFO, from the amounts without that cross
+		// term), clamped to [0, 1]. Written to P.MOD_AMOUNT_COMBINED /
+		// MOD2_AMOUNT_COMBINED so all oscillator inner loops (which hoist them at
+		// the start of processBuffer) pick up this voice's values.
+		final float amount1 = P.VAL[P.MOD_AMOUNT_BASE]
+				+ modEnvelope.outValue * P.VALXC[P.MOD_ENV1_LFOAMT_AMOUNT]
+				+ env2OutForMix       * P.VALXC[P.MOD_ENV2_LFOAMT_AMOUNT]
+				+ P.CHANNEL_PRESSURE  * P.VALXC[P.MOD_PRESS_LFOAMT_AMOUNT]
+				+ P.VAL[P.MOD_WHEEL]  * P.VALXC[P.MOD_WHEEL_LFOAMT_AMOUNT]
+				+ keyNorm             * P.VALXC[P.MOD_KEY_LFOAMT_AMOUNT]
+				+ noteVelocity        * P.VALXC[P.MOD_VEL_LFOAMT_AMOUNT];
+		final float amount2 = P.VAL[P.LFO2_AMOUNT_BASE]
+				+ modEnvelope.outValue * P.VALXC[P.MOD_ENV1_LFO2AMT_AMOUNT]
+				+ env2OutForMix       * P.VALXC[P.MOD_ENV2_LFO2AMT_AMOUNT]
+				+ P.CHANNEL_PRESSURE  * P.VALXC[P.MOD_PRESS_LFO2AMT_AMOUNT]
+				+ P.VAL[P.MOD_WHEEL]  * P.VALXC[P.MOD_WHEEL_LFO2AMT_AMOUNT]
+				+ keyNorm             * P.VALXC[P.MOD_KEY_LFO2AMT_AMOUNT]
+				+ noteVelocity        * P.VALXC[P.MOD_VEL_LFO2AMT_AMOUNT];
+		final float amount1Clamped = Math.max(0f, Math.min(1f, amount1));
+		final float amount2Clamped = Math.max(0f, Math.min(1f, amount2));
+		P.MOD_AMOUNT_COMBINED = Math.max(0f, Math.min(1f,
+				amount1 + lfo2Val0 * amount2Clamped * P.VALXC[P.MOD_LFO2_LFOAMT_AMOUNT]));
+		P.MOD2_AMOUNT_COMBINED = Math.max(0f, Math.min(1f,
+				amount2 + lfoVal0 * amount1Clamped * P.VALXC[P.MOD_LFO_LFO2AMT_AMOUNT]));
+		final float modAmount = P.MOD_AMOUNT_COMBINED;
+		final float mod2Amount = P.MOD2_AMOUNT_COMBINED;
 		// Modulate the OSC 1/2 mix position so both oscillators move complementarily.
 		// All MOD_*_OSC2VOL depth params shift the mix knob rather than scaling OSC2 alone.
-		final float mixMod = lfo.bufferedValueAt(0) * P.MOD_AMOUNT_COMBINED * P.VALXC[P.MOD_LFO_OSC2VOL_AMOUNT]
+		final float mixMod = lfoVal0 * modAmount * P.VALXC[P.MOD_LFO_OSC2VOL_AMOUNT]
 				+ modEnvelope.outValue * P.VALXC[P.MOD_ENV1_OSC2VOL_AMOUNT]
 				+ env2OutForMix * P.VALXC[P.MOD_ENV2_OSC2_VOL_AMOUNT]
 				+ P.CHANNEL_PRESSURE * P.VALXC[P.MOD_PRESS_OSC2VOL_AMOUNT]
 				+ keyNorm * P.VALXC[P.MOD_KEY_OSC2VOL_AMOUNT]
 				+ noteVelocity * P.VALXC[P.MOD_VEL_OSC2VOL_AMOUNT]
-				+ P.VAL[P.MOD_WHEEL] * P.VALXC[P.MOD_WHEEL_OSC2VOL_AMOUNT];
+				+ P.VAL[P.MOD_WHEEL] * P.VALXC[P.MOD_WHEEL_OSC2VOL_AMOUNT]
+				+ lfo2Val0 * mod2Amount * P.VALXC[P.MOD_LFO2_OSC2VOL_AMOUNT];
 		final float mixPos = Math.max(0f, Math.min(1f, P.VAL[P.OSC_1_2_MIX] + mixMod));
 		// Equal-power crossfade, linear in position — as P.setDirectly for the mix faders
 		final float mixCv = (mixPos - 0.5f) * 2f;
@@ -534,24 +572,13 @@ public class AnalogSynthVoice {
 		noiseModAmount = P.VALXC[P.MOD_ENV1_NOISE_AMOUNT];
 		// Hoist extra noise sources (control-rate; LFO is sampled per-sample in the loop)
 		final float lfoNoiseAmt = P.VALXC[P.MOD_LFO_NOISE_AMOUNT];
+		final float lfo2Noise = lfo2Val0 * mod2Amount * P.VALXC[P.MOD_LFO2_NOISE_AMOUNT];
 		final float env2NoiseAmt = P.VALXC[P.MOD_ENV2_NOISE_AMOUNT];
 		final float pressNoiseAmt = P.VALXC[P.MOD_PRESS_NOISE_AMOUNT];
 		final float keyNoiseBase = keyNorm * P.VALXC[P.MOD_KEY_NOISE_AMOUNT];
 		final float velNoiseBase = noteVelocity * P.VALXC[P.MOD_VEL_NOISE_AMOUNT];
 		final float wheelNoiseBase = P.VAL[P.MOD_WHEEL] * P.VALXC[P.MOD_WHEEL_NOISE_AMOUNT];
 		final float pressNoiseBase = P.CHANNEL_PRESSURE * pressNoiseAmt;
-		// Per-voice effective LFO amount: base knob + additive modulations, clamped to [0, 1].
-		// Written to P.MOD_AMOUNT_COMBINED so all oscillator inner loops (which hoist modAmount
-		// at the start of processBuffer) pick up the correct per-voice value.
-		P.MOD_AMOUNT_COMBINED = Math.max(0f, Math.min(1f,
-				P.VAL[P.MOD_AMOUNT_BASE]
-				+ modEnvelope.outValue * P.VALXC[P.MOD_ENV1_LFOAMT_AMOUNT]
-				+ env2OutForMix       * P.VALXC[P.MOD_ENV2_LFOAMT_AMOUNT]
-				+ P.CHANNEL_PRESSURE  * P.VALXC[P.MOD_PRESS_LFOAMT_AMOUNT]
-				+ P.VAL[P.MOD_WHEEL]  * P.VALXC[P.MOD_WHEEL_LFOAMT_AMOUNT]
-				+ keyNorm             * P.VALXC[P.MOD_KEY_LFOAMT_AMOUNT]
-				+ noteVelocity        * P.VALXC[P.MOD_VEL_LFOAMT_AMOUNT]));
-		final float modAmount = P.MOD_AMOUNT_COMBINED;
 		RouteFilters filterRoute = filtersAllOff;
 		if (filter1on || filter2on) {
 			switch(P.VAL_FILTER_ROUTING) {
@@ -603,10 +630,10 @@ public class AnalogSynthVoice {
 		final float[] outR = outbuffers[1];
 		final float width = 1-P.VAL[P.SPREAD];
 		final float modVol = P.VALXC[P.MOD_VOL_AMOUNT];
+		final float lfo2Vol = lfo2Val0 * mod2Amount * P.VALXC[P.MOD_LFO2_VOL_AMOUNT];
 		final float modEnv1Out = modEnvelope.outValue;
-		final float lfoVal0 = lfo.bufferedValueAt(0);
-		filter1.updateFreqResponse(modEnv1Out, env2OutForMix, keyNorm, noteVelocity, lfoVal0);
-		filter2.updateFreqResponse(modEnv1Out, env2OutForMix, keyNorm, noteVelocity, lfoVal0);
+		filter1.updateFreqResponse(modEnv1Out, env2OutForMix, keyNorm, noteVelocity, lfoVal0, lfo2Val0);
+		filter2.updateFreqResponse(modEnv1Out, env2OutForMix, keyNorm, noteVelocity, lfoVal0, lfo2Val0);
 
 		if (USE_BUFFER_PATH) {
 			// Pre-render mod envelope and advance env2; snapshot env2 for oscillator use.
@@ -645,7 +672,8 @@ public class AnalogSynthVoice {
 			for (int i=0; i<nframes; i++) {
 				noiseX2 += noiseX1;
 				noiseX1 ^= noiseX2;
-				final float lfoNoiseTerm = lfo.bufferedValueAt(i) * modAmount * lfoNoiseAmt;
+				final float lfoNoiseTerm = lfo.bufferedValueAt(i) * modAmount * lfoNoiseAmt
+						+ lfo2Noise;
 				noise_val = Math.max(0f, noiseLevel
 						+ modEnvBuf[i]*noiseModAmount
 						+ env2NoiseTerm
@@ -657,7 +685,8 @@ public class AnalogSynthVoice {
 				osc1MixBuf[i] = osc1OutBuf[i] + noise_val;
 				osc2MixBuf[i] = osc2OutBuf[i] + noise_val;
 				envBuf[i] = envelope.nextValue() * (1 + lfo.bufferedValueAt(i) * modAmount * modVol
-						+ P.VAL[P.MOD_WHEEL] * P.VALXC[P.MOD_WHEEL_VOL_AMOUNT]);
+						+ P.VAL[P.MOD_WHEEL] * P.VALXC[P.MOD_WHEEL_VOL_AMOUNT]
+						+ lfo2Vol);
 			}
 			filterRoute.processBuffer(nframes, osc1MixBuf, osc2MixBuf, envBuf, width, startPos, outL, outR);
 			// am_buffer is fully overwritten by OSC1 each buffer, no per-sample reset needed.
@@ -668,7 +697,8 @@ public class AnalogSynthVoice {
 				env2.nextValue();
 				noiseX2 += noiseX1;
 				noiseX1 ^= noiseX2;
-				final float lfoNoiseTerm = lfo.bufferedValueAt(i) * modAmount * lfoNoiseAmt;
+				final float lfoNoiseTerm = lfo.bufferedValueAt(i) * modAmount * lfoNoiseAmt
+						+ lfo2Noise;
 				noise_val = Math.max(0f, noiseLevel
 						+ modEnvelope.outValue*noiseModAmount
 						+ env2.outValue*env2NoiseAmt
@@ -680,14 +710,17 @@ public class AnalogSynthVoice {
 				osc1_val = osc1.processSample1st(i, osc1Vol, syncBuffer, am_buffer, modEnvelope) + noise_val;
 				osc2_val = osc2.processSample2nd(i, osc2Vol, syncBuffer, am_buffer, modEnvelope) + noise_val;
 				filterRoute.process(osc1_val, osc2_val, envelope.nextValue()*(1+lfo.bufferedValueAt(i) * modAmount * modVol
-						+ P.VAL[P.MOD_WHEEL] * P.VALXC[P.MOD_WHEEL_VOL_AMOUNT]), width, i, startPos, outL, outR);
+						+ P.VAL[P.MOD_WHEEL] * P.VALXC[P.MOD_WHEEL_VOL_AMOUNT]
+						+ lfo2Vol), width, i, startPos, outL, outR);
 				am_buffer[i] = 0;
 			}
 		}
 		P.MOD_ENV1_GLOBAL = modEnvelope.outValue;
 		P.MOD_ENV2_GLOBAL = env2.outValue;
 		P.KEY_NORM_GLOBAL = keyNorm;
+		// both rendered above before either advances (cross rate modulation)
 		lfo.nextBufferSlice(nframes);
+		lfo2.nextBufferSlice(nframes);
 	}
 	
 	

@@ -76,17 +76,20 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 
 	private final Random random = new Random();
 	private final LFO lfo;
-	private final int exciteIndex, dampingIndex, exciteLfoIndex, decayIndex, positionIndex;
+	private final LFO lfo2;
+	private final int exciteIndex, dampingIndex, exciteLfoIndex, exciteLfo2Index, decayIndex, positionIndex;
 	/** per-sample fallback scratch (AnalogSynthVoice.USE_BUFFER_PATH = false) */
 	private final float[] modEnvScratch = new float[P.SAMPLE_BUFFER_SIZE];
 	private final float[] outScratch = new float[P.SAMPLE_BUFFER_SIZE];
 
-	public ExciterOscillator(boolean primaryOrSecondary, LFO lfo) {
+	public ExciterOscillator(boolean primaryOrSecondary, LFO lfo, LFO lfo2) {
 		super(primaryOrSecondary);
 		this.lfo = lfo;
+		this.lfo2 = lfo2;
 		exciteIndex = isBase ? P.OSC1_WAVE : P.EXC2_EXCITE;
 		dampingIndex = isBase ? P.OSC2_WAVE : P.EXC2_DAMPING;
 		exciteLfoIndex = isBase ? P.MOD_WAVE1_AMOUNT : P.MOD_WAVE2_AMOUNT;
+		exciteLfo2Index = isBase ? P.MOD_LFO2_WAVE1_AMOUNT : P.MOD_LFO2_WAVE2_AMOUNT;
 		decayIndex = isBase ? P.EXC1_DECAY : P.EXC2_DECAY;
 		positionIndex = isBase ? P.EXC1_POSITION : P.EXC2_POSITION;
 		MidiHandler.registerReceiver(this);
@@ -110,8 +113,9 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		syncCorrection = syncCorrectionStep = 0;
 		syncFadeRemaining = 0;
 
-		// the global LFO: a voice's own one isn't rendered while it rests
-		float waveval = P.VALC[exciteIndex] + LFO.GLOBAL.bufferedValueAt(0) * P.MOD_AMOUNT_COMBINED * P.VALXC[exciteLfoIndex];
+		// the global LFOs: a voice's own ones aren't rendered while it rests
+		float waveval = P.VALC[exciteIndex] + LFO.GLOBAL.bufferedValueAt(0) * P.MOD_AMOUNT_COMBINED * P.VALXC[exciteLfoIndex]
+				+ LFO.GLOBAL2.bufferedValueAt(0) * P.MOD2_AMOUNT_COMBINED * P.VALXC[exciteLfo2Index];
 		waveval = waveval < -1 ? -1 : (waveval > 1 ? 1 : waveval);
 		final float sinevol = Math.max(-waveval, 0);
 		final float sawvol = 1 - Math.abs(waveval);
@@ -229,6 +233,12 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		final float pitch2ModKeyDepth = second ? P.VALXC[P.MOD_KEY_PITCH2_AMOUNT] : 0;
 		final float pitch2WheelDepth = second ? P.VALXC[P.MOD_WHEEL_PITCH2_AMOUNT] : 0;
 		final float modAmount = P.MOD_AMOUNT_COMBINED;
+		// LFO 2: its amount times each depth, hoisted (pitch 2: OSC 2 only)
+		final float mod2Amount = P.MOD2_AMOUNT_COMBINED;
+		// LFO 2 runs at control rate: one value per block, folded into the hoisted terms
+		final float lfo2Val = lfo2.bufferedValueAt(0);
+		final float pitchLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PITCH_AMOUNT] * lfo2Val;
+		final float pitch2Lfo2Half = second ? mod2Amount * 0.5f * P.VALXC[P.MOD_LFO2_PITCH2_AMOUNT] * (lfo2Val + 1) : 0;
 		final float env2v = env2Val;
 		final float pressure = P.CHANNEL_PRESSURE;
 		final float kn = keyNorm;
@@ -291,11 +301,13 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 			final float modEnvVal = modEnvBuf[i];
 			final float pitchLfo = (1 - lfoVal*modAmount*pitchDepth)
 					+ modEnvVal*pitchModEnvDepth + env2v*pitchModEnv2Depth
-					+ pressure*pitchModPressDepth + kn*pitchModKeyDepth + wh*pitchWheelDepth;
+					+ pressure*pitchModPressDepth + kn*pitchModKeyDepth + wh*pitchWheelDepth
+					- pitchLfo2;
 			final float pitchAsymm = second
 					? ((lfoVal+1)*modAmount*0.5f*pitch2Depth) + 1
 						+ modEnvVal*pitch2ModEnvDepth + env2v*pitch2ModEnv2Depth
 						+ pressure*pitch2ModPressDepth + kn*pitch2ModKeyDepth + wh*pitch2WheelDepth
+						+ pitch2Lfo2Half
 					: 1;
 			final float freq = effFreq * pitchLfo * pitchBend * pitchAsymm;
 			if (freq != lastFreq) {

@@ -110,7 +110,7 @@ public class P {
 	public static PatchCategory LAST_LOADED_PATCH_CATEGORY = PatchCategory.WHATEVER;
 	
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 201;
+	public static final int PARAM_STORE_SIZE = 234;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -160,6 +160,9 @@ public class P {
 	/** LFO output scale applied to all depth formulas. Fixed at 1.0 — the mod matrix
 	 *  depth knobs are the sole control of per-target amount. */
 	public static float MOD_AMOUNT_COMBINED = 1.0f;
+	/** LFO 2's effective amount, as {@link #MOD_AMOUNT_COMBINED} for LFO 1:
+	 * written per voice by AnalogSynthVoice before its oscillators run. */
+	public static float MOD2_AMOUNT_COMBINED = 0f;
 	/** MIDI channel pressure (aftertouch) value, smoothed. */
 	public static float CHANNEL_PRESSURE = 0;
 	/** Raw target for channel pressure; smoothed into {@link #CHANNEL_PRESSURE} by {@link #interpolate()}. */
@@ -558,6 +561,49 @@ public class P {
 	public static final int EXC1_POSITION = 199;
 	public static final int EXC2_POSITION = 200;
 
+	// LFO 2 (indices 201-233): its own rate / shape / key trig / amount, its
+	// matrix row (as LFO 1's, plus LFO 1 amount and rate as cross-modulation
+	// targets) and the matrix columns "LFO 2 amt" / "LFO 2 rate". Depths are
+	// centred (0.5 = no modulation); amount 0 keeps older patches unchanged.
+	public static final int LFO2_RATE = 201;
+	public static final int LFO2_TYPE = 202;
+	public static final int LFO2_RESET = 203;
+	public static final int LFO2_AMOUNT_BASE = 204;
+	public static final int MOD_LFO2_PITCH_AMOUNT = 205;
+	public static final int MOD_LFO2_PITCH2_AMOUNT = 206;
+	public static final int MOD_LFO2_PW1_AMOUNT = 207;
+	public static final int MOD_LFO2_PW2_AMOUNT = 208;
+	public static final int MOD_LFO2_WAVE1_AMOUNT = 209;
+	public static final int MOD_LFO2_WAVE2_AMOUNT = 210;
+	public static final int MOD_LFO2_FILTER1_AMOUNT = 211;
+	public static final int MOD_LFO2_FILTER2_AMOUNT = 212;
+	public static final int MOD_LFO2_NOISE_AMOUNT = 213;
+	public static final int MOD_LFO2_RING_AMOUNT = 214;
+	public static final int MOD_LFO2_DELAY_AMOUNT = 215;
+	/** LFO 2 → LFO 1 amount */
+	public static final int MOD_LFO2_LFOAMT_AMOUNT = 216;
+	/** LFO 2 → LFO 1 rate */
+	public static final int MOD_LFO2_LFORATE_AMOUNT = 217;
+	public static final int MOD_LFO2_OSC2VOL_AMOUNT = 218;
+	public static final int MOD_LFO2_VOL_AMOUNT = 219;
+	/** LFO 2 → its own rate */
+	public static final int MOD_LFO2_LFO2RATE_AMOUNT = 220;
+	// sources → LFO 2 amount
+	public static final int MOD_LFO_LFO2AMT_AMOUNT = 221;
+	public static final int MOD_ENV1_LFO2AMT_AMOUNT = 222;
+	public static final int MOD_ENV2_LFO2AMT_AMOUNT = 223;
+	public static final int MOD_WHEEL_LFO2AMT_AMOUNT = 224;
+	public static final int MOD_PRESS_LFO2AMT_AMOUNT = 225;
+	public static final int MOD_VEL_LFO2AMT_AMOUNT = 226;
+	public static final int MOD_KEY_LFO2AMT_AMOUNT = 227;
+	// sources → LFO 2 rate
+	public static final int MOD_LFO_LFO2RATE_AMOUNT = 228;
+	public static final int MOD_ENV1_LFO2RATE_AMOUNT = 229;
+	public static final int MOD_ENV2_LFO2RATE_AMOUNT = 230;
+	public static final int MOD_WHEEL_LFO2RATE_AMOUNT = 231;
+	public static final int MOD_PRESS_LFO2RATE_AMOUNT = 232;
+	public static final int MOD_KEY_LFO2RATE_AMOUNT = 233;
+
 	// Mod wheel as independent matrix source (indices 160-173).
 	// Wheel signal = VAL[MOD_WHEEL] (0..1). Depth knobs are bipolar (0.5 = no mod).
 	// MOD_AMOUNT_COMBINED is now driven by MOD_AMOUNT_BASE only; the wheel no longer
@@ -864,6 +910,41 @@ public class P {
 		OSC_PATH[EXC1_POSITION] = "/osc/1/exc/position";
 		OSC_PATH[EXC2_POSITION] = "/osc/2/exc/position";
 
+		// LFO 2
+		OSC_PATH[LFO2_RATE] = "/mod/2/rate";
+		OSC_PATH[LFO2_TYPE] = "/mod/2/type";
+		OSC_PATH[LFO2_RESET] = "/mod/2/reset";
+		OSC_PATH[LFO2_AMOUNT_BASE] = "/mod/2/amount";
+		OSC_PATH[MOD_LFO2_PITCH_AMOUNT] = "/mod/2/depth/pitch";
+		OSC_PATH[MOD_LFO2_PITCH2_AMOUNT] = "/mod/2/depth/pitch/2";
+		OSC_PATH[MOD_LFO2_PW1_AMOUNT] = "/mod/2/depth/pw/1";
+		OSC_PATH[MOD_LFO2_PW2_AMOUNT] = "/mod/2/depth/pw/2";
+		OSC_PATH[MOD_LFO2_WAVE1_AMOUNT] = "/mod/2/depth/wave/1";
+		OSC_PATH[MOD_LFO2_WAVE2_AMOUNT] = "/mod/2/depth/wave/2";
+		OSC_PATH[MOD_LFO2_FILTER1_AMOUNT] = "/mod/2/depth/filter/1";
+		OSC_PATH[MOD_LFO2_FILTER2_AMOUNT] = "/mod/2/depth/filter/2";
+		OSC_PATH[MOD_LFO2_NOISE_AMOUNT] = "/mod/2/depth/noise";
+		OSC_PATH[MOD_LFO2_RING_AMOUNT] = "/mod/2/depth/ring";
+		OSC_PATH[MOD_LFO2_DELAY_AMOUNT] = "/mod/2/depth/delaytime";
+		OSC_PATH[MOD_LFO2_LFOAMT_AMOUNT] = "/mod/2/depth/lfoamt";
+		OSC_PATH[MOD_LFO2_LFORATE_AMOUNT] = "/mod/2/depth/lforate";
+		OSC_PATH[MOD_LFO2_OSC2VOL_AMOUNT] = "/mod/2/depth/osc2vol";
+		OSC_PATH[MOD_LFO2_VOL_AMOUNT] = "/mod/2/depth/vol";
+		OSC_PATH[MOD_LFO2_LFO2RATE_AMOUNT] = "/mod/2/depth/lfo2rate";
+		OSC_PATH[MOD_LFO_LFO2AMT_AMOUNT] = "/mod/1/depth/lfo2amt";
+		OSC_PATH[MOD_ENV1_LFO2AMT_AMOUNT] = "/mod/env/depth/lfo2amt";
+		OSC_PATH[MOD_ENV2_LFO2AMT_AMOUNT] = "/mod/env/2/depth/lfo2amt";
+		OSC_PATH[MOD_WHEEL_LFO2AMT_AMOUNT] = "/mod/wheel/depth/lfo2amt";
+		OSC_PATH[MOD_PRESS_LFO2AMT_AMOUNT] = "/mod/press/depth/lfo2amt";
+		OSC_PATH[MOD_VEL_LFO2AMT_AMOUNT] = "/mod/vel/depth/lfo2amt";
+		OSC_PATH[MOD_KEY_LFO2AMT_AMOUNT] = "/mod/key/depth/lfo2amt";
+		OSC_PATH[MOD_LFO_LFO2RATE_AMOUNT] = "/mod/1/depth/lfo2rate";
+		OSC_PATH[MOD_ENV1_LFO2RATE_AMOUNT] = "/mod/env/depth/lfo2rate";
+		OSC_PATH[MOD_ENV2_LFO2RATE_AMOUNT] = "/mod/env/2/depth/lfo2rate";
+		OSC_PATH[MOD_WHEEL_LFO2RATE_AMOUNT] = "/mod/wheel/depth/lfo2rate";
+		OSC_PATH[MOD_PRESS_LFO2RATE_AMOUNT] = "/mod/press/depth/lfo2rate";
+		OSC_PATH[MOD_KEY_LFO2RATE_AMOUNT] = "/mod/key/depth/lfo2rate";
+
 		// defaults!
 		setToDefaults();
 		
@@ -1058,6 +1139,37 @@ public class P {
 			// no extra loss, plucked nowhere in particular: the sound before these existed
 			d[EXC1_DECAY] = 1;
 			d[EXC2_DECAY] = 1;
+			// LFO 2: off (amount 0), a few Hz, every depth neutral
+			d[LFO2_RATE] = .5f;
+			d[MOD_LFO2_PITCH_AMOUNT] = .5f;
+			d[MOD_LFO2_PITCH2_AMOUNT] = .5f;
+			d[MOD_LFO2_PW1_AMOUNT] = .5f;
+			d[MOD_LFO2_PW2_AMOUNT] = .5f;
+			d[MOD_LFO2_WAVE1_AMOUNT] = .5f;
+			d[MOD_LFO2_WAVE2_AMOUNT] = .5f;
+			d[MOD_LFO2_FILTER1_AMOUNT] = .5f;
+			d[MOD_LFO2_FILTER2_AMOUNT] = .5f;
+			d[MOD_LFO2_NOISE_AMOUNT] = .5f;
+			d[MOD_LFO2_RING_AMOUNT] = .5f;
+			d[MOD_LFO2_DELAY_AMOUNT] = .5f;
+			d[MOD_LFO2_LFOAMT_AMOUNT] = .5f;
+			d[MOD_LFO2_LFORATE_AMOUNT] = .5f;
+			d[MOD_LFO2_OSC2VOL_AMOUNT] = .5f;
+			d[MOD_LFO2_VOL_AMOUNT] = .5f;
+			d[MOD_LFO2_LFO2RATE_AMOUNT] = .5f;
+			d[MOD_LFO_LFO2AMT_AMOUNT] = .5f;
+			d[MOD_ENV1_LFO2AMT_AMOUNT] = .5f;
+			d[MOD_ENV2_LFO2AMT_AMOUNT] = .5f;
+			d[MOD_WHEEL_LFO2AMT_AMOUNT] = .5f;
+			d[MOD_PRESS_LFO2AMT_AMOUNT] = .5f;
+			d[MOD_VEL_LFO2AMT_AMOUNT] = .5f;
+			d[MOD_KEY_LFO2AMT_AMOUNT] = .5f;
+			d[MOD_LFO_LFO2RATE_AMOUNT] = .5f;
+			d[MOD_ENV1_LFO2RATE_AMOUNT] = .5f;
+			d[MOD_ENV2_LFO2RATE_AMOUNT] = .5f;
+			d[MOD_WHEEL_LFO2RATE_AMOUNT] = .5f;
+			d[MOD_PRESS_LFO2RATE_AMOUNT] = .5f;
+			d[MOD_KEY_LFO2RATE_AMOUNT] = .5f;
 			DEFAULT_VALUES = d;
 		}
 		return DEFAULT_VALUES;
@@ -1228,6 +1340,10 @@ public class P {
 			break;
 		case MOD_AMOUNT_BASE:
 			MOD_AMOUNT_COMBINED = VAL[MOD_AMOUNT_BASE]; // per-voice mods are added on top in AnalogSynthVoice
+			break;
+		case LFO2_AMOUNT_BASE:
+			MOD2_AMOUNT_COMBINED = VAL[LFO2_AMOUNT_BASE]; // as MOD_AMOUNT_BASE
+			break;
 		}
 	}
 	

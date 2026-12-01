@@ -29,6 +29,7 @@ public class MultiModeFilter {
 	private final int p_mod_key;
 	private final int p_mod_vel;
 	private final int p_mod_wheel;
+	private final int p_mod_lfo2;
 	
 	
 	private final EnvADSR filterEnv; // new EnvADSR(new short[] {P.FILTER1_ENV_A, P.FILTER1_ENV_D, P.FILTER1_ENV_S, P.FILTER1_ENV_R}, P.FILTER1_ENV_VELOCITY_SENS);
@@ -50,6 +51,7 @@ public class MultiModeFilter {
 			p_mod_key   = P.MOD_KEY_FILTER1_AMOUNT;
 			p_mod_vel   = P.MOD_VEL_FILTER1_AMOUNT;
 			p_mod_wheel = P.MOD_WHEEL_FILTER1_AMOUNT;
+			p_mod_lfo2  = P.MOD_LFO2_FILTER1_AMOUNT;
 		} else {
 			p_mod_env1  = P.MOD_ENV1_FILTER2_AMOUNT;
 			p_mod_env2  = P.MOD_ENV2_FILTER2_AMOUNT;
@@ -57,6 +59,7 @@ public class MultiModeFilter {
 			p_mod_key   = P.MOD_KEY_FILTER2_AMOUNT;
 			p_mod_vel   = P.MOD_VEL_FILTER2_AMOUNT;
 			p_mod_wheel = P.MOD_WHEEL_FILTER2_AMOUNT;
+			p_mod_lfo2  = P.MOD_LFO2_FILTER2_AMOUNT;
 		}
 	}
 	
@@ -85,7 +88,7 @@ public class MultiModeFilter {
 	float drive, dsquare, inValue;
 	FilterType type;
 	
-	public void updateFreqResponse(float modEnv1Val, float env2Val, float keyNorm, float velocity, float lfoVal) {
+	public void updateFreqResponse(float modEnv1Val, float env2Val, float keyNorm, float velocity, float lfoVal, float lfo2Val) {
 		type = P.VAL_FILTER_TYPE_FOR[p_type];
 		frq = FastCalc.ensureRange(
 				(
@@ -99,7 +102,8 @@ public class MultiModeFilter {
 					+ MAX_STABLE_FREQUENCY * P.VAL[P.MOD_WHEEL] * P.VALXC[p_mod_wheel]
 				)
 				* frqKeyTrackMult
-				* (1 - lfoVal * P.MOD_AMOUNT_COMBINED * P.VALXC[p_mod_amount]),
+				* (1 - lfoVal * P.MOD_AMOUNT_COMBINED * P.VALXC[p_mod_amount]
+					- lfo2Val * P.MOD2_AMOUNT_COMBINED * P.VALXC[p_mod_lfo2]),
 				MIN_STABLE_FREQUENCY, MAX_STABLE_FREQUENCY);
 
 		if (type==FilterType.LOWPASS24) {

@@ -33,6 +33,7 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 	// Per-voice modulation sources injected by AnalogSynthVoice
 	private final EnvADSR env2;
 	private final LFO lfo;
+	private final LFO lfo2;
 
 	// Phase accumulators (0..1)
 	private float phase = 0f;
@@ -56,10 +57,11 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 	private final int paramModPressPitch;
 	private final int paramModPitch;
 
-	public BlepOscillator(final boolean primaryOrSecondary, final EnvADSR env2, final LFO lfo) {
+	public BlepOscillator(final boolean primaryOrSecondary, final EnvADSR env2, final LFO lfo, final LFO lfo2) {
 		super(primaryOrSecondary);
 		this.env2 = env2;
 		this.lfo = lfo;
+		this.lfo2 = lfo2;
 		if (primaryOrSecondary) {
 			paramOscWave = P.OSC1_WAVE;
 			paramOscPW = P.OSC1_PULSE_WIDTH;
@@ -301,6 +303,12 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		final float pitchModKeyDepth = P.VALXC[isBase ? P.MOD_KEY_PITCH1_AMOUNT : P.MOD_KEY_PITCH2_AMOUNT];
 		final float channelPressure = P.CHANNEL_PRESSURE;
 		final float modAmount = P.MOD_AMOUNT_COMBINED;
+		// LFO 2: its amount times each depth, hoisted
+		final float mod2Amount = P.MOD2_AMOUNT_COMBINED;
+		// LFO 2 runs at control rate: one value per block, folded into the hoisted terms
+		final float lfo2Val = lfo2.bufferedValueAt(0);
+		final float pitchLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PITCH_AMOUNT] * lfo2Val;
+		final float pwLfo2 = mod2Amount * P.VALXC[isBase ? P.MOD_LFO2_PW1_AMOUNT : P.MOD_LFO2_PW2_AMOUNT] * lfo2Val;
 		final float pwBase = P.VAL[paramOscPW];
 		final float pwLfoDepth = P.VALXC[paramModPW];
 		final float pwModEnv1Depth = P.VALC[paramModEnv1PW];
@@ -337,13 +345,14 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 			}
 			final float lfoVal = lfo.bufferedValueAt(sampleNo);
 			final float modEnvVal = modEnvBuf[sampleNo];
-			final float pitchModLfo = 1 - lfoVal*modAmount*pitchDepth;
+			final float pitchModLfo = 1 - lfoVal*modAmount*pitchDepth - pitchLfo2;
 			final float pitchModEnv = modEnvVal*pitchModEnv1Depth + env2Val*pitchModEnv2Depth
 					+ channelPressure*pitchModPressDepth + kn*pitchModKeyDepth + wh*pitchWheelDepth;
 			final float freq = effFreq * (pitchModLfo + pitchModEnv) * pitchBend;
 			final float dt = freq * invSampleRate * driftRatio;
 			final float pwMod = lfoVal*modAmount*pwLfoDepth + modEnvVal*pwModEnv1Depth + env2Val*pwModEnv2Depth
-					+ channelPressure*pwModPressDepth + kn*pwModKeyDepth + nv*pwModVelDepth + wh*pwModWheelDepth;
+					+ channelPressure*pwModPressDepth + kn*pwModKeyDepth + nv*pwModVelDepth + wh*pwModWheelDepth
+					+ pwLfo2;
 			final float pw = FastCalc.ensureRange(pwBase + pwMod, 0.05f, 0.95f);
 			final float val = generateSample(waveSel, p, dt, pw);
 			float out = val;
@@ -385,6 +394,15 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		final float modAmount = P.MOD_AMOUNT_COMBINED;
 		final float ampModAmount = P.VALC[P.MOD_ENV1_AM_AMOUNT];
 		final float lfoRingAmt = P.VALXC[P.MOD_LFO_RING_AMOUNT];
+		// LFO 2: its amount times each depth, hoisted
+		final float mod2Amount = P.MOD2_AMOUNT_COMBINED;
+		// LFO 2 runs at control rate: one value per block, folded into the hoisted terms
+		final float lfo2Val = lfo2.bufferedValueAt(0);
+		final float lfo2RingDepth = P.VALXC[P.MOD_LFO2_RING_AMOUNT];
+		final float ringLfo2 = mod2Amount * lfo2RingDepth * lfo2Val;
+		final float pitchLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PITCH_AMOUNT] * lfo2Val;
+		final float pitch2Lfo2Half = mod2Amount * 0.5f * P.VALXC[P.MOD_LFO2_PITCH2_AMOUNT] * (lfo2Val + 1);
+		final float pwLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PW2_AMOUNT] * lfo2Val;
 		final float env2RingAmt = P.VALXC[P.MOD_ENV2_RING_AMOUNT];
 		final float pressRingAmt = P.VALXC[P.MOD_PRESS_RING_AMOUNT];
 		final float keyRingAmt = P.VALXC[P.MOD_KEY_RING_AMOUNT];
@@ -426,10 +444,11 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 					+ channelPressure*pressRingAmt
 					+ kn*keyRingAmt
 					+ nv*velRingAmt
-					+ wh*wheelRingAmt, 0, 1);
+					+ wh*wheelRingAmt
+					+ ringLfo2, 0, 1);
 			ampmodLocal = ampamount > 0 || ampModAmount != 0 || lfoRingAmt != 0
 					|| env2RingAmt != 0 || pressRingAmt != 0 || keyRingAmt != 0
-					|| velRingAmt != 0 || wheelRingAmt != 0;
+					|| velRingAmt != 0 || wheelRingAmt != 0 || lfo2RingDepth != 0;
 			if (ampmodLocal) {
 				effFreq = targetFreq * (ampamount * 4);
 			} else {
@@ -439,15 +458,16 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 					if (Math.abs(effFreq - targetFreq) < glide) effFreq = targetFreq;
 				}
 			}
-			final float pitchModLfo = 1 - lfoVal*modAmount*pitchDepth;
+			final float pitchModLfo = 1 - lfoVal*modAmount*pitchDepth - pitchLfo2;
 			final float pitchModEnv = modEnvVal*pitchModEnv1Depth;
-			final float pitch2Lfo = ((lfoVal+1)*modAmount*0.5f*pitch2Depth) + 1;
+			final float pitch2Lfo = ((lfoVal+1)*modAmount*0.5f*pitch2Depth) + 1 + pitch2Lfo2Half;
 			final float pitch2Env = modEnvVal*pitch2ModEnv1Depth + env2Val*pitch2ModEnv2Depth
 					+ channelPressure*pitch2ModPressDepth + kn*pitch2ModKeyDepth + wh*pitch2WheelDepth;
 			final float freq = effFreq * (pitchModLfo + pitchModEnv) * pitchBend * (pitch2Lfo + pitch2Env);
 			final float dt = freq * invSampleRate;
 			final float pwMod = lfoVal*modAmount*pwLfoDepth + modEnvVal*pwModEnv1Depth + env2Val*pwModEnv2Depth
-					+ channelPressure*pwModPressDepth + kn*pwModKeyDepth + nv*pwModVelDepth + wh*pwModWheelDepth;
+					+ channelPressure*pwModPressDepth + kn*pwModKeyDepth + nv*pwModVelDepth + wh*pwModWheelDepth
+					+ pwLfo2;
 			final float pw = FastCalc.ensureRange(pwBase + pwMod, 0.05f, 0.95f);
 			final float savedAccum = triangleAccum;
 			float val = generateSample(waveSel, p, dt, pw);

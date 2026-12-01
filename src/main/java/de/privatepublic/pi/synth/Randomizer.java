@@ -220,6 +220,24 @@ public class Randomizer {
 			}
 		}
 
+		// ── LFO 2: now and then a slow second movement ─────────────────────────
+		if (enable(.3f)) {
+			P.setDirectly(P.LFO2_AMOUNT_BASE, range(0.2f, 0.45f));
+			P.setDirectly(P.LFO2_RATE, range(0.2f, 0.45f));
+			P.setDirectly(P.LFO2_TYPE, RANDOM.nextInt(4) / 5f); // sine, tri, down, up
+			int targetRoll = RANDOM.nextInt(3);
+			if (targetRoll == 0) {
+				P.setDirectly(P.MOD_LFO2_OSC2VOL_AMOUNT, range(0.6f, 0.75f));
+			} else if (targetRoll == 1 && filter1on) {
+				P.setDirectly(P.MOD_LFO2_FILTER1_AMOUNT, range(0.6f, 0.8f));
+			} else if (P.VAL[P.MOD_AMOUNT_BASE] > 0) {
+				// LFO 1's depth breathing with LFO 2
+				P.setDirectly(P.MOD_LFO2_LFOAMT_AMOUNT, range(0.65f, 0.9f));
+			} else {
+				P.setDirectly(P.MOD_LFO2_WAVE2_AMOUNT, range(0.6f, 0.8f));
+			}
+		}
+
 		// ── FX ─────────────────────────────────────────────────────────────────
 		if (enable(.334f)) {
 			P.setDirectly(P.CHORUS_DEPTH, fullRange());

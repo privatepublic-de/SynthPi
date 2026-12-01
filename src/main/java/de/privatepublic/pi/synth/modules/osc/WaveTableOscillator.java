@@ -22,15 +22,17 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 	private float phase = 0;
 	private final int wavesetparamindex;
 	private final LFO lfo;
+	private final LFO lfo2;
 	private boolean ampmod;
 
 	// per-sample fallback (AnalogSynthVoice.USE_BUFFER_PATH = false)
 	private final float[] modEnvScratch = new float[P.SAMPLE_BUFFER_SIZE];
 	private final float[] outScratch = new float[P.SAMPLE_BUFFER_SIZE];
 
-	public WaveTableOscillator(boolean primaryOrSecondary, LFO lfo) {
+	public WaveTableOscillator(boolean primaryOrSecondary, LFO lfo, LFO lfo2) {
 		super(primaryOrSecondary);
 		this.lfo = lfo;
+		this.lfo2 = lfo2;
 		wavesetparamindex = primaryOrSecondary?P.OSC1_WAVE_SET:P.OSC2_WAVE_SET;
 		MidiHandler.registerReceiver(this);
 	}
@@ -85,6 +87,12 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 		final float wfKeyDepth = P.VALXC[P.MOD_KEY_WAVE1_AMOUNT];
 		final float wfVelDepth = P.VALXC[P.MOD_VEL_WAVE1_AMOUNT];
 		final float modAmount = P.MOD_AMOUNT_COMBINED;
+		// LFO 2: its amount times each depth, hoisted
+		final float mod2Amount = P.MOD2_AMOUNT_COMBINED;
+		// LFO 2 runs at control rate: one value per block, folded into the hoisted terms
+		final float lfo2Val = lfo2.bufferedValueAt(0);
+		final float pitchLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PITCH_AMOUNT] * lfo2Val;
+		final float wfLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_WAVE1_AMOUNT] * lfo2Val;
 		final float env2v = env2Val;
 		final float pressure = P.CHANNEL_PRESSURE;
 		final float kn = keyNorm;
@@ -117,9 +125,11 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 			final float modEnvVal = modEnvBuf[sampleNo];
 			final float freq = effFreq * ((1 - lfoVal*modAmount*pitchDepth)
 					+ modEnvVal*pitchModEnvDepth + env2v*pitchModEnv2Depth
-					+ pressure*pitchModPressDepth + kn*pitchModKeyDepth + wh*pitchWheelDepth) * pitchBend;
+					+ pressure*pitchModPressDepth + kn*pitchModKeyDepth + wh*pitchWheelDepth
+					- pitchLfo2) * pitchBend;
 			final float waveform = wfBase + (lfoVal*modAmount*wfDepth) + modEnvVal*wfModEnvDepth
-					+ env2v*wfEnv2Depth + pressure*wfPressDepth + kn*wfKeyDepth + nv*wfVelDepth + wh*wfWheelDepth;
+					+ env2v*wfEnv2Depth + pressure*wfPressDepth + kn*wfKeyDepth + nv*wfVelDepth + wh*wfWheelDepth
+					+ wfLfo2;
 			final float pos = waveform > 0 ? (waveform < 1 ? waveform * frameMax : frameMax) : 0;
 			final int wb = Math.min((int)pos, frameMaxM1);
 			final float wf = pos - wb;
@@ -173,6 +183,15 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 		final float modAmount = P.MOD_AMOUNT_COMBINED;
 		final float ampModAmount = P.VALC[P.MOD_ENV1_AM_AMOUNT];
 		final float lfoRingAmt = P.VALXC[P.MOD_LFO_RING_AMOUNT];
+		// LFO 2: its amount times each depth, hoisted
+		final float mod2Amount = P.MOD2_AMOUNT_COMBINED;
+		// LFO 2 runs at control rate: one value per block, folded into the hoisted terms
+		final float lfo2Val = lfo2.bufferedValueAt(0);
+		final float lfo2RingDepth = P.VALXC[P.MOD_LFO2_RING_AMOUNT];
+		final float ringLfo2 = mod2Amount * lfo2RingDepth * lfo2Val;
+		final float pitchLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PITCH_AMOUNT] * lfo2Val;
+		final float pitch2Lfo2Half = mod2Amount * 0.5f * P.VALXC[P.MOD_LFO2_PITCH2_AMOUNT] * (lfo2Val + 1);
+		final float wfLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_WAVE2_AMOUNT] * lfo2Val;
 		final float env2RingAmt = P.VALXC[P.MOD_ENV2_RING_AMOUNT];
 		final float pressRingAmt = P.VALXC[P.MOD_PRESS_RING_AMOUNT];
 		final float keyRingAmt = P.VALXC[P.MOD_KEY_RING_AMOUNT];
@@ -217,10 +236,11 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 					+ pressure*pressRingAmt
 					+ kn*keyRingAmt
 					+ nv*velRingAmt
-					+ wh*wheelRingAmt, 0, 1);
+					+ wh*wheelRingAmt
+					+ ringLfo2, 0, 1);
 			ampmodLocal = ampamount > 0 || ampModAmount != 0 || lfoRingAmt != 0
 					|| env2RingAmt != 0 || pressRingAmt != 0 || keyRingAmt != 0
-					|| velRingAmt != 0 || wheelRingAmt != 0;
+					|| velRingAmt != 0 || wheelRingAmt != 0 || lfo2RingDepth != 0;
 			if (ampmodLocal) {
 				effFreq = targetFreq * (ampamount * 4);
 			}
@@ -233,13 +253,16 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 			}
 			final float pitchLfo = (1 - lfoVal*modAmount*pitchDepth)
 					+ modEnvVal*pitchModEnvDepth + env2v*pitchModEnv2Depth
-					+ pressure*pitchModPressDepth + kn*pitchModKeyDepth + wh*pitchWheelDepth;
+					+ pressure*pitchModPressDepth + kn*pitchModKeyDepth + wh*pitchWheelDepth
+					- pitchLfo2;
 			final float pitchAsymm = ((lfoVal+1)*modAmount*0.5f*pitch2Depth) + 1
 					+ modEnvVal*pitch2ModEnvDepth + env2v*pitch2ModEnv2Depth
-					+ pressure*pitch2ModPressDepth + kn*pitch2ModKeyDepth + wh*pitch2WheelDepth;
+					+ pressure*pitch2ModPressDepth + kn*pitch2ModKeyDepth + wh*pitch2WheelDepth
+					+ pitch2Lfo2Half;
 			final float freq = effFreq * pitchLfo * pitchBend * pitchAsymm;
 			final float waveform = wfBase + (lfoVal*modAmount*wfDepth) + modEnvVal*wfModEnvDepth
-					+ env2v*wfEnv2Depth + pressure*wfPressDepth + kn*wfKeyDepth + nv*wfVelDepth + wh*wfWheelDepth;
+					+ env2v*wfEnv2Depth + pressure*wfPressDepth + kn*wfKeyDepth + nv*wfVelDepth + wh*wfWheelDepth
+					+ wfLfo2;
 			final float pos = waveform > 0 ? (waveform < 1 ? waveform * frameMax : frameMax) : 0;
 			final int wb = Math.min((int)pos, frameMaxM1);
 			final float wf = pos - wb;
