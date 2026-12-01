@@ -143,9 +143,6 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 
 	@Override
 	public float processSample2nd(int sampleNo, float volume, boolean[] syncOnFrameBuffer, float[] am_buffer, EnvADSR modEnvelope) {
-		if (P.LOW_BUDGET_ADDITIVE) {
-			return outValue * volume;	
-		}
 		// second osc
 		if (ampmod && !P.IS[P.OSC2_AM]) {
 			effectiveFrequency = targetFrequency;
@@ -261,10 +258,10 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 	 * Buffer-rate variant of {@link #processSample2nd}. See {@link #processBuffer1st}.
 	 */
 	public void processBuffer2nd(final int nframes, final float volume, final boolean[] syncOnFrameBuffer, final float[] am_buffer, final float[] modEnvBuf, final float[] outBuf) {
-		if (P.LOW_BUDGET_ADDITIVE) {
-			// Match per-sample behavior: returns the (untouched) instance outValue × volume each sample.
-			final float v = outValue * volume;
-			for (int i=0; i<nframes; i++) outBuf[i] = v;
+		if (volume == 0f) {
+			// Mix fader fully on OSC 1: every output term (plain and ring mod) is
+			// scaled by volume, so skip the harmonics. Phases pause until it returns.
+			java.util.Arrays.fill(outBuf, 0, nframes, 0f);
 			return;
 		}
 		final float pitchBend = P.PITCH_BEND_FACTOR;
