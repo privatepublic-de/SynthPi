@@ -215,33 +215,37 @@ Each patch file holds the normal patch JSON plus metadata the synth ignores: `en
 
 `factory-patches.json` becomes a **generated** file, assembled from `patches/factory/*.json` by `tools/patches.py build` (no Maven change needed). Diffs and reviews then happen per patch.
 
-### 4.2 Tooling (`tools/patches.py` + one Java helper)
+### 4.2 Tooling (`tools/patches.py`, built 2026-12-02)
+
+Usage is in the script's header (`tools/patches.py -h`). Java helpers in `de.privatepublic.pi.synth.tools`, run from the boxed jar (locally or on the Pi):
 
 | Command | What it does |
 |---|---|
-| `pull --from mac\|pi "Name"` | Copies a user patch (saved in the UI) into `patches/factory/` with metadata stubs. This is the voicing loop: tweak on the synth, save as user patch, pull |
-| `build` | Assembles `factory-patches.json` in slot order |
-| `check` | Runs the gate below; non-zero exit on failure |
-| `report` | Java `PatchReport` (based on the throwaway `ModeDump` and `~/synthpi/bench/PatchPeak`): per patch the effective engine, wave sets, peak/RMS of a test chord, and a Pi cost estimate |
-| `audition` | Renders each patch playing a fixed phrase (chord, line, low note, mod-wheel sweep) to WAV, and builds an HTML audition sheet with players and keep / rework / drop buttons |
-| `stage --to pi` | Copies a candidate bank to the Pi as a **factory override** (see below), so you can audition it without rebuilding the jar |
+| `pull mac\|pi\|FILE "Name" [--slot N] [--as NAME]` | Copies a user patch into `patches/factory/` (first free slot unless given), migrated to the current format by `PatchMigrate` (all parameters written). Pulling a name again updates the sound and keeps slot, hint, showcases, origin and status. This is the voicing loop: tweak on the synth, save as user patch, pull |
+| `list` | The bank by slot, with status and tags |
+| `build [--release]` | Assembles the bank in slot order into `target/factory-draft.json`; `--release` writes `src/main/resources/factory-patches.json` and requires every patch `approved` |
+| `check [--render] [--pi]` | Runs the gate below; non-zero exit on failure |
+| `report [--file LIST] [--pi] [--wav] [--name N]` | `PatchReport`: renders a fixed phrase (line, low note, held chord, high run, tail) at 6 voices and prints RMS, chord RMS, peak, tail length, load and which wheel / velocity / pressure routings exist. Renders are repeatable (seeded noise, drift and shimmer, `util.Seeds`; live playing stays unseeded). `--wav` writes the renders to `target/audition/` |
+| `stage mac\|pi` / `unstage mac\|pi` | Copies the draft bank to `~/synthpi/factory-patches.json` on that machine, a **factory override**: while it exists the synth uses it instead of the bundled bank (logged, picked up on the next list or load, no restart) |
 
-**Small engine addition:** if `~/synthpi/factory-patches.json` exists, load it instead of the bundled bank, and log it. That turns "try a new bank on the Pi" into a file copy.
+Program change 0–63 loads the factory patch with that `slot` (falls back to list position for banks without slots; an empty slot is logged and ignored).
+
+Not built yet: the HTML **audition sheet** (players plus keep / rework / drop) for phase 4. `report --wav` already renders the WAVs it needs.
 
 ### 4.3 Gate (`check`)
 
-- Format version = `CURRENT_PATCH_VERSION`. Unique names of ≤ 16 characters. Valid category.
-- Loudness within ±2 dB of the target. Peak below the soft-clip knee.
+- Format version = `CURRENT_PATCH_VERSION`. Unique names of ≤ 16 characters and unique slots 0–63. Tags from the vocabulary, 1–2 types. Valid status.
+- Loudness within ±2 dB of the target (default: the bank median, `--target` to fix it). Peak below the soft-clip knee.
 - Mod wheel row is not all zero. Velocity is used (non-pad patches).
-- Pi budget: in the 6-voice offline render (`Bench6` approach), load stays below 75%. This leaves headroom under the guard's 85%.
+- Pi budget (`check --render --pi`): load in the 6-voice render stays below 65%. It is measured next to the running synth, so it reads high; this leaves headroom under the guard's 85%.
 - Release tail < 8 s (no endless SVF ring).
-- Engine counts and category minimums from section 2 (warn only).
+- At least 8 patches per engine (warn only); engine and type counts are printed.
 
 ### 4.4 Phases
 
 1. **Snapshot** (done 2026-12-02). Every source from section 1 is in `patches/archive/`. Nothing can be lost now, and the backups on the Mac and Pi can be cleaned up whenever you like.
 2. **Engine freeze (decided 2026-12-02, in force now).** No DSP change that alters existing sounds goes in until the bank ships. Changes that don't alter the sound (performance, crash fixes) are fine. If a sound change is unavoidable, bump the patch version and migrate.
-3. **Tooling:** `build`, `check`, `pull`, `report`, then `audition` and the factory override.
+3. **Tooling** (done 2026-12-02, except the audition sheet): `pull`, `list`, `build`, `check`, `report`, `stage` and the factory override, tested on the Mac and the Pi.
 4. **Port and triage.** First, a script ports the old factory wavetable patches that were voiced on the removed "Basic analog" set to BLEP: it maps the wave position to BLEP's waves and carries over filter, envelope, modulation and FX settings. The 10 exciter patches load through the existing v4 migration, and the 3 additive ones are rebuilt by ear (the redesign broke them). Then render an audition sheet for all ~180 candidates: 61 old factory (ported), 35 Pi, 18 Mac, and the 66 MK2 factory patches run through `convert_mk2_patches.py`. The converter predates the drive fix and filter unification, so expect re-voicing anyway. Mark each one keep / rework / drop, and map the keepers onto the showcase list.
 5. **Voicing in waves.** First the 4 inits (they set the bank's level and character), then one engine per wave. Do the final level pass and Pi listen at the end of each wave.
 6. **Release.** Build, run the gate, play every patch on the Pi with the announced A/B routine, commit and deploy. The original 2016 bank stays in `archive/` unchanged.

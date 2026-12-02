@@ -73,7 +73,7 @@ public class PresetHandler {
 	 *       also goes to Wave 2. See {@link #migrate}.</li>
 	 * </ul>
 	 */
-	private static final int CURRENT_PATCH_VERSION = 4;
+	public static final int CURRENT_PATCH_VERSION = 4;
 
 	/** Brings a patch's assembled parameter values (defaults + its own) from
 	 * {@code version} up to {@link #CURRENT_PATCH_VERSION}. */
@@ -143,9 +143,15 @@ public class PresetHandler {
 	public static void loadPatchFromProgramNumber(int programNo) {
 		final PatchLists l = patchLists();
 		if (programNo<64) {
-			// 0-63 factory presets
-			if (l.factory.length>0) {
+			// 0-63 factory presets: by slot when the bank has slots (stable
+			// across releases), else by list position
+			final int bySlot = factorySlotIndex(l, programNo);
+			if (bySlot >= 0) {
+				loadPatchWithId("f"+bySlot);
+			} else if (bySlot == -1 && l.factory.length>0) {
 				loadPatchWithId("f"+(programNo%l.factory.length));
+			} else {
+				log.info("No factory patch in slot {}", programNo);
 			}
 		}
 		else {
@@ -156,9 +162,25 @@ public class PresetHandler {
 		}
 	}
 
+	/** List index of the factory patch in {@code slot}; -1 if the bank has
+	 * no slots at all, -2 if it has slots but none in {@code slot}. */
+	private static int factorySlotIndex(PatchLists l, int slot) {
+		boolean slotted = false;
+		for (int i = 0; i < l.factory.length; i++) {
+			final Patch p = l.factory[i];
+			if (p != null && p.slot >= 0) {
+				slotted = true;
+				if (p.slot == slot) return i;
+			}
+		}
+		return slotted ? -2 : -1;
+	}
+
 	/** One patch, parameters pre-parsed so loading touches no JSON. */
 	private static final class Patch {
 		final String name;
+		/** factory bank slot = MIDI program number, or -1 (no slot) */
+		final int slot;
 		/** hand-set tags, normalised (PatchTags) */
 		final String[] tags;
 		/** tags derived from the values: engine, Mono, Glide */
@@ -169,6 +191,7 @@ public class PresetHandler {
 
 		Patch(JSONObject p) {
 			name = p.getString(K.PATCH_NAME.key());
+			slot = p.optInt(K.PATCH_SLOT.key(), -1);
 			tags = PatchTags.of(p);
 			version = p.optInt("version", 1);
 			final JSONArray params = p.getJSONArray(K.PATCH_PARAMS_LIST.key());
@@ -196,16 +219,19 @@ public class PresetHandler {
 	 * parsed once. Loading a patch used to re-read and re-parse both files:
 	 * ~110 ms and ~9 MB of garbage per load on the Pi 3B, which slowed the
 	 * audio thread right while notes were held. The user list is re-read when
-	 * its file changes, and after every save or delete.
+	 * its file changes, and after every save or delete; the factory list when
+	 * the factory override ({@link #factoryOverrideFile()}) appears, changes
+	 * or goes away.
 	 */
 	private static final class PatchLists {
 		final JSONArray factoryJson, userJson;
 		final Patch[] factory, user;
-		final long userStamp;
+		final long userStamp, factoryStamp;
 
-		PatchLists(JSONArray factoryJson, Patch[] factory, JSONArray userJson, long userStamp) {
+		PatchLists(JSONArray factoryJson, Patch[] factory, long factoryStamp, JSONArray userJson, long userStamp) {
 			this.factoryJson = factoryJson;
 			this.factory = factory;
+			this.factoryStamp = factoryStamp;
 			this.userJson = userJson;
 			this.user = parse(userJson);
 			this.userStamp = userStamp;
@@ -216,20 +242,21 @@ public class PresetHandler {
 
 	private static PatchLists patchLists() {
 		final long stamp = userFileStamp();
+		final long fstamp = stampOf(factoryOverrideFile());
 		PatchLists l = patchLists;
-		if (l != null && l.userStamp == stamp) {
+		if (l != null && l.userStamp == stamp && l.factoryStamp == fstamp) {
 			return l;
 		}
 		synchronized (PresetHandler.class) {
 			l = patchLists;
-			if (l == null || l.userStamp != stamp) {
+			if (l == null || l.userStamp != stamp || l.factoryStamp != fstamp) {
 				final JSONArray factoryJson;
 				final Patch[] factory;
-				if (l != null) {
+				if (l != null && l.factoryStamp == fstamp) {
 					factoryJson = l.factoryJson;
 					factory = l.factory;
 				} else {
-					factoryJson = readContent(PresetHandler.class.getResourceAsStream("/factory-patches.json"));
+					factoryJson = readFactoryPatches();
 					factory = parse(factoryJson);
 				}
 				JSONArray userJson = null;
@@ -238,7 +265,7 @@ public class PresetHandler {
 				} catch (FileNotFoundException e) {
 					log.warn("No user patches file found!");
 				}
-				l = new PatchLists(factoryJson, factory, userJson, stamp);
+				l = new PatchLists(factoryJson, factory, fstamp, userJson, stamp);
 				patchLists = l;
 			}
 			return l;
@@ -251,8 +278,52 @@ public class PresetHandler {
 	}
 
 	private static long userFileStamp() {
-		final File f = userDataFile();
+		return stampOf(userDataFile());
+	}
+
+	private static long stampOf(File f) {
 		return f.exists() ? f.lastModified() * 31 + f.length() : -1;
+	}
+
+	/**
+	 * A draft factory bank for auditioning ({@code tools/patches.py stage}):
+	 * while this file exists it replaces the bundled factory patches. A new
+	 * copy takes effect at the next list or load, without a restart; delete
+	 * it to go back to the bundled bank.
+	 */
+	static File factoryOverrideFile() {
+		return new File(PATCH_DIR, "factory-patches.json");
+	}
+
+	private static JSONArray readFactoryPatches() {
+		final File override = factoryOverrideFile();
+		if (override.exists()) {
+			JSONArray a = null;
+			try (InputStream in = new FileInputStream(override)) {
+				a = readContent(in);
+			} catch (IOException e) {
+				// gone or unreadable: bundled bank
+			}
+			if (a != null) {
+				log.warn("Using factory patch override {} ({} patches); delete it to use the bundled bank", override, a.length());
+				return a;
+			}
+			log.warn("Factory patch override {} unreadable, using the bundled bank", override);
+		}
+		return readContent(PresetHandler.class.getResourceAsStream("/factory-patches.json"));
+	}
+
+	/**
+	 * All parameter values of a stored patch (defaults, its values,
+	 * migrations), for offline tools such as PatchReport.
+	 */
+	public static float[] valuesOf(JSONObject patch) {
+		return patchValues(new Patch(patch));
+	}
+
+	/** Tags derived from a stored patch's values (engine, Mono, Glide). */
+	public static String[] autoTagsOf(JSONObject patch) {
+		return new Patch(patch).auto;
 	}
 
 	private static Patch[] parse(JSONArray list) {
@@ -475,7 +546,8 @@ public class PresetHandler {
 		try {
 			String data = IOUtils.toString(in, "utf-8");
 			result = new JSONArray(data);
-			// ids are positions in this order: primary type, then name
+			// ids are positions in this order: slot (factory bank),
+			// then primary type, then name
 			List<JSONObject> list = new ArrayList<JSONObject>();
 			for (int i=0;i<result.length();i++) {
 				list.add(result.getJSONObject(i));
@@ -483,6 +555,9 @@ public class PresetHandler {
 			Collections.sort(list, new Comparator<JSONObject>() {
 				@Override
 				public int compare(JSONObject a, JSONObject b) {
+					int slotComp = Integer.compare(a.optInt(K.PATCH_SLOT.key(), Integer.MAX_VALUE), b.optInt(K.PATCH_SLOT.key(), Integer.MAX_VALUE));
+					if (slotComp!=0)
+						return slotComp;
 					int typeComp = Integer.compare(PatchTags.typeRank(PatchTags.of(a)), PatchTags.typeRank(PatchTags.of(b)));
 					if (typeComp!=0)
 						return typeComp;
@@ -714,6 +789,7 @@ public class PresetHandler {
 	public static enum K {
 		PATCH_NAME("name"), 
 		PATCH_TAGS("tags"),
+		PATCH_SLOT("slot"),
 		PATCH_DATE("date"), 
 		PATCH_PARAM_INDEX("index"), 
 		PATCH_PARAM_VAL("val"), 

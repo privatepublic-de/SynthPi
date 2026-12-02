@@ -1,0 +1,241 @@
+package de.privatepublic.pi.synth.tools;
+
+import java.io.BufferedOutputStream;
+import java.io.DataOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.FloatBuffer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+
+import javax.sound.midi.ShortMessage;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import de.privatepublic.pi.synth.P;
+import de.privatepublic.pi.synth.PatchTags;
+import de.privatepublic.pi.synth.PresetHandler;
+import de.privatepublic.pi.synth.modules.AnalogSynth;
+import de.privatepublic.pi.synth.modules.osc.WaveTables;
+import de.privatepublic.pi.synth.modules.mod.LFO;
+
+/**
+ * Offline patch report for the factory bank tooling (tools/patches.py):
+ * renders every patch of a patch list through the real engine with a fixed
+ * phrase and measures what the bank's gate checks (patches/PLAN.md §4.3).
+ *
+ * <pre>
+ * java -cp SynthPi.jar de.privatepublic.pi.synth.tools.PatchReport [--wav DIR] [--name NAME]... IN.json OUT.json
+ * </pre>
+ *
+ * Phrase (6 voices, velocity 100, mod wheel at 0): a rising line of seven
+ * notes, a low C held, a six-note chord held 2.6 s, a fast high run, then
+ * the release tail until silence (at most 15 s). Per patch it reports the
+ * engine, wave sets, automatic tags, output peak (before the soft clip),
+ * RMS of the whole phrase and of the chord, tail length, render load (render
+ * time / audio time, phrase only, JIT warm) and which mod wheel, velocity
+ * and pressure routings differ from the defaults. Run it on the Pi for
+ * meaningful load figures.
+ */
+public final class PatchReport {
+
+	private static final int[][] LINE = { {40}, {45}, {52}, {57}, {64}, {69}, {76} };
+	private static final int[] CHORD = { 48, 55, 60, 64, 67, 72 };
+	private static final int[] HIGH = { 84, 88, 91, 96 };
+	private static final double TAIL_MAX_S = 15, SILENCE_DB = -60;
+
+	public static void main(String[] args) throws Exception {
+		File wavDir = null;
+		final List<String> names = new ArrayList<>();
+		final List<String> files = new ArrayList<>();
+		for (int i = 0; i < args.length; i++) {
+			if (args[i].equals("--wav")) wavDir = new File(args[++i]);
+			else if (args[i].equals("--name")) names.add(args[++i]);
+			else files.add(args[i]);
+		}
+		if (files.size() != 2) {
+			System.err.println("usage: PatchReport [--wav DIR] [--name NAME]... IN.json OUT.json");
+			System.exit(2);
+		}
+		if (wavDir != null) wavDir.mkdirs();
+		final JSONArray in = new JSONArray(new String(Files.readAllBytes(new File(files.get(0)).toPath()), StandardCharsets.UTF_8));
+		P.POLYPHONY = 6; // the Pi's setting
+		WaveTables.init(); // as SynthPiAudioClient does at startup
+		LFO.init();
+		final JSONArray out = new JSONArray();
+		boolean warm = false;
+		for (int i = 0; i < in.length(); i++) {
+			final JSONObject patch = in.getJSONObject(i);
+			final String name = patch.optString("name", "?");
+			if (!names.isEmpty() && !names.contains(name)) continue;
+			if (!warm) { // JIT: render once before measuring anything
+				render(patch, null);
+				render(patch, null);
+				warm = true;
+			}
+			final File wav = wavDir == null ? null : new File(wavDir, String.format(Locale.ROOT, "%03d-%s.wav", i, slug(name)));
+			final JSONObject r = render(patch, wav);
+			out.put(r);
+			System.err.printf(Locale.ROOT, "%-24s %-9s rms %6.1f dB  peak %5.2f  tail %4.1f s  load %5.1f %%%n",
+				name, r.getString("engine"), r.getDouble("rmsDb"), r.getDouble("peak"), r.getDouble("tailS"), r.getDouble("loadPct"));
+		}
+		Files.write(new File(files.get(1)).toPath(), out.toString(1).getBytes(StandardCharsets.UTF_8));
+		System.exit(0);
+	}
+
+	private static JSONObject render(JSONObject patch, File wav) throws IOException {
+		final float[] v = PresetHandler.valuesOf(patch);
+		P.setToDefaults();
+		de.privatepublic.pi.synth.util.Seeds.reset(0x5EEDL); // same noise, drift and shimmer every run
+		final AnalogSynth s = new AnalogSynth(false);
+		P.setAllAtBufferStart(v); // as a live patch load: applied by the next interpolate()
+		final int n = P.SAMPLE_BUFFER_SIZE;
+		final FloatBuffer L = FloatBuffer.allocate(n), R = FloatBuffer.allocate(n);
+		final List<FloatBuffer> bufs = List.of(L, R);
+		for (int i = 0; i < 8; i++) { L.rewind(); R.rewind(); P.interpolate(); s.process(bufs, n); }
+
+		// events: ms, note, on
+		final List<int[]> ev = new ArrayList<>();
+		int t = 0;
+		for (int[] note : LINE) { ev.add(new int[] { t, note[0], 1 }); ev.add(new int[] { t + 330, note[0], 0 }); t += 330; }
+		t += 300; ev.add(new int[] { t, 36, 1 }); ev.add(new int[] { t + 1400, 36, 0 }); t += 1600;
+		final int chordStart = t, chordEnd = t + 2600;
+		for (int note : CHORD) { ev.add(new int[] { t, note, 1 }); ev.add(new int[] { t + 2600, note, 0 }); }
+		t += 4100;
+		for (int note : HIGH) { ev.add(new int[] { t, note, 1 }); ev.add(new int[] { t + 250, note, 0 }); t += 250; }
+		final int phraseEnd = t;
+		ev.sort(Comparator.comparingInt(x -> x[0]));
+
+		final double bufMs = n * 1000.0 / P.SAMPLE_RATE_HZ;
+		final DataOutputStream pcm = wav == null ? null : new DataOutputStream(new BufferedOutputStream(new FileOutputStream(wav)));
+		if (pcm != null) writeWavHeader(pcm, 0); // sizes patched below
+		long frames = 0, renderNs = 0;
+		double peak = 0, sq = 0, chordSq = 0; long cnt = 0, chordCnt = 0, over = 0;
+		final double silence = Math.pow(10, SILENCE_DB / 20);
+		double quietMs = 0, tailMs = 0;
+		int k = 0;
+		for (double ms = 0; ; ms += bufMs) {
+			if (ms >= phraseEnd) {
+				tailMs = ms - phraseEnd;
+				if (quietMs >= 500 || tailMs >= TAIL_MAX_S * 1000) break;
+			}
+			while (k < ev.size() && ev.get(k)[0] <= ms) {
+				final int[] e = ev.get(k++);
+				s.onMidiNoteMessage(null, e[2] == 1 ? ShortMessage.NOTE_ON : ShortMessage.NOTE_OFF, e[1], e[2] == 1 ? 100 : 0, 0);
+			}
+			L.rewind(); R.rewind();
+			final long t0 = System.nanoTime();
+			P.interpolate();
+			s.process(bufs, n);
+			if (ms < phraseEnd) renderNs += System.nanoTime() - t0;
+			double bufPeak = 0;
+			for (int i = 0; i < n; i++) {
+				final double l = L.get(i), r = R.get(i);
+				final double a = Math.max(Math.abs(l), Math.abs(r));
+				bufPeak = Math.max(bufPeak, a);
+				if (a > 1) over++;
+				if (ms < phraseEnd) {
+					sq += (l * l + r * r) / 2; cnt++;
+					if (ms >= chordStart && ms < chordEnd) { chordSq += (l * l + r * r) / 2; chordCnt++; }
+				}
+				if (pcm != null) { writeSample(pcm, l); writeSample(pcm, r); }
+			}
+			peak = Math.max(peak, AnalogSynth.STAGE_PEAK[AnalogSynth.STAGE_PEAK.length - 1]);
+			Arrays.fill(AnalogSynth.STAGE_PEAK, 0);
+			peak = Math.max(peak, bufPeak);
+			quietMs = ms >= phraseEnd && bufPeak < silence ? quietMs + bufMs : 0;
+			frames += n;
+		}
+		if (pcm != null) { pcm.close(); patchWavSizes(wav, frames); }
+
+		final JSONObject r = new JSONObject();
+		r.put("name", patch.optString("name", "?"));
+		if (patch.has("slot")) r.put("slot", patch.getInt("slot"));
+		r.put("tags", new JSONArray(Arrays.asList(PatchTags.of(patch)))); // old category -> Type tag, as loaded
+		final String[] auto = PresetHandler.autoTagsOf(patch);
+		r.put("auto", new JSONArray(Arrays.asList(auto)));
+		r.put("engine", auto[0]);
+		if (P.selectedOscillatorMode(v[P.OSC_MODE]) == P.OscillatorMode.WAVETABLE) {
+			r.put("wavesets", WaveTables.WAVE_SET_NAMES[WaveTables.setIndex(v[P.OSC1_WAVE_SET])] + "/"
+				+ WaveTables.WAVE_SET_NAMES[WaveTables.setIndex(v[P.OSC2_WAVE_SET])]);
+		}
+		r.put("peak", round(peak, 3));
+		r.put("clippedSamples", over);
+		r.put("rmsDb", round(db(sq / Math.max(1, cnt)), 1));
+		r.put("chordRmsDb", round(db(chordSq / Math.max(1, chordCnt)), 1));
+		r.put("tailS", round((tailMs - quietMs) / 1000, 1));
+		r.put("tailCapped", tailMs >= TAIL_MAX_S * 1000);
+		r.put("loadPct", round(100.0 * renderNs / (phraseEnd * 1e6), 1));
+		final float[] d = P.defaultValues();
+		r.put("wheel", routes(v, d, "/mod/wheel/depth/"));
+		r.put("pressure", routes(v, d, "/mod/press/depth/"));
+		final JSONArray vel = routes(v, d, "/mod/vel/depth/");
+		for (int ix : new int[] { P.AMP_ENV_VELOCITY_SENS, P.FILTER1_ENV_VELOCITY_SENS, P.FILTER2_ENV_VELOCITY_SENS }) {
+			if (v[ix] > 0.02f) vel.put(P.OSC_PATH[ix]);
+		}
+		r.put("velocity", vel);
+		return r;
+	}
+
+	/** Matrix routings of one source that differ from the defaults. */
+	private static JSONArray routes(float[] v, float[] d, String prefix) {
+		final JSONArray a = new JSONArray();
+		for (int i = 0; i < v.length; i++) {
+			final String path = P.OSC_PATH[i];
+			if (path != null && path.startsWith(prefix) && Math.abs(v[i] - d[i]) > 0.01f) {
+				a.put(path.substring(prefix.length()));
+			}
+		}
+		return a;
+	}
+
+	private static double db(double meanSquare) {
+		return meanSquare <= 0 ? -120 : 10 * Math.log10(meanSquare);
+	}
+
+	private static double round(double x, int digits) {
+		final double f = Math.pow(10, digits);
+		return Math.round(x * f) / f;
+	}
+
+	private static String slug(String name) {
+		return name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");
+	}
+
+	// ---- 16-bit stereo WAV ------------------------------------------------
+
+	private static void writeSample(DataOutputStream o, double x) throws IOException {
+		final int s = (int) Math.round(Math.max(-1, Math.min(1, x)) * 32767);
+		o.write(s & 0xff);
+		o.write((s >> 8) & 0xff);
+	}
+
+	private static void writeWavHeader(DataOutputStream o, long frames) throws IOException {
+		final int rate = (int) P.SAMPLE_RATE_HZ;
+		o.writeBytes("RIFF"); le32(o, 36 + frames * 4); o.writeBytes("WAVE");
+		o.writeBytes("fmt "); le32(o, 16); le16(o, 1); le16(o, 2); le32(o, rate); le32(o, rate * 4L); le16(o, 4); le16(o, 16);
+		o.writeBytes("data"); le32(o, frames * 4);
+	}
+
+	private static void patchWavSizes(File wav, long frames) throws IOException {
+		try (java.io.RandomAccessFile f = new java.io.RandomAccessFile(wav, "rw")) {
+			f.seek(4); f.write(le32(36 + frames * 4));
+			f.seek(40); f.write(le32(frames * 4));
+		}
+	}
+
+	private static byte[] le32(long v) {
+		return new byte[] { (byte) v, (byte) (v >> 8), (byte) (v >> 16), (byte) (v >> 24) };
+	}
+
+	private static void le32(DataOutputStream o, long v) throws IOException { o.write(le32(v)); }
+
+	private static void le16(DataOutputStream o, int v) throws IOException { o.write(v & 0xff); o.write((v >> 8) & 0xff); }
+}

@@ -50,7 +50,7 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 	private static final float DRIFT_POLE = (float) Math.exp(-2 * Math.PI * DRIFT_CORNER_HZ / P.CONTROL_RATE_HZ);
 	/** uniform -0.5..0.5 has RMS 1/sqrt(12) */
 	private static final float DRIFT_STEP = (float) (DRIFT_RMS * Math.sqrt(1 - (double) DRIFT_POLE * DRIFT_POLE) * Math.sqrt(12));
-	private final SplittableRandom driftRng = new SplittableRandom();
+	private final SplittableRandom driftRng = de.privatepublic.pi.synth.util.Seeds.splittable();
 	// starts anywhere in its range and keeps wandering across notes, as a real oscillator's would
 	private float driftValue = (float) ((driftRng.nextDouble() - 0.5) * 2 * DRIFT_RMS);
 

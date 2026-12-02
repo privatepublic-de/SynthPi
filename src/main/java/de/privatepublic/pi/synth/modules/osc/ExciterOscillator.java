@@ -74,7 +74,7 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 	/** Decay's gain per trip, kept until the fader or the pitch changes (a pow per buffer cost ~15%) */
 	private float decayG = 1, decayForV = 1, decayForFreq = 0;
 
-	private final Random random = new Random();
+	private final Random random = de.privatepublic.pi.synth.util.Seeds.random();
 	private final LFO lfo;
 	private final LFO lfo2;
 	private final int exciteIndex, dampingIndex, exciteLfoIndex, exciteLfo2Index, decayIndex, positionIndex;

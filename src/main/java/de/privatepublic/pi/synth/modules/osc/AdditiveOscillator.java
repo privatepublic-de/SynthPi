@@ -124,7 +124,7 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 		this.lfo = lfo;
 		this.lfo2 = lfo2;
 		MidiHandler.registerReceiver(this);
-		final Random rnd = new Random(0x5EED + 31L * instances++);
+		final Random rnd = de.privatepublic.pi.synth.util.Seeds.repeatable() ? de.privatepublic.pi.synth.util.Seeds.random() : new Random(0x5EED + 31L * instances++);
 		for (int i = 0; i < PARTIALS; i++) {
 			re[i] = 1f;
 			ratio[i] = i + 1;
