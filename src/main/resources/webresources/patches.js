@@ -139,10 +139,6 @@ class Patches {
 			}
 			this._markCurrent();
 		});
-		// Server emits /pagepatch=… after a load/init/randomize completes; close
-		// any open modal so the new sound is immediately audible without an
-		// extra dismiss.
-		socket.onCommand("/pagepatch", () => this.closeAll());
 	}
 
 	closeAll() {
@@ -271,10 +267,11 @@ class Patches {
 		meta.className = "meta";
 		meta.textContent = item.auto.map((t) => SHORT[t] || t).join(" ");
 		link.append(name, meta);
+		// the list stays open: browse and audition patches one tap each
+		// (the loaded one is highlighted); × or the dimmer closes it
 		link.addEventListener("click", (ev) => {
 			ev.preventDefault();
 			this.loadPatch(item);
-			this.closeAll();
 		});
 		wrap.appendChild(link);
 		return wrap;
