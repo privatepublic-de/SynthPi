@@ -11,9 +11,18 @@ import de.privatepublic.pi.synth.util.FastCalc;
 
 public class MultiModeFilter {
 
-	public static final float MIN_STABLE_FREQUENCY = 40f;
-	public static final float MAX_STABLE_FREQUENCY = 12000f;
-	private static final float DOUBLE_SAMPLE_RATE = P.SAMPLE_RATE_HZ*2;
+	/**
+	 * Cutoff range, the same for every filter type: the knob gives
+	 * MAX·knob⁴ (+ modulation, × key tracking), clamped to MIN..MAX. Cutoff
+	 * means the pole frequency, where the resonance peak sits, for the 24 dB
+	 * ladder as for the 12 dB SVF (the ladder used to run at 2.3× the knob,
+	 * the SVF stopped at 12 kHz).
+	 */
+	public static final float MIN_STABLE_FREQUENCY = 20f;
+	/** 0.45 × sample rate (21.6 kHz at 48 kHz): the ladder's old ceiling, so a
+	 * fully open 24 dB filter stays as bright as before; tan() stays finite. */
+	public static final float MAX_STABLE_FREQUENCY = P.SAMPLE_RATE_HZ * 0.45f;
+	private static final float MAX_WARP_FREQUENCY = MAX_STABLE_FREQUENCY;
 	/**
 	 * Least SVF damping: what resonance 0.99 gives. At 1.0 the damping was 0,
 	 * a lossless loop: its level grew without bound and it rang on forever,
@@ -84,12 +93,8 @@ public class MultiModeFilter {
 
 	private float frq, Q, G, Gm1, G4, moogK;
 	private float frqKeyTrackMult = 1f, state0, state1, state2, state3;
-	private float f1, damp;
-//	private float y_l0, y_l1, y_b0, y_b1, y_h1; 
-//	private float f1 = 0;
-//	private float gain = 0;
-//	private float damp, drive=0, notch, low, high, band, out, in;
-	private float notch, low, high, band, out;
+	// SVF: damping k (1/Q), coefficients and the two integrator states
+	private float damp, a1, a2, a3, ic1eq, ic2eq;
 	private static final float DC_OFFSET = 1.0E-25f;
 	float drive, dsquare, inValue;
 	FilterType type;
@@ -113,18 +118,25 @@ public class MultiModeFilter {
 				MIN_STABLE_FREQUENCY, MAX_STABLE_FREQUENCY);
 
 		if (type==FilterType.LOWPASS24) {
-			float correctedFrq = Math.min(frq * 2.3f, P.SAMPLE_RATE_HZ * 0.45f);
-			float g = (float) Math.tan(Math.PI * correctedFrq / P.SAMPLE_RATE_HZ);
+			float g = (float) Math.tan(Math.PI * Math.min(frq, MAX_WARP_FREQUENCY) / P.SAMPLE_RATE_HZ);
 			G = g / (1f + g);
 			Gm1 = 1f - G;
 			G4 = G * G * G * G;
 			moogK = P.VAL[p_resonance] * 4.0f;
 		}
 		else {
+			// Zero-delay-feedback (trapezoidal) SVF, Simper's form: exact cutoff
+			// and stable up to Nyquist at any damping, one pass per sample. It
+			// replaces a twice-oversampled Chamberlin SVF, which had to stop at
+			// 12 kHz and summed both passes (+6 dB over the ladder / filter off).
+			// Same resonance curve: damping = 2(1 − res^¼), at least MIN_DAMP.
 			Q = P.VAL[p_resonance];
-			f1 = (float) (2.0*Math.sin(Math.PI*(frq/DOUBLE_SAMPLE_RATE)));  // the fs*2 is because it's float sampled
-			damp = (float) Math.min(Math.max(2.0*(1.0 - Math.pow(Q, 0.25)), MIN_DAMP), Math.min(2.0f, 2.0f/f1 - f1*0.5f));
-			}
+			damp = (float) Math.max(2.0*(1.0 - Math.pow(Q, 0.25)), MIN_DAMP);
+			final float g = (float) Math.tan(Math.PI * Math.min(frq, MAX_WARP_FREQUENCY) / P.SAMPLE_RATE_HZ);
+			a1 = 1f / (1f + g * (g + damp));
+			a2 = g * a1;
+			a3 = g * a2;
+		}
 	}
 	
 	@SuppressWarnings("incomplete-switch")
@@ -149,43 +161,26 @@ public class MultiModeFilter {
 			return y3;
 		}
 		else {
-			notch = inValue - damp*band;
-			low   = low + f1*band + DC_OFFSET;
-			high  = notch - low;
-			band  = f1*high + band + DC_OFFSET;
+			final float v3 = inValue - ic2eq;
+			final float v1 = a1 * ic1eq + a2 * v3;   // band
+			final float v2 = ic2eq + a2 * ic1eq + a3 * v3;   // low
+			ic1eq = 2f * v1 - ic1eq + DC_OFFSET;
+			ic2eq = 2f * v2 - ic2eq + DC_OFFSET;
 			switch (type) {
 			case LOWPASS:
-				out = low;
-				break;
+				return v2;
 			case BANDPASS:
-				out = band;
-				break;
+				return v1;
 			case HIGHPASS:
-				out = high;
-				break;
+				return inValue - damp * v1 - v2;
 			case NOTCH:
-				out = notch;
-				break;
+				return inValue - damp * v1;
 			case ALLPASS:
 			default:
-				out = low+band+high;
+				// low + band + high, as before: not a true allpass, a dip
+				// at the cutoff that deepens as the resonance goes down
+				return inValue + (1f - damp) * v1;
 			}
-			notch = inValue - damp*band;
-			low   = low + f1*band + DC_OFFSET;
-			high  = notch - low;
-			band  = f1*high + band + DC_OFFSET;
-			switch (type) {
-			case LOWPASS:
-				return out + low;
-			case BANDPASS:
-				return out + band;
-			case HIGHPASS:
-				return out + high;
-			case NOTCH:
-				return out + notch;
-			}
-			return out + low+band+high;
-			
 		}
 	}
 	
