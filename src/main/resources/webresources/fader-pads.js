@@ -1,22 +1,22 @@
-// XY pad and compact knobs for the fader UI.
+// XY pad for the fader UI.
 //
-// <div class="xypad" data-x="/path" data-y="/path" data-xlabel data-ylabel>
-//   Absolute: the point jumps to the finger (a performance control) — e.g.
-//   filter resonance (x) and cutoff (y): the pad is taller than wide, and
-//   cutoff needs the finer control. The value row lists y first.
-// <div class="knob" data-osc="/path" data-label="Drive">
-//   Compact control for parameters that are set rather than played: a 270°
-//   arc with the value inside; vertical drag, 160 px for the full range.
+// <div class="xypad" data-x="/path" data-y="/path" data-type="/path" data-xlabel data-ylabel>
+//   Absolute: the point jumps to the finger (a performance control) — the
+//   filter's cutoff (x) and resonance (y). Behind the point: the filter's
+//   response curve for that cutoff, resonance and type (data-type), on a
+//   frequency axis laid out like the cutoff control, so its peak sits under
+//   the point.
+// The row of horizontal faders below it (.tf.horiz) are plain TouchFaders
+// (fader.js).
 //
-// Values come from / go to the synth like the faders' (which stay in the DOM,
-// hidden in this view). Labels arrive via the prefix subscription because
+// Values come from / go to the synth like the faders' (the module's vertical
+// faders stay in the DOM, hidden in this view). Labels arrive via the prefix subscription because
 // the faders own the exact-path /label subscriptions.
 
 import { socket } from "./socket.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
-const KNOB_RANGE_PX = 160;
 const INSET = 13; // px, = half the XY dot (see fader.css)
 
 /** /label/<path> -> callback(text); one shared prefix subscription */
@@ -37,9 +37,51 @@ function onLabel(path, cb) {
 	}
 }
 
+/** hide the module's vertical faders for these paths in the pad view */
 function hideFaders(el, paths) {
 	const mod = el.closest(".mod");
-	for (const p of paths) mod.querySelector(`.tf[data-osc="${p}"]`)?.classList.add("env-fader");
+	for (const p of paths) mod.querySelector(`.tf:not(.horiz)[data-osc="${p}"]`)?.classList.add("env-fader");
+}
+
+// ---- filter response (MultiModeFilter.java) ----------------------------------
+// The cutoff control v gives MAX·v⁴ Hz, at least 20 Hz, for every type; the pad's
+// x axis is v, so the frequency at x is MAX·x⁴. Both filters are bilinear
+// (prewarped to the cutoff), so the analog prototype at the warped frequency
+// tan(πf/fs)/tan(πfc/fs) is the exact digital response. Drive and key
+// tracking (×1 at A4) are left out.
+const FS = 48000;
+const F_MAX = FS * 0.45;
+const F_MIN = 20;
+const MIN_DAMP = 2 * (1 - Math.pow(0.99, 0.25));
+const TYPES = 6; // LP24, LP12, BP, HP, Notch, Allpass (P.FilterType)
+const DB_TOP = 30; // pad height: +30 dB (top) … −42 dB (bottom)
+const DB_BOTTOM = -42;
+const CURVE_STEP = 3; // px between curve points
+
+/** gain in dB at frequency f for cutoff fc, resonance 0..1, type index */
+function responseDb(f, fc, res, type) {
+	const w = Math.tan((Math.PI * Math.min(f, FS * 0.499)) / FS) / Math.tan((Math.PI * fc) / FS);
+	let re, im; // H(jw) = num / den
+	if (type === 0) {
+		// 24 dB ladder: H = G⁴ / (1 + K·G⁴), G = 1/(1+s), K = 4·res
+		// → 1 / ((1+s)⁴ + K)
+		const K = 4 * res;
+		// (1+jw)² = 1−w² + 2jw; squared again
+		const a = 1 - w * w, b = 2 * w;
+		const dr = a * a - b * b + K, di = 2 * a * b;
+		return -10 * Math.log10(dr * dr + di * di);
+	}
+	// 12 dB SVF: D = s² + k·s + 1, damping k = 2(1 − res^¼), at least MIN_DAMP
+	const k = Math.max(2 * (1 - Math.pow(res, 0.25)), MIN_DAMP);
+	const dr = 1 - w * w, di = k * w;
+	switch (type) {
+		case 1: re = 1; im = 0; break; //            low: 1
+		case 2: re = 0; im = w; break; //            band: s
+		case 3: re = -w * w; im = 0; break; //       high: s²
+		case 4: re = 1 - w * w; im = 0; break; //    notch: s² + 1
+		default: re = 1 - w * w; im = w; //          "allpass": low + band + high = s² + s + 1
+	}
+	return 10 * Math.log10((re * re + im * im) / (dr * dr + di * di) + 1e-12);
 }
 
 class XYPad {
@@ -47,24 +89,45 @@ class XYPad {
 		this.el = el;
 		this.px = el.dataset.x;
 		this.py = el.dataset.y;
+		this.pt = el.dataset.type;
 		this.v = [0, 0];
+		this.type = 0;
+		this.size = [0, 0];
 		this.dragging = false;
 		el.innerHTML = `
 			<div class="xy-field">
-				<div class="xy-grid"></div>
+				<svg class="xy-curve" aria-hidden="true">
+					<g class="xy-grid"></g>
+					<path class="xy-area"/><path class="xy-line"/>
+				</svg>
 				<div class="xy-h"></div><div class="xy-v"></div><div class="xy-dot"></div>
 			</div>
-			<div class="xy-values"><span><b>${el.dataset.ylabel}</b> <span class="xy-yv"></span></span><span><b>${el.dataset.xlabel}</b> <span class="xy-xv"></span></span></div>`;
+			<div class="xy-values"><span><b>${el.dataset.xlabel}</b> <span class="xy-xv"></span></span><span><b>${el.dataset.ylabel}</b> <span class="xy-yv"></span></span></div>`;
 		this.field = el.querySelector(".xy-field");
+		this.svg = el.querySelector(".xy-curve");
+		this.gridEl = el.querySelector(".xy-grid");
+		this.area = el.querySelector(".xy-area");
+		this.line = el.querySelector(".xy-line");
 		socket.onParam(this.px, (v) => {
 			if (!this.dragging) this.set(v, this.v[1]);
 		});
 		socket.onParam(this.py, (v) => {
 			if (!this.dragging) this.set(this.v[0], v);
 		});
+		if (this.pt)
+			socket.onParam(this.pt, (v) => {
+				this.type = Math.round(v * (TYPES - 1));
+				this.draw();
+			});
 		onLabel(this.px, (t) => (el.querySelector(".xy-xv").textContent = t));
 		onLabel(this.py, (t) => (el.querySelector(".xy-yv").textContent = t));
 		hideFaders(el, [this.px, this.py]);
+		// hidden until its view is shown: draw once it has a size
+		new ResizeObserver(() => {
+			this.size = [this.field.clientWidth, this.field.clientHeight];
+			this.drawGrid();
+			this.draw();
+		}).observe(this.field);
 
 		const at = (e) => {
 			// the point travels inside an inset of half its size
@@ -95,70 +158,56 @@ class XYPad {
 		this.v = [x, y];
 		this.field.style.setProperty("--x", x);
 		this.field.style.setProperty("--y", y);
-	}
-}
-
-class Knob {
-	constructor(el) {
-		this.el = el;
-		this.path = el.dataset.osc;
-		this.v = 0;
-		this.drag = null;
-		el.innerHTML = `
-			<svg viewBox="0 0 60 60">
-				<path class="knob-track" d="${arc(1)}"/>
-				<path class="knob-fill" d=""/>
-			</svg>
-			<span class="knob-value"></span>
-			<label>${el.dataset.label}</label>`;
-		this.fill = el.querySelector(".knob-fill");
-		this.valueEl = el.querySelector(".knob-value");
-		socket.onParam(this.path, (v) => {
-			if (!this.drag) this.set(v);
-		});
-		onLabel(this.path, (t) => (this.valueEl.textContent = t));
-		hideFaders(el, [this.path]);
-
-		el.addEventListener("pointerdown", (e) => {
-			this.drag = { y: e.clientY, start: this.v };
-			el.setPointerCapture(e.pointerId);
-			el.classList.add("active");
-			e.preventDefault();
-		});
-		el.addEventListener("pointermove", (e) => {
-			if (!this.drag) return;
-			const v = clamp01(this.drag.start + (this.drag.y - e.clientY) / KNOB_RANGE_PX);
-			if (Math.abs(v - this.v) > 0.0005) {
-				socket.send(this.path, v);
-				this.set(v);
-			}
-		});
-		const end = () => {
-			this.drag = null;
-			el.classList.remove("active");
-		};
-		el.addEventListener("pointerup", end);
-		el.addEventListener("pointercancel", end);
+		this.draw();
 	}
 
-	set(v) {
-		this.v = v;
-		this.fill.setAttribute("d", v > 0.001 ? arc(v) : "");
+	/** x pixel of cutoff-control position v (the point's inset) */
+	xOf(v) {
+		return INSET + v * (this.size[0] - 2 * INSET);
 	}
-}
 
-/** SVG arc path for a 270° knob, from 7:30 o'clock clockwise, fraction f */
-function arc(f) {
-	const cx = 30, cy = 30, r = 24;
-	const a0 = (135 * Math.PI) / 180;
-	const a1 = a0 + (270 * Math.PI * f) / 180;
-	const x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0);
-	const x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
-	const large = 270 * f > 180 ? 1 : 0;
-	return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+	yOfDb(db) {
+		return ((DB_TOP - db) / (DB_TOP - DB_BOTTOM)) * this.size[1];
+	}
+
+	/** decades (100 Hz, 1 kHz, 10 kHz) and the 0 dB line */
+	drawGrid() {
+		const [w, h] = this.size;
+		if (!w || !h) return;
+		this.svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+		let g = "";
+		for (const [f, text] of [[100, "100"], [1000, "1k"], [10000, "10k"]]) {
+			const x = this.xOf(Math.pow(f / F_MAX, 0.25)).toFixed(1);
+			g += `<line x1="${x}" x2="${x}" y1="0" y2="${h}"/><text x="${(+x + 4).toFixed(1)}" y="15">${text}</text>`;
+		}
+		const y0 = this.yOfDb(0).toFixed(1);
+		g += `<line class="xy-zero" x1="0" x2="${w}" y1="${y0}" y2="${y0}"/>`;
+		this.gridEl.innerHTML = g;
+	}
+
+	draw() {
+		const [w, h] = this.size;
+		if (!w || !h) return;
+		const fc = Math.max(F_MIN, F_MAX * Math.pow(this.v[0], 4));
+		const res = this.v[1];
+		const span = w - 2 * INSET;
+		let d = "";
+		for (let px = 0; ; px += CURVE_STEP) {
+			if (px > w) px = w;
+			const v = Math.max(0, (px - INSET) / span);
+			const f = Math.max(1, F_MAX * v * v * v * v);
+			const db = Math.min(DB_TOP + 2, Math.max(DB_BOTTOM - 2, responseDb(f, fc, res, this.type)));
+			d += `${d ? "L" : "M"}${px} ${this.yOfDb(db).toFixed(1)}`;
+			if (px === w) break;
+		}
+		this.line.setAttribute("d", d);
+		this.area.setAttribute("d", `${d}L${w} ${h + 2}L0 ${h + 2}Z`);
+	}
 }
 
 export function initPads() {
 	document.querySelectorAll(".xypad").forEach((el) => new XYPad(el));
-	document.querySelectorAll(".knob").forEach((el) => new Knob(el));
+	// the vertical faders the horizontal ones stand in for
+	document.querySelectorAll(".padcol .tf.horiz").forEach((el) =>
+		hideFaders(el, [el.dataset.osc]));
 }

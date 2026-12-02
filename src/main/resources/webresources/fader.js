@@ -39,7 +39,7 @@ const MID_DETENT = 5;
 
 
 /**
- * Vertical touch fader. Drag is relative (moves from the current value, the
+ * Touch fader, vertical; .horiz: horizontal (left = 0). Drag is relative (moves from the current value, the
  * first touch never jumps); double-tap resets bipolar faders to centre.
  * Value display: server label (/label<path>) when available, else 0..127,
  * signed % for bipolar, "a : b" for mix faders.
@@ -57,6 +57,7 @@ class TouchFader {
 		this.serverLabel = false;
 		this.active = false;
 		this.lastTap = 0;
+		this.horiz = el.classList.contains("horiz");
 		el.innerHTML = '<div class="tf-track"><div class="tf-fill"></div><div class="tf-mid"></div><div class="tf-cap"></div></div><label></label>';
 		if (this.bipolar) el.classList.add("bipolar");
 		this.track = el.querySelector(".tf-track");
@@ -105,8 +106,10 @@ class TouchFader {
 		this.lastTap = now;
 		this.el.setPointerCapture(e.pointerId);
 		this.active = true;
-		this.lastY = e.clientY;
-		this.travel = Math.max(40, this.track.clientHeight - this.cap.offsetHeight);
+		this.last = this._coord(e);
+		this.travel = this.horiz
+			? Math.max(40, this.track.clientWidth - this.cap.offsetWidth)
+			: Math.max(40, this.track.clientHeight - this.cap.offsetHeight);
 		this.mid = this.bipolar ? 2 * MID_DETENT : 0;
 		this.span = this.travel + 2 * END_DETENT + this.mid; // finger range, detents included
 		this.pos = this._posOf(this.value);
@@ -116,8 +119,9 @@ class TouchFader {
 		if (!this.active) return;
 		const dir = this.mix ? -1 : 1; // mix: up = towards the first source (0)
 		// dragging past an end moves nothing
-		this.pos = Math.min(this.span, Math.max(0, this.pos + dir * (this.lastY - e.clientY)));
-		this.lastY = e.clientY;
+		const c = this._coord(e);
+		this.pos = Math.min(this.span, Math.max(0, this.pos + dir * (c - this.last)));
+		this.last = c;
 		const v = this._valueOf(this.pos);
 		if (v === this.value) return;
 		// arriving at an end (or the centre) snaps into its detent: leaving it
@@ -125,6 +129,11 @@ class TouchFader {
 		const held = v === 0 || v === 1 || (this.mid && v === 0.5);
 		if (held) this.pos = this._posOf(v);
 		this._user(v);
+	}
+
+	/** finger coordinate along the fader, growing towards 1 (up / right) */
+	_coord(e) {
+		return this.horiz ? e.clientX : -e.clientY;
 	}
 
 	/** finger position (0..span) → value: flat at both ends and (bipolar) at the centre */
@@ -164,12 +173,13 @@ class TouchFader {
 		this.value = v;
 		const pos = this.mix ? 1 - v : v; // position on the track, 0 = bottom
 		this.el.style.setProperty("--v", pos);
+		const [start, size] = this.horiz ? ["left", "width"] : ["bottom", "height"];
 		if (this.bipolar) {
-			this.fill.style.bottom = `${Math.min(pos, 0.5) * 100}%`;
-			this.fill.style.height = `${Math.abs(pos - 0.5) * 100}%`;
+			this.fill.style[start] = `${Math.min(pos, 0.5) * 100}%`;
+			this.fill.style[size] = `${Math.abs(pos - 0.5) * 100}%`;
 		} else {
-			this.fill.style.bottom = "0";
-			this.fill.style.height = `${v * 100}%`;
+			this.fill.style[start] = "0";
+			this.fill.style[size] = `${v * 100}%`;
 		}
 		if (this.serverLabel) return;
 		if (this.mix) {

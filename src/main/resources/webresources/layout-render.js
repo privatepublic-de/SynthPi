@@ -102,21 +102,23 @@ function control(ctl, n) {
 			return graph + faders.join("");
 		}
 		case "pad":
-			// XY pad + compact knobs, shown instead of the faders (fader-pads.js);
+			// XY pad over the full width, a row of horizontal faders below
+			// (fader-pads.js), shown instead of the module's vertical faders;
 			// the desktop shows the module's knobs
 			if (desk) return "";
 			return (
+				`<div${attrs([...common(ctl, "padcol", n), ["style", gridCol(ctl.col)]])}>` +
 				`<div${attrs([
-					...common(ctl, "xypad", n),
-					["style", gridCol(ctl.col)],
+					["class", "xypad"],
 					["data-x", fill(ctl.x, n)],
 					["data-y", fill(ctl.y, n)],
+					["data-type", ctl.type ? fill(ctl.type, n) : undefined],
 					["data-xlabel", ctl.xlabel],
 					["data-ylabel", ctl.ylabel],
 				])}></div>` +
-				`<div${attrs([...common(ctl, "knobs", n), ["style", gridCol(ctl.knobCol)]])}>${ctl.knobs
-					.map((k) => `<div class="knob" data-osc="${esc(fill(k.path, n))}" data-label="${esc(k.label)}"></div>`)
-					.join("")}</div>`
+				`<div class="pad-faders">${ctl.faders
+					.map((f) => `<div class="tf horiz" data-osc="${esc(fill(f.path, n))}" data-label="${esc(f.label)}"></div>`)
+					.join("")}</div></div>`
 			);
 		default:
 			console.error(`layout-render: control kind "${ctl.kind}" not placed`, ctl);
@@ -239,10 +241,10 @@ function module(mod, inst) {
 /** a control with its instance number filled into every path */
 function fillCtl(ctl, n) {
 	const out = { ...ctl };
-	for (const k of ["path", "x", "y"]) if (out[k]) out[k] = fill(out[k], n);
+	for (const k of ["path", "x", "y", "type"]) if (out[k]) out[k] = fill(out[k], n);
 	if (out.paths) out.paths = out.paths.map((p) => fill(p, n));
 	if (out.items) out.items = out.items.map((it) => ({ ...it, path: fill(it.path, n) }));
-	if (out.knobs) out.knobs = out.knobs.map((k) => ({ ...k, path: fill(k.path, n) }));
+	if (out.faders) out.faders = out.faders.map((f) => ({ ...f, path: fill(f.path, n) }));
 	return out;
 }
 

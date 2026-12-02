@@ -1186,17 +1186,24 @@ body.desk #limiter > i {
   color: var(--ink);
 }
 
-/* ---- XY pad and knobs (fader-pads.js) ------------------------------------- */
-.mod:not(.graph-view) .xypad,
-.mod:not(.graph-view) .knobs {
+/* ---- XY pad (fader-pads.js) ---------------------------------------------- */
+/* The pad fills its columns; its faders sit in a row under it. */
+.mod:not(.graph-view) .padcol {
   display: none !important;
 }
+.padcol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  margin: 0 3px;
+}
 .xypad {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-height: 0;
-  margin: 0 3px;
 }
 .xy-field {
   position: relative;
@@ -1209,18 +1216,40 @@ body.desk #limiter > i {
   cursor: crosshair;
   color: var(--color);
 }
-.xy-grid {
+/* response curve: frequency decades, the 0 dB line, the curve and its fill */
+.xy-curve {
   position: absolute;
   inset: 0;
-  background-image:
-    linear-gradient(to right, #36312d 1px, transparent 1px),
-    linear-gradient(to bottom, #36312d 1px, transparent 1px);
-  background-size: 25% 25%;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
+.xy-grid line {
+  stroke: #36312d;
+  stroke-width: 1;
+}
+.xy-grid .xy-zero {
+  stroke: var(--line);
+  stroke-dasharray: 3 4;
+}
+.xy-grid text {
+  fill: var(--ink-off);
+  font-size: 12px;
+}
+.xy-area {
+  fill: color-mix(in srgb, currentColor 16%, transparent);
+}
+.xy-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+/* crosshair: cutoff (vertical, through the peak) and resonance */
 .xy-h,
 .xy-v {
   position: absolute;
-  background: color-mix(in srgb, currentColor 45%, transparent);
+  background: color-mix(in srgb, currentColor 30%, transparent);
 }
 .xy-h {
   left: 0;
@@ -1233,16 +1262,6 @@ body.desk #limiter > i {
   bottom: 0;
   width: 1px;
   left: calc(13px + var(--x, 0) * (100% - 26px));
-}
-/* fill below/left of the point, like the faders' fill */
-.xy-field::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: calc(13px + var(--x, 0) * (100% - 26px));
-  height: calc(13px + var(--y, 0) * (100% - 26px));
-  background: color-mix(in srgb, currentColor 14%, transparent);
 }
 .xy-dot {
   position: absolute;
@@ -1273,59 +1292,41 @@ body.desk #limiter > i {
   font-weight: normal;
   color: var(--color);
 }
-.knobs {
+/* Drive / Keytrack: horizontal faders in one row under the pad, label
+   above the track, the value in the cap (a narrow cap: more travel) */
+.pad-faders {
   display: flex;
-  flex-direction: column;
-  justify-content: space-around;
-  min-height: 0;
+  gap: 12px;
+  flex: none;
 }
-.knob {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  touch-action: none;
-  cursor: ns-resize;
+.tf.horiz {
+  flex: 1;
+  align-items: stretch;
+  gap: 4px;
+  cursor: ew-resize;
 }
-.knob svg {
-  width: 100%;
-  max-width: 64px;
-  aspect-ratio: 1;
+.tf.horiz label {
+  text-align: left;
 }
-.knob-track,
-.knob-fill {
-  fill: none;
-  stroke-width: 7;
-  stroke-linecap: round;
+.tf.horiz .tf-track {
+  flex: none;
+  width: auto;
+  height: 30px;
+  margin: 0 var(--tf-cap);
 }
-.knob-track {
-  stroke: var(--track);
-}
-.knob-fill {
-  stroke: var(--color);
-}
-.knob.active .knob-fill {
-  stroke: #fff;
-}
-.knob-value {
-  position: absolute;
+.tf.horiz .tf-fill {
   top: 0;
-  left: 0;
-  right: 0;
-  aspect-ratio: 1;
-  max-width: 64px;
-  margin: 0 auto;
-  display: grid;
-  place-items: center;
-  font-size: 13px;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
+  bottom: 0;
+  right: auto;
 }
-.knob label {
-  font-size: 13px;
-  line-height: 15px;
-  color: var(--ink);
+.tf.horiz .tf-cap {
+  top: calc(-1 * var(--tf-cap));
+  bottom: calc(-1 * var(--tf-cap));
+  right: auto;
+  width: 44px;
+  height: auto;
+  left: calc(var(--v, 0) * (100% - 44px));
+  line-height: 38px;
 }
 
 /* ---- no connection to the synth ------------------------------------------- */

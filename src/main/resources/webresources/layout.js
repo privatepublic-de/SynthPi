@@ -30,7 +30,8 @@
 // Control   { kind, path, label, col, ... }
 //   kind      fader | select | toggle | stack (toggles in one column)
 //             | envelope (ADSR: graph, with its four faders below on the
-//             Pi) | pad (XY + knobs)
+//             Pi) | pad (XY with the filter's response curve and a row of
+//             horizontal faders below; x, y, type, faders[].path: paths)
 //   row       2: a second row of controls under the first
 //   modes     oscillator modes that show it ("blep", "wt", "add", "exc");
 //             missing = all
@@ -256,9 +257,9 @@ export const PAGES = [
 				controls: [
 					{ kind: "select", path: "/filter/{n}/type", label: "Type", options: FILTER_TYPES, col: 1 },
 					{
-						kind: "pad", col: "2 / span 3", knobCol: 5,
-						x: "/filter/{n}/res", y: "/filter/{n}/freq", xlabel: "Reso", ylabel: "Cutoff",
-						knobs: [{ path: "/filter/{n}/overload", label: "Drive" }, { path: "/filter/{n}/kbdtracking", label: "Keytrack" }],
+						kind: "pad", col: "2 / span 4", type: "/filter/{n}/type",
+						x: "/filter/{n}/freq", y: "/filter/{n}/res", xlabel: "Cutoff", ylabel: "Reso",
+						faders: [{ path: "/filter/{n}/overload", label: "Drive" }, { path: "/filter/{n}/kbdtracking", label: "Keytrack" }],
 					},
 					{ kind: "fader", path: "/filter/{n}/freq", label: "Cutoff", col: 2 },
 					{ kind: "fader", path: "/filter/{n}/res", label: "Reso", col: 3 },
