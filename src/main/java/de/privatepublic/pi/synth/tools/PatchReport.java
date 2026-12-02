@@ -41,7 +41,9 @@ import de.privatepublic.pi.synth.modules.mod.LFO;
  * engine, wave sets, automatic tags, output peak (before the soft clip),
  * RMS of the whole phrase and of the chord, tail length, render load (render
  * time / audio time, phrase only, JIT warm) and which mod wheel, velocity
- * and pressure routings differ from the defaults. Run it on the Pi for
+ * and pressure routings differ from the defaults, plus the patch's list
+ * index and its {@code id} field if it has one (that also names the WAV,
+ * since names aren't unique). Run it on the Pi for
  * meaningful load figures.
  */
 public final class PatchReport {
@@ -80,8 +82,13 @@ public final class PatchReport {
 				render(patch, null);
 				warm = true;
 			}
-			final File wav = wavDir == null ? null : new File(wavDir, String.format(Locale.ROOT, "%03d-%s.wav", i, slug(name)));
+			// a candidate id (tools/patches.py audition) names the file; names aren't unique
+			final String id = patch.optString("id", "");
+			final File wav = wavDir == null ? null : new File(wavDir,
+				id.isEmpty() ? String.format(Locale.ROOT, "%03d-%s.wav", i, slug(name)) : slug(id) + ".wav");
 			final JSONObject r = render(patch, wav);
+			r.put("index", i);
+			if (!id.isEmpty()) r.put("id", id);
 			out.put(r);
 			System.err.printf(Locale.ROOT, "%-24s %-9s rms %6.1f dB  peak %5.2f  tail %4.1f s  load %5.1f %%%n",
 				name, r.getString("engine"), r.getDouble("rmsDb"), r.getDouble("peak"), r.getDouble("tailS"), r.getDouble("loadPct"));

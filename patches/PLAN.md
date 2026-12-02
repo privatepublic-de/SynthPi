@@ -221,16 +221,23 @@ Usage is in the script's header (`tools/patches.py -h`). Java helpers in `de.pri
 
 | Command | What it does |
 |---|---|
-| `pull mac\|pi\|FILE "Name" [--slot N] [--as NAME]` | Copies a user patch into `patches/factory/` (first free slot unless given), migrated to the current format by `PatchMigrate` (all parameters written). Pulling a name again updates the sound and keeps slot, hint, showcases, origin and status. This is the voicing loop: tweak on the synth, save as user patch, pull |
+| `pull mac\|pi\|pool\|FILE "Name" [--slot N] [--as NAME]` | Copies a user patch into `patches/factory/` (first free slot unless given), migrated to the current format by `PatchMigrate` (all parameters written). Pulling a name again updates the sound and keeps slot, hint, showcases, origin and status. This is the voicing loop: tweak on the synth, save as user patch, pull |
 | `list` | The bank by slot, with status and tags |
 | `build [--release]` | Assembles the bank in slot order into `target/factory-draft.json`; `--release` writes `src/main/resources/factory-patches.json` and requires every patch `approved` |
 | `check [--render] [--pi]` | Runs the gate below; non-zero exit on failure |
-| `report [--file LIST] [--pi] [--wav] [--name N]` | `PatchReport`: renders a fixed phrase (line, low note, held chord, high run, tail) at 6 voices and prints RMS, chord RMS, peak, tail length, load and which wheel / velocity / pressure routings exist. Renders are repeatable (seeded noise, drift and shimmer, `util.Seeds`; live playing stays unseeded). `--wav` writes the renders to `target/audition/` |
+| `report [--file LIST] [--pi] [--wav] [--name N]` | `PatchReport`: renders a fixed phrase (line, low note, held chord, high run, tail) at 6 voices and prints RMS, chord RMS, peak, tail length, load and which wheel / velocity / pressure routings exist. Renders are repeatable (seeded noise, drift and shimmer, `util.Seeds`; live playing stays unseeded). `--wav` writes the renders to `target/wav/` |
+| `audition [--render] [--serve]` | Candidate pool, port of the old wavetable patches, renders and the triage sheet (below) |
 | `stage mac\|pi` / `unstage mac\|pi` | Copies the draft bank to `~/synthpi/factory-patches.json` on that machine, a **factory override**: while it exists the synth uses it instead of the bundled bank (logged, picked up on the next list or load, no restart) |
 
 Program change 0–63 loads the factory patch with that `slot` (falls back to list position for banks without slots; an empty slot is logged and ignored).
 
-Not built yet: the HTML **audition sheet** (players plus keep / rework / drop) for phase 4. `report --wav` already renders the WAVs it needs.
+`audition [--render] [--serve]` is the triage step (phase 4). It builds a **candidate pool** (`target/audition/pool.json`) from the archive: old factory (61), the two 2016-only EPs, Mac user (18), Pi user (36) and MK2 factory (66, through `convert_mk2_patches.py`), all migrated to v4. Every candidate has a stable id (`fac-34-distorted`), because names repeat across sources. Wavetable patches saved before 7d8ebdb (the old five wave sets) are ported:
+
+- **To BLEP** when every oscillator that is heard used "Basic analog" (35 patches). Its frames were sine, triangle, saw, square and pulses of 25 %, 12.5 % and 1.6 %. Positions below the square round to sine, triangle or saw. From the square on, it becomes the BLEP pulse with an interpolated width (1.6 % clamps to 5 %), and wave sweeps become pulse-width sweeps of the same size. A sweep on sine, triangle or saw can't be carried over and is noted.
+- **Otherwise it stays wavetable** with the old sets mapped to the closest new ones (23 patches): Overtones → Hollow, Strings → Gap Saw, Keyboards → Keys, Voices → Vowels, Basic analog → Gap Saw.
+- Old additive patches are flagged for rebuilding by ear (4).
+
+Every candidate is rendered (`PatchReport`, AAC via `afconvert`, ~45 MB). `--serve` opens the sheet (`tools/audition.html`, served locally). It has a player with level matching and keyboard shortcuts (↑↓, Space, 1/2/3 keep/rework/drop, N note, S send). Filters cover source, engine, verdict and text. **Send to synth** loads a candidate's parameters into a running synth (this Mac or the Pi) over its websocket, so you can play it with your own keyboard; nothing is saved there. Decisions and notes go to `patches/triage.json` (committed, keyed by id). Keepers come into the bank with `pull pool <id> --slot N`.
 
 ### 4.3 Gate (`check`)
 
@@ -245,8 +252,8 @@ Not built yet: the HTML **audition sheet** (players plus keep / rework / drop) f
 
 1. **Snapshot** (done 2026-12-02). Every source from section 1 is in `patches/archive/`. Nothing can be lost now, and the backups on the Mac and Pi can be cleaned up whenever you like.
 2. **Engine freeze (decided 2026-12-02, in force now).** No DSP change that alters existing sounds goes in until the bank ships. Changes that don't alter the sound (performance, crash fixes) are fine. If a sound change is unavoidable, bump the patch version and migrate.
-3. **Tooling** (done 2026-12-02, except the audition sheet): `pull`, `list`, `build`, `check`, `report`, `stage` and the factory override, tested on the Mac and the Pi.
-4. **Port and triage.** First, a script ports the old factory wavetable patches that were voiced on the removed "Basic analog" set to BLEP: it maps the wave position to BLEP's waves and carries over filter, envelope, modulation and FX settings. The 10 exciter patches load through the existing v4 migration, and the 3 additive ones are rebuilt by ear (the redesign broke them). Then render an audition sheet for all ~180 candidates: 61 old factory (ported), 35 Pi, 18 Mac, and the 66 MK2 factory patches run through `convert_mk2_patches.py`. The converter predates the drive fix and filter unification, so expect re-voicing anyway. Mark each one keep / rework / drop, and map the keepers onto the showcase list.
+3. **Tooling** (done 2026-12-02): `pull`, `list`, `build`, `check`, `report`, `stage`, the factory override and `audition`, tested on the Mac and the Pi.
+4. **Port and triage** (port and sheet built 2026-12-02, listening is next: `tools/patches.py audition --serve`). First, a script ports the old factory wavetable patches that were voiced on the removed "Basic analog" set to BLEP: it maps the wave position to BLEP's waves and carries over filter, envelope, modulation and FX settings. The 10 exciter patches load through the existing v4 migration, and the 3 additive ones are rebuilt by ear (the redesign broke them). Then render an audition sheet for all ~180 candidates: 61 old factory (ported), 35 Pi, 18 Mac, and the 66 MK2 factory patches run through `convert_mk2_patches.py`. The converter predates the drive fix and filter unification, so expect re-voicing anyway. Mark each one keep / rework / drop, and map the keepers onto the showcase list.
 5. **Voicing in waves.** First the 4 inits (they set the bank's level and character), then one engine per wave. Do the final level pass and Pi listen at the end of each wave.
 6. **Release.** Build, run the gate, play every patch on the Pi with the announced A/B routine, commit and deploy. The original 2016 bank stays in `archive/` unchanged.
 7. **User data cleanup** (separate, after release). Merge the remaining Mac and Pi user keepers into one personal bank that both machines use. Remove `.before-drive-fix` and similar copies.
