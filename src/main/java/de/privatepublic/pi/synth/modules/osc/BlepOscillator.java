@@ -123,8 +123,28 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 
 	// --- Waveform helpers ---
 
-	/** PolyBLEP residual at phase {@code t} given per-sample phase increment {@code dt}. */
+	/**
+	 * PolyBLEP residual at phase {@code t} given per-sample phase increment
+	 * {@code dt}, for a step of +2 at phase 0: subtract it from a naive
+	 * waveform that jumps down by 2 there (add it where it jumps up).
+	 *
+	 * <p>Four-point: the integrated cubic B-spline, two samples either side of
+	 * the edge (the two-point linear one before it aliased at −47 dB on A2 to
+	 * −29 dB on A7). Only the samples next to an edge do more work. Above
+	 * dt = 0.25 (12 kHz) the four-sample windows would overlap round the cycle:
+	 * the two-point residual takes over there.
+	 */
 	private static float polyBlep(float t, final float dt) {
+		if (dt < 0.25f) {
+			final float dt2 = dt + dt;
+			if (t < dt2) {
+				return -2f * blepTail(t / dt);
+			}
+			if (t > 1f - dt2) {
+				return 2f * blepTail((1f - t) / dt);
+			}
+			return 0f;
+		}
 		if (t < dt) {
 			t /= dt;
 			return t + t - t*t - 1f;
@@ -134,6 +154,21 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 			return t*t + t + t + 1f;
 		}
 		return 0f;
+	}
+
+	/**
+	 * Band-limited unit step (integrated cubic B-spline) at {@code y} samples
+	 * before the edge, 0..2: 1/2 at the edge, 0 from two samples away. The
+	 * residual after the edge is its mirror image, negated.
+	 */
+	private static float blepTail(final float y) {
+		if (y < 1f) {
+			final float y2 = y * y;
+			return 0.5f - y * (2f / 3f) + y2 * y * (1f / 3f) - y2 * y2 * 0.125f;
+		}
+		final float u = 2f - y;
+		final float u2 = u * u;
+		return u2 * u2 * (1f / 24f);
 	}
 
 	/** Naive saw with PolyBLEP correction at the wrap discontinuity. Output -1..1. */
