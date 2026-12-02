@@ -162,16 +162,6 @@ body.fui {
   background: var(--color);
   color: #1a1715;
 }
-#topbar .connstate {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #b33;
-  flex: 0 0 auto;
-}
-body.connected #topbar .connstate {
-  background: #4a4;
-}
 
 /* ---- pages: fixed column grid ------------------------------------------- */
 .page {
@@ -1030,17 +1020,22 @@ body.osk-open #savepatchwindow .modal-section {
 #outstrip > header .sp {
   flex: 1;
 }
+/* header light: red without a connection to the synth, green with one, and
+   a short bright flash on every MIDI note (fader.js) */
 #midi-led {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--track);
+  background: #d9483b;
 }
-body.desk #midi-led:not(.on) {
+body.connected #midi-led {
+  background: #3f9a3f;
+}
+body.desk.connected #midi-led:not(.on) {
   transition: background 0.2s; /* fade out only; lights up at once */
 }
-#midi-led.on {
-  background: #6fd36f;
+body.connected #midi-led.on {
+  background: #b6f5a8;
   transition: none;
 }
 .out-body {
@@ -1084,8 +1079,9 @@ body.desk .meter-ch i {
 body.desk #limiter > i {
   transition: width 0.09s linear;
 }
-/* limiter: the LIM box, while limiting its gain reduction in dB and a red
-   bar filling it from the right (0 to -12 dB, set by fader.js) */
+/* limiter: a recessed display (the well colour, no outline), so it doesn't
+   read as a button. While limiting: the gain reduction in dB and a red bar
+   filling it from the right (0 to -12 dB, set by fader.js). */
 #limiter {
   position: relative;
   margin: 0 6px;
@@ -1093,9 +1089,9 @@ body.desk #limiter > i {
   display: grid;
   place-items: center;
   font-size: 13px;
-  color: var(--ink-dim);
-  border: 1px solid var(--line);
-  border-radius: 5px;
+  color: var(--ink-off);
+  background: var(--well);
+  border-radius: 4px;
   overflow: hidden;
   font-variant-numeric: tabular-nums;
 }
@@ -1111,7 +1107,6 @@ body.desk #limiter > i {
   position: relative; /* over the bar */
 }
 #limiter.active {
-  border-color: #e05a4f;
   color: var(--ink);
 }
 
@@ -1387,8 +1382,10 @@ body.desk #limiter > i {
 /* ---- no connection to the synth ------------------------------------------- */
 /* Controls would silently do nothing: grey them out, block input and say why.
    (body.connecting is set by socket.js; the shutdown screen covers its case.) */
-body.fui.connecting #main,
-body.fui.connecting #topbar > :not(.connstate) {
+body.fui.connecting #topbar,
+body.fui.connecting #main > :not(#outstrip),
+body.fui.connecting #outstrip > :not(header),
+body.fui.connecting #outstrip > header > .t {
   opacity: 0.35;
   pointer-events: none;
 }

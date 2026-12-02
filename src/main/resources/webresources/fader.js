@@ -370,8 +370,9 @@ document.addEventListener("pointerdown", (e) => {
 	window.addEventListener("pointercancel", up, true);
 }, { capture: true, passive: true });
 
-/** Out strip: output level meter, limiter gain reduction (the LIM box's
- * number and a bar filling it from the right), MIDI note LED. */
+/** Out strip: output level meter, limiter gain reduction (the LIM display's
+ * number and a bar filling it from the right), and the header light
+ * (connection, fader.css) flashing on MIDI notes. */
 function initOutStrip() {
 	const meters = [document.getElementById("meter-l"), document.getElementById("meter-r")];
 	// linear peak -> % of a -48..0 dBFS scale
