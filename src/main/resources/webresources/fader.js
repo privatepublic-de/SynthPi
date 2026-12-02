@@ -8,7 +8,7 @@
 // graphs, scopes.
 
 import { socket, formatLabel } from "./socket.js";
-import { Rotary, Toggle, Select } from "./controls.js";
+import { Toggle, Select } from "./controls.js";
 import { initPatches } from "./patches.js";
 import { initSettings } from "./settings.js";
 import { PATHS } from "./matrix.js";
@@ -44,6 +44,8 @@ const MID_DETENT = 5;
  * Touch fader, vertical; .horiz: horizontal (left = 0). Drag is relative (moves from the current value, the
  * first touch never jumps); double-tap resets bipolar faders to centre; the
  * mouse wheel (desktop) moves it in 0..127 steps, with Shift one at a time.
+ * data-push-return (the keyboard row's pitch and mod wheels): springs back
+ * to its rest (centre / 0) on release, and takes no mouse wheel.
  * Value display: server label (/label<path>) when available, else 0..127,
  * signed % for bipolar, "a : b" for mix faders.
  * Mix faders (OSC 1·2, Filter 1·2) are drawn centred and upside down: the
@@ -55,6 +57,7 @@ class TouchFader {
 		this.el = el;
 		this.path = el.dataset.osc;
 		this.mix = el.dataset.mix !== undefined;
+		this.pushReturn = el.dataset.pushReturn !== undefined;
 		this.bipolar = el.dataset.bipolar !== undefined || this.mix;
 		this.useServerLabel = !this.bipolar || this.mix || el.dataset.serverLabel !== undefined;
 		this.serverLabel = false;
@@ -77,9 +80,9 @@ class TouchFader {
 
 		el.addEventListener("pointerdown", (e) => this._down(e));
 		el.addEventListener("pointermove", (e) => this._move(e));
-		el.addEventListener("pointerup", () => (this.active = false));
-		el.addEventListener("pointercancel", () => (this.active = false));
-		el.addEventListener("lostpointercapture", () => (this.active = false));
+		el.addEventListener("pointerup", () => this._release());
+		el.addEventListener("pointercancel", () => this._release());
+		el.addEventListener("lostpointercapture", () => this._release());
 		this.wheel = 0;
 		el.addEventListener("wheel", (e) => this._wheel(e), { passive: false });
 
@@ -136,7 +139,14 @@ class TouchFader {
 		this._user(v);
 	}
 
+	_release() {
+		if (!this.active) return;
+		this.active = false;
+		if (this.pushReturn) this._user(this.bipolar ? 0.5 : 0);
+	}
+
 	_wheel(e) {
+		if (this.pushReturn) return;
 		e.preventDefault();
 		// a mouse notch is ~100 px of delta, a trackpad sends many small ones
 		const per = e.shiftKey ? 40 : 12;
@@ -574,7 +584,6 @@ document.addEventListener("DOMContentLoaded", () => {
 	else buildFaderPages(document.getElementById("tabs"), document.getElementById("main"), document.getElementById("outstrip"));
 	buildMatrix(isDesk);
 	const faders = [...document.querySelectorAll(".tf")].map((el) => new TouchFader(el));
-	document.querySelectorAll(".rotary").forEach((el) => new Rotary(el));
 	document.querySelectorAll(".toggle").forEach((el) => new Toggle(el));
 	document.querySelectorAll(".select").forEach((el) => new Select(el));
 	document.querySelectorAll(".pick").forEach((el) => new PickChip(el));

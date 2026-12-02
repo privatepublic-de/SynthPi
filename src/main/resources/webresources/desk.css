@@ -197,6 +197,17 @@ body.fui.desk {
   border-top: 1px solid var(--line);
 }
 
+/* pitch and mod wheels: short spring-back faders left of the keys */
+.desk #keyboard .tf.wheel {
+  flex: none;
+  width: 52px;
+  height: 100px;
+  --tf-w: 40px;
+}
+.desk #keyboard .tf.wheel:first-child {
+  margin-left: 8px;
+}
+
 /* MIDI learn (learn.js): hovered control outlined */
 body.desk.learnmode #topbar {
   box-shadow: inset 0 -2px 0 var(--tint-1);

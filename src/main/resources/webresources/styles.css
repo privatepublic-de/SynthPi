@@ -541,32 +541,6 @@ body.learnmode [data-osc]:hover {
   color: var(--color);
 }
 
-.rotary {
-  font-size: 12px;
-  user-select: none;
-  position: relative;
-  label {
-    position: absolute;
-    text-align: center;
-    bottom: 5px;
-    left: 0;
-    right: 0;
-  }
-  .value {
-    text-align: center;
-    position: absolute;
-    color: var(--color-darkened);
-    top: 40%;
-    left: 0;
-    right: 0;
-    text-shadow: 0 0 1px #000;
-  }
-}
-
-/* Pushes a flex item to the right edge of its row, absorbing all free
-   space into its left margin. Used on the Gain rotary so it visually
-   separates from the source / voicing controls in the common row. */
-
 .select {
   display: flex;
   user-select: none;
