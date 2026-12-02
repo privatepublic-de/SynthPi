@@ -682,8 +682,10 @@ body:not([data-osc-mode="blep"]) .va-dim {
   white-space: nowrap;
 }
 /* patch browser: two columns of large rows */
+/* fixed size: filtering down to a few patches must not shrink the dialog */
 .fui #patchlistwindow {
   width: 660px;
+  height: 90vh;
 }
 /* only the list scrolls: the title and × stay in view */
 .fui #patchlistwindow.shown {
@@ -728,6 +730,51 @@ body:not([data-osc-mode="blep"]) .va-dim {
 .fui .modal .patch-entry .category {
   min-width: 58px;
   font-size: 11px;
+}
+.fui #patchlistwindow .patch-entry.current .meta {
+  color: #1a1715;
+}
+/* tag chips and source buttons: touch-sized */
+.fui .patch-source button,
+.fui .tag {
+  height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--surface-hi);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.fui .patch-source button {
+  padding: 0 14px;
+  font-size: 15px;
+}
+.fui .patch-source button.on,
+.fui .tag.on {
+  background: var(--cat, var(--tint-4));
+  border-color: var(--cat, var(--tint-4));
+  color: #1a1715;
+}
+.fui .tag .n {
+  font-size: 11px;
+  color: var(--ink-off);
+}
+.fui .tag.on .n {
+  color: inherit;
+}
+.fui .tag-tool {
+  color: var(--ink-dim);
+}
+.fui .tag-label {
+  color: var(--ink-off);
+  font-size: 11px;
+}
+.fui .patch-filter {
+  flex: 0 0 auto;
+}
+/* save dialog above the keyboard: name and buttons only */
+body.osk-open #savepatchwindow .save-tags {
+  display: none;
 }
 .fui .modal .patch-delete {
   align-self: stretch;

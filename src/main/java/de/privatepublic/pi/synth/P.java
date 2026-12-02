@@ -8,7 +8,6 @@ import java.util.concurrent.locks.LockSupport;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import de.privatepublic.pi.synth.PresetHandler.PatchCategory;
 import de.privatepublic.pi.synth.comm.ControlMessageDispatcher;
 import de.privatepublic.pi.synth.comm.MidiHandler;
 import de.privatepublic.pi.synth.modules.fx.Freeverb;
@@ -107,7 +106,8 @@ public class P {
 	public static String LAST_LOADED_PATCH_NAME = "INITIAL";
 	/** System.nanoTime() of the last patch load (diagnostics). */
 	public static volatile long LAST_PATCH_LOAD_NANOS = 0;
-	public static PatchCategory LAST_LOADED_PATCH_CATEGORY = PatchCategory.WHATEVER;
+	/** Hand-set tags of the last loaded or saved patch (PatchTags). */
+	public static String[] LAST_LOADED_PATCH_TAGS = PatchTags.NONE;
 	
 	/** Number of available parameters */
 	public static final int PARAM_STORE_SIZE = 234;

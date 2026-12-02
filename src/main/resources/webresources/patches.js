@@ -1,5 +1,10 @@
 // Patch load / save / init / randomize.
 //
+// Patches carry tags (PatchTags.java): Type (1-2, the first is the primary
+// type: colour and grouping), Character and Behaviour (any number), plus
+// automatic ones (engine, Mono, Glide) the server derives from the values.
+// The list filters by source and tags; the save dialog sets the hand-set ones.
+//
 // Wires the four buttons in the status bar to commands, then handles the
 // /patchlist and /saveinfo JSON responses by populating the matching modal
 // dialog. Modals are simple display:none/block + dimmer overlay; no fade
@@ -32,6 +37,15 @@ class Patches {
 		this.order = [];
 		this.currentId = null;
 		this.pendingNames = []; // names of loads sent, not yet reported back
+		// Tag filter of the patch list (patches/PLAN.md §2a): source plus one
+		// set per facet. OR inside a facet, AND across facets. Previous/next
+		// steps through what the filter shows.
+		this.items = []; // every listed patch, display order, with its row
+		this.vocab = null;
+		this.filter = loadFilter();
+		// save dialog: the tags picked, kept while the dialog is open
+		this.saveTags = [];
+		this._tagsTouched = false;
 
 		this._wireToolbar();
 		this._wireServerListeners();
@@ -52,6 +66,7 @@ class Patches {
 	/** Open the save dialog now (cached or "Loading…"), refresh in background. */
 	openSave() {
 		this._nameTouched = false;
+		this._tagsTouched = false;
 		if (this.saveJSON === null) {
 			this.saveWindow.querySelector(".existing-patches").innerHTML = '<div class="loading">Loading …</div>';
 		} else {
@@ -96,9 +111,7 @@ class Patches {
 		socket.onCommand("/patchlist", (path, value) => {
 			if (value === this.listJSON) return; // unchanged: keep the DOM
 			try {
-				const data = JSON.parse(value);
-				this.order = [...(data.user || []), ...(data.factory || [])];
-				this._renderPatchList(data);
+				this._renderPatchList(JSON.parse(value));
 				this.listJSON = value;
 			} catch (e) {
 				console.error("malformed /patchlist payload", e);
@@ -144,27 +157,29 @@ class Patches {
 		this._markCurrent();
 	}
 
-	/** Index of the loaded patch in `order`, or -1 (init, random, unknown). */
-	_currentIndex() {
+	/** Index of the loaded patch in `list`, or -1 (init, random, unknown). */
+	_currentIndex(list = this.order) {
 		if (this.currentId !== null) {
-			const i = this.order.findIndex((p) => p.id === this.currentId);
+			const i = list.findIndex((p) => p.id === this.currentId);
 			if (i >= 0) return i;
 		}
 		const name = this.patchNameDisplay ? this.patchNameDisplay.textContent : "";
-		return this.order.findIndex((p) => p.name === name);
+		return list.findIndex((p) => p.name === name);
 	}
 
-	/** Previous (-1) / next (+1) patch in list order, wrapping around. From
-	 * an unlisted sound, next starts at the first patch, previous at the last. */
+	/** Previous (-1) / next (+1) patch in the filtered list order, wrapping
+	 * around. From an unlisted sound, next starts at the first patch, previous
+	 * at the last. A filter that shows nothing steps through all patches. */
 	step(dir) {
-		const n = this.order.length;
+		const list = this.order.length > 0 ? this.order : this.items;
+		const n = list.length;
 		if (n === 0) {
 			socket.send("/command/listpatches", 1); // not loaded yet: try again
 			return;
 		}
-		const i = this._currentIndex();
+		const i = this._currentIndex(list);
 		const next = i < 0 ? (dir > 0 ? 0 : n - 1) : (i + dir + n) % n;
-		this.loadPatch(this.order[next]);
+		this.loadPatch(list[next]);
 	}
 
 	/** Highlight the loaded patch in the patch list. */
@@ -177,14 +192,52 @@ class Patches {
 	}
 
 	_renderPatchList(data) {
+		this.vocab = data.tagvocabulary || this.vocab;
+		const types = (this.vocab && this.vocab.type) || [];
 		const list = this.loadWindow.querySelector(".listcontent");
 		list.textContent = "";
-		this._appendHeadline(list, "Your Patches");
-		this._appendPatchEntries(list, data.user, /*loadAndClose=*/true);
-		this._appendHeadline(list, "Factory Presets");
+		this.items = [];
+		this.heads = [];
+		const section = (source, title, patches) => {
+			const headline = this._appendHeadline(list, title);
+			headline.dataset.source = source;
+			this.heads.push({ el: headline, source, group: null });
+			// the server sorts by primary type, then name: a header per type
+			let lastGroup = null;
+			for (const p of patches || []) {
+				const item = {
+					...p,
+					source,
+					tags: p.tags || [],
+					auto: p.auto || [],
+				};
+				item.type = types.includes(item.tags[0]) ? item.tags[0] : "";
+				const group = `${source}:${item.type}`;
+				if (group !== lastGroup) {
+					const head = document.createElement("div");
+					head.className = "cat-head";
+					head.style.setProperty("--cat", typeColor(item.type));
+					head.textContent = item.type || "Untagged";
+					list.appendChild(head);
+					this.heads.push({ el: head, source, group });
+					lastGroup = group;
+				}
+				item.el = this._patchRow(item);
+				item.group = group;
+				list.appendChild(item.el);
+				this.items.push(item);
+			}
+			const empty = document.createElement("div");
+			empty.className = "empty";
+			empty.innerHTML = "<em>(none)</em>";
+			list.appendChild(empty);
+			this.heads.push({ el: empty, source, group: "empty" });
+		};
+		section("user", "Your Patches", data.user);
+		section("factory", "Factory Presets", data.factory);
 		// (Init is a button in the dialog header, #patch-init)
-		this._appendPatchEntries(list, data.factory, /*loadAndClose=*/true);
-		this._markCurrent();
+		this._renderFilter();
+		this._applyFilter();
 		this._scrollToCurrent(); // list arrived or changed while open
 	}
 
@@ -203,16 +256,183 @@ class Patches {
 		}
 	}
 
-	_renderSaveInfo(info) {
-		const catSel = document.getElementById("savecategory");
-		catSel.textContent = "";
-		for (const cat of info.categories || []) {
-			const opt = document.createElement("option");
-			opt.value = cat;
-			opt.textContent = cat;
-			if (cat === info.selectedcategory) opt.selected = true;
-			catSel.appendChild(opt);
+	_patchRow(item) {
+		const wrap = document.createElement("div");
+		wrap.className = "patch-row";
+		wrap.style.setProperty("--cat", typeColor(item.type));
+		const link = document.createElement("a");
+		link.href = "#";
+		link.className = "patch-entry";
+		link.dataset.id = item.id;
+		const name = document.createElement("span");
+		name.className = "pname";
+		name.textContent = item.name;
+		const meta = document.createElement("span");
+		meta.className = "meta";
+		meta.textContent = item.auto.map((t) => SHORT[t] || t).join(" ");
+		link.append(name, meta);
+		link.addEventListener("click", (ev) => {
+			ev.preventDefault();
+			this.loadPatch(item);
+			this.closeAll();
+		});
+		wrap.appendChild(link);
+		return wrap;
+	}
+
+	// ---- tag filter -------------------------------------------------------
+
+	/** Tags of an item in one facet (the automatic ones count as a facet). */
+	_facetTags(item, facet) {
+		return facet === "auto" ? item.auto : item.tags;
+	}
+
+	/** Does the item pass the source and every facet except `except`? */
+	_matches(item, except) {
+		const f = this.filter;
+		if (f.source !== "all" && item.source !== f.source) return false;
+		for (const facet of FACETS) {
+			if (facet === except) continue;
+			const sel = f[facet];
+			if (sel.length === 0) continue;
+			const tags = this._facetTags(item, facet);
+			if (!sel.some((t) => tags.includes(t))) return false;
 		}
+		return true;
+	}
+
+	/** Builds the source buttons and the chip rows (once per list). */
+	_renderFilter() {
+		const box = this.loadWindow.querySelector(".patch-filter");
+		if (!box || !this.vocab) return;
+		box.textContent = "";
+		this.chips = [];
+		const row = (facet, label) => {
+			const r = document.createElement("div");
+			r.className = `tag-row tag-row-${facet}`;
+			if (label) {
+				const l = document.createElement("span");
+				l.className = "tag-label";
+				l.textContent = label;
+				r.appendChild(l);
+			}
+			for (const tag of this.vocab[facet] || []) {
+				const b = document.createElement("button");
+				b.type = "button";
+				b.className = "tag";
+				if (facet === "type") b.style.setProperty("--cat", typeColor(tag));
+				b.innerHTML = `${escapeHtml(tag)}<span class="n"></span>`;
+				b.addEventListener("click", () => this._toggleFilter(facet, tag));
+				r.appendChild(b);
+				this.chips.push({ el: b, facet, tag });
+			}
+			box.appendChild(r);
+			return r;
+		};
+		const typeRow = row("type", "");
+		const more = document.createElement("button");
+		more.type = "button";
+		more.className = "tag tag-tool tag-more";
+		more.textContent = "More";
+		more.addEventListener("click", () => {
+			this.filter.more = !this.filter.more;
+			this._applyFilter();
+		});
+		const clear = document.createElement("button");
+		clear.type = "button";
+		clear.className = "tag tag-tool tag-clear";
+		clear.title = "Clear the tag filter";
+		clear.textContent = "Clear";
+		clear.addEventListener("click", () => {
+			for (const facet of FACETS) this.filter[facet] = [];
+			this._applyFilter();
+		});
+		typeRow.append(more);
+		// Clear sits in the header after the source buttons: a fixed spot, so
+		// it never wraps the chip rows (the list would jump)
+		const source = this.loadWindow.querySelector(".patch-source");
+		this.loadWindow.querySelector(".tag-clear")?.remove();
+		source.after(clear);
+		this.moreRows = [row("character", "Sound"), row("behaviour", "Plays"), row("auto", "Engine")];
+		this.moreBtn = more;
+		this.clearBtn = clear;
+		// source: the segmented buttons in the dialog header
+		this.loadWindow.querySelectorAll(".patch-source button").forEach((b) => {
+			b.onclick = () => {
+				this.filter.source = b.dataset.source;
+				this._applyFilter();
+			};
+		});
+	}
+
+	_toggleFilter(facet, tag) {
+		const sel = this.filter[facet];
+		const i = sel.indexOf(tag);
+		if (i >= 0) sel.splice(i, 1);
+		else sel.push(tag);
+		this._applyFilter();
+	}
+
+	/** Shows the matching rows, updates chip counts and the step order. */
+	_applyFilter() {
+		const f = this.filter;
+		saveFilter(f);
+		const visibleGroups = new Set();
+		this.order = [];
+		for (const item of this.items) {
+			const show = this._matches(item, null);
+			item.el.hidden = !show;
+			if (show) {
+				visibleGroups.add(item.group);
+				visibleGroups.add(item.source);
+				this.order.push(item);
+			}
+		}
+		for (const h of this.heads || []) {
+			const sourceShown = f.source === "all" || f.source === h.source;
+			if (h.group === null) h.el.hidden = !sourceShown;
+			else if (h.group === "empty") h.el.hidden = !sourceShown || visibleGroups.has(h.source);
+			else h.el.hidden = !visibleGroups.has(h.group);
+		}
+		// chips: count of patches the chip adds within the other facets'
+		// selection; hidden if no patch of the source has the tag at all
+		for (const c of this.chips || []) {
+			let n = 0, any = 0;
+			for (const item of this.items) {
+				if (f.source !== "all" && item.source !== f.source) continue;
+				if (!this._facetTags(item, c.facet).includes(c.tag)) continue;
+				any++;
+				if (this._matches(item, c.facet)) n++;
+			}
+			const on = f[c.facet].includes(c.tag);
+			c.el.classList.toggle("on", on);
+			c.el.classList.toggle("zero", n === 0 && !on);
+			c.el.hidden = any === 0 && !on;
+			c.el.querySelector(".n").textContent = n;
+		}
+		const moreActive = ["character", "behaviour", "auto"].some((k) => f[k].length > 0);
+		// rows of the "More" part: hidden while closed or without any chip
+		for (const r of this.moreRows || []) {
+			r.hidden = !f.more || !r.querySelector(".tag:not([hidden])");
+		}
+		if (this.moreBtn) {
+			this.moreBtn.classList.toggle("on", f.more);
+			this.moreBtn.classList.toggle("active", moreActive && !f.more);
+		}
+		if (this.clearBtn) this.clearBtn.classList.toggle("zero", !FACETS.some((k) => f[k].length > 0));
+		this.loadWindow.querySelectorAll(".patch-source button").forEach((b) => {
+			b.classList.toggle("on", b.dataset.source === f.source);
+		});
+		this._markCurrent();
+	}
+
+	// ---- save dialog ------------------------------------------------------
+
+	_renderSaveInfo(info) {
+		if (info.tagvocabulary) this.vocab = info.tagvocabulary;
+		if (!this._tagsTouched) this.saveTags = [...(info.selectedtags || [])];
+		this._renderSaveTags(info.auto || []);
+
 		// Pre-fill name input from current patch name display.
 		const nameInput = document.getElementById("savename");
 		// A late /saveinfo reply must not overwrite a name being typed.
@@ -223,16 +443,18 @@ class Patches {
 
 		// Populate "overwrite existing" list. Each entry has an overwrite link
 		// (click to save into that slot) + a separate delete button.
+		const types = (this.vocab && this.vocab.type) || [];
 		const existing = this.saveWindow.querySelector(".existing-patches");
 		existing.textContent = "";
 		for (const v of info.existingPatches || []) {
+			const type = types.includes((v.tags || [])[0]) ? v.tags[0] : "";
 			const wrap = document.createElement("div");
 			wrap.className = "patch-row";
-			wrap.style.setProperty("--cat", categoryColor(v.category));
+			wrap.style.setProperty("--cat", typeColor(type));
 			const overwrite = document.createElement("a");
 			overwrite.href = "#";
 			overwrite.className = "patch-entry overwrite";
-			overwrite.innerHTML = `<span class="category">${escapeHtml(v.category)}</span>${escapeHtml(v.name)}`;
+			overwrite.innerHTML = `<span class="category">${escapeHtml(type)}</span>${escapeHtml(v.name)}`;
 			overwrite.addEventListener("click", (ev) => {
 				ev.preventDefault();
 				this._submitSave(v.id, v.name);
@@ -271,89 +493,157 @@ class Patches {
 		}
 	}
 
+	/** Tag chips of the save dialog; the automatic tags are shown only. */
+	_renderSaveTags(auto) {
+		const box = this.saveWindow.querySelector(".save-tags");
+		if (!box || !this.vocab) return;
+		box.textContent = "";
+		const maxTypes = this.vocab.maxtypes || 2;
+		const row = (facet, label) => {
+			const r = document.createElement("div");
+			r.className = `tag-row tag-row-${facet}`;
+			const l = document.createElement("span");
+			l.className = "tag-label";
+			l.textContent = label;
+			r.appendChild(l);
+			for (const tag of this.vocab[facet] || []) {
+				const b = document.createElement("button");
+				b.type = "button";
+				b.className = "tag";
+				if (facet === "type") b.style.setProperty("--cat", typeColor(tag));
+				b.textContent = tag;
+				const on = this.saveTags.includes(tag);
+				b.classList.toggle("on", on);
+				if (facet === "type" && on && this._saveTypes()[0] === tag) b.classList.add("primary");
+				b.addEventListener("click", () => {
+					this._tagsTouched = true;
+					const i = this.saveTags.indexOf(tag);
+					if (i >= 0) {
+						this.saveTags.splice(i, 1);
+					} else if (facet === "type") {
+						const typesNow = this._saveTypes();
+						if (typesNow.length >= maxTypes) {
+							// full: the new one replaces the second, the primary stays
+							this.saveTags.splice(this.saveTags.indexOf(typesNow[typesNow.length - 1]), 1);
+						}
+						this.saveTags.push(tag);
+					} else {
+						this.saveTags.push(tag);
+					}
+					this._renderSaveTags(auto);
+				});
+				r.appendChild(b);
+			}
+			box.appendChild(r);
+		};
+		row("type", "Type");
+		row("character", "Sound");
+		row("behaviour", "Plays");
+		const a = document.createElement("div");
+		a.className = "tag-row tag-row-auto";
+		a.innerHTML = `<span class="tag-label">Engine</span>`;
+		for (const tag of auto) {
+			const s = document.createElement("span");
+			s.className = "tag fixed";
+			s.textContent = tag;
+			a.appendChild(s);
+		}
+		const hint = document.createElement("span");
+		hint.className = "tag-hint";
+		hint.textContent = `automatic · first type = main type, ${maxTypes} at most`;
+		a.appendChild(hint);
+		box.appendChild(a);
+	}
+
+	/** The picked Type tags in pick order (the first is the primary). */
+	_saveTypes() {
+		const types = (this.vocab && this.vocab.type) || [];
+		return this.saveTags.filter((t) => types.includes(t));
+	}
+
 	_appendHeadline(parent, text) {
 		const h = document.createElement("div");
 		h.className = "headline";
 		h.textContent = text;
 		parent.appendChild(h);
-	}
-
-	_appendPatchEntries(parent, patches, loadAndClose) {
-		if (!patches || patches.length === 0) {
-			const empty = document.createElement("div");
-			empty.className = "empty";
-			empty.innerHTML = "<em>(empty)</em>";
-			parent.appendChild(empty);
-			return;
-		}
-		// Sorted by category (PresetHandler): each category gets a header in
-		// its colour, the rows a stripe of it, so the header names it once.
-		let lastCat = null;
-		for (const item of patches) {
-			const color = categoryColor(item.category);
-			if (item.category !== lastCat) {
-				const head = document.createElement("div");
-				head.className = "cat-head";
-				head.style.setProperty("--cat", color);
-				head.textContent = item.category;
-				parent.appendChild(head);
-			}
-			const wrap = document.createElement("div");
-			wrap.className = "patch-row";
-			wrap.style.setProperty("--cat", color);
-			const link = document.createElement("a");
-			link.href = "#";
-			link.className = "patch-entry";
-			link.dataset.id = item.id;
-			link.textContent = item.name;
-			link.addEventListener("click", (ev) => {
-				ev.preventDefault();
-				this.loadPatch(item);
-				if (loadAndClose) this.closeAll();
-			});
-			wrap.appendChild(link);
-			parent.appendChild(wrap);
-			lastCat = item.category;
-		}
+		return h;
 	}
 
 	async _submitSave(overwriteId, overwriteName) {
 		const name = document.getElementById("savename").value.trim();
 		if (!name) return;
-		const category = document.getElementById("savecategory").value;
+		const types = this._saveTypes();
+		if (types.length === 0) {
+			await modal.ask("Pick a type (Bass, Pad, Keys …) before saving.", "OK");
+			return;
+		}
+		// types first, primary leading; the server normalises the rest
+		const tags = [...types, ...this.saveTags.filter((t) => !types.includes(t))];
 		const message = overwriteId
-			? `Overwrite "${overwriteName}" with\n"${name}" (${category})?`
-			: `Save new patch\n"${name}" (${category})?`;
+			? `Overwrite "${overwriteName}" with\n"${name}" (${types[0]})?`
+			: `Save new patch\n"${name}" (${types[0]})?`;
 		if (!(await modal.ask(message, overwriteId ? "Overwrite" : "Save"))) return;
 		socket.send("/command/savepatch", JSON.stringify({
 			action: "save",
 			name: name,
-			category: category,
+			tags: tags,
 			overwrite: overwriteId,
 		}));
 		this.closeAll();
 	}
 }
 
-// Factory categories get fixed colours; user-made ones a hue from their name,
-// so a category always has the same colour. Muted against the dark rows;
-// none is the teal of the loaded patch's fill (--tint-4).
-const CATEGORY_COLORS = {
-	PAD: "#6a9fd4",
-	KEYS: "#e9c46a",
-	PLUCKED: "#f4a261",
-	POLY: "#b491ff",
-	LEAD: "#e76f51",
-	BASS: "#8fbf5a",
-	VOX: "#e68fb4",
-	EFFECTS: "#c7a98a",
+const FACETS = ["type", "character", "behaviour", "auto"];
+
+// short engine marks on the list rows
+const SHORT = { BLEP: "BLEP", Wavetable: "WT", Additive: "ADD", Exciter: "EXC", Mono: "MONO", Glide: "GLIDE" };
+
+const FILTER_KEY = "synthpi.patchfilter";
+
+/** The list filter of this browser (a view setting, not synth state). */
+function loadFilter() {
+	const f = { source: "all", more: false, type: [], character: [], behaviour: [], auto: [] };
+	try {
+		const s = JSON.parse(localStorage.getItem(FILTER_KEY));
+		if (s && typeof s === "object") {
+			if (["all", "user", "factory"].includes(s.source)) f.source = s.source;
+			f.more = !!s.more;
+			for (const k of FACETS) if (Array.isArray(s[k])) f[k] = s[k].filter((t) => typeof t === "string");
+		}
+	} catch (_e) {
+		// no storage (private mode, kiosk without profile): defaults
+	}
+	return f;
+}
+
+function saveFilter(f) {
+	try {
+		localStorage.setItem(FILTER_KEY, JSON.stringify(f));
+	} catch (_e) {
+		// not persisted, still works
+	}
+}
+
+// Type tags get fixed colours, muted against the dark rows; none is the teal
+// of the loaded patch's fill (--tint-4). Untagged patches stay grey.
+const TYPE_COLORS = {
+	Bass: "#8fbf5a",
+	Lead: "#e76f51",
+	Pad: "#6a9fd4",
+	Synth: "#b491ff",
+	Keys: "#e9c46a",
+	Organ: "#c9a227",
+	Pluck: "#f4a261",
+	Bell: "#9cc3e6",
+	Perc: "#d4d0c8",
+	Brass: "#d98a5f",
+	Strings: "#c98fb0",
+	Voice: "#e68fb4",
+	FX: "#c7a98a",
+	Template: "#8a847e",
 };
-function categoryColor(cat) {
-	const key = String(cat || "").toUpperCase();
-	if (CATEGORY_COLORS[key]) return CATEGORY_COLORS[key];
-	let h = 0;
-	for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-	return `hsl(${h % 360} 55% 66%)`;
+function typeColor(type) {
+	return TYPE_COLORS[type] || "#77706a";
 }
 
 // Tiny HTML-escape; patch names are user-supplied so we can't trust them in

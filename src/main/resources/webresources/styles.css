@@ -179,6 +179,123 @@ body.restarting.connecting .row {
   color: var(--cat, var(--color-darkened));
 }
 
+/* rows set display themselves; the filter hides with the hidden attribute */
+.modal [hidden] {
+  display: none !important;
+}
+.patch-entry .pname {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.patch-entry .meta {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--color-darkened);
+  white-space: nowrap;
+}
+.patch-entry.current .meta {
+  color: inherit;
+  opacity: 0.7;
+}
+
+/* patch source (All / User / Factory) in the list dialog's header */
+.patch-source {
+  display: flex;
+  gap: 2px;
+}
+.patch-source button,
+.tag {
+  background: var(--color-dim);
+  border: 1px solid var(--color-dark);
+  color: #ddd;
+  font-family: inherit;
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: var(--border-radius);
+  cursor: pointer;
+}
+.patch-source button.on {
+  background: var(--tint-4);
+  border-color: var(--tint-4);
+  color: #000;
+}
+
+/* tag chips: list filter and save dialog (patches.js) */
+.patch-filter,
+.save-tags {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.tag-label {
+  min-width: 48px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-darkened);
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  box-shadow: inset 0 -2px 0 var(--cat, transparent);
+}
+.tag .n {
+  font-size: 10px;
+  color: var(--color-darkened);
+}
+.tag.on {
+  background: var(--cat, var(--tint-4));
+  border-color: var(--cat, var(--tint-4));
+  color: #111;
+}
+.tag.on .n {
+  color: inherit;
+  opacity: 0.7;
+}
+.tag.zero {
+  opacity: 0.4;
+}
+.tag.primary {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+.tag-tool {
+  color: var(--color-darkened);
+}
+.tag-more {
+  margin-left: auto;
+}
+.modal-header .tag-clear {
+  margin-left: 8px;
+  font-weight: normal;
+}
+.tag-more.on,
+.tag-more.active {
+  color: #ddd;
+  border-color: var(--tint-4);
+}
+.tag.fixed {
+  cursor: default;
+  opacity: 0.8;
+  border-style: dashed;
+}
+.tag-hint {
+  font-size: 11px;
+  color: var(--color-darkened);
+  margin-left: 4px;
+}
+
 .save-form {
   display: flex;
   gap: 12px;

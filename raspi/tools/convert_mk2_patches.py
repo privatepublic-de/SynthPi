@@ -30,7 +30,10 @@ import sys
 
 PATCH_VERSION = 3
 MASTER_TYPICAL_GAIN = 0.75 * 0.8 ** 4  # linear osc gain of a typical factory patch
-CATEGORY_MAP = {"FX": "EFFECTS", "MISC": "WHATEVER"}
+# MK2 category -> Type tag (PatchTags.java); MISC gets no tag
+TYPE_FOR_CATEGORY = {"POLY": "Synth", "PAD": "Pad", "LEAD": "Lead", "BASS": "Bass",
+                     "KEYS": "Keys", "VOX": "Voice", "FX": "FX", "EFFECTS": "FX",
+                     "PERC": "Perc", "PLUCKED": "Pluck"}
 
 # ---- value-curve helpers (P.java representations) ---------------------------
 def q(v):            # VALX: v^4
@@ -271,7 +274,7 @@ def main():
         out.append({
             "date": patch.get("date", 0),
             "name": patch["name"],
-            "category": CATEGORY_MAP.get(patch.get("category"), patch.get("category", "WHATEVER")),
+            "tags": [TYPE_FOR_CATEGORY[c]] if (c := patch.get("category")) in TYPE_FOR_CATEGORY else [],
             "version": PATCH_VERSION,
             "params": [{"index": i, "val": round(conv[i], 6)} for i in sorted(conv)],
         })

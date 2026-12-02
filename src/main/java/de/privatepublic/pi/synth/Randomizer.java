@@ -5,7 +5,6 @@ import java.util.Random;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import de.privatepublic.pi.synth.PresetHandler.PatchCategory;
 
 public class Randomizer {
 
@@ -254,7 +253,7 @@ public class Randomizer {
 		}
 
 		P.LAST_LOADED_PATCH_NAME = createFancyPatchName(archetype);
-		P.LAST_LOADED_PATCH_CATEGORY = PatchCategory.WHATEVER;
+		P.LAST_LOADED_PATCH_TAGS = PatchTags.NONE;
 		log.info("Randomized patch [{}]: {}", archetype, P.LAST_LOADED_PATCH_NAME);
 		SynthPi.uiMessage("Randomized patch (" + P.LAST_LOADED_PATCH_NAME + ")");
 	}

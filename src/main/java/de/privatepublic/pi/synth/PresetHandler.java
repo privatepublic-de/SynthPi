@@ -28,19 +28,6 @@ public class PresetHandler {
 
 	private static final Logger log = LoggerFactory.getLogger(PresetHandler.class);
 	
-	public static enum PatchCategory {
-		POLY, PAD, LEAD, BASS, KEYS, VOX, EFFECTS, PERC, PLUCKED, WHATEVER;
-		
-		public static PatchCategory find(String s) {
-			for (PatchCategory p:PatchCategory.values()) {
-				if (p.name().equals(s)) {
-					return p;
-				}
-			}
-			return WHATEVER;
-		}
-	};
-	
 	private static final File PATCH_DIR = new File(System.getProperty("user.home"), "synthpi");
 	static {
 		try {
@@ -59,7 +46,7 @@ public class PresetHandler {
 	public static void initPatch() {
 		P.setToDefaults();
 		P.LAST_LOADED_PATCH_NAME = "(INITIALIZED)";
-		P.LAST_LOADED_PATCH_CATEGORY = PatchCategory.WHATEVER;
+		P.LAST_LOADED_PATCH_TAGS = PatchTags.NONE;
 		SynthPi.uiMessage("Patch initialized to defaults");
 	}
 	
@@ -110,10 +97,10 @@ public class PresetHandler {
 		}
 	}
 
-	private static JSONObject createJSONFromCurrentPatch(String name, PatchCategory category) {
+	private static JSONObject createJSONFromCurrentPatch(String name, String[] tags) {
 		JSONObject preset = new JSONObject();
 		preset.put(K.PATCH_NAME.key(), name);
-		preset.put(K.PATCH_CATEGORY.key(), category);
+		preset.put(K.PATCH_TAGS.key(), new JSONArray(Arrays.asList(tags)));
 		preset.put(K.PATCH_DATE.key(), System.currentTimeMillis());
 		preset.put("version", CURRENT_PATCH_VERSION);
 		JSONArray params = new JSONArray();
@@ -153,10 +140,6 @@ public class PresetHandler {
 		return newOrdinal / 3f;
 	}
 	
-//	private static JSONObject createJSONFromCurrentPatch(String name) {
-//		return createJSONFromCurrentPatch(name, PatchCategory.WHATEVER);
-//	}
-	
 	public static void loadPatchFromProgramNumber(int programNo) {
 		final PatchLists l = patchLists();
 		if (programNo<64) {
@@ -176,14 +159,17 @@ public class PresetHandler {
 	/** One patch, parameters pre-parsed so loading touches no JSON. */
 	private static final class Patch {
 		final String name;
-		final PatchCategory category;
+		/** hand-set tags, normalised (PatchTags) */
+		final String[] tags;
+		/** tags derived from the values: engine, Mono, Glide */
+		final String[] auto;
 		final int version;
 		final int[] index;
 		final float[] val;
 
 		Patch(JSONObject p) {
 			name = p.getString(K.PATCH_NAME.key());
-			category = PatchCategory.find(p.getString(K.PATCH_CATEGORY.key()));
+			tags = PatchTags.of(p);
 			version = p.optInt("version", 1);
 			final JSONArray params = p.getJSONArray(K.PATCH_PARAMS_LIST.key());
 			final int[] ix = new int[params.length()];
@@ -201,6 +187,7 @@ public class PresetHandler {
 			}
 			index = Arrays.copyOf(ix, n);
 			val = Arrays.copyOf(v, n);
+			auto = PatchTags.derived(patchValues(this));
 		}
 	}
 
@@ -293,7 +280,7 @@ public class PresetHandler {
 		P.setAllAtBufferStart(patchValues(patch));
 		P.LAST_PATCH_LOAD_NANOS = System.nanoTime();
 		P.LAST_LOADED_PATCH_NAME = patch.name;
-		P.LAST_LOADED_PATCH_CATEGORY = patch.category;
+		P.LAST_LOADED_PATCH_TAGS = patch.tags;
 		log.debug("Loaded patch {}", P.LAST_LOADED_PATCH_NAME);
 		SynthPi.uiMessage("Loaded patch: "+P.LAST_LOADED_PATCH_NAME);
 		return true;
@@ -359,7 +346,7 @@ public class PresetHandler {
 			return deletePatch(meta.getString(K.UI_OVERWRITE_ID.key()));
 		}
 		try {
-			return saveCurrentPatch(meta.getString(K.PATCH_NAME.key()), meta.getString(K.PATCH_CATEGORY.key()), meta.optString(K.UI_OVERWRITE_ID.key()));
+			return saveCurrentPatch(meta.getString(K.PATCH_NAME.key()), PatchTags.of(meta), meta.optString(K.UI_OVERWRITE_ID.key()));
 		} catch (JSONException e) {
 			log.warn("Could not save with meta", json, e);
 			return false;
@@ -391,20 +378,14 @@ public class PresetHandler {
 		return false;
 	}
 	
-	private static boolean saveCurrentPatch(String name, String category, String overWriteId) {
+	private static boolean saveCurrentPatch(String name, String[] tags, String overWriteId) {
 		JSONArray userData;
 		try {
 			userData = readContent(userDataInputStream());
 		} catch (FileNotFoundException e) {
 			userData = new JSONArray();
 		}
-		PatchCategory cat;
-		try {
-			cat = PatchCategory.valueOf(category);
-		} catch (Exception e) {
-			cat = PatchCategory.WHATEVER;
-		}
-		JSONObject patch = createJSONFromCurrentPatch(name, cat);
+		JSONObject patch = createJSONFromCurrentPatch(name, tags);
 		
 		int overWriteIndex = -1; // -1 = append to list end
 		if (overWriteId!=null) {
@@ -432,9 +413,9 @@ public class PresetHandler {
 			FileUtils.write(userDataFile(), userData.toString(2), "utf-8");
 			invalidatePatchLists();
 			log.info("Saved patch: {} to user data",name);
-			SynthPi.uiMessage("Saved patch: "+name+" ("+cat+")");
+			SynthPi.uiMessage("Saved patch: "+name);
 			P.LAST_LOADED_PATCH_NAME = name;
-			P.LAST_LOADED_PATCH_CATEGORY = cat;
+			P.LAST_LOADED_PATCH_TAGS = tags;
 			ControlMessageDispatcher.INSTANCE.updateAllParams();
 		} catch (IOException e) {
 			log.error("Error writing patch file", e);
@@ -444,45 +425,40 @@ public class PresetHandler {
 	
 	public static JSONObject patchSaveInfo() {
 		JSONObject info = new JSONObject();
-		try {
-			InputStream userData = userDataInputStream();
-			info.put(K.UI_EXISTINGPATCHES.key(), createPatchList(readContent(userData), "u", false));
-		} catch (FileNotFoundException e) {
-			log.warn("No user patches file found!");
-		} catch (JSONException e) {
-			log.warn("Error reading user patch file.");
-		}
-		JSONArray catlist = new JSONArray();
-		for (PatchCategory cat:PatchCategory.values()) {
-			catlist.put(cat.toString());
-		}
-		info.put(K.UI_CATEGORIES.key(), catlist);
-		info.put(K.UI_SELECTED_CATEGORY.key(), P.LAST_LOADED_PATCH_CATEGORY.toString());
+		final PatchLists l = patchLists();
+		info.put(K.UI_EXISTINGPATCHES.key(), createPatchList(l.userJson, l.user, "u", false));
+		info.put(K.UI_TAG_VOCABULARY.key(), PatchTags.vocabulary());
+		info.put(K.UI_SELECTED_TAGS.key(), new JSONArray(Arrays.asList(P.LAST_LOADED_PATCH_TAGS)));
+		// the current sound's automatic tags (shown, not editable)
+		info.put(K.UI_AUTO_TAGS.key(), new JSONArray(Arrays.asList(PatchTags.derived(P.VAL))));
 		return info;
 	}
 	
 	public static JSONObject listPatchFiles(boolean complete) {
 		JSONObject result = new JSONObject();
 		final PatchLists l = patchLists();
-		result.put(K.UI_FACTORY_PATCH_LIST.key(), createPatchList(l.factoryJson, "f", complete));
+		result.put(K.UI_FACTORY_PATCH_LIST.key(), createPatchList(l.factoryJson, l.factory, "f", complete));
 		if (l.userJson != null) {
-			try {
-				result.put(K.UI_USER_PATCH_LIST.key(), createPatchList(l.userJson, "u", complete));
-			} catch (JSONException e) {
-				log.warn("Error reading user patch file.");
-			}
+			result.put(K.UI_USER_PATCH_LIST.key(), createPatchList(l.userJson, l.user, "u", complete));
 		}
+		result.put(K.UI_TAG_VOCABULARY.key(), PatchTags.vocabulary());
 		return result;
 	}
 	
-	private static JSONArray createPatchList(JSONArray input, String prefix, boolean complete) {
+	/** UI list entries; {@code parsed} is {@code input} parsed (same positions). */
+	private static JSONArray createPatchList(JSONArray input, Patch[] parsed, String prefix, boolean complete) {
 		JSONArray outlist = new JSONArray();
 		if (input!=null) {
 			for (int i=0;i<input.length();i++) {
+				final Patch pp = i < parsed.length ? parsed[i] : null;
+				if (pp == null) {
+					continue; // unreadable, logged when parsed
+				}
 				JSONObject p = input.getJSONObject(i);
 				JSONObject entry = new JSONObject();
-				entry.put(K.PATCH_NAME.key(), p.getString(K.PATCH_NAME.key()));
-				entry.put(K.PATCH_CATEGORY.key(), p.getString(K.PATCH_CATEGORY.key()));
+				entry.put(K.PATCH_NAME.key(), pp.name);
+				entry.put(K.PATCH_TAGS.key(), new JSONArray(Arrays.asList(pp.tags)));
+				entry.put(K.UI_AUTO_TAGS.key(), new JSONArray(Arrays.asList(pp.auto)));
 				entry.put(K.UI_PATCH_ID.key(), prefix+i);
 				if (complete) {
 					entry.put("version", p.optInt("version", 1));
@@ -499,7 +475,7 @@ public class PresetHandler {
 		try {
 			String data = IOUtils.toString(in, "utf-8");
 			result = new JSONArray(data);
-			// TODO sort here!
+			// ids are positions in this order: primary type, then name
 			List<JSONObject> list = new ArrayList<JSONObject>();
 			for (int i=0;i<result.length();i++) {
 				list.add(result.getJSONObject(i));
@@ -507,13 +483,11 @@ public class PresetHandler {
 			Collections.sort(list, new Comparator<JSONObject>() {
 				@Override
 				public int compare(JSONObject a, JSONObject b) {
-					String aCat = a.getString(K.PATCH_CATEGORY.key());
-					String bCat = b.getString(K.PATCH_CATEGORY.key());
-					int catComp = aCat.compareTo(bCat);
-					if (catComp!=0)
-						return catComp;
-					String aName = a.getString(K.PATCH_NAME.key());
-					String bName = b.getString(K.PATCH_NAME.key());
+					int typeComp = Integer.compare(PatchTags.typeRank(PatchTags.of(a)), PatchTags.typeRank(PatchTags.of(b)));
+					if (typeComp!=0)
+						return typeComp;
+					String aName = a.optString(K.PATCH_NAME.key(), "");
+					String bName = b.optString(K.PATCH_NAME.key(), "");
 					int nameComp = aName.compareTo(bName);
 					return nameComp;
 				}
@@ -689,7 +663,7 @@ public class PresetHandler {
 	
 	public static void saveCurrentPatch() {
 		log.info("Saving current patch ...");
-		JSONObject current = createJSONFromCurrentPatch(P.LAST_LOADED_PATCH_NAME, P.LAST_LOADED_PATCH_CATEGORY);
+		JSONObject current = createJSONFromCurrentPatch(P.LAST_LOADED_PATCH_NAME, P.LAST_LOADED_PATCH_TAGS);
 		try {
 			FileUtils.write(userRecentFile(), current.toString(2), "utf-8");
 		} catch (JSONException | IOException e) {
@@ -727,7 +701,7 @@ public class PresetHandler {
 			P.setToDefaults();
 			P.setAll(v);
 			P.LAST_LOADED_PATCH_NAME = patch.getString(K.PATCH_NAME.key());
-			P.LAST_LOADED_PATCH_CATEGORY = PatchCategory.find(patch.getString(K.PATCH_CATEGORY.key()));
+			P.LAST_LOADED_PATCH_TAGS = PatchTags.of(patch);
 			log.debug("Loaded recent patch {}", P.LAST_LOADED_PATCH_NAME);
 			SynthPi.uiMessage("Loaded recent patch: "+P.LAST_LOADED_PATCH_NAME);
 		} catch (JSONException | IOException e) {
@@ -739,7 +713,7 @@ public class PresetHandler {
 	
 	public static enum K {
 		PATCH_NAME("name"), 
-		PATCH_CATEGORY("category"), 
+		PATCH_TAGS("tags"),
 		PATCH_DATE("date"), 
 		PATCH_PARAM_INDEX("index"), 
 		PATCH_PARAM_VAL("val"), 
@@ -760,8 +734,9 @@ public class PresetHandler {
 		PREF_AUDIO_DEVICE_NAME("audiodevicename"),
 
 		UI_EXISTINGPATCHES("existingPatches"), 
-		UI_CATEGORIES("categories"), 
-		UI_SELECTED_CATEGORY("selectedcategory"), 
+		UI_TAG_VOCABULARY("tagvocabulary"),
+		UI_SELECTED_TAGS("selectedtags"),
+		UI_AUTO_TAGS("auto"),
 		UI_USER_PATCH_LIST("user"), 
 		UI_FACTORY_PATCH_LIST("factory"), 
 		UI_PATCH_ID("id"),

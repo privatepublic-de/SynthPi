@@ -59,7 +59,15 @@ Since the existing patches were voiced, these engine changes have landed. None o
 - **Names:** ≤ 16 characters and unique. No engine or category prefix: the browser already groups by category. Rename "EP:"/"OR:" patches accordingly.
 - **Notes:** each patch carries a one-line *play hint* (for example "hold, then open the mod wheel") and the feature it shows off.
 
-## 2a. Tags instead of categories (vocabulary agreed 2026-12-02)
+## 2a. Tags instead of categories (vocabulary agreed 2026-12-02, implemented)
+
+Implemented in `PatchTags.java`, `PresetHandler.java` and `patches.js`. Details that differ from or add to the outline below:
+
+- **Glide threshold:** 20 ms glide time (`PatchTags.GLIDE_MIN_SECONDS`), still to be checked by ear.
+- **Hidden chips:** a filter chip is hidden when no patch in the chosen source has that tag. It is dimmed when the other filters leave 0 matches.
+- **Type cap:** picking a third Type replaces the second; the primary stays.
+- **Previous/next** steps through the filtered list.
+- **Lazy migration:** old patches keep `category` in the file until they are saved again.
 
 ### Data model
 
