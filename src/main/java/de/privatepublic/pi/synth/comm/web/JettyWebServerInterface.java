@@ -144,7 +144,7 @@ public class JettyWebServerInterface {
 			"fader-scope.js",
 			"envgraph.js",
 			"fader-pads.js",
-			// Module layout shared by both UIs; layout-render.js builds the Pi pages and desktop rows
+			// Module layout shared by both UIs; layout-render.js builds the pages of both
 			"layout.js",
 			"layout-render.js",
 			// Touch fader UI for the Raspberry Pi 800x480 screen

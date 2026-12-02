@@ -10,9 +10,9 @@
     <link rel="stylesheet" href="desk.css" />
     <script type="module" src="fader.js"></script>
   </head>
-  <!-- Desktop UI. The same modules as the Pi's fader UI (fader.html), built
-       from layout.js by layout-render.js: the Pi's pages as rows of knobs,
-       filter 1 and 2 side by side, the full matrix grid. fader.js runs both
+  <!-- Desktop UI. The Pi's pages (fader.html), built from layout.js by
+       layout-render.js, in two panes side by side, each with its own tabs;
+       the MTX page adds an overview of the whole matrix. fader.js runs both
        pages (body.desk = this one); desk.css adds the desktop layout. -->
   <body class="connecting fui desk">
     <div id="topbar">
@@ -39,8 +39,7 @@
     </div>
 
     <div id="main">
-      <div id="rows"></div>
-
+      <!-- panes: built by layout-render.js buildDeskPanes -->
     <!-- Out strip on every page: master volume, output level, limiter, MIDI -->
     <aside id="outstrip" class="cat4">
       <header><span class="t">Out</span><span class="sp"></span><span id="midi-led" title="MIDI note received"></span></header>

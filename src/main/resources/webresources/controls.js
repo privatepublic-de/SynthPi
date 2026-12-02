@@ -110,15 +110,10 @@ export class Rotary {
 		// still arrive while the user is mid-drag.)
 		this._userActive = false;
 
-		// "tiny" variant for the modulation matrix — about half size, with
-		// proportionally thinner outer ring and value arc.
-		// "small": the desktop's knob columns (index.html, layout-render.js).
-		const tiny = element.dataset.size === "tiny";
-		const small = element.dataset.size === "small";
-		this.width = tiny ? 36 : small ? 56 : Rotary.width;
+		this.width = Rotary.width;
 		this.height = this.width;
-		this.widthOuter = tiny ? 1 : 2;
-		this.widthArc = tiny ? 5 : small ? 8 : 12;
+		this.widthOuter = 2;
+		this.widthArc = 12;
 
 		this.color = getComputedStyle(element).getPropertyValue("--color");
 		this.colorDark = getComputedStyle(element).getPropertyValue("--color-dark");

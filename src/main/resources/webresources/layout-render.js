@@ -1,28 +1,20 @@
-// Builds both UIs from layout.js: the Pi's fader pages (fader.html) and the
-// desktop's rows (index.html). Same modules, names, order and mode rules;
-// only the drawing differs.
+// Builds both UIs from layout.js: the same pages, modules and controls.
 //
-// Pi: each page is a column grid; a module spans `span` columns as a subgrid
+// Each page is a column grid; a module spans `span` columns as a subgrid
 // with a header strip and one control per column (fader.css). Instanced
 // modules (Filter 1 / 2) render every instance into one module, marked .sub
 // with data-sub, and a header switch shows one at a time (fader.js
 // initSegment). Faders are touch faders; envelopes and the filter pad can be
 // switched to plain faders (view chip); envelope modules show the graph with
 // its ADSR faders below.
-// Desktop: the pages are rows (DESK_ROWS), instances sit side by side as
-// modules of their own, faders are knobs (controls.js Rotary), envelopes are
-// always graphs, and the matrix is a full grid.
+// Pi (fader.html): one page at a time, chosen by the top bar's tabs.
+// Desktop (index.html): the same pages in two panes side by side, each with
+// its own tabs (fader.js initTabs); nothing is drawn differently.
 // Mode rules become data-modes (fader.css hides what the current oscillator
 // mode doesn't list) and ghost classes. The control classes are attached by
 // fader.js afterwards.
 
-import { PAGES, MATRIX } from "./layout.js";
-import { PATHS } from "./matrix.js";
-
-/** desktop rows: Pi pages, in tab order, side by side */
-const DESK_ROWS = [["osc"], ["oscx"], ["oscexc"], ["add"], ["flt"], ["amp", "fx"], ["mod", "mtx"]];
-
-let desk = false; // rendering for the desktop
+import { PAGES } from "./layout.js";
 
 const GHOST_CLASS = { va: "va-dim", split: "split-only", digital: "digital-only" };
 const VIEW_ICON = {
@@ -60,8 +52,7 @@ const gridCol = (col) => (col === undefined ? undefined : `grid-column: ${col}`)
 function fader(ctl, n, path = ctl.path, label = ctl.label, col = ctl.col) {
 	const labels = Object.entries(ctl.labels || {}).map(([mode, text]) => [`data-label-${mode}`, text]);
 	return `<div${attrs([
-		...common(ctl, desk ? "rotary" : "tf", n),
-		["data-size", desk ? "small" : undefined],
+		...common(ctl, "tf", n),
 		["style", gridCol(col)],
 		["data-osc", fill(path, n)],
 		["data-label", label],
@@ -96,16 +87,13 @@ function control(ctl, n) {
 				["style", `grid-column: ${ctl.col} / span 4`],
 				["data-paths", ctl.paths.map((p) => fill(p, n)).join(",")],
 			])}></div>`;
-			if (desk) return graph; // the desktop always shows the graph
 			const plain = { modes: ctl.modes, ghost: ctl.ghost };
 			const faders = ctl.paths.map((p, i) => fader(plain, n, p, ctl.labels[i], ctl.col + i));
 			return graph + faders.join("");
 		}
 		case "pad":
 			// XY pad over the full width, a row of horizontal faders below
-			// (fader-pads.js), shown instead of the module's vertical faders;
-			// the desktop shows the module's knobs
-			if (desk) return "";
+			// (fader-pads.js), shown instead of the module's vertical faders
 			return (
 				`<div${attrs([...common(ctl, "padcol", n), ["style", gridCol(ctl.col)]])}>` +
 				`<div${attrs([
@@ -144,10 +132,8 @@ function headerItem(item, mod, n) {
 		case "segselect":
 			return `<div${attrs([["class", "select seg-select"], ["data-osc", item.path], ["data-list", item.options.join(",")]])}></div>`;
 		case "view":
-			if (desk) return "";
 			return `<div class="chip envview" title="${esc(mod.view.title)}">${VIEW_ICON[mod.view.kind]}</div>`;
 		case "switch":
-			if (desk) return "";
 			return `<div class="seg" data-group="${esc(mod.switch)}">${mod.instances
 				.map((i) => `<button data-sub="${i}" data-on="${esc(fill(item.onPath, i))}">${i}<span class="dot"></span></button>`)
 				.join("")}</div>`;
@@ -157,28 +143,18 @@ function headerItem(item, mod, n) {
 	}
 }
 
-/** header items: instanced ones ({n} in the path) once per instance.
- * Desktop (one module per instance, `inst`): that instance's items, and
- * shared ones (routing) on the first instance only. */
-function headerItems(items, mod, inst) {
+/** header items: instanced ones ({n} in the path) once per instance */
+function headerItems(items, mod) {
 	return items
 		.map((item) => {
 			const own = item.path && item.path.includes("{n}");
-			if (inst !== undefined) {
-				if (own) return headerItem({ ...item, path: fill(item.path, inst) }, mod);
-				return inst === mod.instances[0] ? headerItem(item, mod) : "";
-			}
 			return mod.instances && own ? mod.instances.map((n) => headerItem(item, mod, n)).join("") : headerItem(item, mod);
 		})
 		.join("");
 }
 
-function titles(mod, inst) {
+function titles(mod) {
 	if (mod.title === null) return "";
-	if (inst !== undefined) {
-		const t = mod.title.includes("{n}") ? fill(mod.title, inst) : `${mod.title} ${inst}`;
-		return `<span class="t">${esc(t)}</span>`;
-	}
 	if (mod.instances && mod.title.includes("{n}")) {
 		return mod.instances.map((n) => `<span class="t sub" data-sub="${n}">${esc(fill(mod.title, n))}</span>`).join("");
 	}
@@ -195,14 +171,13 @@ function titles(mod, inst) {
 	return `<span class="t">${esc(mod.title)}</span>`;
 }
 
-/** Pi grid placement of a module: its own `piRow` / `piCol`, else its (desktop) row */
+/** grid placement of a module: its own `piRow` / `piCol`, else its row */
 function gridPlace(mod) {
-	if (desk) return "";
 	const r = mod.piRow ?? mod.row;
 	return (r ? `; grid-row: ${r}` : "") + (mod.piCol ? `; grid-column: ${mod.piCol}` : "");
 }
 
-function module(mod, inst) {
+function module(mod) {
 	const cls = ["mod"];
 	if (mod.scope) cls.push("has-scope");
 	if (mod.core) cls.push("core");
@@ -211,41 +186,29 @@ function module(mod, inst) {
 	if (mod.controls.some((c) => c.row === 2)) cls.push("two-rows");
 	if (mod.ghost) cls.push(GHOST_CLASS[mod.ghost]);
 	// envelopes: always the graph; on the Pi with its ADSR faders below
-	if (mod.controls.some((c) => c.kind === "envelope")) cls.push("graph-view", ...(desk ? [] : ["has-env"]));
+	if (mod.controls.some((c) => c.kind === "envelope")) cls.push("graph-view", "has-env");
 	const header = mod.header || [];
 	const left = header.filter((h) => h.left);
 	const right = header.filter((h) => !h.left);
 	const untitled = mod.title === null;
 	const head = mod.header === false ? "" :
 		`<header${untitled ? ' class="untitled"' : ""}>` +
-		titles(mod, inst) +
-		headerItems(left, mod, inst) +
+		titles(mod) +
+		headerItems(left, mod) +
 		(untitled ? "" : '<span class="sp"></span>') +
-		headerItems(right, mod, inst) +
+		headerItems(right, mod) +
 		"</header>";
 	const scope = mod.scope ? `<div class="scope"><canvas data-scope="${mod.scope}"></canvas></div>` : "";
 	const body = mod.controls
 		.map((ctl) => {
-			if (inst !== undefined) return control(fillCtl(ctl, inst));
 			return mod.instances ? mod.instances.map((n) => control(ctl, n)).join("") : control(ctl);
 		})
 		.join("");
 	return `<div${attrs([
 		["class", cls.join(" ")],
-		// Pi: the row of a multi-row page (the desktop gives each row its own .drow)
-		["style", `--span: ${mod.span}${gridPlace(mod)}` + (mod.inner && !desk ? `; grid-template-columns: repeat(${mod.inner}, minmax(0, 1fr))` : "")],
-		["data-envmod", desk ? undefined : mod.view?.id],
+		["style", `--span: ${mod.span}${gridPlace(mod)}` + (mod.inner ? `; grid-template-columns: repeat(${mod.inner}, minmax(0, 1fr))` : "")],
+		["data-envmod", mod.view?.id],
 	])}>${head}${scope}${body}</div>`;
-}
-
-/** a control with its instance number filled into every path */
-function fillCtl(ctl, n) {
-	const out = { ...ctl };
-	for (const k of ["path", "x", "y", "type"]) if (out[k]) out[k] = fill(out[k], n);
-	if (out.paths) out.paths = out.paths.map((p) => fill(p, n));
-	if (out.items) out.items = out.items.map((it) => ({ ...it, path: fill(it.path, n) }));
-	if (out.faders) out.faders = out.faders.map((f) => ({ ...f, path: fill(f.path, n) }));
-	return out;
 }
 
 function page(p) {
@@ -261,90 +224,23 @@ function page(p) {
 	])}>${body}</section>`;
 }
 
-/** Pi: page tabs into `nav`, pages into `main` before `before` (the Out strip). */
-export function buildFaderPages(nav, main, before) {
-	desk = false;
-	nav.innerHTML = PAGES.map(
+const tabs = () =>
+	PAGES.map(
 		(p) => `<button${attrs([["data-page", p.id], ["class", p.tint], ["data-modes", p.modes ? p.modes.join(" ") : undefined]])}>${esc(p.tab)}</button>`,
 	).join("");
+
+/** Pi: page tabs into `nav`, pages into `main` before `before` (the Out strip). */
+export function buildFaderPages(nav, main, before) {
+	nav.innerHTML = tabs();
 	before.insertAdjacentHTML("beforebegin", PAGES.map(page).join(""));
 }
 
-/** Desktop matrix: one module, a grid of small knobs, sources × targets in
- * the Pi's groups (group titles over their targets). */
-function deskMatrix() {
-	const cols = MATRIX.groups.flatMap(([, targets]) => targets);
-	let html = '<div class="mtxgrid"><span></span>';
-	for (const [title, targets, titles] of MATRIX.groups) {
-		html += `<span${attrs([
-			["class", "mtx-group"],
-			["style", `grid-column: span ${targets.length}`],
-			["data-title", title],
-			["data-title-add", titles?.add],
-			["data-title-exc", titles?.exc],
-		])}>${esc(title)}</span>`;
-	}
-	html += "<span></span>";
-	for (const [c, label] of cols) html += `<span class="mtx-target" data-mtx-col="${c}" data-label="${esc(label)}">${esc(label)}</span>`;
-	MATRIX.sources.forEach((src, r) => {
-		html += `<span class="mtx-source">${esc(src)}</span>`;
-		for (const [c, label] of cols) {
-			const path = PATHS[r][c];
-			html += path
-				? `<div class="rotary" data-size="tiny" data-bipolar data-osc="${esc(path)}" data-mtx-col="${c}" data-src="${esc(src)}" data-target="${esc(label)}" title="${esc(`${src} → ${label}`)}"></div>`
-				: '<span class="mtx-na"></span>';
-		}
-	});
-	return `<div class="mod catv mtxmod" style="--span: 1"><header><span class="t">Matrix</span></header>${html}</div></div>`;
-}
-
-/** Desktop: rows of modules (Pi pages side by side) into `container`. */
-export function buildDeskRows(container) {
-	desk = true;
-	const byId = Object.fromEntries(PAGES.map((p) => [p.id, p]));
-	// a two-row page (additive OSC) becomes one desktop row per page row
-	const split = (ids) => {
-		const p = ids.length === 1 && byId[ids[0]];
-		if (!p?.rows) return [{ ids }];
-		return Array.from({ length: p.rows }, (_, r) => ({ ids, row: r + 1 }));
-	};
-	container.innerHTML = DESK_ROWS.flatMap(split).map(({ ids, row }) => {
-		const tracks = []; // column sizes: knob pages share the width, the matrix is fixed
-		const mods = ids
-			.map((id) => {
-				const p = byId[id];
-				if (p.matrix) {
-					tracks.push("auto"); // the grid's own width (desk.css)
-					return `<div class="dpage ${p.tint}" style="display: contents">${deskMatrix()}</div>`;
-				}
-				// instanced modules side by side, a run of them per instance:
-				// Filter 1, Filter 1 env, Filter 2, ...; LFO 1, LFO 2, Env 1, Env 2
-				const list = [];
-				const mods = row ? p.modules.filter((m) => m.row === row) : p.modules;
-				for (let i = 0; i < mods.length; ) {
-					if (!mods[i].instances) {
-						list.push(module(mods[i++]));
-						continue;
-					}
-					let j = i;
-					while (j < mods.length && mods[j].instances) j++;
-					for (const n of mods[i].instances) for (const m of mods.slice(i, j)) list.push(module(m, n));
-					i = j;
-				}
-				let cols = 0;
-				for (const m of mods) cols += m.span * (m.instances ? m.instances.length : 1);
-				tracks.push(`repeat(${cols}, minmax(0, 1fr))`);
-				return `<div class="dpage ${p.tint}" style="display: contents">${list.join("")}</div>`;
-			})
-			.join("");
-		// a row of mode-bound pages (ADD) shows only in those modes
-		const modes = ids.length === 1 ? byId[ids[0]].modes : undefined;
-		return `<section${attrs([
-			["class", "drow"],
-			["data-page", ids.join(" ")],
-			["data-modes", modes ? modes.join(" ") : undefined],
-			["style", `grid-template-columns: ${tracks.join(" ")}`],
-		])}>${mods}</section>`;
-	}).join("");
-	desk = false;
+/** Desktop: `count` panes, each with the page tabs and a body, into
+ * `container`; the pages go into the first pane (fader.js initTabs moves
+ * each into the pane that shows it). */
+export function buildDeskPanes(container, count) {
+	let html = "";
+	for (let i = 0; i < count; i++) html += `<div class="pane" data-pane="${i}"><nav class="tabs">${tabs()}</nav><div class="pane-body"></div></div>`;
+	container.insertAdjacentHTML("afterbegin", html);
+	container.querySelector(".pane-body").innerHTML = PAGES.map(page).join("");
 }

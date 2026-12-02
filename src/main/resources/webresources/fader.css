@@ -142,20 +142,23 @@ body.fui {
   stroke-linejoin: round;
 }
 /* page tabs on the left, the patch group (and settings) on the right */
-#tabs {
+#tabs,
+.tabs {
   flex: 1;
   display: flex;
   justify-content: flex-start;
   gap: 4px;
 }
-#tabs button {
+#tabs button,
+.tabs button {
   width: 62px;
   color: var(--color);
   border-color: transparent;
   font-size: 15px;
   letter-spacing: 0.04em;
 }
-#tabs button.on {
+#tabs button.on,
+.tabs button.on {
   background: var(--color);
   color: #1a1715;
 }

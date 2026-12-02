@@ -492,21 +492,6 @@ body.learnmode [data-osc]:hover {
   }
 }
 
-/* Tiny rotary variant for the modulation matrix (~half size). */
-.rotary[data-size="tiny"] {
-  width: 36px;
-  height: 36px;
-  font-size: 9px;
-}
-.rotary[data-size="tiny"] label {
-  display: none;
-}
-.rotary[data-size="tiny"] .value {
-  font-size: 9px;
-  top: 50%;
-  transform: translateY(-50%);
-}
-
 /* Mode-conditional subpanels: visibility:hidden so the controls keep their
    layout footprint and the surrounding panel doesn't reflow when the user
    switches between modes — only the rendering and pointer events go away.

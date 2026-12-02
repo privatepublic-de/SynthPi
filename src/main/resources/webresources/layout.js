@@ -4,12 +4,12 @@
 // control is renamed, moved or hidden in one place.
 //
 // Page      { id, tab, tint, cols, rows, modules, modes }  tab = short page name;
-//           modes as for controls: the tab (and desktop row) only shows in them
+//           modes as for controls: the tab only shows in them
 //           (two pages may share a tab name in different modes);
-//           rows: more rows of shorter faders, modules say their `row`
-//           (the desktop's row); piRows / piRow / piCol: the Pi's own grid
-//           (CSS grid-template-rows / grid-row / grid-column) when it differs
-//           from the desktop's order
+//           rows: more rows of shorter faders, modules say their `row`;
+//           piRows / piRow / piCol: the page's own grid (CSS
+//           grid-template-rows / grid-row / grid-column) when it differs
+//           from that order
 // Module    { id, title, span, header, controls, ... }
 //   title     "OSC 1"; null = no title (the controls name it)
 //   header    items (below); false = no header strip, the first control

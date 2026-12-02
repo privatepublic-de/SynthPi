@@ -1,8 +1,9 @@
 // Entry point of both UIs, built from the same module layout (layout.js):
 //  - fader.html: the Raspberry Pi 800×480 touchscreen. Pages of modules on a
 //    fixed column grid, large vertical faders with relative drag.
-//  - index.html (body.desk): the desktop. The same modules as rows of knobs,
-//    plus the on-screen keyboard, MIDI learn and the full matrix grid.
+//  - index.html (body.desk): the desktop. The same pages in two panes side
+//    by side, each with its own tabs, plus the on-screen keyboard, MIDI
+//    learn and an overview of the whole matrix on the MTX page.
 // Shared: socket / controls / patch & settings dialogs, Out strip, envelope
 // graphs, scopes.
 
@@ -12,7 +13,7 @@ import { initPatches } from "./patches.js";
 import { initSettings } from "./settings.js";
 import { PATHS } from "./matrix.js";
 import { MATRIX, ADD_DESTS, ADD_MTX_COLUMNS, EXC_MTX_NAMES } from "./layout.js";
-import { buildFaderPages, buildDeskRows } from "./layout-render.js";
+import { buildFaderPages, buildDeskPanes } from "./layout-render.js";
 import { initLearn } from "./learn.js";
 import { initKeyboard } from "./keyboard.js";
 import { isKiosk, startActivityPing } from "./kiosk.js";
@@ -25,6 +26,7 @@ import { initAddMods } from "./addmods.js";
 
 const OSC_MODE_NAMES = ["blep", "wt", "add", "exc"];
 const PAGE_KEY = "synthpi.fader.page";
+const DESK_PANES_KEY = "synthpi.desk.panes";
 // Matrix sources and target groups come from layout.js (MATRIX).
 const MTX_GROUPS = MATRIX.groups;
 const MTX_SOURCES = MATRIX.sources;
@@ -40,7 +42,8 @@ const MID_DETENT = 5;
 
 /**
  * Touch fader, vertical; .horiz: horizontal (left = 0). Drag is relative (moves from the current value, the
- * first touch never jumps); double-tap resets bipolar faders to centre.
+ * first touch never jumps); double-tap resets bipolar faders to centre; the
+ * mouse wheel (desktop) moves it in 0..127 steps, with Shift one at a time.
  * Value display: server label (/label<path>) when available, else 0..127,
  * signed % for bipolar, "a : b" for mix faders.
  * Mix faders (OSC 1·2, Filter 1·2) are drawn centred and upside down: the
@@ -77,6 +80,8 @@ class TouchFader {
 		el.addEventListener("pointerup", () => (this.active = false));
 		el.addEventListener("pointercancel", () => (this.active = false));
 		el.addEventListener("lostpointercapture", () => (this.active = false));
+		this.wheel = 0;
+		el.addEventListener("wheel", (e) => this._wheel(e), { passive: false });
 
 		if (this.path) {
 			socket.onParam(this.path, (v) => {
@@ -129,6 +134,21 @@ class TouchFader {
 		const held = v === 0 || v === 1 || (this.mid && v === 0.5);
 		if (held) this.pos = this._posOf(v);
 		this._user(v);
+	}
+
+	_wheel(e) {
+		e.preventDefault();
+		// a mouse notch is ~100 px of delta, a trackpad sends many small ones
+		const per = e.shiftKey ? 40 : 12;
+		this.wheel += this.horiz ? e.deltaX || -e.deltaY : -e.deltaY;
+		const steps = Math.trunc(this.wheel / per);
+		if (!steps) return;
+		this.wheel -= steps * per;
+		const dir = this.mix ? -1 : 1;
+		let v = clamp01(Math.round((this.value + (dir * steps) / 127) * 127) / 127);
+		// bipolar: crossing the centre stops there
+		if (this.bipolar && (this.value - 0.5) * (v - 0.5) < 0) v = 0.5;
+		if (v !== this.value) this._user(v);
 	}
 
 	/** finger coordinate along the fader, growing towards 1 (up / right) */
@@ -203,18 +223,48 @@ function store(key, value) {
 	}
 }
 
-function initTabs() {
-	const tabs = document.querySelectorAll("#tabs button");
-	if (!tabs.length) return; // desktop: every page is on screen
-	const pages = document.querySelectorAll(".page");
-	const show = (name) => {
-		tabs.forEach((t) => t.classList.toggle("on", t.dataset.page === name));
-		pages.forEach((p) => p.classList.toggle("shown", p.dataset.page === name));
-		store(PAGE_KEY, name);
+/**
+ * Page tabs. Pi: one pane (the top bar's tabs, the pages in #main), one page
+ * at a time. Desktop: two panes side by side (layout-render.js
+ * buildDeskPanes), each with its own tabs; a page lives in one pane at a
+ * time and moves into the pane that shows it. Choosing the page the other
+ * pane shows swaps the two. Returns the panes and show(pane, id).
+ */
+function initTabs(isDesk) {
+	const pages = [...document.querySelectorAll(".page")];
+	const byId = (id) => pages.find((p) => p.dataset.page === id);
+	const panes = isDesk
+		? [...document.querySelectorAll(".pane")].map((el) => ({ nav: el.querySelector("nav"), body: el.querySelector(".pane-body"), page: null }))
+		: [{ nav: document.getElementById("tabs"), body: null, page: null }];
+	const key = isDesk ? DESK_PANES_KEY : PAGE_KEY;
+	const refresh = () => {
+		for (const pane of panes) {
+			pane.nav.querySelectorAll("button").forEach((t) => {
+				t.classList.toggle("on", t.dataset.page === pane.page);
+				t.classList.toggle("elsewhere", panes.some((q) => q !== pane && q.page === t.dataset.page));
+			});
+		}
+		pages.forEach((p) => p.classList.toggle("shown", panes.some((q) => q.page === p.dataset.page)));
+		store(key, panes.map((q) => q.page).join(","));
 	};
-	tabs.forEach((t) => t.addEventListener("click", () => show(t.dataset.page)));
-	const saved = store(PAGE_KEY);
-	show(saved && document.querySelector(`.page[data-page="${saved}"]`) ? saved : "osc");
+	const place = (pane, id) => {
+		pane.page = id;
+		if (pane.body) pane.body.appendChild(byId(id));
+	};
+	const show = (pane, id) => {
+		if (pane.page === id) return;
+		const other = panes.find((q) => q !== pane && q.page === id);
+		if (other) place(other, pane.page);
+		place(pane, id);
+		refresh();
+	};
+	panes.forEach((pane) => pane.nav.querySelectorAll("button").forEach((t) => t.addEventListener("click", () => show(pane, t.dataset.page))));
+	const saved = (store(key) || "").split(",");
+	const ok = saved.length >= panes.length && saved.every((id) => byId(id)) && new Set(saved).size === saved.length;
+	const ids = ok ? saved : isDesk ? ["osc", "flt"] : ["osc"];
+	panes.forEach((pane, i) => place(pane, ids[i]));
+	refresh();
+	return { panes, show };
 }
 
 /** Segment buttons switching which .sub[data-sub] controls of a page show. */
@@ -342,28 +392,9 @@ function initOutStrip() {
 	});
 }
 
-/** Desktop: the Out strip spans the first shown page's rows, and at least
- * two rows (OSC + FLT; in additive mode the three additive OSC rows). */
-function sizeDeskOutStrip() {
-	const strip = document.getElementById("outstrip");
-	const rows = [...document.querySelectorAll("#rows .drow")];
-	if (!strip || rows.length < 2) return;
-	const fit = () => {
-		const shown = rows.filter((r) => r.offsetParent !== null);
-		if (shown.length < 2) return;
-		let last = 1;
-		while (last + 1 < shown.length && shown[last + 1].dataset.page === shown[0].dataset.page) last++;
-		const h = shown[last].getBoundingClientRect().bottom - shown[0].getBoundingClientRect().top;
-		strip.style.height = `${Math.round(h)}px`;
-	};
-	// hidden rows have no size: showing one (engine switch) fires the observer too
-	const watch = new ResizeObserver(fit);
-	rows.forEach((r) => watch.observe(r));
-	fit();
-}
-
-/** MTX page: source segment + one module per target group, per source. */
-function buildMatrix() {
+/** MTX page: source segment + one module per target group, per source;
+ * the desktop adds the overview (matrixMap) between them. */
+function buildMatrix(isDesk) {
 	const page = document.querySelector('.page[data-page="mtx"]');
 	const seg = page.querySelector(".sources");
 	const active = MTX_SOURCES.map(() => new Map());
@@ -375,6 +406,7 @@ function buildMatrix() {
 		dots.push(b);
 		seg.appendChild(b);
 	});
+	const map = isDesk ? matrixMap(page, seg) : null;
 	for (const [title, targets, titles] of MTX_GROUPS) {
 		const mod = document.createElement("div");
 		mod.className = "mod";
@@ -407,6 +439,71 @@ function buildMatrix() {
 		page.appendChild(mod);
 	}
 	initSegment(seg, page);
+	map?.select("0");
+}
+
+/**
+ * Desktop MTX page: every source × target at once, under the source tabs.
+ * One row per source (named on the left), cells in the columns of the
+ * faders below; a cell draws its amount like a tiny bipolar fader (up from
+ * the middle for positive, down for negative). The row of the shown source
+ * is marked; a click on a cell shows its source and points at its fader.
+ */
+function matrixMap(page, seg) {
+	const map = document.createElement("div");
+	map.className = "mtx-map";
+	const cols = MTX_GROUPS.flatMap(([, targets]) => targets.map(([c]) => c));
+	const tab = (r) => seg.querySelector(`button[data-sub="${r}"]`);
+	const rows = [];
+	MTX_SOURCES.forEach((name, r) => {
+		const row = [];
+		const src = document.createElement("button");
+		src.type = "button";
+		src.className = "mtx-map-src";
+		src.textContent = name;
+		src.style.gridRow = String(r + 1);
+		src.addEventListener("click", () => tab(r).click());
+		map.appendChild(src);
+		row.push(src);
+		cols.forEach((c, k) => {
+			const path = PATHS[r][c];
+			const cell = document.createElement(path ? "button" : "span");
+			cell.className = path ? "mtx-cell" : "mtx-cell off";
+			cell.style.gridArea = `${r + 1} / ${k + 1}`;
+			row.push(cell);
+			map.appendChild(cell);
+			if (!path) return;
+			cell.type = "button";
+			cell.innerHTML = "<i></i>";
+			const fill = cell.firstChild;
+			let value = 0.5;
+			socket.onParam(path, (v) => {
+				value = v;
+				const d = v - 0.5;
+				cell.classList.toggle("set", Math.abs(d) > 0.004);
+				fill.style.top = d > 0 ? `${50 - d * 100}%` : "50%";
+				fill.style.height = `${Math.abs(d) * 100}%`;
+			});
+			// the fader's label: what the column modulates in the current mode
+			const fader = () => page.querySelector(`.tf[data-osc="${path}"]`);
+			cell.addEventListener("pointerenter", () => {
+				const p = Math.round((value - 0.5) * 200);
+				cell.title = `${name} → ${fader()?.querySelector("label").textContent} ${p > 0 ? "+" : ""}${p}`;
+			});
+			cell.addEventListener("click", () => {
+				tab(r).click();
+				const f = fader();
+				f.classList.remove("pointed");
+				void f.offsetWidth; // restart the animation
+				f.classList.add("pointed");
+			});
+		});
+		rows.push(row);
+	});
+	seg.after(map);
+	const select = (sub) => rows.forEach((row, r) => row.forEach((el) => el.classList.toggle("cur", String(r) === sub)));
+	seg.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => select(b.dataset.sub)));
+	return { select };
 }
 
 /**
@@ -425,8 +522,6 @@ function wireMatrixTargets(faders) {
 			const name = add ? `${ADD_DESTS[dest[path] ?? def].replace("/", "/\u200b")} ${osc}`
 				: mode === "exc" ? EXC_MTX_NAMES[col] : null;
 			for (const f of faders) if (f.el.dataset.mtxCol === col) f.setLabel(name ?? f.el.dataset.label);
-			document.querySelectorAll(`.mtx-target[data-mtx-col="${col}"]`).forEach((el) => (el.textContent = name ?? el.dataset.label));
-			document.querySelectorAll(`.rotary[data-mtx-col="${col}"]`).forEach((el) => (el.title = `${el.dataset.src} → ${name ?? el.dataset.target}`));
 		}
 		const key = `title${mode ? mode[0].toUpperCase() + mode.slice(1) : ""}`;
 		document.querySelectorAll("[data-title-add], [data-title-exc]").forEach((el) => (el.textContent = el.dataset[key] ?? el.dataset.title));
@@ -440,26 +535,23 @@ function wireMatrixTargets(faders) {
 	socket.onParam("/osc/mode", relabel);
 }
 
-function wireModes(faders) {
-	const knobs = [...document.querySelectorAll(".rotary[data-label]")];
+function wireModes(faders, tabs) {
 	socket.onParam("/osc/mode", (v) => {
 		const key = OSC_MODE_NAMES[Math.round(v * 3)] || "blep";
 		document.body.dataset.oscMode = key;
-		// the shown page belongs to another mode: go to its counterpart (the
-		// tab of the same name, e.g. additive OSC <-> OSC), else to OSC
-		const on = document.querySelector("#tabs button.on[data-modes]");
-		if (on && !on.dataset.modes.split(" ").includes(key)) {
-			const shows = (b) => !b.dataset.modes || b.dataset.modes.split(" ").includes(key);
-			const tabs = [...document.querySelectorAll("#tabs button")].filter(shows);
-			(tabs.find((b) => b.textContent === on.textContent) || tabs[0])?.click();
+		// a pane shows a page of another mode: go to its counterpart (the
+		// tab of the same name, e.g. additive OSC <-> OSC), else to the first
+		const shows = (b) => !b.dataset.modes || b.dataset.modes.split(" ").includes(key);
+		for (const pane of tabs.panes) {
+			const on = pane.nav.querySelector(`button[data-page="${pane.page}"]`);
+			if (!on || shows(on)) continue;
+			const list = [...pane.nav.querySelectorAll("button")].filter(shows);
+			const next = list.find((b) => b.textContent === on.textContent) || list[0];
+			if (next) tabs.show(pane, next.dataset.page);
 		}
 		const attr = "label" + key.charAt(0).toUpperCase() + key.slice(1);
 		for (const f of faders) {
 			if (f.el.dataset.label !== undefined) f.setLabel(f.el.dataset[attr] || f.el.dataset.label);
-		}
-		for (const k of knobs) {
-			const label = k.querySelector(":scope > label");
-			if (label) label.textContent = k.dataset[attr] || k.dataset.label;
 		}
 	});
 	socket.onParam("/fx/delay/type", (v) => {
@@ -478,12 +570,9 @@ document.addEventListener("DOMContentLoaded", () => {
 		initOnScreenKeyboard([document.getElementById("savename")]);
 	}
 	const isDesk = document.body.classList.contains("desk");
-	if (isDesk) {
-		buildDeskRows(document.getElementById("rows"));
-	} else {
-		buildFaderPages(document.getElementById("tabs"), document.getElementById("main"), document.getElementById("outstrip"));
-		buildMatrix();
-	}
+	if (isDesk) buildDeskPanes(document.getElementById("main"), 2);
+	else buildFaderPages(document.getElementById("tabs"), document.getElementById("main"), document.getElementById("outstrip"));
+	buildMatrix(isDesk);
 	const faders = [...document.querySelectorAll(".tf")].map((el) => new TouchFader(el));
 	document.querySelectorAll(".rotary").forEach((el) => new Rotary(el));
 	document.querySelectorAll(".toggle").forEach((el) => new Toggle(el));
@@ -495,7 +584,7 @@ document.addEventListener("DOMContentLoaded", () => {
 	document.querySelectorAll(".seg button[data-on]").forEach((b) => {
 		socket.onParam(b.dataset.on, (v) => b.classList.toggle("routed", v > 0));
 	});
-	initTabs();
+	const tabs = initTabs(isDesk);
 	initPatches();
 	initSettings();
 	// Panic: All Sound Off + Reset All Controllers in the engine
@@ -506,11 +595,10 @@ document.addEventListener("DOMContentLoaded", () => {
 	initPads();
 	initEnvGraphs();
 	initAddMods();
-	wireModes(faders);
+	wireModes(faders, tabs);
 	wireMatrixTargets(faders);
 	if (isDesk) {
 		initLearn();
 		initKeyboard();
-		sizeDeskOutStrip();
 	}
 });

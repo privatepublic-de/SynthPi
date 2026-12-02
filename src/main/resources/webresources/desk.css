@@ -1,27 +1,13 @@
-/* Desktop UI (index.html, body.fui.desk): the Pi's modules (fader.css) laid
-   out as rows of knobs. Only the layout differs from the Pi; colours,
-   module headers, chips, envelope graphs, scopes and the Out strip are
-   fader.css's. */
+/* Desktop UI (index.html, body.fui.desk): the Pi's pages (fader.css), two
+   at a time. Each pane has its own tabs; a page shows in one pane at a time
+   (fader.js initTabs swaps them). Only the frame differs from the Pi:
+   panes, the keyboard row, mouse niceties and the matrix overview. */
 
 body.fui.desk {
-  height: auto;
-  min-height: 100vh;
-  overflow-x: hidden;
-  overflow-y: auto;
-  /* room for the fixed keyboard row */
-  padding-bottom: 124px;
-  box-sizing: border-box;
+  --tabs-h: 40px;
 }
 
-/* top bar: patch group on the right, as on the Pi; stays in view while
-   the page scrolls */
-.desk #topbar {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  background: var(--page-bg);
-  min-height: 44px;
-}
+/* top bar: patch group on the right, as on the Pi */
 .desk #topbar .topsp {
   flex: 1;
 }
@@ -38,160 +24,176 @@ body.fui.desk {
   color: #1a1715;
 }
 
-/* rows of modules, the Out strip on the right */
+/* panes and the Out strip. On tall screens the faders stop growing at
+   about 1.6× the Pi's height; the keyboard stays at the bottom edge. */
 .desk #main {
-  flex: 1 0 auto;
-  display: flex;
-  align-items: stretch;
+  flex: 1 1 auto;
+  max-height: 720px;
 }
-.desk #rows {
+.desk .pane {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.desk .pane-body {
   flex: 1;
-  min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--gap);
-  padding: 0 var(--gap) var(--gap);
 }
-.desk .drow {
-  display: grid;
-  grid-template-rows: auto;
-  gap: var(--gap);
+.desk .pane-body > .page {
+  flex: 1;
 }
-/* Out strip: as tall as the first two rows (fader.js sets the height),
-   and stays in view below the top bar while the page scrolls */
 .desk #outstrip {
-  flex-basis: 84px;
-  position: sticky;
-  top: 44px;
-  align-self: flex-start;
-  box-sizing: border-box;
+  margin-top: var(--tabs-h);
 }
 
-/* knobs: Rotary (controls.js) draws a 56 px canvas, label above, value
-   inside, like the faders' label line under the module header */
-.desk .mod .rotary {
-  align-self: start;
-  justify-self: stretch;
-  display: flex;
-  flex-direction: column;
+/* each pane's tabs: the Pi's top-bar tabs */
+.desk .tabs {
+  flex: 0 0 var(--tabs-h);
   align-items: center;
-  gap: 4px;
-  min-width: 0;
-  cursor: ns-resize;
+  padding: 0 var(--gap);
 }
-/* narrow columns (smaller windows): the knob shrinks with its column */
-.desk .mod .rotary > canvas {
-  width: 100%;
-  max-width: 56px;
-  height: auto;
+.desk .tabs button {
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
 }
-.desk .mod .rotary[data-size="tiny"] > canvas {
-  max-width: 36px;
+.desk .tabs button:not(.on) {
+  background: transparent;
 }
-.desk .mod .rotary > label {
-  position: static;
-  order: -1;
-  max-width: 100%;
-  font-size: 13px;
-  line-height: 15px;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.desk .tabs button:not(.on):hover {
+  border-color: color-mix(in srgb, var(--color) 50%, transparent);
 }
-.desk .mod .rotary > .value {
-  top: auto;
-  bottom: 10px;
-  font-size: 12px;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+/* the page the other pane shows: choosing it swaps the two panes */
+.desk .tabs button.elsewhere:not(.on) {
+  opacity: 0.45;
 }
-.desk .mod .rotary[data-size="tiny"] > .value {
-  bottom: auto;
+.desk .pane + .pane .tabs {
+  border-left: 1px solid var(--line);
 }
 
-/* selectors: compact options for the mouse */
-.desk .col .option,
-.desk .col .toggle {
-  flex: 0 0 20px;
-  max-height: 20px;
-  font-size: 12px;
-}
-.desk .col {
-  gap: 3px;
-}
-/* scopes a little lower than on the Pi */
-.desk .mod.has-scope {
-  grid-template-rows: var(--head) 36px minmax(0, 1fr);
-}
-.desk .mod.two-rows {
-  grid-template-rows: var(--head) auto auto;
-}
-.desk .mod.has-scope.two-rows {
-  grid-template-rows: var(--head) 36px auto auto;
+/* mouse: the touch faders also take the wheel (fader.js) */
+.desk .tf:hover .tf-track {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color) 45%, transparent);
 }
 
-/* envelope graphs: lower than on the Pi (rows of knobs) */
-.desk .envgraph {
-  --env-max-h: 140px;
-}
-
-/* matrix: one module, a grid of small knobs; groups as on the Pi's MTX page */
-.desk .mtxmod {
-  grid-template-rows: var(--head) auto;
-}
-/* narrower windows: the matrix (fixed width) gets its own line under the
-   MOD modules instead of squeezing them */
-@media (max-width: 1560px) {
-  .desk .drow[data-page="mod mtx"] {
-    grid-template-columns: repeat(14, minmax(0, 1fr)) !important;
+/* narrow windows: one pane, like the Pi */
+@media (max-width: 1180px) {
+  .desk .pane + .pane {
+    display: none;
   }
-  .desk .drow[data-page="mod mtx"] .mtxmod {
-    grid-column: 1 / -1;
-    justify-self: start;
+  .desk .tabs button.elsewhere:not(.on) {
+    opacity: 1;
   }
 }
-.desk .mtxgrid {
+
+/* ---- MTX page: the overview between the source tabs and the faders ------ */
+/* Its cells sit in the faders' columns (subgrid); the source names hang in
+   the page's left margin. */
+.desk .page.mtx {
+  grid-template-rows: 36px auto minmax(0, 1fr);
+  padding-left: 64px;
+}
+.desk .page.mtx > .sources {
+  margin-left: -58px;
+}
+.mtx-map {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: auto repeat(17, 38px);
-  justify-content: start; /* on its own line (narrow windows): no stretched label column */
-  align-items: center;
-  justify-items: center;
-  column-gap: 2px;
-  row-gap: 2px;
-  padding: 0 8px;
-  font-size: 12px;
-  color: var(--ink-dim);
+  grid-template-columns: subgrid;
+  grid-auto-rows: 15px;
+  row-gap: 3px;
+  padding: 4px 0 6px;
 }
-.desk .mtx-group {
-  justify-self: stretch;
-  text-align: center;
-  color: var(--color);
-  border-bottom: 1px solid color-mix(in srgb, var(--color) 55%, transparent);
-  padding-bottom: 2px;
+.mtx-map > * {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font: inherit;
 }
-/* two lines where needed ("Odd/Even 1"), bottom-aligned over the knobs */
-.desk .mtx-target {
-  font-size: 11px;
-  line-height: 12px;
-  max-width: 100%;
-  text-align: center;
-  align-self: end;
-  overflow-wrap: anywhere;
-}
-.desk .mtx-source {
-  justify-self: start;
-  padding-right: 8px;
-  color: var(--ink);
+.mtx-map-src {
+  grid-column: 1;
+  justify-self: end;
+  width: 58px;
+  margin-right: calc(100% + 6px) !important;
+  text-align: right;
   white-space: nowrap;
+  font-size: 12px;
+  line-height: 15px;
+  color: var(--ink-off);
+  background: none;
+  cursor: pointer;
+}
+.mtx-map-src:hover,
+.mtx-map-src.cur {
+  color: var(--color);
+}
+.mtx-cell {
+  position: relative;
+  width: min(var(--tf-w), 70%);
+  justify-self: center;
+  background: color-mix(in srgb, var(--track) 45%, var(--page-bg));
+  border-radius: 3px;
+  overflow: hidden;
+  cursor: pointer;
+}
+.mtx-cell.off {
+  background: none;
+  cursor: default;
+}
+.mtx-cell:not(.off):hover {
+  box-shadow: inset 0 0 0 1px var(--color);
+}
+.mtx-cell.cur:not(.off) {
+  background: var(--track);
+}
+/* the amount: up from the middle (positive) or down (negative) */
+.mtx-cell > i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 0;
+  background: var(--color);
+}
+.mtx-cell.set::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: color-mix(in srgb, var(--color) 60%, transparent);
+}
+/* a cell's fader, after a click on the cell */
+.tf.pointed .tf-track {
+  animation: pointed 0.9s ease-out;
+}
+@keyframes pointed {
+  from {
+    box-shadow: 0 0 0 3px var(--color);
+  }
+  to {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tf.pointed .tf-track {
+    animation: none;
+    box-shadow: 0 0 0 2px var(--color);
+  }
 }
 
-/* keyboard row: the page's colours */
+/* keyboard row: in the page's flow under the panes, its colours */
 .desk #keyboard {
+  position: static;
+  flex: none;
+  margin-top: auto;
   background: var(--page-bg);
-  box-shadow: 0 -8px 10px var(--page-bg);
+  box-shadow: none;
   border-top: 1px solid var(--line);
 }
 
