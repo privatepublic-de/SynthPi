@@ -1,0 +1,257 @@
+# Factory sound bank: plan
+
+Status: decisions made 2026-12-02; nothing implemented yet. Inventory details are in [inventory.md](inventory.md).
+
+## 1. What exists today
+
+| Source | Where | Patches | State |
+|---|---|---|---|
+| Factory bank | `src/main/resources/factory-patches.json` | 61 | 2016–17, all format v1. 48 wavetable, 10 exciter, 3 additive, **0 BLEP** |
+| Mac user | `~/synthpi/user-patches.json` | 18 | 2024–26 experiments, v1/v3. 8 BLEP, 8 WT, 1 ADD, 1 EXC |
+| Pi user | `pi@synthpi.local:~/synthpi/user-patches.json` | 36 | 35 MK2 patches converted to BLEP (v3, with the Pi-side drive fix) plus 1 test patch |
+| Pi backup | `~/synthpi/user-patches.json.before-drive-fix` | 35 | Identical to `raspi/legacy-backup/converted-user-patches.json`, so it's redundant |
+| MK2 factory | `git show MK2:src/main/resources/factory-patches.json` | 66 | Never converted. Only 4 names overlap with the Pi set |
+| MK2 user | `raspi/legacy-backup/home-synthpi/mk2-user-patches.json` | 35 | The source of the Pi set |
+| Old factory revisions | `7cc7e76`, `09c7ed0` | +14 | Mostly early names of current patches. "EP: Another Rhodes" and "EP: Enother" were dropped |
+
+The Mac and Pi user sets don't overlap at all. Each machine holds work the other doesn't have.
+
+### Every existing patch has drifted from how it was voiced
+
+Since the existing patches were voiced, these engine changes have landed. None of them converted patches:
+
+- **Wavetable sets replaced** (`7d8ebdb`, Dec 1). 32 of the 48 factory WT patches now play *Gap Saw* on both oscillators. They were voiced on the removed "Basic analog" set. The old 5-set values 0.2/0.4/0.6/0.8 now land on different sets in the 7-set scale. This was confirmed by loading every patch through `PresetHandler`.
+- **Additive redesigned** without backwards compatibility (3 factory patches, 1 Mac patch).
+- **Filter unification** (`9ead236`). One cutoff scale for every type, SVF at unity gain, and the ladder's 2.3× factor removed. This touches every patch that uses a filter.
+- **4-point PolyBLEP, band-limited sub, slower drift, overdrive edge fix, bass-boost trim.** These touch all BLEP patches, including the 35 MK2 conversions.
+- **Exciter v4** (per-string Excite/Damping) is migrated on load, but the result has never been checked by ear.
+
+**Conclusion:** this is a rebuild, not a merge. Treat existing patches as sketches to triage by ear, not as a bank to tidy up.
+
+### Gaps against what the synth can do
+
+- No factory patch uses BLEP, the engine the Pi plays best.
+- No patch uses **LFO 2**, the **new wave sets** (Hollow, Metal, Octave, FM, Vowels, Keys), the **additive spectrum** controls (Formant, Focus, Stretch, Comb, Decay, Shimmer), **per-oscillator filter routing**, **envelope loop**, or the second exciter string with its own Excite/Damping.
+- There are no **PERC** patches, only 3 BASS, and no init templates.
+- Housekeeping: "Distorted" appears twice. Name prefixes ("EP:", "OR:") are applied inconsistently.
+
+## 2. Proposed bank shape
+
+**64 factory slots.** Program change 0–63 already maps to factory patches (`loadPatchFromProgramNumber`), so a 64-patch bank fills that range exactly and every patch can be reached from a MIDI controller.
+
+**No fixed engine split.** Each engine gets at least 8 patches, plus the 4 inits. That fills 36 slots; the other 28 go to whatever sounds best. The counts below are the draft showcase list's numbers, not quotas:
+
+| Engine | Draft | Role |
+|---|---|---|
+| BLEP | 22 | Bread and butter: basses, brass, leads, pads, keys. The successor to the old "Basic analog" sounds |
+| Wavetable | 14 | At least one showcase per wave set, plus morphing patches |
+| Additive | 12 | Organs, bells, choirs, spectral motion |
+| Exciter | 12 | Plucked, struck and hybrid sounds |
+| Init | 4 | `Init BLEP` / `Init Wavetable` / `Init Additive` / `Init Exciter`: neutral starting points |
+
+**Tags replace categories** (see section 2a). Each *Type* tag should have at least 4 factory patches. The inits carry the `Template` tag.
+
+**House rules for every factory patch** (also checked automatically, see section 4):
+
+- **Mod wheel does something musical.** Velocity matters on every non-pad patch.
+- **Plays cleanly with 6 voices on the Pi.** The overload guard must never trip in the audition phrase.
+- **Loudness** is within ±2 dB of the bank target. Peak is below the soft-clip knee.
+- **Names:** ≤ 16 characters and unique. No engine or category prefix: the browser already groups by category. Rename "EP:"/"OR:" patches accordingly.
+- **Notes:** each patch carries a one-line *play hint* (for example "hold, then open the mod wheel") and the feature it shows off.
+
+## 2a. Tags instead of categories (vocabulary agreed 2026-12-02)
+
+### Data model
+
+- A patch has `"tags": ["Bass", "Dirty", "Mono"]`. Tags are metadata only, so no parameter migration and no version bump.
+- **Loading old patches:** if `tags` is missing, the patch's `category` becomes one tag: POLY → Synth, PAD → Pad, LEAD → Lead, BASS → Bass, KEYS → Keys, VOX → Voice, EFFECTS → FX, PERC → Perc, PLUCKED → Pluck. WHATEVER gives no tag. Saving writes only `tags`. This applies to user patches, `recent.json` and MK2 conversions alike.
+- **Parameter facts are derived, never stored.** The server computes them from the patch values after migration, so they can't be wrong, forgotten or stale after an edit:
+  - Engine: BLEP / Wavetable / Additive / Exciter from `OSC_MODE`
+  - Mono from `OSC_MONO`
+  - Glide from `OSC_GLIDE_RATE` > 0 (this glides in poly too, see `OscillatorBase`). The threshold should be checked by ear, because tiny rates are inaudible.
+
+  Rule of thumb: if a parameter decides the tag, it's automatic. If it takes listening to decide, it's manual.
+- **Closed vocabulary.** It's defined in one place (Java, sent to the UI with the patch list) and grouped into facets. Free text on the 800×480 touch screen with an on-screen keyboard means typos and drift ("pad", "Pads", "pads!").
+- **Primary type:** the first *Type* tag drives the list colour and the sort order, so the browser still looks like today's grouped list.
+
+### Vocabulary
+
+| Facet | Tags | Rule |
+|---|---|---|
+| **Type**: what it is | Bass, Lead, Pad, Synth, Keys, Organ, Pluck, Bell, Perc, Brass, Strings, Voice, FX, Template | 1–2, first = primary |
+| **Character**: how it sounds | Bright, Dark, Warm, Clean, Dirty, Metallic, Airy, Hollow | free |
+| **Behaviour**: how it plays | Punchy, Slow, Evolving, Expressive | free |
+| **Engine & voice**: automatic | BLEP, Wavetable, Additive, Exciter · Mono · Glide | derived, filter only |
+
+"Expressive" marks patches where the mod wheel, pressure or velocity is the point. Every factory patch uses the mod wheel (house rule), so a plain "Mod Wheel" tag would sit on all of them and tell you nothing.
+
+### Browser
+
+- Top: `All · Factory · User`.
+- One chip row for **Type**. A second row (on the Pi behind a "More" chip) for Character, Behaviour and Engine.
+- **Logic:** OR inside a facet, AND across facets. "Pad + Keys" shows both; "Pad + Dark" shows dark pads. Each chip shows a count, and chips with 0 matches are dimmed. A "Clear" chip resets everything.
+- The filter is remembered per browser (localStorage). It is a view setting, not synth state.
+- List: grouped by primary type as today. Each row shows small engine and character marks.
+
+### Save dialog
+
+- Same chips, pre-selected from the loaded patch. Saving a tweaked factory patch keeps its tags.
+- One or two Type tags are required; the first is the primary. Character and Behaviour have no limit. The automatic tags (engine, Mono, Glide) are shown but can't be edited; they follow the parameters.
+- Always saves to User (unchanged). The "overwrite existing" list shows the primary type instead of the category.
+
+### Code touch points
+
+`PresetHandler` (enum, sort, save, list JSON, `recent.json`), `P.LAST_LOADED_PATCH_CATEGORY`, `Randomizer`, the warm-up in `SynthPiAudioClient`, `patches.js` (list, colours, save form), `fader.html` / `index.html` (save form markup), `fader.css` / `desk.css` (chips), and `convert_mk2_patches.py`.
+
+## 3. Showcase list (draft, for discussion)
+
+This is the creative part. Each entry names the feature it exists to demonstrate. ★ marks material from existing patches worth re-voicing. Names are working titles.
+
+### BLEP (22)
+
+| Patch | Cat | Shows off |
+|---|---|---|
+| Init BLEP | — | Template |
+| Fat Saw Stack | POLY | OSC 2 fine detune, chorus, Spread |
+| PWM Strings ★ (Fat PWM, String Machine) | PAD | LFO 1 → PW 1 and LFO 2 → PW 2 at different rates |
+| Sync Scream ★ (MK2) | LEAD | Hard sync, Mod Env 2 → Pitch 2, mod wheel → sync depth |
+| Acid Line | BASS | Mono, glide, LP24 resonance, filter env + drive, velocity → env amount |
+| Deep Sub ★ (Deeper) | BASS | Sub −2 oct, square sub, Bass booster |
+| Pluck Bass ★ (Pluck Synth Bass) | BASS | Short filter env, keytrack |
+| Big Brass ★ | POLY | Filter env with velocity, slow attack swell |
+| JuneKeys ★ | KEYS | Classic poly keys, chorus |
+| Mellow EP ★ | KEYS | Velocity → filter, tape delay |
+| Two Filters Sing ★ | VOX | Parallel BP + BP, Filter 1·2 mix, XY pad |
+| Split Personality | POLY | **Per-oscillator routing**: OSC 1 → LP, OSC 2 → HP |
+| Ring Bell ★ (Belle Bell) | PERC | Ringmod with non-integer OSC 2 tuning |
+| Noise Hat & Snare | PERC | Noise, HP filter, short amp env, velocity |
+| Zap Kick | PERC | Pitch via mod env, fast decay |
+| Loop Gate | EFFECTS | **Amp env loop** as a rhythmic gate, delay synced by ear |
+| S&H Bleeps | EFFECTS | LFO S&H → filter, LFO 2 → LFO 1 rate |
+| Theremin ★ (MK2) | LEAD | Glide, vibrato on the mod wheel, pressure → volume |
+| Tape Echo Lead ★ (Melodic Delay) | LEAD | Tape delay, Delay Time modulated by LFO 2 |
+| Pressure Pad | PAD | Aftertouch → filter and volume, slow LFO 2 drift |
+| Satin ★ | PAD | Long release, big reverb |
+| Hollow Sweep ★ | PAD | Mod Env 1 loop slowly sweeping the filter |
+
+### Wavetable (14) — one per set, then motion
+
+| Patch | Cat | Shows off |
+|---|---|---|
+| Init Wavetable | — | Template |
+| Gap Saw Drift | PAD | Gap Saw, wave position slowly moved by LFO 2 |
+| Hollow Clarinet | LEAD | Hollow (odd-only), breath via pressure → filter |
+| Metal Mallets | PERC | Metal set, Mod Env → Wave (bright strike, dark tail) |
+| Octave Organ | KEYS | Octave set, Wave on the mod wheel like drawbars |
+| FM Tine Piano | KEYS | FM set, velocity → wave (harder = more bark) |
+| Talking Vowels | VOX | Vowels set, Mod Env 2 → Wave walks u-o-a-e-i |
+| Clavinet-ish | KEYS | Keys set, short env, BP filter |
+| Vowel × Metal | EFFECTS | Cross-set: OSC 1 Vowels, OSC 2 Metal, ringmod |
+| Wave Sequencer | POLY | Looping mod env → Wave (rhythmic timbre steps) |
+| Spacy Fours ★ | POLY | Re-voiced old favourite on a new set |
+| Scary Organ Pad ★ | PAD | Keys set (already re-pointed) |
+| Octave Bass | BASS | Octave set, no fundamental → punchy on small speakers |
+| Alien Radio ★ | VOX | FM + Vowels, S&H on wave |
+
+### Additive (12)
+
+| Patch | Cat | Shows off |
+|---|---|---|
+| Init Additive | — | Template |
+| Drawbar Organ ★ (Little Jimmy) | KEYS | Odd/Even plus Bright as drawbars, LFO 2 as slow rotary |
+| Gamelan | PERC | **Stretch** (inharmonic), spectral Decay |
+| Choir Formant | VOX | **Formant** + Focus, mod wheel moves the vowel |
+| Comb Phaser Pad | PAD | LFO → **Comb** (moving notches) |
+| Glass Shimmer | PAD | **Shimmer** + Decay |
+| Spectral Pluck | PLUCKED | Fast spectral Decay → plucked without a filter |
+| Additive Flute | LEAD | Odd-heavy, a touch of noise, breath on pressure |
+| Stretched Piano | KEYS | Slight Stretch, spectral Decay, velocity → Bright |
+| Bell Tower | PERC | Stretch + Comb, long reverb |
+| Formant Bass | BASS | Low Formant focus, keytrack |
+| Spectrum Sweep | EFFECTS | Every spectrum control on the matrix: a demo patch |
+
+### Exciter (12)
+
+| Patch | Cat | Shows off |
+|---|---|---|
+| Init Exciter | — | Template |
+| Nylon Guitar | PLUCKED | Damping, Position mid |
+| Twelve String ★ (Steely Strings) | PLUCKED | **String 2 an octave up with its own Excite/Damping** |
+| Harp | PLUCKED | Long Decay, soft excite, reverb |
+| Koto | PLUCKED | Position near the bridge, slight pitch env |
+| Muted Bass ★ (Bass Guitar) | BASS | High damping, short decay |
+| Power Chord ★ (Distorted 5th Guitar) | PLUCKED | String 2 a fifth up, overdrive |
+| Wah Guitar ★ | PLUCKED | Mod wheel → BP filter |
+| Kalimba | PERC | High damping, short Decay, Position |
+| Bowed Cello ★ (Synthetic Cello) | POLY | LFO → Excite for sustained "bowing" |
+| Resonant String ★ | EFFECTS | SVF resonance on a string (check: SVF res 1 now decays) |
+| Sitar Buzz | PLUCKED | Position + drive + BP |
+
+That's 60 showcase patches plus 4 inits. Swap freely: only the minimum of 8 per engine and the house rules are fixed.
+
+## 4. Process: a repeatable pipeline
+
+### 4.1 Source of truth: one file per patch
+
+```
+patches/
+  factory/          # the bank: one JSON per patch, the only thing edited by hand
+    blep-acid-line.json
+    ...
+  archive/          # read-only snapshots of everything listed in section 1 (see archive/README.md)
+  PLAN.md           # this file
+  inventory.md
+```
+
+Each patch file holds the normal patch JSON plus metadata the synth ignores: `engine`, `hint`, `showcases`, `origin` (for example "MK2 factory: Sole Saw"), `status` (`sketch` / `voiced` / `approved`) and optionally `slot`. Store **all** parameters, not only the ones that differ from defaults, so a later change to a default can't silently alter a patch.
+
+`factory-patches.json` becomes a **generated** file, assembled from `patches/factory/*.json` by `tools/patches.py build` (no Maven change needed). Diffs and reviews then happen per patch.
+
+### 4.2 Tooling (`tools/patches.py` + one Java helper)
+
+| Command | What it does |
+|---|---|
+| `pull --from mac\|pi "Name"` | Copies a user patch (saved in the UI) into `patches/factory/` with metadata stubs. This is the voicing loop: tweak on the synth, save as user patch, pull |
+| `build` | Assembles `factory-patches.json` in slot order |
+| `check` | Runs the gate below; non-zero exit on failure |
+| `report` | Java `PatchReport` (based on the throwaway `ModeDump` and `~/synthpi/bench/PatchPeak`): per patch the effective engine, wave sets, peak/RMS of a test chord, and a Pi cost estimate |
+| `audition` | Renders each patch playing a fixed phrase (chord, line, low note, mod-wheel sweep) to WAV, and builds an HTML audition sheet with players and keep / rework / drop buttons |
+| `stage --to pi` | Copies a candidate bank to the Pi as a **factory override** (see below), so you can audition it without rebuilding the jar |
+
+**Small engine addition:** if `~/synthpi/factory-patches.json` exists, load it instead of the bundled bank, and log it. That turns "try a new bank on the Pi" into a file copy.
+
+### 4.3 Gate (`check`)
+
+- Format version = `CURRENT_PATCH_VERSION`. Unique names of ≤ 16 characters. Valid category.
+- Loudness within ±2 dB of the target. Peak below the soft-clip knee.
+- Mod wheel row is not all zero. Velocity is used (non-pad patches).
+- Pi budget: in the 6-voice offline render (`Bench6` approach), load stays below 75%. This leaves headroom under the guard's 85%.
+- Release tail < 8 s (no endless SVF ring).
+- Engine counts and category minimums from section 2 (warn only).
+
+### 4.4 Phases
+
+1. **Snapshot** (done 2026-12-02). Every source from section 1 is in `patches/archive/`. Nothing can be lost now, and the backups on the Mac and Pi can be cleaned up whenever you like.
+2. **Engine freeze (decided 2026-12-02, in force now).** No DSP change that alters existing sounds goes in until the bank ships. Changes that don't alter the sound (performance, crash fixes) are fine. If a sound change is unavoidable, bump the patch version and migrate.
+3. **Tooling:** `build`, `check`, `pull`, `report`, then `audition` and the factory override.
+4. **Port and triage.** First, a script ports the old factory wavetable patches that were voiced on the removed "Basic analog" set to BLEP: it maps the wave position to BLEP's waves and carries over filter, envelope, modulation and FX settings. The 10 exciter patches load through the existing v4 migration, and the 3 additive ones are rebuilt by ear (the redesign broke them). Then render an audition sheet for all ~180 candidates: 61 old factory (ported), 35 Pi, 18 Mac, and the 66 MK2 factory patches run through `convert_mk2_patches.py`. The converter predates the drive fix and filter unification, so expect re-voicing anyway. Mark each one keep / rework / drop, and map the keepers onto the showcase list.
+5. **Voicing in waves.** First the 4 inits (they set the bank's level and character), then one engine per wave. Do the final level pass and Pi listen at the end of each wave.
+6. **Release.** Build, run the gate, play every patch on the Pi with the announced A/B routine, commit and deploy. The original 2016 bank stays in `archive/` unchanged.
+7. **User data cleanup** (separate, after release). Merge the remaining Mac and Pi user keepers into one personal bank that both machines use. Remove `.before-drive-fix` and similar copies.
+
+## 5. Quick wins worth considering alongside
+
+- **Patch notes** (`hint`) shown in the browser when a patch is selected.
+- **Stable slots.** Ids are currently positions in the category-sorted list, so adding one patch shifts every later program number. An explicit `slot` keeps MIDI program changes stable across releases.
+
+## 6. Decisions (all made 2026-12-02)
+
+| # | Topic | Decision |
+|---|---|---|
+| 1 | Bank size | **Decided:** 64, matching program change 0–63 |
+| 2 | Engine split | **Decided:** no fixed split; at least 8 per engine, plus 4 inits |
+| 3 | Old 2016 bank | **Decided:** script-port the old analog-set wavetable patches to BLEP, then triage and fix them by ear |
+| 4 | Categories | **Decided:** tags (section 2a). 14 types incl. Synth, only Type capped (1–2), Engine/Mono/Glide automatic |
+| 5 | Program order | **Decided:** fixed `slot` per factory patch, grouped by primary type, stable across releases |
+| 6 | Engine freeze | **Decided:** freeze now; no sound-changing DSP work until the bank ships |
+| 7 | Where to voice | **Decided:** on the Mac UI, with a Pi listen and load check after each batch |
