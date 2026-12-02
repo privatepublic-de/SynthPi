@@ -6,4 +6,10 @@ public interface IMidiNoteReceiver {
 	public void onMidiNoteMessage(ShortMessage msg, int command, int data1, int data2, long timeStamp);
 	public void onPedalUp();
 	public void onPedalDown();
+	/**
+	 * All Notes Off (CC 123, also 124–127) or, with {@code soundOff}, All Sound
+	 * Off (CC 120 / the UI's Panic button). The sustain pedal is already reset
+	 * when this is called.
+	 */
+	public default void onAllNotesOff(boolean soundOff) { }
 }

@@ -70,6 +70,10 @@ class Keyboard {
 				el.classList.toggle("pressed", v > 0);
 			});
 		});
+		// All Notes Off / Panic: the engine forgot every held key
+		socket.onCommand("/play/allnotesoff", () => {
+			keys.forEach((el) => el.classList.remove("pressed"));
+		});
 	}
 
 	/**

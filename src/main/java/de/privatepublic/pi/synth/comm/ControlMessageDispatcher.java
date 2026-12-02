@@ -55,6 +55,7 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 		SAVE_SETTINGS("/command/settings/save"),
 		SYSTEM_POWEROFF("/command/system/poweroff"),
 		SYSTEM_REBOOT("/command/system/reboot"),
+		PANIC("/command/panic"),
 		PARAMETER_MESSAGE("\\uNkNoWn");
 		
 		private String path;
@@ -189,6 +190,9 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 				} else {
 					updateAllParams();
 				}
+				break;
+			case PANIC:
+				MidiHandler.INSTANCE.sendPanic();
 				break;
 			case SYSTEM_POWEROFF:
 			case SYSTEM_REBOOT:
@@ -407,6 +411,13 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 	public void onPedalDown() {
 		if (P.HTTP_SEND_PERFORMACE_DATA)
 			sendToAll("/play/sustain=1\n");
+	}
+
+	@Override
+	public void onAllNotesOff(boolean soundOff) {
+		// clears the key highlights of the on-screen keyboards
+		if (P.HTTP_SEND_PERFORMACE_DATA)
+			sendToAll("/play/allnotesoff=1\n");
 	}
 
 	@Override

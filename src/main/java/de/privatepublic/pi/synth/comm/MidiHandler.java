@@ -300,6 +300,56 @@ public class MidiHandler {
 		}
 	}
 
+	/** Panic (UI button): All Sound Off, then Reset All Controllers. */
+	public void sendPanic() {
+		try {
+			s_receiver.send(new ShortMessage(ShortMessage.CONTROL_CHANGE, P.MIDI_CHANNEL, CC_ALL_SOUND_OFF, 0), 0);
+			s_receiver.send(new ShortMessage(ShortMessage.CONTROL_CHANGE, P.MIDI_CHANNEL, CC_RESET_ALL_CONTROLLERS, 0), 0);
+		} catch (InvalidMidiDataException e) {
+			// can't happen
+		}
+	}
+
+	/**
+	 * CC 120–127. All Notes Off also releases notes held by the sustain pedal
+	 * (the spec would keep them sounding): a lost pedal-up over the network
+	 * should be cleared by it too, and DAWs send it on stop.
+	 */
+	private static void onChannelModeMessage(int cc) {
+		switch (cc) {
+		case CC_ALL_SOUND_OFF:
+			allNotesOff(true);
+			break;
+		case CC_RESET_ALL_CONTROLLERS:
+			P.resetPerformanceControllers();
+			P.CHANNEL_PRESSURE_TARGET = 0;
+			ControlMessageDispatcher.INSTANCE.update(P.MOD_WHEEL);
+			releasePedal();
+			break;
+		case CC_LOCAL_CONTROL:
+			break; // nothing local to switch
+		default: // 123 All Notes Off; 124–127 omni / mono / poly imply it
+			allNotesOff(false);
+			break;
+		}
+	}
+
+	private static void releasePedal() {
+		if (P.PEDAL) {
+			P.PEDAL = false;
+			for (IMidiNoteReceiver rc : noteReceivers) {
+				rc.onPedalUp();
+			}
+		}
+	}
+
+	private static void allNotesOff(boolean soundOff) {
+		releasePedal();
+		for (IMidiNoteReceiver rc : noteReceivers) {
+			rc.onAllNotesOff(soundOff);
+		}
+	}
+
 	public void seqLoopStart() { }
 	public void seqLoopEnd() { }
 
@@ -347,6 +397,9 @@ public class MidiHandler {
 					for (IMidiNoteReceiver rc : noteReceivers) {
 						rc.onMidiNoteMessage(smsg, command, data1, data2, timeStamp);
 					}
+				} else if (command == ShortMessage.CONTROL_CHANGE && data1 >= CC_ALL_SOUND_OFF) {
+					// channel mode messages: never learnable, never a parameter
+					onChannelModeMessage(data1);
 				} else if (command == ShortMessage.CONTROL_CHANGE) {
 					if (isLearnMode) {
 						storeLearnedCCNumber(data1);
@@ -414,6 +467,10 @@ public class MidiHandler {
 
 	private static final int CC_MOD_WHEEL = 1;
 	private static final int CC_SUSTAIN = 64;
+	// channel mode messages
+	private static final int CC_ALL_SOUND_OFF = 120;
+	private static final int CC_RESET_ALL_CONTROLLERS = 121;
+	private static final int CC_LOCAL_CONTROL = 122;
 
 	// Controller numbers for iControl-32 default mapping
 	private static final int CC_VOLUME = 7;

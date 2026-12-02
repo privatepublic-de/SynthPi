@@ -25,6 +25,12 @@ scp "$JAR" "$HOST:/opt/synthpi/SynthPi.jar.new"
 # kiosk launcher and loading page (pi-owned, no sudo needed)
 # (via .new + mv: overwriting the script in place breaks a running shell)
 scp -q "$ROOT/raspi/files/synthpi-browser" "$HOST:/opt/synthpi/synthpi-browser.new"
+# network MIDI bridge + session watchdog (only where setup-rtpmidi.sh installed it)
+ssh "$HOST" 'test -x /opt/synthpi/synthpi-midi-bridge' &&
+  scp -q "$ROOT/raspi/files/synthpi-midi-bridge" "$HOST:/opt/synthpi/synthpi-midi-bridge.new" &&
+  ssh "$HOST" 'chmod 755 /opt/synthpi/synthpi-midi-bridge.new &&
+    mv /opt/synthpi/synthpi-midi-bridge.new /opt/synthpi/synthpi-midi-bridge &&
+    sudo systemctl restart synthpi-midi-bridge.service' || true
 scp -q "$ROOT/raspi/files/splash/splash.html" "$ROOT/raspi/files/splash/logo.png" "$ROOT/raspi/files/splash/splash-800x480.png" "$HOST:/opt/synthpi/splash/" 2>/dev/null || true
 # sync: the Pi 3B can brown out under the restart load; an unsynced rename
 # left a corrupt SynthPi.jar after such a crash. Restart the synth first and

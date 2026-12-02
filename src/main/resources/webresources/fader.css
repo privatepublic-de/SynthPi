@@ -126,6 +126,7 @@ body.fui {
   font-size: 11px;
 }
 #topbar .iconbtn {
+  flex: 0 0 36px; /* touch size: the patch name shrinks instead */
   width: 36px;
   padding: 0;
   display: grid;

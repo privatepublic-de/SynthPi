@@ -4,8 +4,46 @@
 # the synth's MIDI output (if any) goes back. rtpmidid creates a new ALSA port
 # per network connection, so this keeps watching and links new ports as they
 # appear. Runs as user pi from synthpi-midi-bridge.service.
+#
+# Session watchdog: when a network MIDI session drops (or comes back as a new
+# session between two checks), notes held at that moment would hang, because
+# rtpmidid sends nothing on disconnect. The bridge then sends All Notes Off
+# (CC 123) on all 16 channels into the VirMIDI port the synth listens to.
 set -u
 INTERVAL="${SYNTHPI_MIDI_BRIDGE_INTERVAL:-2}"
+CONTROL_SOCK=/var/run/rtpmidid/control.sock
+
+rtp_sessions() {  # one "peer-id:local-ssrc:remote-ssrc" per connected network session
+  python3 - "$CONTROL_SOCK" <<'EOF' 2>/dev/null
+import json, socket, sys
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.settimeout(1)
+s.connect(sys.argv[1])
+s.sendall(b'{"method": "status", "params": []}\n')
+data = b""
+while True:
+    chunk = s.recv(65536)
+    if not chunk:
+        break
+    data += chunk
+    try:
+        status = json.loads(data)
+        break
+    except ValueError:
+        continue
+for p in status["result"]["router"]:
+    peer = p.get("peer")
+    if peer and peer.get("status") == "3":  # MIDI and control port connected
+        # the local SSRC is new for every session: a reconnect within one
+        # check interval keeps peer id and remote SSRC, but not this
+        print("%s:%s:%s" % (p["id"], peer["local"]["ssrc"], peer["remote"]["ssrc"]))
+EOF
+}
+all_notes_off() {  # $1 = VirMIDI client number
+  local bytes="" ch
+  for ch in 0 1 2 3 4 5 6 7 8 9 A B C D E F; do bytes+="B$ch 7B 00 "; done
+  aseqsend -p "$1:0" "$bytes"
+}
 
 client_id() {  # $1 = regex on the client name, prints the client number
   aconnect -l | sed -n -E "s/^client ([0-9]+): '($1)'.*/\1/p" | head -1
@@ -25,6 +63,7 @@ connected() {  # $1 = sender "c:p", $2 = receiver "c:p"
 }
 
 echo "synthpi-midi-bridge: linking rtpmidid connections to VirMIDI"
+SESSIONS=""
 while true; do
   RTP=$(client_id 'rtpmidid')
   VIR=$(client_id "Virtual Raw MIDI[^']*")
@@ -36,5 +75,16 @@ while true; do
       fi
     done
   fi
+  NOW=$(rtp_sessions)
+  if [ -n "$SESSIONS" ] && [ -n "$VIR" ]; then
+    for s in $SESSIONS; do
+      if ! grep -qx "$s" <<< "$NOW"; then
+        all_notes_off "$VIR" &&
+          echo "network MIDI session $s ended: sent All Notes Off"
+        break
+      fi
+    done
+  fi
+  SESSIONS="$NOW"
   sleep "$INTERVAL"
 done

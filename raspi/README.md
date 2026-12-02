@@ -70,7 +70,8 @@ The Pi then connects to the Mac whenever both are up, and retries every 30 s whi
 How it works:
 - `rtpmidid` (installed from its GitHub release, with config `files/rtpmidid.ini`) announces the Pi as `synthpi` and creates one ALSA sequencer port per connection.
 - Java on Linux only sees raw MIDI devices, so `snd-virmidi` (card 1) provides one. The synth listens on `VirMIDI [hw:1,0,0]`, which `setup-rtpmidi.sh` switches on in its settings.
-- `synthpi-midi-bridge.service` links every rtpmidid connection port to the VirMIDI port.
+- `synthpi-midi-bridge.service` links every rtpmidid connection port to the VirMIDI port. It also watches the sessions through rtpmidid's control socket and sends All Notes Off (CC 123, all channels) when one ends, since rtpmidid sends nothing then. `deploy.sh` updates the script.
+- rtpmidid 26.01 doesn't really recover lost packets: it ignores RTP sequence numbers, and its recovery-journal note-offs go to the wrong note. A note-off lost while the session stays up still hangs: use the Panic button (top bar), or fix the network (Mac AWDL off / Ethernet).
 - Automatic export and discovery in rtpmidid are off on purpose, because a second path would play every note twice.
 
 Logs:

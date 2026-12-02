@@ -293,6 +293,11 @@ public final class Freeverb implements IProcessor {
         mute();
     }
 
+    /** Empties the reverb tail (All Sound Off). Audio thread only. */
+    public void clear() {
+        mute();
+    }
+
     public boolean isInputRequired(boolean outputRequired) {
         return outputRequired;
     }

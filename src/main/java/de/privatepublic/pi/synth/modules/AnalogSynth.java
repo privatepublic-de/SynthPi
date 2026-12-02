@@ -84,7 +84,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 	private final IProcessor chorus = new Chorus(25);
 	private final IProcessor distort = new DistortionExp();
 	private final IProcessor bassBooster = new BassBooster();
-	private final IProcessor reverb = new Freeverb(P.SAMPLE_RATE_HZ, P.SAMPLE_BUFFER_SIZE);
+	private final Freeverb reverb = new Freeverb(P.SAMPLE_RATE_HZ, P.SAMPLE_BUFFER_SIZE);
 	// 1 s release as in MK2: a short release rides low notes' waveforms and
 	// sounds distorted; a long one acts like a gentle compressor on peaks.
 	private final IProcessor limiter = new Limiter(2, 1000);
@@ -106,8 +106,23 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		}
 	}
 	
+	/** All Sound Off: set from any thread, handled at the start of the next {@link #process}. */
+	private volatile boolean soundOffRequested = false;
+	/** Length of the All Sound Off output fade. 40 ms: voices are killed in 15 ms and
+	 * the chorus line (25 ms) holds only killed audio by the time the gain returns. */
+	private final int soundOffFrames = Math.max(1, (int) (P.SAMPLE_RATE_HZ * 0.04f));
+	/** Frames left in the All Sound Off fade (audio thread only). */
+	private int soundOffLeft = 0;
+
 	@Override
 	public void process(final List<FloatBuffer> outbuffers, final int nframes) {
+		if (soundOffRequested) {
+			soundOffRequested = false;
+			for (final AnalogSynthVoice v : voices) {
+				v.shed();
+			}
+			soundOffLeft = soundOffFrames;
+		}
 		// Control-rate chunking: slice the audio buffer into fixed CONTROL_BUFFER_SIZE
 		// chunks. For each chunk, render LFO.GLOBAL / GLOBAL2 for the chunk's worth of samples,
 		// run all voices on that chunk, then advance LFO state. This puts every voice's
@@ -164,6 +179,20 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		}
 		stagePeak(6, outputL, outputR, nframes);
 		overFullScale = softClip(outputL, nframes) + softClip(outputR, nframes);
+		if (soundOffLeft > 0) {
+			// All Sound Off: fade the whole output to silence, then drop the
+			// delay and reverb tails while nothing is audible.
+			for (int i = 0; i < nframes; i++) {
+				final float g = (float) soundOffLeft / soundOffFrames;
+				outputL[i] *= g;
+				outputR[i] *= g;
+				if (soundOffLeft > 0) soundOffLeft--;
+			}
+			if (soundOffLeft == 0) {
+				activeDelay.initPatch();
+				reverb.clear();
+			}
+		}
 		final FloatBuffer outL = outbuffers.get(0);
 		final FloatBuffer outR = outbuffers.get(1);
 		for (int i=0;i<nframes;i++) {
@@ -299,6 +328,24 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 	public void onPedalDown() {
 	}
 
+	/**
+	 * Forgets every held key (also stale ones left by duplicate note-ons) and
+	 * releases all voices; with {@code soundOff} they are cut within a few ms
+	 * and the effect tails cleared instead (on the audio thread).
+	 */
+	@Override
+	public void onAllNotesOff(boolean soundOff) {
+		Key.releaseAll();
+		if (soundOff) {
+			soundOffRequested = true;
+		}
+		else {
+			for (final AnalogSynthVoice v : voices) {
+				v.noteOff();
+			}
+		}
+	}
+
 	@SuppressWarnings("unused")
 	private static final Logger log = LoggerFactory.getLogger(AnalogSynth.class);
 
@@ -354,6 +401,10 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 				}
 			}
 			return removek;
+		}
+
+		public static void releaseAll() {
+			keyCount = 0;
 		}
 
 		public static int pressedKeyCount() {

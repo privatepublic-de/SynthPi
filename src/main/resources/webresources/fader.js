@@ -498,6 +498,8 @@ document.addEventListener("DOMContentLoaded", () => {
 	initTabs();
 	initPatches();
 	initSettings();
+	// Panic: All Sound Off + Reset All Controllers in the engine
+	document.getElementById("btn-panic").addEventListener("click", () => socket.send("/command/panic", 1));
 	initSelectSheets();
 	initOutStrip();
 	initFaderScopes();
