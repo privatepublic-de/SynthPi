@@ -1,0 +1,590 @@
+# SynthPi parameter reference (read from engine code, 2026-12-02)
+
+What each raw 0..1 parameter value means in musical units, for writing patches by hand or by tool (`tools/ai_patches.py`, `patches/ai/recipes.py`). Read from the engine at commit `f90e000`; re-check after DSP changes.
+
+Paths relative to `src/main/java/de/privatepublic/pi/synth/`. `v` = raw 0..1 value.
+`c = (v−.5)·2` (VALC), `v⁴` (VALX), `sign(c)·c⁴` (VALXC). SR = 48 kHz, `MAXF = 21600` (0.45·SR).
+
+## 0. Gotchas, and defaults that aren't neutral
+
+- **`"version": 4` is required in the patch JSON.** A missing version reads as 1. Then `migrate()` remaps `/osc/mode` (v1→v2→v3) and overwrites `EXC2_EXCITE`/`EXC2_DAMPING` with OSC1/OSC2 wave. In Exciter mode it also copies Wave1-LFO depth into Wave2 (PresetHandler.java:80-98, 194-196, 378-389). The patch values are laid over `P.defaultValues()`, not over the current state.
+- **LFO 1 defaults turn on when `/mod/1/amount` > 0.** The defaults are `/mod/1/depth/pitch` = .8335 (VALXC .198, so ±20 % frequency) and `/mod/1/depth/filter/1` = .875 (VALXC .316, so ×0.68..1.32 cutoff), at the default rate .6667 = **19.6 Hz**. Set both depths to 0.5 unless you want them (P.java:1008-1013).
+- **Ring-mod switch.** If any ring depth is ≠ exactly 0.5, OSC2 goes into ring mode, also when `/osc/2/am` = 0. The ring depths are LFO1/2, env2, pressure, key, velocity, wheel, and `/mod/env/depth/am` (VALC). In ring mode OSC2's frequency = target·4·amount. With amount 0 that is **0 Hz**, and OSC2's own output is replaced by OSC1·OSC2 (§4.4). Write neutral depths as exactly 0.5.
+- **Filters 1 and 2 are both off by default.** `/filter/n/enable` = 0. The filter env ADSR is all 0 (2 ms blip), and mod env 1 is all 0 with S = 0.
+- **Other non-neutral defaults:**
+  - `/osc/2/tuning/fine` = .6667, which is +1.23 cents.
+  - `/osc/1/wave` = .333 (BLEP triangle) and `/osc/2/wave` = .5 (BLEP saw).
+  - `/filter/n/kbdtracking` = .5, which is 50 % tracking.
+  - `/amp/env/3` = 1. Amp A/D/R = 0 means 2 ms, so the release clicks.
+  - `/osc/2/keytrack` = 1.
+  - `/osc/1/exc/decay` and `/osc/2/exc/decay` = 1 (no extra loss).
+  - `/osc/1/add/pwdest` and `/osc/2/add/pwdest` = .2 (Odd/Even).
+  - `/fx/delay/rate` and `/fx/delay/rateright` = .66, which is 381 ms.
+  - `/mod/2/rate` = .5, which is 3.87 Hz.
+- **`/play/mod/wheel` has a path, so it is stored in the patch.** A nonzero value makes every wheel route live at load. PatchReport plays with the wheel at 0.
+- **Interpolated parameters** ramp over 12 buffers (~32 ms) on load (P.java:626-655,1261-1276). They are freq, res, mix, am, volume, overdrive, chorus, reverb, parallelmix, noise, gain, delay wet/fb/rateright, sub vol, pw, and the additive formant/focus/stretch/comb/shimmer.
+
+## 1. Defaults after `P.setToDefaults()` (P.java:990-1188)
+
+All `*/depth/*` matrix cells default to **0.5 (neutral)** except the two LFO 1 depths above. Every parameter not listed here is 0.
+`CHORUS_LFO_RATE` = 1/12 and `CHORUS_LFO_TYPE` = 0 are fixed, have no path, and can't be set (P.java:1185-1192). `MIDI_VELOCITY_CURVE` has no path either: it is a global setting, default linear.
+
+| path | default | meaning |
+|---|---|---|
+| /osc/mode | 0 | BLEP |
+| /osc/1/wave · /osc/2/wave | .3333 · .5 | tri · saw (BLEP) |
+| /osc/2/tuning · /tuning/fine | .5 · .6667 | 0 st · +1.23 ct |
+| /osc/mix · /osc/gain | .5 · .8 | equal · 0.307 per-osc scale |
+| /osc/1/pw · /osc/2/pw | .5 · .5 | square |
+| /osc/2/keytrack | 1 | on |
+| /amp/volume | .79 | ×0.623 (−4.1 dB) |
+| /amp/env/1..4 | 0,0,1,0 | 2 ms, 2 ms, full, 2 ms |
+| /filter/n/freq | .5 | 1350 Hz (inactive: filters off) |
+| /filter/1/type · /filter/2/type | 0 · .1667 | LP24 · LP12 |
+| /filter/n/env/amount | .5 | none |
+| /filter/n/kbdtracking | .5 | 50 % |
+| /filter/parallelmix | .5 | equal |
+| /mod/1/rate · /mod/1/amount | .6667 · 0 | 19.6 Hz, off |
+| /mod/1/depth/pitch · /filter/1 | .8335 · .875 | **live once amount > 0** |
+| /mod/2/rate · /mod/2/amount | .5 · 0 | 3.87 Hz, off |
+| /mod/env/2/3 (env2 S) | 1 | |
+| /fx/delay/rate · /rateright | .66 · .66 | 381 ms |
+| /osc/n/add/formant, /stretch | .5 | neutral |
+| /osc/n/add/pwdest | .2 | Odd/Even (wavedest 0 = Bright) |
+| /osc/2/exc/excite · /damping | .3333 · .5 | = string 1 |
+| /osc/n/exc/decay | 1 | no extra loss |
+
+The full 227-row table is in the appendix.
+
+## 2. Modulation matrix
+
+Sources (AnalogSynthVoice.java:99-100,116-117; OscillatorBase.java:54-56):
+
+| source | range | notes |
+|---|---|---|
+| LFO 1 | −1..1 (square 0..1) | per voice, audio rate; × `MOD_AMOUNT_COMBINED` |
+| LFO 2 | same | per voice, one value per 16-sample block; × `MOD2_AMOUNT_COMBINED` |
+| Mod env 1, Mod env 2 | 0..1 | peak = velocity if `/mod/env/velsens`, `/mod/env/2/velsens` |
+| Wheel | 0..1 | `VAL[MOD_WHEEL]` |
+| Pressure | 0..1 | smoothed |
+| Velocity | 0..1 | linear vel/127 (global curve setting) |
+| Key | `keyNorm` = log2(f/440)/4, clamped ±1 | 0 at A4, ±1 at ±4 octaves |
+
+**LFO amount** (AnalogSynthVoice.java:533-552):
+
+```
+amt1 = clamp01( VAL[/mod/1/amount] + env1·VALXC + env2·VALXC + press·VALXC + wheel·VALXC + key·VALXC + vel·VALXC
+                + lfo2·amt2·VALXC[/mod/2/depth/lfoamt] )
+```
+
+LFO 2 works the same way with `/mod/2/amount` and the `*/lfo2amt` cells.
+
+- `MOD_AMOUNT_COMBINED` no longer depends on the wheel. The wheel reaches the LFO amount only through `/mod/wheel/depth/lfoamt`.
+- Classic wheel vibrato: amount 0, `/mod/wheel/depth/lfoamt` = 1 (VALXC 1, so amount = wheel), then set the pitch depth.
+
+**Depth law:** every cell uses **VALXC**, except these, which use **VALC** (linear):
+- `/mod/env/depth/pw/1`, `/pw/2`
+- `/mod/env/2/depth/pw/1`, `/pw/2`
+- `/mod/env/depth/am`
+
+(BlepOscillator.java:363-364; AdditiveOscillator.java:291-292,323-324,331.)
+
+| target | formula (per-voice) | full depth (abs(VALXC) = 1) | file:line |
+|---|---|---|---|
+| Pitch All | `f·(1 − lfo1·amt1·d − lfo2·amt2·d + env1·d + env2·d + press·d + key·d + wheel·d)` · bend | LFO: ×0..×2 (inverted: +depth → down while LFO > 0). env: +100 % (+1 oct) at env 1; −depth → toward 0 Hz | WaveTableOscillator.java:126-129 |
+| Pitch 2 (OSC2 only, ×Pitch All) | `1 + (lfo+1)/2·amt·d + env1·d + env2·d + press·d + key·d + wheel·d` | LFO **unipolar upward**: ×1..×(1+d). env +1 oct | WaveTableOscillator.java:258-262 |
+| PW n (BLEP pulse; additive pwdest) | `pw + Σ src·d`, clamped .05–.95 | ±1 pulse-width units. env uses VALC | BlepOscillator.java:402-405 |
+| Wave n (WT position; additive wavedest; exciter Excite) | `wave + Σ src·d`, clamped 0..1 | ±1 of the full travel | WaveTableOscillator.java:130-133 |
+| Filter n | `MAXF·(VALX(freq) + fenv·VALXC(envamt) + Σ src·d)` · keytrack · `(1 − lfo1·amt1·d − lfo2·amt2·d)`, clamped 20..21600 | env, key, vel, wheel, press: **+21600 Hz linear** at full. LFOs: **×0..×2 (multiplicative, inverted)** | MultiModeFilter.java:104-118 |
+| Noise | `max(0, VALX(noise) + Σ src·d)` | +1.0 level (= noise fader at 1) | AnalogSynthVoice.java:675-684 |
+| Ring | `clamp01(VAL(/osc/2/am) + Σ src·d)`; any d ≠ 0 enables ring | ±1 amount (OSC2 frequency ×0..4) | WaveTableOscillator.java:232-245 |
+| Delay time | `base·(1 + 0.5·(lfo1·amt1·d + lfo2·amt2·d + press·d + wheel·d))` | ±50 % of time. **Global** LFO, not per voice | TapeDelay.java:44-49 |
+| LFO Amt | additive to amount, see above | ±1 | AnalogSynthVoice.java:533-552 |
+| LFO Rate | `rateHz + Σ src·d·499.97`, clamped .03..500 Hz | **+500 Hz linear**: tiny values only | LFO.java:228-242 |
+| OSC Mix | mix position + Σ src·d (lfo term × amt) | ±1 of the mix travel | AnalogSynthVoice.java:557-565 |
+| Vol (LFO1, LFO2, wheel) | amp env × `(1 + lfo·amt·d + wheel·d + lfo2·amt2·d)` | ×0..×2 (tremolo) | AnalogSynthVoice.java:687-689 |
+
+**Path oddities:**
+- `/mod/env/depth/wave` (not `/wave/1`).
+- `/mod/env/depth/am` is env1 → ring, and is VALC.
+- `/mod/env/2/depth/filter` (not `/filter/1`).
+- `/mod/press/depth/filter` (not `/filter/1`).
+- `/mod/press/depth/lfo` is pressure → **LFO 1 rate**, not amount (LFO.java:207). P.java's comment is wrong.
+
+**Engine coverage:**
+
+| target | BLEP | Wavetable | Additive | Exciter |
+|---|---|---|---|---|
+| Pitch All via env2/press/key/wheel | **OSC1 only**: OSC2 drops them, so they detune (BlepOscillator.java:510-515) | both | both | both |
+| PW columns | pulse width | — | `pwdest` control | — |
+| Wave columns | **—** (BLEP reads `VAL` raw) | frame position | `wavedest` control | LFO1/LFO2 rows only, Excite sampled **at note-on** from the global LFO (ExciterOscillator.java:117-119) |
+| Ring via matrix | yes | yes | yes | **no**: `/osc/2/am` base only |
+| sub, `/osc/2/keytrack` | yes | — | — | — |
+
+**Values for typical amounts:**
+- **Vibrato ±s semitones:** VALXC ≈ 2^(s/12)−1. Gives ±¼ st .674, ±½ st .707, ±1 st .747, ±2 st .796. Use mirror values (1−v) to flip the phase.
+- **Filter LFO ±20 %:** .834. ±40 %: .9.
+- **Filter env sweep:** +2 kHz .776, +5 kHz .847, +10 kHz .912.
+- **Pitch env:** +1 oct = 1.0, +7 st .92, +1 st .747. Pitch drops use v < .5.
+- **PW:** LFO ±.2 = .834; env ±.2 = .6 (VALC).
+- **LFO rate mod:** ±1 Hz .606, ±5 Hz .658.
+
+## 3. Filter (modules/fx/MultiModeFilter.java)
+
+- **Type:** `round(v·5)` (P.java:1376-1378).
+  - 0 = LP24 (ladder)
+  - .2 = LP12
+  - .4 = BP
+  - .6 = HP
+  - .8 = Notch
+  - 1 = "Allpass" (in + (1−damp)·band: a dip at cutoff, not a true allpass) (MultiModeFilter.java:169-182).
+- **Cutoff and modulation:** formula in §2. All modulation is **additive in linear Hz**, except the LFOs (multiplicative). Cutoff 0.5 = 1350 Hz, .6 = 2.8 kHz, .7 = 5.2 kHz, .4 = 553 Hz, .3 = 175 Hz.
+- **Env amount** `/filter/n/env/amount`: + MAXF·filterEnv·VALXC. Full = +21.6 kHz. Neutral .5. Negative closes the filter. Each filter has its own ADSR (`/filter/n/env/1..4`, loop, velocity).
+- **Key tracking** `/filter/n/kbdtracking`: cutoff × (f/440)^VAL, linear exponent (:87). 0 = none, 1 = 1 oct/oct, pivot A4. It multiplies the *whole* modulated sum and is set at note-on only.
+- **Resonance:**
+  - **LP24:** k = 4·VAL (:125). Self-oscillation near VAL → 1. Passband gain ≈ 1/(1+k), the ladder's standard bass loss: res .25 → −6 dB, .5 → −9.5 dB, 1 → −14 dB.
+  - **SVF types:** damp = max(2(1−res^¼), 0.0050), Q = 1/damp (:134). res 0 → Q .5, .5 → 3.1, .7 → 5.9, .8 → 9.2, .9 → 19, ≥.99 → ~200 (rings, never self-oscillates). No passband loss; the peak = Q at cutoff.
+- **Drive** `/filter/n/overload` (:146-149): x·(1+4·v⁴) → Padé tanh `x(27+x²)/(27+9x²)`. Blend: dry·VALMIXHIGH + wet·VALMIXLOW, a steep curve:
+  - v .25: dry .98 / wet .18
+  - v .4: .89 / .45
+  - v .5: .71 / .71
+  - v .6: .45 / .89
+  - v .75: .18 / .98
+- **Velocity** `/filter/n/velocity` > 0: filter-env peak (and sustain) × velocity (EnvADSR.java:84-101).
+- **Enable** `/filter/n/enable`: on if > 0.
+- **Routing** `/filter/parallel`: `round(v·2)`: 0 Serial, .5 Parallel, 1 Per Osc (P.java:1330). From AnalogSynthVoice.java:131-353:
+  - **Serial:** (osc1+osc2) → F1 → F2. **Mono**: spread is ignored. With one filter off, the on filter gets the sum.
+  - **Parallel:** sum → F1·mixHigh + F2·mixLow. **With one filter off, the other osc leaks through dry**: F1 only = F1(a+b)·mixHigh + **b dry**; F2 only = **a dry** + F2(a+b)·mixLow.
+  - **Per Osc:** osc1 → F1·mixHigh, osc2 → F2·mixLow. An osc whose filter is off passes dry at unity.
+  - **All off:** L = a + b·width, R = a·width + b.
+- **Parallel mix** `/filter/parallelmix`: equal power, linear in position. F1 gain = √(.5(1−c)), F2 gain = √(.5(1+c)). 0 = F1 only, .5 = .707/.707, 1 = F2 only (P.java:1312-1320).
+
+## 4. Amp, oscillator levels, ring, sync, glide
+
+### 4.1 Envelopes (EnvADSR.java)
+
+- **Times:** `t = max(2, 16000·v⁴)` ms.
+  - Attack is a parabola that reaches its peak at ≈ **0.78·tA** (overshoot target 1.05·peak, clipped) (:90-98).
+  - Decay and release are exponential: decay from peak to S over tD (:102); release from the current level to **−80 dB** (1e-4) over tR (:119). Audible −20 dB ≈ ¼t, −60 dB ≈ ¾t.
+  - time→v: 5 ms .133, 10 ms .158, 20 ms .188, 50 ms .236, 100 ms .281, 200 ms .334, 300 ms .37, 500 ms .42, 1 s .5, 2 s .595, 4 s .707, 8 s .841, 16 s 1.
+- **Sustain = v⁴** (:196-198): −3 dB .917, −6 dB .841, −9 dB .772, −12 dB .708, −18 dB .596, −24 dB .5.
+- **Velocity** `/amp/velocity` > 0: peak = vel and sustain = S·vel (linear, so vel 64 = −6 dB). Off: peak 1.
+- **Loop** (`/amp/env/loop`, `/filter/n/env/loop`, `/mod/env/loop`, `/mod/env/2/loop`) > 0: sustain is ignored. Attack → decay to −80 dB over tD → retrigger, repeating while the key is held. Period ≈ 0.78·tA + (audible part of tD). Release as normal (:38-58, 101).
+
+### 4.2 Gain staging (AnalogSynthVoice.java:565-570; AnalogSynth.java:172-181)
+
+```
+gain    = (/osc/gain)⁴ · 0.75                      (.8 → .307, .9 → .492, .7 → .18)
+osc1Vol = √(.5(1−c_mix))·gain,  osc2Vol = √(.5(1+c_mix))·gain   (mix 0 = OSC1 only, 1 = OSC2 only)
+```
+
+Raw oscillator RMS:
+
+| source | RMS | file:line |
+|---|---|---|
+| BLEP saw | .577 | |
+| BLEP sine | .707 | |
+| BLEP triangle | ≈ .577 | |
+| **BLEP pulse 50 %** | **1.0 (+4.8 dB vs saw)** | BlepOscillator.java:207-218 |
+| Wavetable frame | .5, peak ≤ 1.25 | WaveTables.java:52-53 |
+| Additive | .577 (Σa² normalised to .8165); raw peak can reach 3 | AdditiveOscillator.java:55,446-450 |
+| Exciter | burst peak ≤ 1, then decays | |
+
+- **Noise** (`/osc/noiselevel`): uniform ±0.5·v⁴, **not scaled by gain or mix**. It is **added to both osc buses**, so in serial / all-off routing it sums to ±1·v⁴ (AnalogSynthVoice.java:571,677-686).
+- **Master:** `(/amp/volume)⁴·1.6` (.79 → .623, .85 → .835, .9 → 1.05). Then the limiter, then the soft clip (§11).
+
+### 4.3 Sub oscillator (BLEP, OSC1 only)
+
+- `/osc/sub/volume`: linear VAL, added to OSC1 before osc1Vol (1 = as loud as OSC1).
+- `/osc/sub/low`: > 0 = −2 oct, else −1 oct.
+- `/osc/sub/square`: > 0 = PolyBLEP square ±1, else naive triangle ±1.
+- It follows OSC1's modulated pitch, and it is part of the ring-mod carrier (BlepOscillator.java:225-233,375-421).
+
+### 4.4 Ring (`/osc/2/am`)
+
+Applies to BlepOscillator.java:484-532, WaveTableOscillator.java:226-296 and AdditiveOscillator.java:373-379,604-605.
+
+- **It is a frequency setting plus a product, not a depth.** In ring mode OSC2's frequency = targetFreq(incl. tuning)·**4·amount**:
+  - .125 → ×½
+  - .25 → ×1
+  - .375 → ×1.5
+  - .5 → ×2
+  - .75 → ×3
+  - 1 → ×4
+- Output of the OSC2 slot = **raw OSC1 (+sub) × raw OSC2 × osc2Vol**. OSC1 is still output separately at osc1Vol.
+- In ring mode OSC2 has no glide and no sync.
+- Exciter: string 2's frequency = target·4·VAL(am). Only the base knob counts (ExciterOscillator.java:102-105,286-294).
+
+### 4.5 Sync, keytracking, tuning, glide, mono
+
+- **Sync** `/osc/2/sync` > 0: OSC2 phase is reset at OSC1's cycle start, with an 8-sample anti-click fade. It is off while ring is active. To hear it, tune OSC2 above OSC1 or sweep pitch 2. Exciter: tap jump (string keeps ringing).
+- **`/osc/2/keytrack`** = 0: OSC2 is fixed at C4 = 261.6 Hz (plus tuning). **BLEP only** (BlepOscillator.java:109-117).
+- **`/osc/2/tuning`** `round(c·24)` st, plus fine VALXC·100 ct. Applies to OSC2 / string 2 in all modes (P.java:1384-1386; OscillatorBase.java:68-79).
+- **Glide** `/osc/gliderate` > 0: linear in Hz, from the last triggered note (global, also in poly) (OscillatorBase.java:57-79).
+  - **OSC1** takes **v⁴ seconds** whatever the interval: .5 = 62 ms, .6 = 130 ms, .7 = 240 ms, .8 = 410 ms, .9 = 656 ms.
+  - **OSC2** starts at the previous note's *undetuned* frequency and uses the step size of the undetuned interval, but travels to its *detuned* target. With coarse `/osc/2/tuning` it slides much longer (e.g. ~19× for a 1-semitone step with OSC2 +12 st).
+  - A repeated note has step 0 and jumps.
+- **Mono** `/osc/mono` > 0: one voice. While other keys are held, a new key is legato (no envelope retrigger). Releasing a key returns to the last held key, legato (AnalogSynth.java:251-305).
+
+## 5. FX
+
+Chain: overdrive → bass boost → chorus → delay → reverb → ×volume → limiter → soft clip (AnalogSynth.java:148-181).
+
+| param | formula | tasteful |
+|---|---|---|
+| `/fx/overdrive` | gain 1+5·VAL. out = x·dry + (gx/(1+abs(gx)))·wet, steep blend as filter drive. 2× oversampled (DistortionExp.java:34-36,77) | .15–.3 grit, .5 = half dry/half wet, gain 3.5 |
+| `/amp/bassboost` | + 80 Hz resonant BP × VAL, then × 1/(1+VAL): +10 dB @80 Hz at .5, +14.6 at 1 (BassBooster.java:35-46) | .2–.4 |
+| `/fx/spread` | width = 1−VAL: splits OSC1 → L, OSC2 → R (Parallel with both filters on: F1 → L, F2 → R). Mono in serial routing (AnalogSynthVoice.java:131-353,631) | .3–.7 |
+| `/fx/chorus/drywet` | wet = VAL, dry = 1−VAL/2. Mono sum HP 100 Hz, 0..25 ms delay swept by a fixed **0.067 Hz** sine. R gets −wet, so wet partly cancels in mono (Chorus.java:37-72) | .2–.4 |
+| `/fx/reverb/oneknob` | wet = v^0.7, dry = 1−wet/2, comb feedback = .7+.28·(.15+.9v), damp = .4·(1−.9v) (Freeverb.java:161-172) | .1–.25 (wet .2–.38) |
+| `/fx/delay/type` | 0 tape, > 0 digital | |
+| `/fx/delay/wet` | out = in·(1−wet) + delayed·wet. **Line input = L+R** (+6 dB for centred sound). wet 1 = no dry | .15–.3 |
+| `/fx/delay/feedback` | linear VAL. Decays for any fb < 1; 1.0 holds forever. Build-up under sustained input: digital 1/(1−fb), tape 1/(1−fb²) | .25–.5 |
+| `/fx/delay/rate` | T = 2000·(.001+.999·v⁴) ms: 125 ms .498, 250 ms .594, 375 ms .657, 500 ms .707, 750 ms .782 | |
+| `/fx/delay/rateright` | right tap time, **digital only** | |
+
+- **Tape** (TapeDelay.java:44-87): ping-pong. The L line = input + R feedback, the R line = L feedback only, so echoes are L at T, R at 2T, L at 3T. Time changes glide (~290 ms half-time). A patch load glides from the previous patch's time. The time starts at 0 only in a fresh engine or after a delay-type switch or All Sound Off (`initPatch`). PatchReport builds a fresh engine, so its tape renders start with a glide from 0. Ignores rateright.
+- **Digital** (DigitalDelay.java:47-92): L/R taps with their own times and self-feedback; both lines get L+R.
+- **Limiter** (AnalogSynth.java:90; Limiter.java): threshold 1.0, applied **after** the volume. Attack 2 ms with no look-ahead, release 1 s.
+- **Soft clip:** linear up to **0.9**, then rounds toward 1 (AnalogSynth.java:49-76).
+
+## 6. LFO (modules/mod/LFO.java)
+
+- **Type:** `(int)(v·5)`, **truncating** (:213,227). Values: 0–.199 SIN, .2–.399 TRI, .4–.599 RAMP UP, .6–.799 RAMP DOWN, .8–.999 SQR, **exactly 1.0 = S&H**. Use .1/.3/.5/.7/.9/1.0.
+- **Shapes** (:28-79):
+  - Sine is a cosine and triangle peaks at phase 0, so both **start at +1** after reset.
+  - Ramp up starts at −1, ramp down at +1.
+  - **Square is unipolar 0/1**: 0 for the first half, so it only modulates one way.
+  - S&H: lowpassed random values ≈ ±.93, stepping at the rate.
+- **Rate:** .03·(500/.03)^v Hz. Default LFO 1 .6667 = 19.6 Hz, LFO 2 .5 = 3.87 Hz. Rate modulation is linear Hz (§2).
+- **`/mod/n/reset`** > 0: the voice's LFO (and the global one) restarts at phase 0 on note-on (AnalogSynthVoice.java:430-431; AnalogSynth.java:290-295). Without it, each voice's LFO runs only while that voice sounds, so phases drift apart.
+- **Global LFO:** a separate synth-wide pair drives delay time and the exciter's note-on Excite. It uses `MOD_AMOUNT_COMBINED` from the last processed voice.
+- **Amount:** see §2. `/mod/2/depth/lfoamt` (LFO 2 → LFO 1 amount) and `/mod/1/depth/lfo2amt` cross-modulate.
+
+## 7. Mod envelopes
+
+- **Mod env 1:** `/mod/env/1..4`, loop `/mod/env/loop`, `/mod/env/velsens`.
+- **Mod env 2:** `/mod/env/2/1..4`, `/mod/env/2/loop`, `/mod/env/2/velsens`.
+- Same law as §4.1. S is v⁴.
+- velsens > 0: peak and sustain × velocity (AnalogSynthVoice.java:428-429).
+- Defaults: env 1 A=D=S=R=0, so it is a 2 ms blip, useless until set. Env 2 S = 1 (a gate).
+- They trigger with every note; the voice queues a retrigger with a 10 ms fade.
+
+## 8. Additive (modules/osc/AdditiveOscillator.java)
+
+24 partials (k = 1..24), faded out at 0.34–0.40·SR. Levels are normalised to Σa² = .8165² with peak Σa ≤ 3 and make-up ≤ 4×. Decay is applied after normalisation (:446-452).
+
+| control | path (OSC1 / OSC2) | law |
+|---|---|---|
+| Bright | `/osc/n/wave` | level k^−α, α = 6·(1−v)² (:188-191). v = 1 flat, **.592 ≈ saw (α 1)**, .423 α 2 (tri-like slope), 0 ≈ sine |
+| Odd/Even | `/osc/n/pw` | b = c. b < 0: even × (1+b), so 0 = **odd only**. b > 0: odd (k ≥ 3) × (1−b), so 1 = **fundamental + evens**. .5 neutral (:194-203) |
+| Formant | `/osc/n/add/formant` | peak centre at partial 2^(5v): .2 → k 2, .4 → 4, .6 → 8, .8 → 16, 1 → 32 (:224) |
+| Focus | `/osc/n/add/focus` | 0 = formant **off**. Width 1.5 → 0.3 octaves of partial number. Off-peak floor (1−.98·focus), −34 dB at 1 (:213-219,225-227) |
+| Stretch | `/osc/n/add/stretch` | ratio k^(1+.35c³). .5 harmonic, .75 → k^1.044, 1 → k^1.35 (bell), 0 → k^0.65 (:229-233) |
+| Comb | `/osc/n/add/comb` | gain .5+.5cos(2π·i·.5v²), i = k−1, fundamental kept. 1 = even partials notched (:220,229) |
+| Decay | `/osc/add/decay` | partial k × 2^(−40v²·t·log2 k): .1 → 0.4, .25 → 2.5, .5 → 10 halvings/s per octave of k (:270-272,460-468) |
+| Shimmer | `/osc/add/shimmer` | fixed random detune per partial ±1 %·v², fundamental exact (:269-270) |
+| wavedest, pwdest | `/osc/n/add/wavedest`, `pwdest` | `round(v·5)`: 0 Bright, .2 Odd/Even, .4 Formant, .6 Focus, .8 Stretch, 1 Comb (:281-282,314). Defaults: wave → Bright, pw → Odd/Even |
+
+- With OSC2 volume 0 (mix 0), OSC2 is paused (:559).
+- Ring and sync work as in §4.4–4.5.
+
+Starting points (unmeasured; check with PatchReport):
+- **Organ:** bright .45–.55, odd/even .15–.3 (odd-heavy), focus 0, stretch .5, comb 0, decay 0, amp S 1.
+- **Bell:** bright .6–.7, stretch .85–.95 (k^1.12–1.25), decay .2–.35, shimmer .2, amp A ~.15, S ~.5 (−24 dB), R .6.
+- **Choir/vowel:** bright .55, formant .35–.55, focus .5–.7, shimmer .3–.5, LFO 1 slow, delay/reverb.
+
+## 9. Exciter (modules/osc/ExciterOscillator.java)
+
+| control | path | law |
+|---|---|---|
+| Excite string 1 / 2 | `/osc/1/wave` / `/osc/2/exc/excite` | c = VALC: sine (+2nd harmonic) vol max(−c,0), saw 1−abs(c), filtered gaussian noise max(c,0). Faded over one period, DC removed, peak normalised to ≤ 1 (:117-179). 0 sine, .5 saw, 1 noise |
+| Damping string 1 / 2 | **`/osc/2/wave`** / `/osc/2/exc/damping` | loop one-pole LP y = (1−d)x + d·y[n−1], d = min(VAL, .97) (:63,252-253,327). 0 bright, .97 dull |
+| Decay | `/osc/n/exc/decay` | T60 = 0.05·600^v s; **1 = no extra loss** (:200-202,278). .25 = .25 s, .5 = 1.2 s, .6 = 2.3 s, .7 = 4.4 s, .8 = 8.4 s, .9 = 15.8 s |
+| Position | `/osc/n/exc/position` | pluck point β = v/2 (0 off, 1 = middle, notches even harmonics) (:146-156,205-207) |
+
+- String 2 is tuned by `/osc/2/tuning` and `/osc/2/tuning/fine`. Pitch-2 mods apply.
+- The two strings are mixed by `/osc/mix`.
+- LFO → Wave n shifts Excite **once at note-on**, from the global LFO value: a per-note timbre variation, no re-excitation (:116-119). The depth adds to VALC (±1), so a depth d moves Excite by d/2 of the fader travel.
+- Velocity has no effect inside the string. Use amp/filter velocity or vel → filter.
+- **Damping 0 + Decay 1 = a lossless loop that rings until the amp release.**
+- For plucks: amp S = 1, decay < 1 or damping > 0, R ~.3–.45.
+
+## 10. Wavetable (WaveTableOscillator.java, WaveTables.java)
+
+- **Set:** `(int)(v·7)`, **truncating**, capped at 126/127 (WaveTables.java:246-249; P.java:1199-1201).
+
+| set | frames | bin centre |
+|---|---|---|
+| Gap Saw | 16 | .07 |
+| Hollow | 10 | .21 |
+| Metal | 10 | .36 |
+| Octave | 10 | .5 |
+| FM | 12 | .64 |
+| Vowels | 5 (u o a e i at 0, .25, .5, .75, 1) | .79 |
+| Keys | 10 | .93 |
+
+  Frames are ordered dull → bright (WaveTables.java:33-50).
+- **Position:** pos = wave·(frames−1). Linear crossfade of the two neighbouring frames, × a level compensation 1+comp·w(1−w) (WaveTableOscillator.java:133-147). Bands are half-octave, band-limited.
+- **Ring and sync** as §4.4–4.5. The sync reset reads phase 0 of the current frame blend. PW has no effect.
+
+## 11. Levels: landing near −22 dB RMS
+
+**Per voice (estimate):**
+
+```
+oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/amp/volume)⁴·1.6
+```
+
+- Example, BLEP 2 saws, gain .8, mix .5, filters off, vol .79: .577·.217·1.41 = .177 → × .623 = .110, i.e. **−19 dB for one held voice**.
+- PatchReport (tools/PatchReport.java:111-178) measures RMS over the whole phrase. The phrase is a line, a low C, a 6-note chord and a fast run, velocity 100 (0.79 linear), gaps included, ((L²+R²)/2).
+- How this per-voice figure maps to the phrase RMS is not verified. **Calibrate against `tools/patches.py report`**, not this estimate.
+
+**Level shifters:**
+- Pulse +4.8 dB vs saw; WT −0.8 dB.
+- LP24 resonance (−6..−14 dB); SVF resonance peaks.
+- Velocity-sensitive amp −2 dB at vel 100.
+- Delay wet (+6 dB echoes from the L+R feed).
+- Spread (L/R split).
+- Bass boost (net trimmed 1/(1+v)).
+- Overdrive (compresses toward ±1).
+
+**Headroom:**
+- Post-volume peaks above 1.0 hit the limiter: 2 ms attack, no look-ahead, 1 s release, so it pumps.
+- Above 0.9 the soft clip bends.
+- Keep the **peak < 0.9** (the plan's gate: below the soft-clip knee).
+- The ladder at high resonance, additive peaks (up to 3× raw) and pulse waves are the usual culprits.
+
+---
+
+## Appendix: every pathed parameter and its default (generated from P.java:690-946, 990-1188)
+
+| idx | path | name | default |
+|---|---|---|---|
+| 1 | `/play/mod/wheel` | MOD_WHEEL | 0 |
+| 2 | `/osc/1/wave` | OSC1_WAVE | 0.33333 |
+| 3 | `/osc/2/wave` | OSC2_WAVE | 0.5 |
+| 4 | `/osc/2/tuning` | OSC2_TUNING | 0.5 |
+| 5 | `/osc/noiselevel` | OSC_NOISE_LEVEL | 0 |
+| 6 | `/filter/1/freq` | FILTER1_FREQ | 0.5 |
+| 7 | `/filter/1/res` | FILTER1_RESONANCE | 0 |
+| 8 | `/filter/1/env/amount` | FILTER1_ENV_DEPTH | 0.5 |
+| 9 | `/filter/1/type` | FILTER1_TYPE | 0 |
+| 10 | `/filter/1/env/1` | FILTER1_ENV_A | 0 |
+| 11 | `/filter/1/env/2` | FILTER1_ENV_D | 0 |
+| 12 | `/filter/1/env/3` | FILTER1_ENV_S | 0 |
+| 13 | `/filter/1/env/4` | FILTER1_ENV_R | 0 |
+| 14 | `/amp/env/1` | AMP_ENV_A | 0 |
+| 15 | `/amp/env/2` | AMP_ENV_D | 0 |
+| 16 | `/amp/env/3` | AMP_ENV_S | 1 |
+| 17 | `/amp/env/4` | AMP_ENV_R | 0 |
+| 18 | `/osc/mix` | OSC_1_2_MIX | 0.5 |
+| 20 | `/mod/1/depth/filter/1` | MOD_FILTER1_AMOUNT | 0.875 |
+| 22 | `/mod/1/rate` | MOD_RATE | 0.66667 |
+| 23 | `/amp/volume` | VOLUME | 0.79 |
+| 24 | `/amp/velocity` | AMP_ENV_VELOCITY_SENS | 0 |
+| 25 | `/filter/1/velocity` | FILTER1_ENV_VELOCITY_SENS | 0 |
+| 26 | `/osc/2/sync` | OSC2_SYNC | 0 |
+| 27 | `/osc/2/am` | OSC2_AM | 0 |
+| 28 | `/filter/1/kbdtracking` | FILTER1_TRACK_KEYBOARD | 0.5 |
+| 29 | `/fx/overdrive` | OVERDRIVE | 0 |
+| 30 | `/mod/1/depth/pitch` | MOD_PITCH_AMOUNT | 0.8335 |
+| 31 | `/osc/gliderate` | OSC_GLIDE_RATE | 0 |
+| 32 | `/osc/mono` | OSC_MONO | 0 |
+| 33 | `/filter/2/freq` | FILTER2_FREQ | 0.5 |
+| 34 | `/filter/2/res` | FILTER2_RESONANCE | 0 |
+| 35 | `/filter/2/env/amount` | FILTER2_ENV_DEPTH | 0.5 |
+| 36 | `/filter/2/type` | FILTER2_TYPE | 0.16667 |
+| 37 | `/mod/1/depth/filter/2` | MOD_FILTER2_AMOUNT | 0.5 |
+| 38 | `/filter/2/enable` | FILTER2_ON | 0 |
+| 39 | `/filter/2/kbdtracking` | FILTER2_TRACK_KEYBOARD | 0.5 |
+| 40 | `/filter/2/env/1` | FILTER2_ENV_A | 0 |
+| 41 | `/filter/2/env/2` | FILTER2_ENV_D | 0 |
+| 42 | `/filter/2/env/3` | FILTER2_ENV_S | 0 |
+| 43 | `/filter/2/env/4` | FILTER2_ENV_R | 0 |
+| 44 | `/filter/2/velocity` | FILTER2_ENV_VELOCITY_SENS | 0 |
+| 45 | `/mod/1/depth/pitch/2` | MOD_PITCH2_AMOUNT | 0.5 |
+| 46 | `/osc/2/tuning/fine` | OSC2_TUNING_FINE | 0.66667 |
+| 47 | `/mod/1/depth/wave/1` | MOD_WAVE1_AMOUNT | 0.5 |
+| 48 | `/osc/1/waveset` | OSC1_WAVE_SET | 0 |
+| 49 | `/osc/2/waveset` | OSC2_WAVE_SET | 0 |
+| 50 | `/filter/1/enable` | FILTER1_ON | 0 |
+| 51 | `/filter/parallel` | FILTER_PARALLEL | 0 |
+| 52 | `/filter/parallelmix` | FILTER_PARALLEL_MIX | 0.5 |
+| 53 | `/mod/env/1` | MOD_ENV1_A | 0 |
+| 54 | `/mod/env/2` | MOD_ENV1_D | 0 |
+| 55 | `/mod/env/3` | MOD_ENV1_S | 0 |
+| 56 | `/mod/env/4` | MOD_ENV1_R | 0 |
+| 57 | `/mod/env/depth/pitch` | MOD_ENV1_PITCH_AMOUNT | 0.5 |
+| 58 | `/mod/env/depth/pitch/2` | MOD_ENV1_PITCH2_AMOUNT | 0.5 |
+| 59 | `/mod/env/depth/wave` | MOD_ENV1_WAVE_AMOUNT | 0.5 |
+| 60 | `/mod/env/depth/noise` | MOD_ENV1_NOISE_AMOUNT | 0.5 |
+| 61 | `/mod/1/type` | MOD_LFO_TYPE | 0 |
+| 62 | `/mod/1/reset` | MOD_LFO_RESET | 0 |
+| 65 | `/fx/chorus/drywet` | CHORUS_DEPTH | 0 |
+| 66 | `/mod/1/amount` | MOD_AMOUNT_BASE | 0 |
+| 67 | `/mod/env/loop` | MOD_ENV1_LOOP | 0 |
+| 68 | `/filter/1/env/loop` | FILTER1_ENV_LOOP | 0 |
+| 69 | `/filter/2/env/loop` | FILTER2_ENV_LOOP | 0 |
+| 70 | `/amp/env/loop` | AMP_ENV_LOOP | 0 |
+| 71 | `/fx/delay/wet` | DELAY_WET | 0 |
+| 72 | `/osc/mode` | OSC_MODE | 0 |
+| 73 | `/osc/gain` | OSC_GAIN | 0.8 |
+| 75 | `/fx/reverb/oneknob` | REVERB_ONE_KNOB | 0 |
+| 76 | `/fx/spread` | SPREAD | 0 |
+| 77 | `/mod/1/depth/wave/2` | MOD_WAVE2_AMOUNT | 0.5 |
+| 78 | `/mod/1/depth/vol` | MOD_VOL_AMOUNT | 0.5 |
+| 79 | `/mod/env/depth/am` | MOD_ENV1_AM_AMOUNT | 0.5 |
+| 80 | `/fx/delay/rate` | DELAY_RATE | 0.66 |
+| 81 | `/fx/delay/feedback` | DELAY_FEEDBACK | 0 |
+| 82 | `/filter/1/overload` | FILTER1_OVERLOAD | 0 |
+| 83 | `/filter/2/overload` | FILTER2_OVERLOAD | 0 |
+| 84 | `/fx/delay/type` | DELAY_TYPE | 0 |
+| 85 | `/fx/delay/rateright` | DELAY_RATE_RIGHT | 0.66 |
+| 86 | `/mod/1/depth/delaytime` | MOD_DELAY_TIME_AMOUNT | 0.5 |
+| 87 | `/mod/env/2/1` | MOD_ENV2_A | 0 |
+| 88 | `/mod/env/2/2` | MOD_ENV2_D | 0 |
+| 89 | `/mod/env/2/3` | MOD_ENV2_S | 1 |
+| 90 | `/mod/env/2/4` | MOD_ENV2_R | 0 |
+| 91 | `/mod/env/2/loop` | MOD_ENV2_LOOP | 0 |
+| 92 | `/mod/env/2/depth/pitch` | MOD_ENV2_PITCH_AMOUNT | 0.5 |
+| 93 | `/mod/env/2/depth/pitch/2` | MOD_ENV2_PITCH2_AMOUNT | 0.5 |
+| 94 | `/mod/env/2/depth/pw/1` | MOD_ENV2_PW1_AMOUNT | 0.5 |
+| 95 | `/mod/env/2/depth/pw/2` | MOD_ENV2_PW2_AMOUNT | 0.5 |
+| 96 | `/mod/env/2/depth/filter` | MOD_ENV2_FILTER_AMOUNT | 0.5 |
+| 97 | `/mod/env/2/depth/lforate` | MOD_ENV2_LFORATE_AMOUNT | 0.5 |
+| 98 | `/mod/env/2/depth/osc2vol` | MOD_ENV2_OSC2_VOL_AMOUNT | 0.5 |
+| 99 | `/mod/env/2/depth/noise` | MOD_ENV2_NOISE_AMOUNT | 0.5 |
+| 100 | `/mod/env/depth/pw/1` | MOD_ENV1_PW1_AMOUNT | 0.5 |
+| 101 | `/mod/env/depth/pw/2` | MOD_ENV1_PW2_AMOUNT | 0.5 |
+| 102 | `/osc/1/pw` | OSC1_PULSE_WIDTH | 0.5 |
+| 103 | `/osc/2/pw` | OSC2_PULSE_WIDTH | 0.5 |
+| 104 | `/osc/sub/volume` | OSC_SUB_VOLUME | 0 |
+| 105 | `/osc/sub/low` | OSC_SUB_LOW | 0 |
+| 106 | `/osc/sub/square` | OSC_SUB_SQUARE | 0 |
+| 107 | `/mod/1/depth/pw/1` | MOD_PW1_AMOUNT | 0.5 |
+| 108 | `/mod/1/depth/pw/2` | MOD_PW2_AMOUNT | 0.5 |
+| 109 | `/mod/press/depth/pitch` | MOD_PRESS_PITCH_AMOUNT | 0.5 |
+| 110 | `/mod/press/depth/pitch/2` | MOD_PRESS_PITCH2_AMOUNT | 0.5 |
+| 111 | `/mod/press/depth/filter` | MOD_PRESS_FILTER_AMOUNT | 0.5 |
+| 112 | `/mod/press/depth/lfo` | MOD_PRESS_LFO_AMOUNT | 0.5 |
+| 113 | `/osc/2/keytrack` | OSC2_KEYTRACKING | 1 |
+| 114 | `/mod/env/velsens` | MOD_ENV1_VEL_SENS | 0 |
+| 115 | `/mod/env/2/velsens` | MOD_ENV2_VEL_SENS | 0 |
+| 116 | `/mod/1/depth/osc2vol` | MOD_LFO_OSC2VOL_AMOUNT | 0.5 |
+| 117 | `/mod/1/depth/ring` | MOD_LFO_RING_AMOUNT | 0.5 |
+| 118 | `/mod/1/depth/noise` | MOD_LFO_NOISE_AMOUNT | 0.5 |
+| 119 | `/mod/1/depth/lforate` | MOD_LFO_LFORATE_AMOUNT | 0.5 |
+| 120 | `/mod/env/depth/wave/2` | MOD_ENV1_WAVE2_AMOUNT | 0.5 |
+| 121 | `/mod/env/depth/filter/1` | MOD_ENV1_FILTER1_AMOUNT | 0.5 |
+| 122 | `/mod/env/depth/filter/2` | MOD_ENV1_FILTER2_AMOUNT | 0.5 |
+| 123 | `/mod/env/depth/osc2vol` | MOD_ENV1_OSC2VOL_AMOUNT | 0.5 |
+| 124 | `/mod/env/depth/lforate` | MOD_ENV1_LFORATE_AMOUNT | 0.5 |
+| 125 | `/mod/env/2/depth/wave/1` | MOD_ENV2_WAVE1_AMOUNT | 0.5 |
+| 126 | `/mod/env/2/depth/wave/2` | MOD_ENV2_WAVE2_AMOUNT | 0.5 |
+| 127 | `/mod/env/2/depth/filter/2` | MOD_ENV2_FILTER2_AMOUNT | 0.5 |
+| 128 | `/mod/env/2/depth/ring` | MOD_ENV2_RING_AMOUNT | 0.5 |
+| 129 | `/mod/press/depth/pw/1` | MOD_PRESS_PW1_AMOUNT | 0.5 |
+| 130 | `/mod/press/depth/pw/2` | MOD_PRESS_PW2_AMOUNT | 0.5 |
+| 131 | `/mod/press/depth/wave/1` | MOD_PRESS_WAVE1_AMOUNT | 0.5 |
+| 132 | `/mod/press/depth/wave/2` | MOD_PRESS_WAVE2_AMOUNT | 0.5 |
+| 133 | `/mod/press/depth/filter/2` | MOD_PRESS_FILTER2_AMOUNT | 0.5 |
+| 134 | `/mod/press/depth/osc2vol` | MOD_PRESS_OSC2VOL_AMOUNT | 0.5 |
+| 135 | `/mod/press/depth/ring` | MOD_PRESS_RING_AMOUNT | 0.5 |
+| 136 | `/mod/press/depth/noise` | MOD_PRESS_NOISE_AMOUNT | 0.5 |
+| 137 | `/mod/press/depth/delaytime` | MOD_PRESS_DELAY_AMOUNT | 0.5 |
+| 138 | `/mod/key/depth/pitch` | MOD_KEY_PITCH1_AMOUNT | 0.5 |
+| 139 | `/mod/key/depth/pitch/2` | MOD_KEY_PITCH2_AMOUNT | 0.5 |
+| 140 | `/mod/key/depth/pw/1` | MOD_KEY_PW1_AMOUNT | 0.5 |
+| 141 | `/mod/key/depth/pw/2` | MOD_KEY_PW2_AMOUNT | 0.5 |
+| 142 | `/mod/key/depth/wave/1` | MOD_KEY_WAVE1_AMOUNT | 0.5 |
+| 143 | `/mod/key/depth/wave/2` | MOD_KEY_WAVE2_AMOUNT | 0.5 |
+| 144 | `/mod/key/depth/filter/1` | MOD_KEY_FILTER1_AMOUNT | 0.5 |
+| 145 | `/mod/key/depth/filter/2` | MOD_KEY_FILTER2_AMOUNT | 0.5 |
+| 146 | `/mod/key/depth/osc2vol` | MOD_KEY_OSC2VOL_AMOUNT | 0.5 |
+| 147 | `/mod/key/depth/ring` | MOD_KEY_RING_AMOUNT | 0.5 |
+| 148 | `/mod/key/depth/noise` | MOD_KEY_NOISE_AMOUNT | 0.5 |
+| 149 | `/mod/key/depth/lforate` | MOD_KEY_LFORATE_AMOUNT | 0.5 |
+| 150 | `/mod/vel/depth/pw/1` | MOD_VEL_PW1_AMOUNT | 0.5 |
+| 151 | `/mod/vel/depth/pw/2` | MOD_VEL_PW2_AMOUNT | 0.5 |
+| 152 | `/mod/vel/depth/wave/1` | MOD_VEL_WAVE1_AMOUNT | 0.5 |
+| 153 | `/mod/vel/depth/wave/2` | MOD_VEL_WAVE2_AMOUNT | 0.5 |
+| 154 | `/mod/vel/depth/filter/1` | MOD_VEL_FILTER1_AMOUNT | 0.5 |
+| 155 | `/mod/vel/depth/filter/2` | MOD_VEL_FILTER2_AMOUNT | 0.5 |
+| 156 | `/mod/vel/depth/osc2vol` | MOD_VEL_OSC2VOL_AMOUNT | 0.5 |
+| 157 | `/mod/vel/depth/ring` | MOD_VEL_RING_AMOUNT | 0.5 |
+| 158 | `/mod/vel/depth/noise` | MOD_VEL_NOISE_AMOUNT | 0.5 |
+| 160 | `/mod/wheel/depth/pitch` | MOD_WHEEL_PITCH1_AMOUNT | 0.5 |
+| 161 | `/mod/wheel/depth/pitch/2` | MOD_WHEEL_PITCH2_AMOUNT | 0.5 |
+| 162 | `/mod/wheel/depth/pw/1` | MOD_WHEEL_PW1_AMOUNT | 0.5 |
+| 163 | `/mod/wheel/depth/pw/2` | MOD_WHEEL_PW2_AMOUNT | 0.5 |
+| 164 | `/mod/wheel/depth/wave/1` | MOD_WHEEL_WAVE1_AMOUNT | 0.5 |
+| 165 | `/mod/wheel/depth/wave/2` | MOD_WHEEL_WAVE2_AMOUNT | 0.5 |
+| 166 | `/mod/wheel/depth/filter/1` | MOD_WHEEL_FILTER1_AMOUNT | 0.5 |
+| 167 | `/mod/wheel/depth/filter/2` | MOD_WHEEL_FILTER2_AMOUNT | 0.5 |
+| 168 | `/mod/wheel/depth/vol` | MOD_WHEEL_VOL_AMOUNT | 0.5 |
+| 169 | `/mod/wheel/depth/osc2vol` | MOD_WHEEL_OSC2VOL_AMOUNT | 0.5 |
+| 170 | `/mod/wheel/depth/ring` | MOD_WHEEL_RING_AMOUNT | 0.5 |
+| 171 | `/mod/wheel/depth/noise` | MOD_WHEEL_NOISE_AMOUNT | 0.5 |
+| 172 | `/mod/wheel/depth/lforate` | MOD_WHEEL_LFORATE_AMOUNT | 0.5 |
+| 173 | `/mod/wheel/depth/delaytime` | MOD_WHEEL_DELAY_AMOUNT | 0.5 |
+| 174 | `/mod/env/depth/lfoamt` | MOD_ENV1_LFOAMT_AMOUNT | 0.5 |
+| 175 | `/mod/env/2/depth/lfoamt` | MOD_ENV2_LFOAMT_AMOUNT | 0.5 |
+| 176 | `/mod/press/depth/lfoamt` | MOD_PRESS_LFOAMT_AMOUNT | 0.5 |
+| 177 | `/mod/wheel/depth/lfoamt` | MOD_WHEEL_LFOAMT_AMOUNT | 0.5 |
+| 178 | `/mod/key/depth/lfoamt` | MOD_KEY_LFOAMT_AMOUNT | 0.5 |
+| 179 | `/mod/vel/depth/lfoamt` | MOD_VEL_LFOAMT_AMOUNT | 0.5 |
+| 180 | `/amp/bassboost` | BASS_BOOSTER_LEVEL | 0 |
+| 181 | `/osc/1/add/formant` | ADD1_FORMANT | 0.5 |
+| 182 | `/osc/2/add/formant` | ADD2_FORMANT | 0.5 |
+| 183 | `/osc/1/add/focus` | ADD1_FOCUS | 0 |
+| 184 | `/osc/2/add/focus` | ADD2_FOCUS | 0 |
+| 185 | `/osc/1/add/stretch` | ADD1_STRETCH | 0.5 |
+| 186 | `/osc/2/add/stretch` | ADD2_STRETCH | 0.5 |
+| 187 | `/osc/1/add/comb` | ADD1_COMB | 0 |
+| 188 | `/osc/2/add/comb` | ADD2_COMB | 0 |
+| 189 | `/osc/1/add/wavedest` | ADD1_WAVE_DEST | 0 |
+| 190 | `/osc/2/add/wavedest` | ADD2_WAVE_DEST | 0 |
+| 191 | `/osc/1/add/pwdest` | ADD1_PW_DEST | 0.2 |
+| 192 | `/osc/2/add/pwdest` | ADD2_PW_DEST | 0.2 |
+| 193 | `/osc/add/decay` | ADD_DECAY | 0 |
+| 194 | `/osc/add/shimmer` | ADD_SHIMMER | 0 |
+| 195 | `/osc/2/exc/excite` | EXC2_EXCITE | 0.33333 |
+| 196 | `/osc/2/exc/damping` | EXC2_DAMPING | 0.5 |
+| 197 | `/osc/1/exc/decay` | EXC1_DECAY | 1 |
+| 198 | `/osc/2/exc/decay` | EXC2_DECAY | 1 |
+| 199 | `/osc/1/exc/position` | EXC1_POSITION | 0 |
+| 200 | `/osc/2/exc/position` | EXC2_POSITION | 0 |
+| 201 | `/mod/2/rate` | LFO2_RATE | 0.5 |
+| 202 | `/mod/2/type` | LFO2_TYPE | 0 |
+| 203 | `/mod/2/reset` | LFO2_RESET | 0 |
+| 204 | `/mod/2/amount` | LFO2_AMOUNT_BASE | 0 |
+| 205 | `/mod/2/depth/pitch` | MOD_LFO2_PITCH_AMOUNT | 0.5 |
+| 206 | `/mod/2/depth/pitch/2` | MOD_LFO2_PITCH2_AMOUNT | 0.5 |
+| 207 | `/mod/2/depth/pw/1` | MOD_LFO2_PW1_AMOUNT | 0.5 |
+| 208 | `/mod/2/depth/pw/2` | MOD_LFO2_PW2_AMOUNT | 0.5 |
+| 209 | `/mod/2/depth/wave/1` | MOD_LFO2_WAVE1_AMOUNT | 0.5 |
+| 210 | `/mod/2/depth/wave/2` | MOD_LFO2_WAVE2_AMOUNT | 0.5 |
+| 211 | `/mod/2/depth/filter/1` | MOD_LFO2_FILTER1_AMOUNT | 0.5 |
+| 212 | `/mod/2/depth/filter/2` | MOD_LFO2_FILTER2_AMOUNT | 0.5 |
+| 213 | `/mod/2/depth/noise` | MOD_LFO2_NOISE_AMOUNT | 0.5 |
+| 214 | `/mod/2/depth/ring` | MOD_LFO2_RING_AMOUNT | 0.5 |
+| 215 | `/mod/2/depth/delaytime` | MOD_LFO2_DELAY_AMOUNT | 0.5 |
+| 216 | `/mod/2/depth/lfoamt` | MOD_LFO2_LFOAMT_AMOUNT | 0.5 |
+| 217 | `/mod/2/depth/lforate` | MOD_LFO2_LFORATE_AMOUNT | 0.5 |
+| 218 | `/mod/2/depth/osc2vol` | MOD_LFO2_OSC2VOL_AMOUNT | 0.5 |
+| 219 | `/mod/2/depth/vol` | MOD_LFO2_VOL_AMOUNT | 0.5 |
+| 220 | `/mod/2/depth/lfo2rate` | MOD_LFO2_LFO2RATE_AMOUNT | 0.5 |
+| 221 | `/mod/1/depth/lfo2amt` | MOD_LFO_LFO2AMT_AMOUNT | 0.5 |
+| 222 | `/mod/env/depth/lfo2amt` | MOD_ENV1_LFO2AMT_AMOUNT | 0.5 |
+| 223 | `/mod/env/2/depth/lfo2amt` | MOD_ENV2_LFO2AMT_AMOUNT | 0.5 |
+| 224 | `/mod/wheel/depth/lfo2amt` | MOD_WHEEL_LFO2AMT_AMOUNT | 0.5 |
+| 225 | `/mod/press/depth/lfo2amt` | MOD_PRESS_LFO2AMT_AMOUNT | 0.5 |
+| 226 | `/mod/vel/depth/lfo2amt` | MOD_VEL_LFO2AMT_AMOUNT | 0.5 |
+| 227 | `/mod/key/depth/lfo2amt` | MOD_KEY_LFO2AMT_AMOUNT | 0.5 |
+| 228 | `/mod/1/depth/lfo2rate` | MOD_LFO_LFO2RATE_AMOUNT | 0.5 |
+| 229 | `/mod/env/depth/lfo2rate` | MOD_ENV1_LFO2RATE_AMOUNT | 0.5 |
+| 230 | `/mod/env/2/depth/lfo2rate` | MOD_ENV2_LFO2RATE_AMOUNT | 0.5 |
+| 231 | `/mod/wheel/depth/lfo2rate` | MOD_WHEEL_LFO2RATE_AMOUNT | 0.5 |
+| 232 | `/mod/press/depth/lfo2rate` | MOD_PRESS_LFO2RATE_AMOUNT | 0.5 |
+| 233 | `/mod/key/depth/lfo2rate` | MOD_KEY_LFO2RATE_AMOUNT | 0.5 |

@@ -224,8 +224,8 @@ def cmd_pull(a):
                 sys.exit("All 64 slots are taken; pass --slot.")
         elif slot in used:
             sys.exit(f'Slot {slot} is taken by "{next(q["name"] for q in bank if q.get("slot") == slot)}".')
-        p = {"slot": slot, "name": target_name, "tags": tags, "status": "sketch", "hint": "",
-             "showcases": "", "origin": f'{src.get("source", origin)}: {src["name"]}'
+        p = {"slot": slot, "name": target_name, "tags": tags, "status": "sketch", "hint": src.get("hint", ""),
+             "showcases": src.get("showcases", ""), "origin": f'{src.get("source", origin)}: {src["name"]}'
              + (f' ({"; ".join(src["notes"])})' if src.get("notes") else "")}
         what = "Added"
     p["version"] = src["version"]
@@ -586,7 +586,9 @@ def pool_sources():
     f16 = [p for p in json.loads((ARCHIVE / "factory-2016-09c7ed0.json").read_text()) if p["name"] not in names]
     mk2 = json.loads(subprocess.run([sys.executable, str(MK2_CONVERTER), str(ARCHIVE / "mk2-factory.json")],
                                     check=True, capture_output=True, text=True).stdout)
-    return [("fac", "old factory", fac),
+    ai = REPO / "patches" / "ai" / "ai-patches.json"  # tools/ai_patches.py
+    return [("ai", "AI draft", json.loads(ai.read_text()) if ai.exists() else []),
+            ("fac", "old factory", fac),
             ("f16", "factory 2016", f16),
             ("mac", "Mac user", json.loads((ARCHIVE / "mac-user-2026-12-02.json").read_text())),
             ("pi", "Pi user", json.loads((ARCHIVE / "pi-user-2026-12-02.json").read_text())),
@@ -614,6 +616,7 @@ def build_pool():
         if _mode(v, C) == "Additive" and p.get("date", 0) < WAVESET_CHANGE_MS:
             notes.append("additive redesign: rebuild by ear")
         pool.append({"id": p["id"], "name": p["name"], "source": p["source"], "tags": source_tags(p, vocab),
+                     "hint": p.get("hint", ""), "showcases": p.get("showcases", ""),
                      "version": p["version"], "date": p.get("date", 0), "notes": notes,
                      "params": [{"index": i, "val": round(v[i], 6)} for i in sorted(v)]})
     return pool

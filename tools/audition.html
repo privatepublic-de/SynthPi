@@ -47,9 +47,11 @@ button { font: inherit; color: inherit; cursor: pointer; border: 1px solid var(-
 .playing .playb { background: var(--play); color: #fff; border-color: var(--play); }
 .name { font-weight: 600; }
 .sub { color: var(--mute); font-size: 12px; }
+.hint { font-size: 12px; font-style: italic; margin-top: 2px; }
 .chips { display: flex; flex-wrap: wrap; gap: 3px; }
 .chip { background: var(--chip); border-radius: 4px; padding: 0 5px; font-size: 12px; }
 .chip.note { background: var(--warnbg); color: var(--warn); }
+.chip.show { background: transparent; border: 1px solid var(--line); }
 .stats { font: 12px ui-monospace, monospace; color: var(--mute); white-space: pre; }
 .stats .hot { color: var(--drop); }
 .verdict { display: flex; gap: 4px; }
@@ -142,8 +144,8 @@ function rowHtml(c, i) {
 	const tags = [...(c.tags || []), ...(r.auto || []).filter(a => a !== r.engine)];
 	return `<div class="row v-${v}" data-i="${i}" data-id="${esc(c.id)}">
 		<button class="playb" title="Play (Space)">▶</button>
-		<div><div class="name">${esc(c.name)}</div><div class="sub">${esc(c.source)} · ${esc(c.id)}</div></div>
-		<div class="chips">${c.notes.map(n => `<span class="chip note">${esc(n)}</span>`).join('')}</div>
+		<div><div class="name">${esc(c.name)}</div><div class="sub">${esc(c.source)} · ${esc(c.id)}</div>${c.hint ? `<div class="hint">${esc(c.hint)}</div>` : ''}</div>
+		<div class="chips">${c.showcases ? `<span class="chip show" title="What it shows off">${esc(c.showcases)}</span>` : ''}${c.notes.map(n => `<span class="chip note">${esc(n)}</span>`).join('')}</div>
 		<div class="chips tags"><span class="chip"><b>${esc(r.engine || '?')}</b></span>${tags.map(x => `<span class="chip">${esc(x)}</span>`).join('')}</div>
 		<div><div class="verdict">${['keep', 'rework', 'drop'].map(k => `<button data-v="${k}" class="${v === k ? 'on' : ''}">${k}</button>`).join('')}</div>
 			<div class="stats" title="RMS of the phrase · peak · tail · wheel/velocity/pressure routings">${statsOf(c)}</div></div>
