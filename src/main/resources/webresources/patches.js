@@ -84,7 +84,7 @@ class Patches {
 		onClick("btn-load", () => this.openPatchList());
 		onClick("patch-btn", () => this.openPatchList()); // fader.html
 		onClick("btn-save", () => this.openSave());
-		// fader.html: Init sits in the patch list's fixed header
+		// fader.html: Init and Randomize sit in the patch list's fixed header
 		onClick("patch-init", () => {
 			socket.send("/command/initpatch", 1);
 			this.closeAll();

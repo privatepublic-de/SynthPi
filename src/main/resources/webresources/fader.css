@@ -684,6 +684,10 @@ body:not([data-osc-mode="blep"]) .va-dim {
   border-radius: 6px;
   white-space: nowrap;
 }
+/* Randomize and Init side by side, pushed right together */
+.fui .modal-header .modal-action + .modal-action {
+  margin-left: 0;
+}
 /* patch browser: two columns of large rows */
 /* fixed size: filtering down to a few patches must not shrink the dialog */
 .fui #patchlistwindow {
