@@ -23,6 +23,7 @@ import { initFaderScopes } from "./fader-scope.js";
 import { initEnvGraphs } from "./envgraph.js";
 import { initPads } from "./fader-pads.js";
 import { initAddMods } from "./addmods.js";
+import { initNoteStrip } from "./notestrip.js";
 
 const OSC_MODE_NAMES = ["blep", "wt", "add", "exc"];
 const PAGE_KEY = "synthpi.fader.page";
@@ -609,5 +610,7 @@ document.addEventListener("DOMContentLoaded", () => {
 	if (isDesk) {
 		initLearn();
 		initKeyboard();
+	} else {
+		initNoteStrip();
 	}
 });

@@ -144,6 +144,7 @@ public class JettyWebServerInterface {
 			"fader-scope.js",
 			"envgraph.js",
 			"fader-pads.js",
+			"notestrip.js",
 			// Module layout shared by both UIs; layout-render.js builds the pages of both
 			"layout.js",
 			"layout-render.js",

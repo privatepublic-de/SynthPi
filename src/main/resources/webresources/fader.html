@@ -29,6 +29,9 @@
       <button id="btn-save" class="iconbtn" title="Save" aria-label="Save">
         <svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4"/><rect x="8" y="13" width="8" height="5"/></svg>
       </button>
+      <button id="btn-keys" class="iconbtn" title="Note strip" aria-label="Note strip" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M9 6v7M15 6v7M7.5 13h3M13.5 13h3M12 13v5"/></svg>
+      </button>
       <button id="btn-panic" class="iconbtn" title="Panic: silence all notes" aria-label="Panic">
         <svg viewBox="0 0 24 24"><path d="M8.3 3h7.4L21 8.3v7.4L15.7 21H8.3L3 15.7V8.3z"/><path d="M12 7.5v5.5"/><circle cx="12" cy="16.5" r="0.6"/></svg>
       </button>
@@ -53,6 +56,19 @@
       </div>
       <div id="limiter" title="Output limiter: gain reduction (bar: 0 to −12 dB)"><i></i><span>LIM</span></div>
     </aside>
+    </div>
+
+    <!-- Note strip (notestrip.js): optional two-row keyboard under the page,
+         toggled by #btn-keys. Pushes the page up instead of covering it. -->
+    <div id="notestrip" hidden>
+      <div class="ns-side">
+        <button class="ns-down" type="button" aria-label="Octave down"><svg viewBox="0 0 24 24"><path d="M15 5 L8 12 L15 19"/></svg></button>
+        <span class="ns-oct">C3</span>
+        <button class="ns-up" type="button" aria-label="Octave up"><svg viewBox="0 0 24 24"><path d="M9 5 L16 12 L9 19"/></svg></button>
+      </div>
+      <div class="ns-keys"></div>
+      <button class="ns-hold" type="button" aria-pressed="false">Hold</button>
+      <div class="tf ns-bend cat4" data-osc="/play/mod/pitchbend" data-label="Bend" data-bipolar data-push-return></div>
     </div>
 
     <!-- Modal overlay + dialogs (patches.js / settings.js). -->
