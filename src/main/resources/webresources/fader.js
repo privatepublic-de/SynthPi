@@ -313,7 +313,10 @@ function initTabs(isDesk) {
 function initSegment(segEl, page) {
 	const buttons = segEl.querySelectorAll("button");
 	const show = (sub) => {
-		buttons.forEach((b) => b.classList.toggle("on", b.dataset.sub === sub));
+		buttons.forEach((b) => {
+			b.classList.toggle("on", b.dataset.sub === sub);
+			if (b.role === "tab") b.ariaSelected = String(b.dataset.sub === sub);
+		});
 		page.querySelectorAll(".sub").forEach((el) => el.classList.toggle("hidden", el.dataset.sub !== sub));
 	};
 	buttons.forEach((b) => b.addEventListener("click", () => show(b.dataset.sub)));

@@ -43,7 +43,8 @@
 //   pick: options, tip; modbtn: { osc } the additive "Mod" button
 //   modes as for controls; left: true = next to the title (otherwise
 //   pushed to the right edge);
-//   switch = the instance switch (Filter 1 / 2), view = the view toggle
+//   switch = the instance switch, drawn as tabs "<title> 1" / "<title> 2"
+//   in place of the title (onPath lights each tab's dot), view = the view toggle
 
 export const OSC_MODES = ["blep", "wt", "add", "exc"];
 

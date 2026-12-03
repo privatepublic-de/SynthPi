@@ -134,8 +134,11 @@ function headerItem(item, mod, n) {
 		case "view":
 			return `<div class="chip envview" title="${esc(mod.view.title)}">${VIEW_ICON[mod.view.kind]}</div>`;
 		case "switch":
-			return `<div class="seg" data-group="${esc(mod.switch)}">${mod.instances
-				.map((i) => `<button data-sub="${i}" data-on="${esc(fill(item.onPath, i))}">${i}<span class="dot"></span></button>`)
+			// tabs that stand in for the module's title: "Filter 1",
+			// "Filter 2", drawn like the MTX source tabs; the dot lights while
+			// that instance is on
+			return `<div class="seg itabs" role="tablist" data-group="${esc(mod.switch)}">${mod.instances
+				.map((i) => `<button role="tab" data-sub="${i}" data-on="${esc(fill(item.onPath, i))}">${esc(mod.title)} ${i}<span class="dot"></span></button>`)
 				.join("")}</div>`;
 		default:
 			console.error(`layout-render: header item kind "${item.kind}" not placed`, item);
@@ -191,9 +194,10 @@ function module(mod) {
 	const left = header.filter((h) => h.left);
 	const right = header.filter((h) => !h.left);
 	const untitled = mod.title === null;
+	const tabbed = header.some((h) => h.kind === "switch"); // the tabs are the title
 	const head = mod.header === false ? "" :
-		`<header${untitled ? ' class="untitled"' : ""}>` +
-		titles(mod) +
+		`<header${untitled ? ' class="untitled"' : tabbed ? ' class="tabbed"' : ""}>` +
+		(tabbed ? "" : titles(mod)) +
 		headerItems(left, mod) +
 		(untitled ? "" : '<span class="sp"></span>') +
 		headerItems(right, mod) +

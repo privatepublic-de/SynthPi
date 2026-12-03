@@ -279,10 +279,6 @@ body.fui {
   border-radius: 4px;
   cursor: pointer;
 }
-/* the Filter 1 / 2 switch: wider, the page's main choice */
-.fui .seg[data-group="flt"] button {
-  min-width: 56px;
-}
 .fui .toggle.chip.selected,
 .fui .seg button.on,
 .fui .seg-select .option.selected {
@@ -411,6 +407,54 @@ body.fui {
   right: 0;
   top: -6px;
   bottom: -6px;
+}
+
+/* instance tabs (Filter 1 / 2, LFO 1 / 2): they stand in for the module's
+   title and look like the MTX page's source tabs (.mtx .sources): grey
+   pills, the shown one filled in the page colour, the dot the instance's
+   on light */
+.fui .mod > header.tabbed {
+  padding-left: 6px;
+  container-type: inline-size;
+}
+.fui .seg.itabs {
+  gap: 4px;
+}
+.fui .mod > header .seg.itabs button {
+  height: 32px;
+  min-width: 0;
+  padding: 0 9px;
+  gap: 6px;
+  color: var(--ink);
+  background: var(--surface-hi);
+  border-color: transparent;
+  margin: 0;
+}
+.fui .mod > header .seg.itabs button.on {
+  background: var(--color);
+  border-color: var(--color);
+  color: #1a1715;
+}
+.fui .seg.itabs .dot {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.fui .seg.itabs button.routed .dot {
+  background: var(--color);
+}
+.fui .seg.itabs button.on.routed .dot {
+  background: #1a1715;
+}
+/* a narrow header (LFO: three columns on the Pi, fewer pixels on the
+   desktop): tighter pills */
+@container (max-width: 200px) {
+  .fui .mod > header .seg.itabs button {
+    padding: 0 6px;
+    gap: 4px;
+    font-size: 13px;
+  }
 }
 
 /* selector / toggle columns: one fader column of large buttons */
@@ -602,19 +646,16 @@ body.fui {
   background: var(--surface-hi);
   margin-left: 0;
 }
-.mtx .sources .dot,
-.fui .seg[data-group="flt"] .dot {
+.mtx .sources .dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: transparent;
 }
-.mtx .sources button.routed .dot,
-.fui .seg[data-group="flt"] button.routed .dot {
+.mtx .sources button.routed .dot {
   background: var(--color);
 }
-.mtx .sources button.on.routed .dot,
-.fui .seg[data-group="flt"] button.on.routed .dot {
+.mtx .sources button.on.routed .dot {
   background: #1a1715;
 }
 
