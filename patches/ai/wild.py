@@ -68,31 +68,34 @@ PATCHES = [
       "ring mod at a non-integer ratio, overdriven ladder, octave zap", "blep",
       blep("pulse", "saw", mix=0.5, pw1=0.18, pw2=0.8),
       {"/osc/2/am": ring(1.41), "/osc/mono": on(), "/osc/gliderate": x(0.05)},
-      env1(0, 90, 0, 90), {"/mod/env/depth/pitch": xc(0.6)},
-      filter1("lp24", 1100, 0.65, env=3000, d=220, s=0.3, r=120, vel=True, drive=0.85),
-      lfo2(0.7, "tri"), {"/mod/2/depth/ring": xc(0.12)},
+      env1(0, 90, 0, 90), {"/mod/env/depth/pitch": xc(0.35)},  # review 2026-12-04: tamer
+      filter1("lp24", 1100, 0.5, env=2500, d=220, s=0.3, r=120, vel=True, drive=0.55),
+      lfo2(0.7, "tri"), {"/mod/2/depth/ring": xc(0.07)},
       {"/mod/wheel/depth/ring": xc(0.5)},
       amp(1, 500, -6, 120),
-      fx(drive=0.65, bass=0.3, delay=0.12, feedback=0.3, time=250, reverb=0.1)),
+      fx(drive=0.35, bass=0.3, delay=0.12, feedback=0.3, time=250, reverb=0.1)),
 
     P("Broken Speaker", ["Keys", "Perc", "Dirty", "Metallic"],
       "stabs and short chords, velocity = how hard it breaks; the wheel detunes the damage",
       "LFO 1 at audio rate as FM, its depth from a velocity envelope; band-pass and drive", "wt",
       wt("fm", 0.7, "metal", 0.3, mix=0.35),
-      lfo1(233, "sine", amount=0.0), {"/mod/1/depth/pitch": xc(0.35)},
+      lfo1(233, "sine", amount=0.0), {"/mod/1/depth/pitch": xc(0.25)},  # review: slightly tamer
       env1(1, 400, 0.05, 300, vel=True), {"/mod/env/depth/lfoamt": xc(1.0)},
       {"/mod/wheel/depth/lforate": plus_hz(200)},
-      filter1("bp", 1800, 0.55, env=2500, d=300, vel=True),
+      filter1("bp", 1800, 0.45, env=2500, d=300, vel=True),
       amp(1, 900, None, 400),
-      fx(drive=0.75, bass=0.2, delay=0.2, feedback=0.4, time=180, time_r=270, digital=True, reverb=0.2)),
+      fx(drive=0.55, bass=0.2, delay=0.2, feedback=0.4, time=180, time_r=270, digital=True, reverb=0.2)),
 
     P("Grinder", ["Lead", "Dirty", "Bright", "Expressive"],
       "mono lead, hold notes and let it chew; the wheel pushes the sync higher",
       "hard sync swept by a looping envelope, S&H on the double saw, drive into overdrive", "blep",
       blep("saw", "saw", mix=0.85, semi=12),
       {"/osc/2/sync": on(), "/osc/mono": on(), "/osc/gliderate": x(0.04), "/osc/noiselevel": x(0.06)},
-      env2(5, 180, 0, 100, loop=True), {"/mod/env/2/depth/pitch/2": xc(1.0)},
-      lfo2(7, "sh"), {"/mod/2/depth/pw/2": xc(0.3)},
+      # review: modulation slower, less repetitive. A sweep per note, a slow LFO
+      # on the sync pitch, and S&H whose rate wanders with that LFO
+      env2(5, 900, 0.3, 300), {"/mod/env/2/depth/pitch/2": xc(0.8)},
+      lfo1(0.35, "tri"), {"/mod/1/depth/pitch/2": xc(0.5), "/mod/1/depth/lfo2rate": plus_hz(1.5)},
+      lfo2(2.5, "sh"), {"/mod/2/depth/pw/2": xc(0.3)},
       {"/mod/wheel/depth/pitch/2": xc(1.0)},
       filter1("lp24", 5000, 0.4, drive=0.6, env=3000, d=300, vel=True),
       amp(2, 400, -2, 200),
@@ -133,28 +136,32 @@ PATCHES = [
 
     # ----------------------------------------------------------- STRANGE
     P("Glass Lung", ["Bell", "FX", "Metallic", "Airy"],
-      "slow single notes; it breathes while held; the wheel moves the glass",
+      "slow single notes; it breathes while held; the wheel brightens the glass",
       "stretched and compressed partials, a looping envelope breathing through the comb", "add",
       add(1, bright=0.75, oddeven=-0.5, stretch=1.0, wavedest="comb", pwdest="formant"),
-      add(2, bright=0.7, formant=0.7, focus=0.8, stretch=-0.7, wavedest="formant"),
+      add(2, bright=0.6, formant=0.7, focus=0.8, stretch=-0.7, wavedest="bright"),
       {"/osc/mix": 0.45, "/osc/add/decay": 0.3, "/osc/add/shimmer": 0.6},
       env1(900, 1600, 0, 500, loop=True), {"/mod/env/depth/wave": xc(0.8)},
       env2(2, 250, 0, 100), {"/mod/env/2/depth/noise": xc(0.05)},
-      {"/mod/wheel/depth/pw/1": xc(0.6)},
+      # review: the wheel brightens (OSC 2 Bright); brighter partials die faster
+      # under the decay, so the wheel also lifts the level by about as much
+      {"/mod/wheel/depth/wave/2": xc(0.4), "/mod/wheel/depth/vol": xc(0.5)},
       amp(10, 4000, -10, 3000),
       fx(reverb=0.7, delay=0.3, feedback=0.5, time=600, time_r=900, digital=True)),
 
-    P("Wrong Piano", ["Keys", "Pluck", "Metallic", "Dirty"],
+    P("Wrong Piano", ["Keys", "Metallic", "Dirty"],
       "play it like a piano; every note comes out different; the wheel brings in the clang",
       "two exciter strings a detuned tritone apart, ring mod, S&H excitation per note", "exc",
-      strings(excite1=0.6, damping1=0.35, decay1=3.0, position1=0.07,
-              excite2=0.95, damping2=0.2, decay2=1.5, position2=0.23, mix=0.4, semi=6, fine=23),
+      # review: too plucky, more piano: softer hammer (towards sine), duller, longer strings,
+      # struck near an eighth of the string; the clang string stays
+      strings(excite1=0.4, damping1=0.5, decay1=7.0, position1=0.12,
+              excite2=0.75, damping2=0.35, decay2=4.0, position2=0.23, mix=0.3, semi=6, fine=23),
       {"/osc/2/am": ring(2.76)},
       lfo1(3, "sh"), {"/mod/1/depth/wave/1": xc(0.4)},
       {"/mod/wheel/depth/osc2vol": xc(0.6)},
-      filter1("lp12", 4000, 0.2, env=3000, d=400, vel=True),
-      amp(1, 4000, None, 600),
-      fx(drive=0.3, reverb=0.35)),
+      filter1("lp12", 2500, 0.1, env=2500, d=1200, s=0.2, vel=True),
+      amp(2, 8000, None, 900),
+      fx(drive=0.25, reverb=0.35)),
 
     P("Robot Babble", ["Voice", "Lead", "Expressive", "Dirty"],
       "mono phrases; it talks by itself; the wheel makes it talk faster",
@@ -168,5 +175,5 @@ PATCHES = [
       env1(1, 120, 0, 100), {"/mod/env/depth/pitch": xc(-0.15)},
       filter1("bp", 1200, 0.5, key=0.7),
       amp(3, 600, -3, 250),
-      fx(drive=0.35, delay=0.3, feedback=0.4, time=250, time_r=375, digital=True, reverb=0.3)),
+      fx(drive=0.35, delay=0.1, feedback=0.25, time=250, time_r=375, digital=True, reverb=0.3)),  # review: less delay
 ]
