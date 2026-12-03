@@ -338,7 +338,7 @@ export const PAGES = [
 				id: "lfo", title: "LFO", span: 3, instances: [1, 2], switch: "lfo",
 				header: [
 					{ kind: "switch", onPath: "/mod/{n}/amount", left: true },
-					{ kind: "toggle", path: "/mod/{n}/reset", label: "Key trig", tip: "Restart the LFO on each note" },
+					{ kind: "toggle", path: "/mod/{n}/reset", label: "Retrig", tip: "Restart the LFO on each note" },
 				],
 				controls: [
 					{ kind: "select", path: "/mod/{n}/type", label: "Shape", options: ["Sine", "Tri", "Down", "Up", "Square", "S&H"], col: 1 },
