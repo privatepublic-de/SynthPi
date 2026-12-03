@@ -206,7 +206,6 @@ body.fui {
   min-width: 0;
   border-radius: 8px 8px 0 0;
   background: color-mix(in srgb, var(--color) 14%, var(--surface));
-  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--color) 55%, transparent);
 }
 .mod > header .t {
   color: var(--color);
@@ -255,7 +254,6 @@ body.fui {
 }
 .mod.core > header {
   background: color-mix(in srgb, var(--color) 26%, var(--surface));
-  box-shadow: inset 0 -2px 0 var(--color);
 }
 
 /* small switches inside header strips */
@@ -1147,7 +1145,6 @@ body.osk-open #savepatchwindow {
   padding: 0 9px 0 10px;
   border-radius: 8px 8px 0 0;
   background: color-mix(in srgb, var(--color) 14%, var(--surface));
-  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--color) 55%, transparent);
 }
 #outstrip > header .t {
   color: var(--color);
