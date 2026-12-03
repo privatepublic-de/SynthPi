@@ -293,13 +293,15 @@ export const PAGES = [
 		],
 	},
 	{
-		// after the filters: their mix (the sources are on the OSC page) and the amp
-		id: "amp", tab: "AMP", tint: "cat4", cols: 5,
+		// after the filters: how they combine (routing, their mix; the FLT
+		// header has the routing too, as a shortcut) and the amp
+		id: "amp", tab: "AMP", tint: "cat4", cols: 6,
 		modules: [
 			{
-				id: "mix", title: "Mix", span: 1,
+				id: "filters", title: "Filters", span: 2,
 				controls: [
-					{ kind: "fader", path: "/filter/parallelmix", label: "Filter 1·2", mix: true, ghost: "split", col: 1 },
+					{ kind: "select", path: "/filter/parallel", label: "Routing", options: ["Serial", "Parallel", "Per OSC"], col: 1 },
+					{ kind: "fader", path: "/filter/parallelmix", label: "Filter 1·2", mix: true, ghost: "split", col: 2 },
 				],
 			},
 			{

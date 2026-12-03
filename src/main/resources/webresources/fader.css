@@ -132,6 +132,12 @@ body.fui {
   display: grid;
   place-items: center;
 }
+/* a word, not an icon: Panic (an icon for it read as a warning sign) */
+#topbar .textbtn {
+  flex: none;
+  padding: 0 10px;
+  font-size: 13px;
+}
 #topbar .iconbtn svg {
   width: 20px;
   height: 20px;
@@ -1087,10 +1093,27 @@ body.osk-open #savepatchwindow .save-replace-open {
 .fui .settings-form .ports-more {
   height: 34px;
 }
+/* on/off settings drawn like the header lamp chips: a dark ring when off,
+   the lamp lit when on */
 .fui .settings-form input[type="checkbox"] {
-  width: 22px;
-  height: 22px;
+  -webkit-appearance: none;
+  appearance: none;
+  flex: none;
+  width: 44px;
+  height: 30px;
   margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface) radial-gradient(circle, transparent 3px, var(--ink-off) 3.5px, var(--ink-off) 5px, transparent 5.5px) no-repeat center;
+  cursor: pointer;
+}
+.fui .settings-form input[type="checkbox"]:checked {
+  border-color: var(--tint-4);
+  background: color-mix(in srgb, var(--tint-4) 16%, transparent) radial-gradient(circle, var(--tint-4) 5px, transparent 5.5px) no-repeat center;
+}
+.fui .settings-form input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--tint-4);
+  outline-offset: 2px;
 }
 .fui .settings-form input[type="range"] {
   width: 180px;

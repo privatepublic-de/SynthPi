@@ -534,9 +534,12 @@ class Patches {
 		if (types.length === 0) {
 			const s = document.createElement("span");
 			s.className = "save-needtype";
-			s.textContent = "Pick a type";
+			s.textContent = "A type is needed to save";
 			box.appendChild(s);
 		}
+		// the row's action says what a tap does
+		const edit = this.saveWindow.querySelector(".save-tagline-edit");
+		if (edit) edit.textContent = types.length === 0 ? "Pick a type" : "Change";
 		for (const tag of [...types, ...this.saveTags.filter((t) => !types.includes(t))]) {
 			const s = document.createElement("span");
 			s.className = "tag on";
