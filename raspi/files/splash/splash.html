@@ -1,8 +1,8 @@
 <!doctype html>
 <!-- Kiosk loading page (file:///opt/synthpi/splash/splash.html?next=<url>).
      Shown by Chromium as soon as it starts, while the synth may still be
-     loading; polls the synth's web server and switches to the fader page as
-     soon as it answers. Same look as the Plymouth boot splash. -->
+     loading; polls the synth's /status and switches to the fader page once
+     the synth is ready to play (after its JIT warm-up). Same look as the Plymouth boot splash. -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -28,10 +28,9 @@
         width: 200px;
         height: 200px;
         margin-top: -40px;
-        animation: pulse 2.6s ease-in-out infinite;
-      }
-      @keyframes pulse {
-        50% { opacity: 0.4; }
+        /* no animation: it repaints every frame through the JIT warm-up,
+           which floods vc4 "binner memory -12" errors (CMA nearly full)
+           and takes CPU from the synth */
       }
     </style>
   </head>
@@ -42,13 +41,27 @@
       const next = new URLSearchParams(location.search).get("next") || "http://localhost:31415/fader.html?kiosk";
       const msg = document.getElementById("msg");
       const started = Date.now();
+      // The synth's /status says when it can play: its web server answers
+      // early, then the JIT warm-up runs for half a minute on the Pi (input
+      // is ignored meanwhile). Wait here until it's ready.
+      const status = new URL("/status", next).href;
       async function poll() {
         try {
-          // no-cors: an opaque response is enough to know the server is up
-          await fetch(next, { mode: "no-cors", cache: "no-store" });
-          location.replace(next);
-          return;
+          const r = await fetch(status, { cache: "no-store" });
+          if (!r.ok) throw new Error("no status"); // older synth: go once it answers
+          const st = await r.json();
+          if (st.state === "ready") {
+            location.replace(next);
+            return;
+          }
+          msg.textContent = st.state === "warming"
+            ? "warming up … " + Math.round(st.progress * 100) + " %"
+            : "starting …";
         } catch (e) {
+          if (e.message === "no status") {
+            location.replace(next);
+            return;
+          }
           if (Date.now() - started > 90000) msg.textContent = "still waiting for the synth …";
         }
         setTimeout(poll, 1000);
