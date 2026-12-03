@@ -472,12 +472,28 @@ body.fui {
   background: #1a1715;
 }
 /* a narrow header (LFO: three columns on the Pi, fewer pixels on the
-   desktop): tighter pills */
+   desktop): tighter pills and chips */
 @container (max-width: 200px) {
+  .fui .mod > header.tabbed {
+    gap: 3px;
+  }
   .fui .mod > header .seg.itabs button {
-    padding: 0 6px;
-    gap: 4px;
+    padding: 0 4px;
+    gap: 3px;
     font-size: 13px;
+  }
+  /* the lamp chip next to them (Retrig): tighter too, and it never
+     shrinks below its label (the Pi's DejaVu runs wider than desktop
+     fonts) */
+  .fui .mod > header .toggle.chip {
+    flex-shrink: 0;
+    padding: 0 4px 0 5px;
+    gap: 3px;
+    font-size: 13px;
+  }
+  .fui .mod > header .toggle.chip::before {
+    width: 7px;
+    height: 7px;
   }
 }
 
