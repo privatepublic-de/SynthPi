@@ -27,6 +27,7 @@ import org.slf4j.LoggerFactory;
 
 import de.privatepublic.pi.synth.FancyParam;
 import de.privatepublic.pi.synth.P;
+import de.privatepublic.pi.synth.SynthPiAudioClient;
 import de.privatepublic.pi.synth.PresetHandler;
 import de.privatepublic.pi.synth.DisplayDimmer;
 import de.privatepublic.pi.synth.SynthPi;
@@ -387,6 +388,9 @@ public class MidiHandler {
 					// channel voice messages only — clock / active sensing
 					// must not keep the display awake
 					DisplayDimmer.activity();
+				}
+				if (SynthPiAudioClient.isWarmingUp()) {
+					return; // parameters belong to the JIT warm-up until it's done
 				}
 				final int data1 = smsg.getData1();
 				final int data2 = smsg.getData2();

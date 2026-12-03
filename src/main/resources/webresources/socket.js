@@ -23,6 +23,7 @@ class Socket {
 			document.body.classList.remove("connecting", "restarting", "shuttingdown");
 			document.body.classList.add("connected");
 			while (this.outbox.length) this.ws.send(this.outbox.shift());
+			this._watchWarmup();
 		});
 		this.ws.addEventListener("close", () => {
 			this.connected = false;
@@ -31,6 +32,37 @@ class Socket {
 			setTimeout(() => this.connect(), RECONNECT_MS);
 		});
 		this.ws.addEventListener("message", (ev) => this._dispatch(ev.data));
+	}
+
+	/**
+	 * Right after a start the synth spends a while warming up (JIT) and
+	 * ignores input meanwhile: show that (body.warming, progress in
+	 * data-warmup) until /status says it's ready. One request a second, no
+	 * animation (repaints on the Pi starve the audio thread).
+	 */
+	async _watchWarmup() {
+		if (this._warmupWatch) return;
+		this._warmupWatch = true;
+		const body = document.body;
+		try {
+			for (;;) {
+				let st = null;
+				try {
+					const r = await fetch("/status", { cache: "no-store" });
+					st = await r.json();
+				} catch (e) {
+					st = null; // older server or gone: the socket's own handling covers it
+				}
+				if (!st || st.state === "ready") break;
+				body.dataset.warmup = st.state === "warming" ? `${Math.round(st.progress * 100)} %` : "";
+				body.classList.add("warming");
+				await new Promise((res) => setTimeout(res, 1000));
+			}
+		} finally {
+			body.classList.remove("warming");
+			delete body.dataset.warmup;
+			this._warmupWatch = false;
+		}
 	}
 
 	/** Send a parameter update or any other path=value message. */

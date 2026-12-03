@@ -23,6 +23,7 @@ import org.jaudiolibs.audioservers.javasound.JSTimingMode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import de.privatepublic.pi.synth.comm.ControlMessageDispatcher;
 import de.privatepublic.pi.synth.comm.MidiPlayback;
 import de.privatepublic.pi.synth.modules.AnalogSynth;
 import de.privatepublic.pi.synth.modules.ISynth;
@@ -134,6 +135,9 @@ public class SynthPiAudioClient implements AudioClient {
 		LFO.init();
 		jitWarmup();
 		synthengine = new AnalogSynth();
+		STATE = STATE_READY;
+		// UIs that connected during the warm-up got its random patches
+		ControlMessageDispatcher.INSTANCE.updateAllParams();
 		if (P.MIDI_FILE_NAME!=null) {
 			MidiPlayback.INSTANCE.playMIDI(P.MIDI_FILE_NAME);
 		}
@@ -159,6 +163,9 @@ public class SynthPiAudioClient implements AudioClient {
 	 */
 	private void jitWarmup() {
 		log.info("JIT warmup...");
+		warmupBuffers = 0;
+		warmupExpected = WARMUP_FIXED_BUFFERS + WARMUP_BUFFERS_PER_PATCH * PresetHandler.patchCount();
+		STATE = STATE_WARMING;
 		final long t0 = System.nanoTime();
 		final float[] snapshot = P.VAL.clone();
 		// Randomizer also renames the patch: keep the loaded patch's name
@@ -176,7 +183,8 @@ public class SynthPiAudioClient implements AudioClient {
 		}
 		P.LAST_LOADED_PATCH_NAME = patchName;
 		P.LAST_LOADED_PATCH_TAGS = patchTags;
-		log.info("JIT warmup complete in {} ms.", (System.nanoTime() - t0) / 1000000);
+		log.info("JIT warmup complete in {} ms ({} buffers, {} estimated).",
+				(System.nanoTime() - t0) / 1000000, warmupBuffers, warmupExpected);
 	}
 
 	private void runWarmup() {
@@ -438,6 +446,7 @@ public class SynthPiAudioClient implements AudioClient {
 			P.interpolate();
 			warm.process(buffers, P.SAMPLE_BUFFER_SIZE);
 		}
+		warmupBuffers += count;
 	}
 
 	/**
@@ -505,6 +514,33 @@ public class SynthPiAudioClient implements AudioClient {
 			P.interpolate();
 			warm.process(buffers, P.SAMPLE_BUFFER_SIZE);
 		}
+	}
+
+	/** Engine start-up state, for the status endpoint and the input lock. */
+	public static final int STATE_STARTING = 0, STATE_WARMING = 1, STATE_READY = 2;
+	public static volatile int STATE = STATE_STARTING;
+
+	/**
+	 * Buffers the warm-up renders besides the patch run (random rounds and
+	 * the per-mode sections), and per patch in the patch run. Only used for
+	 * the progress shown while warming up: update the first from the
+	 * "JIT warmup complete" log line when the warm-up changes.
+	 */
+	private static final int WARMUP_FIXED_BUFFERS = 5128;
+	private static final int WARMUP_BUFFERS_PER_PATCH = 32;
+	private static volatile int warmupBuffers = 0;
+	private static int warmupExpected = 1;
+
+	/** True while the warm-up runs: UI and MIDI input are ignored then. */
+	public static boolean isWarmingUp() {
+		return STATE == STATE_WARMING;
+	}
+
+	/** Warm-up progress 0..1 (estimate; 1 once the synth is ready). */
+	public static float warmupProgress() {
+		if (STATE == STATE_READY) return 1f;
+		if (STATE == STATE_STARTING) return 0f;
+		return Math.min(0.99f, warmupBuffers / (float) Math.max(1, warmupExpected));
 	}
 
 	public static volatile float LOAD = 0;

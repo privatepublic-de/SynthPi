@@ -1385,11 +1385,16 @@ body.desk #limiter > i {
 body.fui.connecting #topbar,
 body.fui.connecting #main > :not(#outstrip),
 body.fui.connecting #outstrip > :not(header),
-body.fui.connecting #outstrip > header > .t {
+body.fui.connecting #outstrip > header > .t,
+body.fui.warming #topbar,
+body.fui.warming #main > :not(#outstrip),
+body.fui.warming #outstrip > :not(header),
+body.fui.warming #outstrip > header > .t {
   opacity: 0.35;
   pointer-events: none;
 }
-body.fui.connecting:not(.shuttingdown)::after {
+body.fui.connecting:not(.shuttingdown)::after,
+body.fui.warming:not(.connecting)::after {
   content: "Waiting for the synth …";
   position: fixed;
   left: 50%;
@@ -1405,6 +1410,10 @@ body.fui.connecting:not(.shuttingdown)::after {
 }
 body.fui.connecting.restarting::after {
   content: "Synth is restarting …";
+}
+/* the synth ignores input while its JIT warm-up runs (socket.js) */
+body.fui.warming:not(.connecting)::after {
+  content: "Warming up … " attr(data-warmup);
 }
 
 /* ---- note strip (notestrip.js) -------------------------------------------

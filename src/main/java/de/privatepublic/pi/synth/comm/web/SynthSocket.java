@@ -16,6 +16,7 @@ import org.slf4j.LoggerFactory;
 
 import de.privatepublic.pi.synth.DisplayDimmer;
 import de.privatepublic.pi.synth.SynthPi;
+import de.privatepublic.pi.synth.SynthPiAudioClient;
 import de.privatepublic.pi.synth.comm.ControlMessageDispatcher;
 
 @WebSocket
@@ -60,6 +61,13 @@ public class SynthSocket {
 		}
 		if (msg.startsWith("/command/activity")) {
 			return; // touch keep-alive from the kiosk UI, nothing else to do
+		}
+		if (SynthPiAudioClient.isWarmingUp()
+				&& !msg.startsWith("/command/listpatches") && !msg.startsWith("/command/updaterequest")) {
+			// the warm-up drives the parameter store and restores it when
+			// done: changes now would be lost, patch loads could reach the
+			// warm-up engine instead (the page shows "warming up" meanwhile)
+			return;
 		}
 		ControlMessageDispatcher.INSTANCE.handleOscMessage(msg, session);
 	}

@@ -388,6 +388,18 @@ public class PresetHandler {
 		return v;
 	}
 
+	/** Number of factory and user patches ({@link #forEachPatchQuietly} visits each). */
+	public static int patchCount() {
+		final PatchLists l = patchLists();
+		int n = 0;
+		for (Patch[] list : new Patch[][] { l.factory, l.user }) {
+			for (Patch p : list) {
+				if (p != null) n++;
+			}
+		}
+		return n;
+	}
+
 	/**
 	 * JIT warm-up: queues every factory and user patch in turn (no UI
 	 * message, no "last loaded" change) and runs {@code afterEach} after each,

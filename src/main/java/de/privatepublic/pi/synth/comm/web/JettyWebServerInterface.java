@@ -21,6 +21,7 @@ import org.slf4j.LoggerFactory;
 
 import de.privatepublic.pi.synth.AppWindow;
 import de.privatepublic.pi.synth.P;
+import de.privatepublic.pi.synth.SynthPiAudioClient;
 
 public class JettyWebServerInterface {
 
@@ -29,6 +30,7 @@ public class JettyWebServerInterface {
 
 	private static final Logger log = LoggerFactory.getLogger(JettyWebServerInterface.class);
 	private static final String SOCKET_PATH = "/oscsocket";
+	private static final String STATUS_PATH = "/status";
 	private static JettyWebServerInterface INSTANCE;
 
 	public static void init() {
@@ -80,6 +82,22 @@ public class JettyWebServerInterface {
 			String target = Request.getPathInContext(request);
 			if (target.startsWith(SOCKET_PATH)) {
 				return false;
+			}
+			if (target.equals(STATUS_PATH)) {
+				// Engine start-up state for the kiosk splash (file:// origin,
+				// hence CORS) and the pages' "warming up" overlay.
+				final int state = SynthPiAudioClient.STATE;
+				final String json = String.format(java.util.Locale.ROOT, "{\"state\":\"%s\",\"progress\":%.2f}",
+						state == SynthPiAudioClient.STATE_READY ? "ready"
+								: state == SynthPiAudioClient.STATE_WARMING ? "warming" : "starting",
+						SynthPiAudioClient.warmupProgress());
+				final byte[] bytes = json.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+				response.getHeaders().put(HttpHeader.CONTENT_TYPE, "application/json");
+				response.getHeaders().put(HttpHeader.CONTENT_LENGTH, bytes.length);
+				response.getHeaders().put(HttpHeader.CACHE_CONTROL, "no-store");
+				response.getHeaders().put(HttpHeader.ACCESS_CONTROL_ALLOW_ORIGIN, "*");
+				response.write(true, ByteBuffer.wrap(bytes), callback);
+				return true;
 			}
 			String fileName = target.length() <= 1 ? "index.html" : target.substring(1);
 			CachedResource res = CachedResource.get(fileName);
