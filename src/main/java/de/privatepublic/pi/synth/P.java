@@ -103,7 +103,7 @@ public class P {
 	public static final String[] MIDI_NOTE_NAME = new String[128];
 
 	/** Last used (loaded or saved) patch name */
-	public static String LAST_LOADED_PATCH_NAME = "INITIAL";
+	public static String LAST_LOADED_PATCH_NAME = "Init patch";
 	/** System.nanoTime() of the last patch load (diagnostics). */
 	public static volatile long LAST_PATCH_LOAD_NANOS = 0;
 	/** Hand-set tags of the last loaded or saved patch (PatchTags). */

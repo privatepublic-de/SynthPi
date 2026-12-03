@@ -576,9 +576,11 @@ function wireMatrixTargets(faders) {
 	const relabel = () => {
 		const mode = document.body.dataset.oscMode;
 		const add = mode === "add";
-		for (const [col, [path, osc, def]] of Object.entries(ADD_MTX_COLUMNS)) {
+		const cols = new Set([...Object.keys(ADD_MTX_COLUMNS), ...Object.values(MTX_MODE_NAMES).flatMap(Object.keys)]);
+		for (const col of cols) {
+			const addCol = add && ADD_MTX_COLUMNS[col];
 			// may break after "/" ("Odd/" + "Even 1"): matrix columns are narrow
-			const name = add ? `${ADD_DESTS[dest[path] ?? def].replace("/", "/\u200b")} ${osc}`
+			const name = addCol ? `${ADD_DESTS[dest[addCol[0]] ?? addCol[2]].replace("/", "/\u200b")} ${addCol[1]}`
 				: MTX_MODE_NAMES[mode]?.[col] ?? null;
 			const dead = name === "—";
 			for (const f of faders) {

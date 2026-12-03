@@ -59,15 +59,16 @@ const ADSR = ["Attack", "Decay", "Sustain", "Release"];
 // PW n) modulate, picked in their OSC module (AdditiveOscillator order). The
 // matrix then names those columns after their target, e.g. "Formant 1".
 export const ADD_DESTS = ["Bright", "Odd/Even", "Formant", "Focus", "Stretch", "Comb"];
-/** Shape column names per oscillator mode (matrix column → name), where they
- * differ from the plain "Wave n" / "PW n". "—" marks a column that engine
- * doesn't read: VA has no wave to sweep (PW n is its Shape fader), Table and
+/** Matrix column names per oscillator mode (matrix column → name), where
+ * they differ from MATRIX below. "—" marks a column that engine doesn't
+ * read: VA has no wave to sweep (PW n is its Shape fader), Table and
  * Exciter have no pulse width (Exciter: Wave n is string n's Excite, LFO at
- * note start). Additive names them after their picks (ADD_MTX_COLUMNS). */
+ * note start). Exciter calls its oscillators strings. Additive names its
+ * Shape columns after their picks (ADD_MTX_COLUMNS). */
 export const MTX_MODE_NAMES = {
 	blep: { 2: "Shape 1", 3: "Shape 2", 4: "—", 5: "—" },
 	wt: { 2: "—", 3: "—" },
-	exc: { 4: "Excite 1", 5: "Excite 2", 2: "—", 3: "—" },
+	exc: { 4: "Excite 1", 5: "Excite 2", 2: "—", 3: "—", 1: "String 2", 13: "String mix" },
 };
 /** matrix column (matrix.js TARGETS index) → [its destination pick, oscillator, default] */
 export const ADD_MTX_COLUMNS = {
@@ -105,7 +106,7 @@ const ENGINE = {
 	],
 };
 const OSC2_TUNE = {
-	id: "osc2tune", title: "OSC 2 tune", span: 2,
+	id: "osc2tune", title: "OSC 2 tune", titles: { exc: "String 2 tune" }, span: 2,
 	controls: [
 		{ kind: "fader", path: "/osc/2/tuning", label: "Semi", bipolar: true, serverLabel: true, col: 1 },
 		{ kind: "fader", path: "/osc/2/tuning/fine", label: "Fine", bipolar: true, serverLabel: true, col: 2 },
@@ -185,7 +186,7 @@ const OSC_MIX = {
 	id: "oscmix", title: "Mix", span: 2,
 	header: [{ kind: "toggle", path: "/osc/2/sync", label: "Sync" }],
 	controls: [
-		{ kind: "fader", path: "/osc/mix", label: "OSC 1·2", mix: true, col: 1 },
+		{ kind: "fader", path: "/osc/mix", label: "OSC 1·2", labels: { exc: "String 1·2" }, mix: true, col: 1 },
 		{ kind: "fader", path: "/osc/2/am", label: "Ringmod", col: 2 },
 		{ kind: "fader", path: "/osc/noiselevel", label: "Noise", col: 1, row: 2 },
 		{ kind: "fader", path: "/osc/gain", label: "Gain", col: 2, row: 2 },
@@ -302,7 +303,7 @@ export const PAGES = [
 				],
 			},
 			{
-				id: "ampenv", title: "Envelope", span: 4,
+				id: "ampenv", title: "Amp env", span: 4,
 				header: [
 					{ kind: "toggle", path: "/amp/env/loop", label: "Loop" },
 					{ kind: "toggle", path: "/amp/velocity", label: "Velocity" },

@@ -50,12 +50,13 @@ function fill() {
 	body.innerHTML = "";
 	columns
 		.filter((c) => c.osc === panelOsc)
-		.forEach((c, k) => {
+		.forEach((c) => {
 			const row = document.createElement("div");
 			row.className = "addmods-row";
 			const from = routed(c);
 			row.innerHTML =
-				`<div class="addmods-name">Matrix column ${k + 1}</div>` +
+				// named as the matrix names this column: its target and oscillator
+				`<div class="addmods-name">Matrix column “${ADD_DESTS[c.dest]} ${c.osc}”</div>` +
 				`<div class="addmods-from">${from.length ? `Driven by ${from.join(", ")}` : "No source routed yet. Set a depth in the matrix, Spectrum group."}</div>`;
 			const seg = document.createElement("div");
 			seg.className = "addmods-seg";

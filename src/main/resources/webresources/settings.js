@@ -111,7 +111,7 @@ class Settings {
 				<div class="settings-section-label">Synth</div>
 				<label class="setting-row"><span>Polyphony</span> <select name="polyphonyvoices">${polyOptions}</select></label>
 				<label class="setting-row"><span>Pitch bend range</span> <select name="pitchbendrange">${bendOptions}</select></label>
-				<label class="setting-row"><span>Pitch bend center = 0 <small>two's complement, macOS default</small></span> <input type="checkbox" name="pitchbendfix" ${s.pitchbendfix ? "checked" : ""}></label>
+				<label class="setting-row"><span>Pitch bend: macOS mode <small>on for macOS; switch it if bends jump or go the wrong way</small></span> <input type="checkbox" name="pitchbendfix" ${s.pitchbendfix ? "checked" : ""}></label>
 				<div class="settings-section-label">Audio</div>
 				<label class="setting-row"><span>Buffer size <small>needs restart</small></span> <select name="audiobuffersize">${bufferOptions}</select></label>
 				<label class="setting-row"><span>Output device <small>needs restart</small></span> <select name="audiodevicename">${deviceOptions}</select></label>

@@ -45,7 +45,7 @@ public class PresetHandler {
 	
 	public static void initPatch() {
 		P.setToDefaults();
-		P.LAST_LOADED_PATCH_NAME = "(INITIALIZED)";
+		P.LAST_LOADED_PATCH_NAME = "Init patch";
 		P.LAST_LOADED_PATCH_TAGS = PatchTags.NONE;
 		P.LAST_LOADED_PATCH_ID = null;
 		SynthPi.uiMessage("Patch initialized to defaults");

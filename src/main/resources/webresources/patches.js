@@ -97,7 +97,7 @@ class Patches {
 		onClick("patch-prev", () => this.step(-1));
 		onClick("patch-next", () => this.step(1));
 		onClick("btn-init", async () => {
-			if (await modal.ask("Start a new patch from scratch?", "Initialize")) {
+			if (await modal.ask("Start a new patch from scratch?", "Init patch")) {
 				socket.send("/command/initpatch", 1);
 			}
 		});
@@ -238,8 +238,8 @@ class Patches {
 			list.appendChild(empty);
 			this.heads.push({ el: empty, source, group: "empty" });
 		};
-		section("user", "Your Patches", data.user);
-		section("factory", "Factory Presets", data.factory);
+		section("user", "Your patches", data.user);
+		section("factory", "Factory patches", data.factory);
 		// (Init is a button in the dialog header, #patch-init)
 		this._renderFilter();
 		this._applyFilter();
@@ -274,7 +274,7 @@ class Patches {
 		name.textContent = item.name;
 		const meta = document.createElement("span");
 		meta.className = "meta";
-		meta.textContent = item.auto.map((t) => SHORT[t] || t).join(" ");
+		meta.textContent = item.auto.map(tagName).join(" ");
 		link.append(name, meta);
 		// the list stays open: browse and audition patches one tap each
 		// (the loaded one is highlighted); × or the dimmer closes it
@@ -327,7 +327,7 @@ class Patches {
 				b.type = "button";
 				b.className = "tag";
 				if (facet === "type") b.style.setProperty("--cat", typeColor(tag));
-				b.innerHTML = `${escapeHtml(tag)}<span class="n"></span>`;
+				b.innerHTML = `${escapeHtml(facet === "auto" ? tagName(tag) : tag)}<span class="n"></span>`;
 				b.addEventListener("click", () => this._toggleFilter(facet, tag));
 				r.appendChild(b);
 				this.chips.push({ el: b, facet, tag });
@@ -548,7 +548,7 @@ class Patches {
 		for (const tag of this.saveAuto || []) {
 			const s = document.createElement("span");
 			s.className = "tag fixed";
-			s.textContent = tag;
+			s.textContent = tagName(tag);
 			box.appendChild(s);
 		}
 	}
@@ -710,8 +710,10 @@ class Patches {
 
 const FACETS = ["type", "character", "behaviour", "auto"];
 
-// short engine marks on the list rows
-const SHORT = { BLEP: "BLEP", Wavetable: "WT", Additive: "ADD", Exciter: "EXC", Mono: "MONO", Glide: "GLIDE" };
+// automatic tags as the UI names them: the engines as on the OSC page's Mode
+// buttons (the server and the patch tools keep "BLEP" / "Wavetable")
+const TAG_NAMES = { BLEP: "VA", Wavetable: "Table" };
+const tagName = (t) => TAG_NAMES[t] || t;
 
 const FILTER_KEY = "synthpi.patchfilter";
 
