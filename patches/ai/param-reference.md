@@ -35,7 +35,7 @@ All `*/depth/*` matrix cells default to **0.5 (neutral)** except the two LFO 1 d
 | /osc/1/wave · /osc/2/wave | .3333 · .5 | tri · saw (BLEP) |
 | /osc/2/tuning · /tuning/fine | .5 · .6667 | 0 st · +1.23 ct |
 | /osc/mix · /osc/gain | .5 · .8 | equal · 0.307 per-osc scale |
-| /osc/1/pw · /osc/2/pw | .5 · .5 | the plain wave: square pulse; sine / tri / saw unbent. Width shapes every VA wave (clamped .05–.95): pulse width, sine phase distortion ("Bend", peak at pw; steepness limited to 4 samples per half), triangle skew ("Skew", peak at pw; near the ends a ramp), double saw ("Dbl", plus a copy |pw−.5| of a cycle later, RMS-levelled; ends ≈ octave saw) |
+| /osc/1/pw · /osc/2/pw | .5 · .5 | the plain wave: square pulse; sine / tri / saw unbent. The fader is "Shape" (bipolar, centre .5) and shapes every VA wave (clamped .05–.95): pulse width, sine phase distortion (peak at pw; steepness limited to 4 samples per half), triangle skew (peak at pw; near the ends a ramp), double saw (plus a copy |pw−.5| of a cycle later, RMS-levelled; ends ≈ octave saw) |
 | /osc/2/keytrack | 1 | on |
 | /amp/volume | .79 | ×0.623 (−4.1 dB) |
 | /amp/env/1..4 | 0,0,1,0 | 2 ms, 2 ms, full, 2 ms |

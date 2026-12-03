@@ -121,7 +121,7 @@ const OSC1_STD = {
 	controls: [
 		{ kind: "select", path: "/osc/1/wave", label: "Wave", options: WAVES, stepFloor: true, col: 1, modes: ["blep"] },
 		{ kind: "fader", path: "/osc/1/wave", label: "Wave", col: 1, modes: ["wt"] },
-		{ kind: "fader", path: "/osc/1/pw", label: "Width", col: 2, modes: ["blep"] },
+		{ kind: "fader", path: "/osc/1/pw", label: "Shape", bipolar: true, col: 2, modes: ["blep"] },
 		{ kind: "select", path: "/osc/1/waveset", label: "Set", options: WAVESETS, stepFloor: true, col: 2, modes: ["wt"] },
 	],
 };
@@ -153,7 +153,7 @@ const OSC2_STD = {
 	controls: [
 		{ kind: "select", path: "/osc/2/wave", label: "Wave", options: WAVES, stepFloor: true, col: 1, modes: ["blep"] },
 		{ kind: "fader", path: "/osc/2/wave", label: "Wave", col: 1, modes: ["wt"] },
-		{ kind: "fader", path: "/osc/2/pw", label: "Width", col: 2, modes: ["blep"] },
+		{ kind: "fader", path: "/osc/2/pw", label: "Shape", bipolar: true, col: 2, modes: ["blep"] },
 		{ kind: "select", path: "/osc/2/waveset", label: "Set", options: WAVESETS, stepFloor: true, col: 2, modes: ["wt"] },
 	],
 };
