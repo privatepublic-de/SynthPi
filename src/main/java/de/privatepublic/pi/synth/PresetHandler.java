@@ -47,6 +47,7 @@ public class PresetHandler {
 		P.setToDefaults();
 		P.LAST_LOADED_PATCH_NAME = "(INITIALIZED)";
 		P.LAST_LOADED_PATCH_TAGS = PatchTags.NONE;
+		P.LAST_LOADED_PATCH_ID = null;
 		SynthPi.uiMessage("Patch initialized to defaults");
 	}
 	
@@ -352,6 +353,7 @@ public class PresetHandler {
 		P.LAST_PATCH_LOAD_NANOS = System.nanoTime();
 		P.LAST_LOADED_PATCH_NAME = patch.name;
 		P.LAST_LOADED_PATCH_TAGS = patch.tags;
+		P.LAST_LOADED_PATCH_ID = pid;
 		log.debug("Loaded patch {}", P.LAST_LOADED_PATCH_NAME);
 		SynthPi.uiMessage("Loaded patch: "+P.LAST_LOADED_PATCH_NAME);
 		return true;
@@ -429,7 +431,8 @@ public class PresetHandler {
 			return deletePatch(meta.getString(K.UI_OVERWRITE_ID.key()));
 		}
 		try {
-			return saveCurrentPatch(meta.getString(K.PATCH_NAME.key()), PatchTags.of(meta), meta.optString(K.UI_OVERWRITE_ID.key()));
+			return saveCurrentPatch(meta.getString(K.PATCH_NAME.key()), PatchTags.of(meta),
+					meta.optString(K.UI_OVERWRITE_ID.key(), null), meta.optString(K.UI_OVERWRITE_NAME.key(), null));
 		} catch (JSONException e) {
 			log.warn("Could not save with meta", json, e);
 			return false;
@@ -444,7 +447,15 @@ public class PresetHandler {
 			userData = new JSONArray();
 		}
 		
-		int deleteIndex = Integer.valueOf(id.substring(1));
+		final int deleteIndex;
+		try {
+			deleteIndex = Integer.valueOf(id.substring(1));
+		} catch (Exception e) {
+			return false;
+		}
+		if (!id.startsWith("u") || deleteIndex < 0 || deleteIndex >= userData.length()) {
+			return false;
+		}
 		log.info("Deleting patch #{}", deleteIndex);
 		JSONObject removed = (JSONObject)userData.remove(deleteIndex);
 		
@@ -452,6 +463,16 @@ public class PresetHandler {
 		try {
 			FileUtils.write(userDataFile(), userData.toString(2), "utf-8");
 			invalidatePatchLists();
+			// later user patches move up one place
+			final String loaded = P.LAST_LOADED_PATCH_ID;
+			if (loaded != null && loaded.startsWith("u")) {
+				final int li = userIndex(loaded);
+				if (li == deleteIndex) {
+					P.LAST_LOADED_PATCH_ID = null; // the sound stays, unsaved
+				} else if (li > deleteIndex) {
+					P.LAST_LOADED_PATCH_ID = "u" + (li - 1);
+				}
+			}
 			SynthPi.uiMessage("Deleted patch: "+removed.getString(K.PATCH_NAME.key()));
 			log.info("Saved user data");
 			return true;
@@ -460,8 +481,27 @@ public class PresetHandler {
 		}
 		return false;
 	}
+
+	/** Position of a "u&lt;n&gt;" id, or -1. */
+	private static int userIndex(String id) {
+		if (id == null || !id.startsWith("u")) {
+			return -1;
+		}
+		try {
+			return Integer.parseInt(id.substring(1));
+		} catch (NumberFormatException e) {
+			return -1;
+		}
+	}
 	
-	private static boolean saveCurrentPatch(String name, String[] tags, String overWriteId) {
+	/**
+	 * Saves the current sound as a new user patch, or over the user patch
+	 * {@code overWriteId} if given. {@code overWriteName} is the name the
+	 * client saw there: if the patch at that position has another name now
+	 * (another browser saved or deleted, the list re-sorted), nothing is
+	 * written. The loaded patch becomes the saved one, at its new position.
+	 */
+	private static boolean saveCurrentPatch(String name, String[] tags, String overWriteId, String overWriteName) {
 		JSONArray userData;
 		try {
 			userData = readContent(userDataInputStream());
@@ -470,35 +510,40 @@ public class PresetHandler {
 		}
 		JSONObject patch = createJSONFromCurrentPatch(name, tags);
 		
-		int overWriteIndex = -1; // -1 = append to list end
-		if (overWriteId!=null) {
-			try {
-				overWriteIndex = Integer.valueOf(overWriteId.substring(1));
-
-			} catch (Exception e) {
-				// in case of error add to end of list
+		final int overWriteIndex = userIndex(overWriteId); // -1 = new patch
+		if (overWriteId != null && !overWriteId.isEmpty()) {
+			if (overWriteIndex < 0 || overWriteIndex >= userData.length()
+					|| (overWriteName != null && !overWriteName.equals(userData.getJSONObject(overWriteIndex).optString(K.PATCH_NAME.key(), "")))) {
+				log.warn("Not saved: patch {} is no longer \"{}\"", overWriteId, overWriteName);
+				SynthPi.uiMessage("Not saved: the patch list has changed. Open Save again.");
+				return false;
 			}
 		}
-		if (overWriteIndex>=0) {
-			if (overWriteIndex>userData.length()) {
-				userData.put(patch);	
-			}
-			else {
-				userData.put(overWriteIndex, patch);
-			}
+		final List<JSONObject> list = new ArrayList<>(userData.length() + 1);
+		for (int i = 0; i < userData.length(); i++) {
+			list.add(i == overWriteIndex ? patch : userData.getJSONObject(i));
 		}
-		else {
-			userData.put(patch);
+		if (overWriteIndex < 0) {
+			list.add(patch);
+		}
+		// stored in list order, so the saved patch's id is its position
+		Collections.sort(list, PATCH_ORDER);
+		int newIndex = -1;
+		for (int i = 0; i < list.size(); i++) {
+			if (list.get(i) == patch) {
+				newIndex = i;
+			}
 		}
 		
 		// write file
 		try {
-			FileUtils.write(userDataFile(), userData.toString(2), "utf-8");
+			FileUtils.write(userDataFile(), new JSONArray(list).toString(2), "utf-8");
 			invalidatePatchLists();
 			log.info("Saved patch: {} to user data",name);
 			SynthPi.uiMessage("Saved patch: "+name);
 			P.LAST_LOADED_PATCH_NAME = name;
 			P.LAST_LOADED_PATCH_TAGS = tags;
+			P.LAST_LOADED_PATCH_ID = "u" + newIndex;
 			ControlMessageDispatcher.INSTANCE.updateAllParams();
 		} catch (IOException e) {
 			log.error("Error writing patch file", e);
@@ -514,6 +559,25 @@ public class PresetHandler {
 		info.put(K.UI_SELECTED_TAGS.key(), new JSONArray(Arrays.asList(P.LAST_LOADED_PATCH_TAGS)));
 		// the current sound's automatic tags (shown, not editable)
 		info.put(K.UI_AUTO_TAGS.key(), new JSONArray(Arrays.asList(PatchTags.derived(P.VAL))));
+		// the loaded patch, if the list still has it at its id under its name
+		final String id = P.LAST_LOADED_PATCH_ID;
+		if (id != null && id.length() > 1) {
+			final Patch[] in = id.startsWith("u") ? l.user : id.startsWith("f") ? l.factory : null;
+			int ix = -1;
+			try {
+				ix = Integer.parseInt(id.substring(1));
+			} catch (NumberFormatException e) {
+				// not ours
+			}
+			if (in != null && ix >= 0 && ix < in.length && in[ix] != null
+					&& in[ix].name.equals(P.LAST_LOADED_PATCH_NAME)) {
+				JSONObject loaded = new JSONObject();
+				loaded.put(K.UI_PATCH_ID.key(), id);
+				loaded.put(K.PATCH_NAME.key(), in[ix].name);
+				loaded.put("source", id.startsWith("u") ? "user" : "factory");
+				info.put(K.UI_LOADED.key(), loaded);
+			}
+		}
 		return info;
 	}
 	
@@ -553,6 +617,23 @@ public class PresetHandler {
 		return outlist;
 	}
 	
+	/** List order (ids are positions in it): slot (factory bank), then
+	 * primary type, then name. */
+	private static final Comparator<JSONObject> PATCH_ORDER = new Comparator<JSONObject>() {
+		@Override
+		public int compare(JSONObject a, JSONObject b) {
+			int slotComp = Integer.compare(a.optInt(K.PATCH_SLOT.key(), Integer.MAX_VALUE), b.optInt(K.PATCH_SLOT.key(), Integer.MAX_VALUE));
+			if (slotComp!=0)
+				return slotComp;
+			int typeComp = Integer.compare(PatchTags.typeRank(PatchTags.of(a)), PatchTags.typeRank(PatchTags.of(b)));
+			if (typeComp!=0)
+				return typeComp;
+			String aName = a.optString(K.PATCH_NAME.key(), "");
+			String bName = b.optString(K.PATCH_NAME.key(), "");
+			return aName.compareTo(bName);
+		}
+	};
+
 	private static JSONArray readContent(InputStream in) {
 		JSONArray result = null;
 		try {
@@ -564,21 +645,7 @@ public class PresetHandler {
 			for (int i=0;i<result.length();i++) {
 				list.add(result.getJSONObject(i));
 			}
-			Collections.sort(list, new Comparator<JSONObject>() {
-				@Override
-				public int compare(JSONObject a, JSONObject b) {
-					int slotComp = Integer.compare(a.optInt(K.PATCH_SLOT.key(), Integer.MAX_VALUE), b.optInt(K.PATCH_SLOT.key(), Integer.MAX_VALUE));
-					if (slotComp!=0)
-						return slotComp;
-					int typeComp = Integer.compare(PatchTags.typeRank(PatchTags.of(a)), PatchTags.typeRank(PatchTags.of(b)));
-					if (typeComp!=0)
-						return typeComp;
-					String aName = a.optString(K.PATCH_NAME.key(), "");
-					String bName = b.optString(K.PATCH_NAME.key(), "");
-					int nameComp = aName.compareTo(bName);
-					return nameComp;
-				}
-			});
+			Collections.sort(list, PATCH_ORDER);
 			return new JSONArray(list);
 		} catch (Exception e) {
 			log.error("Could not read patch file", e);
@@ -751,6 +818,9 @@ public class PresetHandler {
 	public static void saveCurrentPatch() {
 		log.info("Saving current patch ...");
 		JSONObject current = createJSONFromCurrentPatch(P.LAST_LOADED_PATCH_NAME, P.LAST_LOADED_PATCH_TAGS);
+		if (P.LAST_LOADED_PATCH_ID != null) {
+			current.put(K.UI_LOADED_ID.key(), P.LAST_LOADED_PATCH_ID);
+		}
 		try {
 			FileUtils.write(userRecentFile(), current.toString(2), "utf-8");
 		} catch (JSONException | IOException e) {
@@ -789,6 +859,8 @@ public class PresetHandler {
 			P.setAll(v);
 			P.LAST_LOADED_PATCH_NAME = patch.getString(K.PATCH_NAME.key());
 			P.LAST_LOADED_PATCH_TAGS = PatchTags.of(patch);
+			// checked against the name before use (patchSaveInfo)
+			P.LAST_LOADED_PATCH_ID = patch.optString(K.UI_LOADED_ID.key(), null);
 			log.debug("Loaded recent patch {}", P.LAST_LOADED_PATCH_NAME);
 			SynthPi.uiMessage("Loaded recent patch: "+P.LAST_LOADED_PATCH_NAME);
 		} catch (JSONException | IOException e) {
@@ -830,7 +902,12 @@ public class PresetHandler {
 		UI_PATCH_ID("id"),
 		UI_ACTION("action"),
 		UI_ACTION_DELETE("delete"),
-		UI_OVERWRITE_ID("overwrite");
+		UI_OVERWRITE_ID("overwrite"),
+		/** the name the client saw at the overwrite id (a stale list must not hit another patch) */
+		UI_OVERWRITE_NAME("overwritename"),
+		/** save info: the loaded patch, if it is in a list ({id, name, source}) */
+		UI_LOADED("loaded"),
+		UI_LOADED_ID("loadedid");
 		
 		private String key;
 		private K(String key) {

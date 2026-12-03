@@ -769,8 +769,153 @@ body:not([data-osc-mode="blep"]) .va-dim {
 .fui .patch-filter {
   flex: 0 0 auto;
 }
+/* save dialog: touch sizes; fixed width so the views don't jump */
+.fui #savepatchwindow {
+  width: 600px;
+  min-width: 0;
+}
+.fui .save-back {
+  height: 44px;
+  margin: -10px 10px -10px -8px;
+  padding: 0 10px;
+  font-size: 16px;
+  color: var(--ink);
+}
+.fui .save-name {
+  font-size: 14px;
+  color: var(--ink-off);
+}
+.fui .save-name input {
+  height: 44px;
+  padding: 0 12px;
+  font-size: 18px;
+  color: var(--ink);
+  background: var(--well);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.fui .save-tagline {
+  min-height: 48px;
+  margin: 8px 0 12px;
+  padding: 0 0 0 0;
+  border-bottom: 1px solid var(--line);
+  border-top: 1px solid var(--line);
+}
+.fui .save-tagline-label {
+  font-size: 14px;
+  color: var(--ink-off);
+  width: 3.2em;
+}
+.fui .save-tagsummary .tag {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 14px;
+}
+.fui .save-tagsummary .tag.plain {
+  background: transparent;
+  border-color: var(--line);
+  color: var(--ink);
+}
+.fui .save-tagline-edit {
+  padding: 0 4px 0 8px;
+  font-size: 15px;
+}
+.fui .save-actions button,
+.fui .save-tags-foot button {
+  height: 48px;
+  padding: 0 22px;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--surface-hi);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.fui #savepatchwindow .save-primary {
+  min-width: 140px;
+  color: #1a1715;
+  background: var(--tint-4);
+  border-color: var(--tint-4);
+}
+.fui #savepatchwindow .save-note {
+  font-size: 14px;
+  color: var(--ink-dim);
+}
+.fui .save-replace-open {
+  min-height: 48px;
+  margin-top: 12px;
+  padding: 0;
+  border-top-color: var(--line);
+  color: var(--ink);
+  font-size: 15px;
+}
+.fui .save-tags {
+  gap: 8px;
+}
+.fui .save-tags .tag-label {
+  width: 44px;
+  min-width: 44px;
+}
+.fui .save-tags .tag-row {
+  gap: 5px;
+}
+/* wrapped chips line up under the first one, not under the label */
+.fui .save-tags .tag-row {
+  padding-left: 49px;
+}
+.fui .save-tags .tag-label {
+  margin-left: -49px;
+}
+.fui .save-tags .tag .n {
+  color: inherit;
+  opacity: 0.7;
+}
+.fui .save-tags-foot {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+/* save over another: only the list scrolls, two columns like the browser */
+.fui #savepatchwindow[data-view="replace"].shown {
+  display: flex;
+  flex-direction: column;
+  height: 90vh;
+  overflow: hidden;
+}
+.fui #savepatchwindow[data-view="replace"] .save-replace {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.fui #savepatchwindow .existing-patches {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-content: start;
+  gap: 4px 6px;
+}
+.fui #savepatchwindow .existing-patches > .empty,
+.fui #savepatchwindow .existing-patches > .loading {
+  grid-column: 1 / -1;
+}
+.fui #savepatchwindow .existing-patches .patch-delete {
+  padding: 0 12px;
+}
+/* engine tags are automatic: plain text, not chips */
+.save-tagsummary .tag.fixed,
+.fui .save-tagsummary .tag.fixed {
+  padding: 0 2px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: var(--ink-off, var(--color-darkened));
+}
 /* save dialog above the keyboard: name and buttons only */
-body.osk-open #savepatchwindow .save-tags {
+body.osk-open #savepatchwindow .save-tagline,
+body.osk-open #savepatchwindow .save-replace-open {
   display: none;
 }
 .fui .modal .patch-delete {
@@ -882,12 +1027,6 @@ body.osk-open #savepatchwindow .save-tags {
   background: var(--tint-4);
   color: #1a1715;
 }
-.fui .save-form .select-btn {
-  min-width: 0;
-}
-.fui #savebutton {
-  white-space: nowrap;
-}
 .fui .ask-box {
   font-size: 16px;
 }
@@ -976,9 +1115,6 @@ body.osk-open #savepatchwindow {
   top: 6px;
   transform: translate(-50%, 0);
   max-height: calc(100vh - 252px);
-}
-body.osk-open #savepatchwindow .modal-section {
-  display: none;
 }
 
 /* ---- Out strip (every page): volume, level meter, limiter, MIDI ----------- */

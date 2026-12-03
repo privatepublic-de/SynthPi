@@ -171,6 +171,7 @@ public class SynthPiAudioClient implements AudioClient {
 		// Randomizer also renames the patch: keep the loaded patch's name
 		final String patchName = P.LAST_LOADED_PATCH_NAME;
 		final String[] patchTags = P.LAST_LOADED_PATCH_TAGS;
+		final String patchId = P.LAST_LOADED_PATCH_ID;
 		try {
 			runWarmup();
 		} catch (Throwable t) {
@@ -183,6 +184,7 @@ public class SynthPiAudioClient implements AudioClient {
 		}
 		P.LAST_LOADED_PATCH_NAME = patchName;
 		P.LAST_LOADED_PATCH_TAGS = patchTags;
+		P.LAST_LOADED_PATCH_ID = patchId;
 		log.info("JIT warmup complete in {} ms ({} buffers, {} estimated).",
 				(System.nanoTime() - t0) / 1000000, warmupBuffers, warmupExpected);
 	}

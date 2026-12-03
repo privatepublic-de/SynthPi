@@ -63,10 +63,14 @@ class Patches {
 		socket.send("/command/listpatches", 1);
 	}
 
-	/** Open the save dialog now (cached or "Loading…"), refresh in background. */
+	/** Open the save dialog now (cached or "Loading…"), refresh in background.
+	 * Until this open's reply arrives the cached info may name another patch
+	 * as the loaded one, so "Save" (over it) waits for the reply. */
 	openSave() {
 		this._nameTouched = false;
 		this._tagsTouched = false;
+		this.saveFresh = false;
+		this._showSaveView("main");
 		if (this.saveJSON === null) {
 			this.saveWindow.querySelector(".existing-patches").innerHTML = '<div class="loading">Loading …</div>';
 		} else {
@@ -84,6 +88,7 @@ class Patches {
 		onClick("btn-load", () => this.openPatchList());
 		onClick("patch-btn", () => this.openPatchList()); // fader.html
 		onClick("btn-save", () => this.openSave());
+		this._wireSaveDialog();
 		// fader.html: Init and Randomize sit in the patch list's fixed header
 		onClick("patch-init", () => {
 			socket.send("/command/initpatch", 1);
@@ -118,7 +123,11 @@ class Patches {
 			}
 		});
 		socket.onCommand("/saveinfo", (path, value) => {
-			if (value === this.saveJSON) return;
+			this.saveFresh = true;
+			if (value === this.saveJSON) {
+				this._renderSaveActions(); // unchanged: only enable "Save"
+				return;
+			}
 			try {
 				this._renderSaveInfo(JSON.parse(value));
 				this.saveJSON = value;
@@ -424,11 +433,53 @@ class Patches {
 	}
 
 	// ---- save dialog ------------------------------------------------------
+	//
+	// Three views in one dialog (data-view on #savepatchwindow):
+	// main    name, a one-line tag summary and the save buttons. With a user
+	//         patch loaded, "Save" replaces it; "Save as new" always adds one.
+	// tags    the tag picker (Type, Sound, Plays), opened from the summary.
+	// replace the user patches, to save over another one (or delete one).
+
+	_wireSaveDialog() {
+		const w = this.saveWindow;
+		w.querySelector(".save-back").addEventListener("click", () => this._showSaveView("main"));
+		w.querySelector(".save-tagline").addEventListener("click", () => this._showSaveView("tags"));
+		w.querySelector(".save-replace-open").addEventListener("click", () => this._showSaveView("replace"));
+		document.getElementById("saveupdate").addEventListener("click", () => {
+			const l = this.saveLoaded;
+			if (l && l.source === "user") this._submitSave(l.id, l.name, true);
+		});
+		document.getElementById("savebutton").addEventListener("click", () => this._submitSave());
+		const nameInput = document.getElementById("savename");
+		nameInput.addEventListener("input", () => {
+			this._nameTouched = true;
+			this._renderSaveActions();
+		});
+		nameInput.addEventListener("keydown", (e) => {
+			if (e.key !== "Enter") return;
+			e.preventDefault();
+			// Enter does what the first button says
+			const up = document.getElementById("saveupdate");
+			(up.hidden ? document.getElementById("savebutton") : up).click();
+		});
+	}
+
+	_showSaveView(view) {
+		const w = this.saveWindow;
+		w.dataset.view = view;
+		w.querySelector(".save-title").textContent =
+			view === "tags" ? "Tags" : view === "replace" ? "Save over another patch" : "Save patch";
+		w.scrollTop = 0;
+		if (view === "main") this._renderSaveSummary();
+	}
 
 	_renderSaveInfo(info) {
 		if (info.tagvocabulary) this.vocab = info.tagvocabulary;
 		if (!this._tagsTouched) this.saveTags = [...(info.selectedtags || [])];
-		this._renderSaveTags(info.auto || []);
+		this.saveAuto = info.auto || [];
+		this.saveLoaded = info.loaded || null;
+		this._renderSaveTags();
+		this._renderSaveSummary();
 
 		// Pre-fill name input from current patch name display.
 		const nameInput = document.getElementById("savename");
@@ -436,66 +487,79 @@ class Patches {
 		if (!this._nameTouched) {
 			nameInput.value = this.patchNameDisplay ? this.patchNameDisplay.textContent : "";
 		}
-		nameInput.oninput = () => (this._nameTouched = true);
+		this._renderSaveActions();
+		this._renderReplaceList(info.existingPatches || []);
 
-		// Populate "overwrite existing" list. Each entry has an overwrite link
-		// (click to save into that slot) + a separate delete button.
-		const types = (this.vocab && this.vocab.type) || [];
-		const existing = this.saveWindow.querySelector(".existing-patches");
-		existing.textContent = "";
-		for (const v of info.existingPatches || []) {
-			const type = types.includes((v.tags || [])[0]) ? v.tags[0] : "";
-			const wrap = document.createElement("div");
-			wrap.className = "patch-row";
-			wrap.style.setProperty("--cat", typeColor(type));
-			const overwrite = document.createElement("a");
-			overwrite.href = "#";
-			overwrite.className = "patch-entry overwrite";
-			overwrite.innerHTML = `<span class="category">${escapeHtml(type)}</span>${escapeHtml(v.name)}`;
-			overwrite.addEventListener("click", (ev) => {
-				ev.preventDefault();
-				this._submitSave(v.id, v.name);
-			});
-			const del = document.createElement("a");
-			del.href = "#";
-			del.className = "patch-delete";
-			del.textContent = "✕";
-			del.title = `Delete patch ${v.name}`;
-			del.addEventListener("click", async (ev) => {
-				ev.preventDefault();
-				ev.stopPropagation();
-				if (await modal.ask(`Delete patch "${v.name}"?`, "Delete")) {
-					socket.send("/command/savepatch", JSON.stringify({action: "delete", overwrite: v.id}));
-					this.closeAll();
-				}
-			});
-			wrap.appendChild(overwrite);
-			wrap.appendChild(del);
-			existing.appendChild(wrap);
-		}
-
-		// "Save as New" button. Re-bind on every render since the closure
-		// captures fresh state (and to avoid handler accumulation).
-		const saveBtn = document.getElementById("savebutton");
-		saveBtn.onclick = (ev) => {
-			ev.preventDefault();
-			this._submitSave(undefined, undefined);
-		};
-
-		// Kiosk: no automatic focus, or the on-screen keyboard would cover the
-		// "overwrite existing" list; tapping the name field opens it.
-		if (!isKiosk && !this._nameTouched) {
+		// Kiosk: no automatic focus, or the on-screen keyboard would cover
+		// the buttons; tapping the name field opens it.
+		if (!isKiosk && !this._nameTouched && this.saveWindow.dataset.view === "main") {
 			nameInput.focus();
 			nameInput.select();
 		}
 	}
 
-	/** Tag chips of the save dialog; the automatic tags are shown only. */
-	_renderSaveTags(auto) {
+	/** The save buttons and the line under them say what will happen. */
+	_renderSaveActions() {
+		const loaded = this.saveLoaded;
+		const own = !!loaded && loaded.source === "user";
+		const name = document.getElementById("savename").value.trim();
+		const update = document.getElementById("saveupdate");
+		const asNew = document.getElementById("savebutton");
+		update.hidden = !own;
+		update.disabled = !this.saveFresh || !name;
+		asNew.disabled = !name;
+		asNew.classList.toggle("save-primary", !own);
+		const note = this.saveWindow.querySelector(".save-main .save-note");
+		let text = "";
+		if (!name) {
+			text = "Type a name to save.";
+		} else if (own) {
+			text = name === loaded.name
+				? `Save replaces your patch “${loaded.name}”.`
+				: `Save replaces your patch “${loaded.name}” and renames it “${name}”.`;
+		} else if (loaded && loaded.source === "factory") {
+			text = `“${loaded.name}” is a factory patch and stays as it is. Your version is saved as a new patch.`;
+		} else if (this.saveFresh || this.saveJSON !== null) {
+			text = "This sound is not saved yet.";
+		}
+		note.textContent = text;
+	}
+
+	/** One line on the main view: the picked tags, then the automatic ones. */
+	_renderSaveSummary() {
+		const box = this.saveWindow.querySelector(".save-tagsummary");
+		if (!box) return;
+		box.textContent = "";
+		const types = this._saveTypes();
+		if (types.length === 0) {
+			const s = document.createElement("span");
+			s.className = "save-needtype";
+			s.textContent = "Pick a type";
+			box.appendChild(s);
+		}
+		for (const tag of [...types, ...this.saveTags.filter((t) => !types.includes(t))]) {
+			const s = document.createElement("span");
+			s.className = "tag on";
+			if (types.includes(tag)) s.style.setProperty("--cat", typeColor(tag));
+			else s.classList.add("plain");
+			s.textContent = tag;
+			box.appendChild(s);
+		}
+		for (const tag of this.saveAuto || []) {
+			const s = document.createElement("span");
+			s.className = "tag fixed";
+			s.textContent = tag;
+			box.appendChild(s);
+		}
+	}
+
+	/** The tag picker view; the automatic tags are only shown on the main view. */
+	_renderSaveTags() {
 		const box = this.saveWindow.querySelector(".save-tags");
 		if (!box || !this.vocab) return;
 		box.textContent = "";
 		const maxTypes = this.vocab.maxtypes || 2;
+		const types = this._saveTypes();
 		const row = (facet, label) => {
 			const r = document.createElement("div");
 			r.className = `tag-row tag-row-${facet}`;
@@ -511,7 +575,9 @@ class Patches {
 				b.textContent = tag;
 				const on = this.saveTags.includes(tag);
 				b.classList.toggle("on", on);
-				if (facet === "type" && on && this._saveTypes()[0] === tag) b.classList.add("primary");
+				if (facet === "type" && on && types.length > 1 && types[0] === tag) {
+					b.insertAdjacentHTML("beforeend", '<span class="n">main</span>');
+				}
 				b.addEventListener("click", () => {
 					this._tagsTouched = true;
 					const i = this.saveTags.indexOf(tag);
@@ -520,14 +586,14 @@ class Patches {
 					} else if (facet === "type") {
 						const typesNow = this._saveTypes();
 						if (typesNow.length >= maxTypes) {
-							// full: the new one replaces the second, the primary stays
+							// full: the new one replaces the second, the main type stays
 							this.saveTags.splice(this.saveTags.indexOf(typesNow[typesNow.length - 1]), 1);
 						}
 						this.saveTags.push(tag);
 					} else {
 						this.saveTags.push(tag);
 					}
-					this._renderSaveTags(auto);
+					this._renderSaveTags();
 				});
 				r.appendChild(b);
 			}
@@ -536,20 +602,65 @@ class Patches {
 		row("type", "Type");
 		row("character", "Sound");
 		row("behaviour", "Plays");
-		const a = document.createElement("div");
-		a.className = "tag-row tag-row-auto";
-		a.innerHTML = `<span class="tag-label">Engine</span>`;
-		for (const tag of auto) {
-			const s = document.createElement("span");
-			s.className = "tag fixed";
-			s.textContent = tag;
-			a.appendChild(s);
-		}
+		const foot = document.createElement("div");
+		foot.className = "save-tags-foot";
 		const hint = document.createElement("span");
-		hint.className = "tag-hint";
-		hint.textContent = `automatic · first type = main type, ${maxTypes} at most`;
-		a.appendChild(hint);
-		box.appendChild(a);
+		hint.className = "save-note" + (types.length === 0 ? " need" : "");
+		hint.textContent = types.length === 0
+			? "Pick a type to save."
+			: `Up to ${maxTypes} types; the first one picked is the main type (colour and group in the list).`;
+		const done = document.createElement("button");
+		done.type = "button";
+		done.className = "save-primary";
+		done.textContent = "Done";
+		done.addEventListener("click", () => this._showSaveView("main"));
+		foot.append(hint, done);
+		box.appendChild(foot);
+	}
+
+	/** The user patches, to save over one of them, each with a delete button. */
+	_renderReplaceList(patches) {
+		const types = (this.vocab && this.vocab.type) || [];
+		const existing = this.saveWindow.querySelector(".existing-patches");
+		existing.textContent = "";
+		const loadedId = this.saveLoaded && this.saveLoaded.source === "user" ? this.saveLoaded.id : null;
+		let shown = 0;
+		for (const v of patches) {
+			if (v.id === loadedId) continue; // that's what "Save" does
+			shown++;
+			const type = types.includes((v.tags || [])[0]) ? v.tags[0] : "";
+			const wrap = document.createElement("div");
+			wrap.className = "patch-row";
+			wrap.style.setProperty("--cat", typeColor(type));
+			const overwrite = document.createElement("a");
+			overwrite.href = "#";
+			overwrite.className = "patch-entry overwrite";
+			overwrite.innerHTML = `<span class="category">${escapeHtml(type)}</span><span class="pname">${escapeHtml(v.name)}</span>`;
+			overwrite.addEventListener("click", (ev) => {
+				ev.preventDefault();
+				this._submitSave(v.id, v.name, false);
+			});
+			const del = document.createElement("a");
+			del.href = "#";
+			del.className = "patch-delete";
+			del.textContent = "✕";
+			del.title = `Delete patch ${v.name}`;
+			del.addEventListener("click", async (ev) => {
+				ev.preventDefault();
+				ev.stopPropagation();
+				if (await modal.ask(`Delete your patch “${v.name}”? This can't be undone.`, "Delete")) {
+					// the server answers with a fresh list (stays in this view)
+					socket.send("/command/savepatch", JSON.stringify({action: "delete", overwrite: v.id}));
+				}
+			});
+			wrap.appendChild(overwrite);
+			wrap.appendChild(del);
+			existing.appendChild(wrap);
+		}
+		if (shown === 0) {
+			existing.innerHTML = '<div class="empty"><em>No other patches of yours yet.</em></div>';
+		}
+		this.saveWindow.querySelector(".save-replace-open").hidden = shown === 0;
 	}
 
 	/** The picked Type tags in pick order (the first is the primary). */
@@ -566,25 +677,32 @@ class Patches {
 		return h;
 	}
 
-	async _submitSave(overwriteId, overwriteName) {
+	/** Save as a new patch (no id), or over the user patch `overwriteId`
+	 * (`overwriteName` is what it is called now: the server checks it). */
+	async _submitSave(overwriteId, overwriteName, isLoaded) {
 		const name = document.getElementById("savename").value.trim();
 		if (!name) return;
 		const types = this._saveTypes();
 		if (types.length === 0) {
-			await modal.ask("Pick a type (Bass, Pad, Keys …) before saving.", "OK");
+			this._showSaveView("tags");
 			return;
 		}
 		// types first, primary leading; the server normalises the rest
 		const tags = [...types, ...this.saveTags.filter((t) => !types.includes(t))];
-		const message = overwriteId
-			? `Overwrite "${overwriteName}" with\n"${name}" (${types[0]})?`
-			: `Save new patch\n"${name}" (${types[0]})?`;
-		if (!(await modal.ask(message, overwriteId ? "Overwrite" : "Save"))) return;
+		if (overwriteId) {
+			const message = isLoaded
+				? (name === overwriteName
+					? `Replace your patch “${overwriteName}” with the current sound?`
+					: `Replace your patch “${overwriteName}” with the current sound and rename it “${name}”?`)
+				: `Replace your patch “${overwriteName}” with the current sound, named “${name}”? “${overwriteName}” will be gone.`;
+			if (!(await modal.ask(message, "Replace"))) return;
+		}
 		socket.send("/command/savepatch", JSON.stringify({
 			action: "save",
 			name: name,
 			tags: tags,
 			overwrite: overwriteId,
+			overwritename: overwriteName,
 		}));
 		this.closeAll();
 	}

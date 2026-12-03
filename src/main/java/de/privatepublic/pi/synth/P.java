@@ -108,6 +108,10 @@ public class P {
 	public static volatile long LAST_PATCH_LOAD_NANOS = 0;
 	/** Hand-set tags of the last loaded or saved patch (PatchTags). */
 	public static String[] LAST_LOADED_PATCH_TAGS = PatchTags.NONE;
+	/** Id ("u3", "f12") of the last loaded or saved patch, null for a sound
+	 * that is in no list (init, randomize). Ids are list positions: check the
+	 * name before trusting it (PresetHandler.patchSaveInfo). */
+	public static String LAST_LOADED_PATCH_ID = null;
 	
 	/** Number of available parameters */
 	public static final int PARAM_STORE_SIZE = 234;

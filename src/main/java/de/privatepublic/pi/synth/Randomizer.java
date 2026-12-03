@@ -254,6 +254,7 @@ public class Randomizer {
 
 		P.LAST_LOADED_PATCH_NAME = createFancyPatchName(archetype);
 		P.LAST_LOADED_PATCH_TAGS = PatchTags.NONE;
+		P.LAST_LOADED_PATCH_ID = null;
 		log.info("Randomized patch [{}]: {}", archetype, P.LAST_LOADED_PATCH_NAME);
 		SynthPi.uiMessage("Randomized patch (" + P.LAST_LOADED_PATCH_NAME + ")");
 	}

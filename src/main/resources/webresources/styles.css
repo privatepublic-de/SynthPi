@@ -296,20 +296,47 @@ body.restarting.connecting .row {
   margin-left: 4px;
 }
 
-.save-form {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  margin-bottom: 8px;
+/* ---- save dialog (patches.js): main / tags / replace views ------------- */
+#savepatchwindow {
+  width: 560px;
 }
-.save-form label {
+#savepatchwindow .save-main,
+#savepatchwindow .save-tags,
+#savepatchwindow .save-replace,
+#savepatchwindow .save-back {
+  display: none;
+}
+#savepatchwindow[data-view="main"] .save-main,
+#savepatchwindow[data-view="replace"] .save-replace {
+  display: block;
+}
+#savepatchwindow[data-view="tags"] .save-tags {
   display: flex;
-  gap: 6px;
+}
+#savepatchwindow:not([data-view="main"]) .save-back {
+  display: inline-block;
+}
+#savepatchwindow .save-title {
+  flex: 1;
+}
+.save-back {
+  margin-right: 12px;
+  background: none;
+  border: 0;
+  color: #ddd;
+  font: inherit;
+  cursor: pointer;
+}
+.save-name {
+  display: flex;
+  gap: 10px;
   align-items: center;
   font-size: 12px;
+  color: var(--color-darkened);
 }
-.save-form input,
-.save-form select {
+.save-name input {
+  flex: 1;
+  min-width: 0;
   background: var(--color-dim);
   border: 1px solid var(--color-dark);
   color: #ddd;
@@ -318,20 +345,112 @@ body.restarting.connecting .row {
   font-family: inherit;
   font-size: 13px;
 }
-.save-form input {
-  min-width: 200px;
-}
-.save-form #savebutton {
-  background: var(--tint-4);
-  border: none;
-  color: #000;
-  padding: 5px 14px;
-  border-radius: var(--border-radius);
+/* the tag summary: one row, the whole row opens the picker */
+.save-tagline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 10px 0 14px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
+}
+.save-tagline-label {
+  font-size: 12px;
+  color: var(--color-darkened);
+  width: 2.6em;
+  flex: none;
+}
+.save-tagsummary {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 4px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.save-tagsummary .tag {
+  cursor: inherit;
+  flex: none;
+}
+.save-tagsummary .tag.plain {
+  background: transparent;
+  border-color: var(--color-darkened);
+  color: #ddd;
+}
+.save-needtype {
+  color: #f0b4ae;
+}
+.save-tagline-edit {
+  flex: none;
+  color: var(--tint-4);
+  font-size: 13px;
+}
+.save-actions {
+  display: flex;
+  gap: 8px;
+}
+.save-actions button,
+.save-tags-foot button {
+  padding: 6px 16px;
+  background: var(--color-dim);
+  border: 1px solid var(--color-dark);
+  color: #ddd;
+  border-radius: var(--border-radius);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+#savepatchwindow .save-primary {
+  background: var(--tint-4);
+  border-color: var(--tint-4);
+  color: #000;
   font-weight: bold;
 }
-.save-form #savebutton:hover {
-  background: var(--tint-3);
+#savepatchwindow button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#savepatchwindow .save-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-darkened);
+}
+#savepatchwindow .save-note.need {
+  color: #f0b4ae;
+}
+.save-replace-open {
+  display: block;
+  margin-top: 14px;
+  padding: 10px 0 0;
+  width: 100%;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--color-dark);
+  color: #ddd;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.save-replace .save-note {
+  margin: 0 0 8px !important;
+}
+.save-tags-foot {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  margin-top: 6px;
+}
+.save-tags-foot .save-note {
+  flex: 1;
+  margin: 0 !important;
 }
 
 .settings-content {

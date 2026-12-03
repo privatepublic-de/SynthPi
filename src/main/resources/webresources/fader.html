@@ -84,18 +84,29 @@
       <div class="patch-filter"></div>
       <div class="listcontent"></div>
     </div>
-    <div id="savepatchwindow" class="modal">
+    <div id="savepatchwindow" class="modal" data-view="main">
       <div class="modal-header">
-        <span>Save Patch</span>
+        <button class="save-back" type="button">‹ Back</button>
+        <span class="save-title">Save patch</span>
         <button class="modal-close" type="button">×</button>
       </div>
-      <div class="save-form">
-        <label>Name <input type="text" id="savename" /></label>
-        <button id="savebutton" type="button">Save as new</button>
+      <div class="save-main">
+        <label class="save-name">Name <input type="text" id="savename" autocomplete="off" /></label>
+        <button class="save-tagline" type="button">
+          <span class="save-tagline-label">Tags</span>
+          <span class="save-tagsummary"></span>
+          <span class="save-tagline-edit">Change</span>
+        </button>
+        <div class="save-actions">
+          <button id="saveupdate" class="save-primary" type="button">Save</button>
+          <button id="savebutton" type="button">Save as new</button>
+        </div>
+        <p class="save-note"></p>
+        <button class="save-replace-open" type="button">Save over another patch …</button>
       </div>
       <div class="save-tags"></div>
-      <div class="modal-section">
-        <div class="headline">Or overwrite an existing patch</div>
+      <div class="save-replace">
+        <p class="save-note">Tap a patch to replace it with the current sound.</p>
         <div class="existing-patches"></div>
       </div>
     </div>
