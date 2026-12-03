@@ -113,6 +113,8 @@ Implemented in `PatchTags.java`, `PresetHandler.java` and `patches.js`. Details 
 
 ## 3. Showcase list (draft, for discussion)
 
+> Superseded 2026-12-04 by [BRIEF.md](BRIEF.md): the bank is being rebuilt the "go wild" way. The list below stays for reference.
+
 This is the creative part. Each entry names the feature it exists to demonstrate. ★ marks material from existing patches worth re-voicing. Names are working titles.
 
 ### BLEP (22)

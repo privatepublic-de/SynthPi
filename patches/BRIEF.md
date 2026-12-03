@@ -1,0 +1,167 @@
+# Factory bank brief
+
+Draft, 2026-12-04, for you to edit. It replaces the showcase list in [PLAN.md](PLAN.md) §3 as the plan for what goes into the 64 slots. PLAN.md's decisions still hold (64 slots, tags, a fixed slot per patch grouped by primary type, the house rules, the Pi budget); this brief changes what the bank is *for*.
+
+## Why a restart
+
+The first triage (126 verdicts on old and AI-drafted patches, 2026-12-02) and the AI drafts produced competent, ordinary sounds: the drafts got rework at best, none got keep. The "go wild" pilot (`patches/ai/wild.py`, 12 patches) got 6 keeps on the first listen and 12 of 12 after one round of short notes. So the bank is built the pilot's way. The old verdicts stay as hints: the keeps and the promising reworks are **seeds** below, nothing more.
+
+## Character
+
+A few strong standards, then mostly sounds with space, dirt, motion and strangeness. Each territory gets 12 slots, the 4 inits are the rest:
+
+| Territory | Slots | What it means |
+|---|---|---|
+| Init | 4 | `Init BLEP`, `Init Wavetable`, `Init Additive`, `Init Exciter`: neutral starting points, rebuilt last against the bank's level |
+| Standards | 12 | The plain, playable version of a classic, plus **one** twist that makes it this synth's. These are what a new owner reaches for first. |
+| Space | 12 | Big reverbs and delays as part of the sound, drones, sounds that ring into each other, very long tails. |
+| Dirt | 12 | Drive, ring mod, sync, noise, Shape at the edges. **One notch below the extreme** (review notes on Rust Engine and Broken Speaker). |
+| Motion | 12 | Sounds that keep moving while a key is held. **Slow and irregular rather than fast and looping** (review note on Grinder): rates that wander, LFOs modulating LFOs, envelopes out of step. |
+| Strange | 12 | Inharmonic, broken, uncanny: things no other synth in the room makes. Playable, though: every one has a hint for how to play it. |
+
+## House rules
+
+PLAN.md §2's rules (wheel does something, velocity on everything but pads, 6 voices on the Pi below 65 %, level within ±2 dB, names ≤ 16 characters, a play hint per patch), plus what the pilot review taught:
+
+- **The wheel takes the patch further**, and you can hear it: more brightness, more chaos, faster motion. No polite vibrato-only wheels except on the standards.
+- **Dirt a notch below the extreme.** Leave room for the wheel and velocity to push it over.
+- **Motion drifts.** Slow, irregular modulation beats fast repetitive loops; a loop needs something that varies it.
+- **Effects never swamp a playable lead.** Space belongs to pads, drones and plucks; leads get a little.
+- **Instrument names keep their promise.** A patch called piano behaves like one (strike and decay), however wrong it sounds.
+- **Check with the wheel at full**, not only at rest: level and Pi load (the additive patches above all).
+
+## Coverage
+
+Counted from the slot list below (inits included in the type count, not in the engine count):
+
+| Engine | Patches | | Type tag | Patches (primary) |
+|---|---|---|---|---|
+| BLEP | 21 + init | | Pad | 13 (7) |
+| Wavetable | 13 + init | | FX | 10 (7) |
+| Additive | 13 + init | | Bass | 8 (7) |
+| Exciter | 13 + init | | Lead | 8 (4) |
+| | | | Pluck | 7 (4) |
+| | | | Synth | 6 (4) |
+| | | | Keys | 6 (5) |
+| | | | Bell | 5 (4) |
+| | | | Organ | 5 (5) |
+| | | | Perc | 5 (2) |
+| | | | Template | 4 (4) |
+| | | | Brass | 4 (4) |
+| | | | Strings | 4 (3) |
+| | | | Voice | 4 (4) |
+
+Every engine has at least 8 (PLAN.md's floor), every type at least 4. BLEP leads because the standards lean on it; the other three engines are even.
+
+## Slot list
+
+One idea per slot. **Status:** *pilot* = done and kept, *seed* = an old keeper to re-voice, *new* = to design, *redo* = rebuild at the end. Seeds are pool ids (`tools/patches.py audition`); a seed is a starting point to mine, not a patch to port. Slot numbers are assigned when the bank is complete, grouped by primary type (PLAN.md decision 5); the first type tag is the primary one.
+
+### Init
+
+| Name | Engine | Types | Idea | Seed | Status |
+|---|---|---|---|---|---|
+| Init BLEP | BLEP | Template | neutral starting point |  | redo |
+| Init Wavetable | Wavetable | Template | neutral starting point |  | redo |
+| Init Additive | Additive | Template | neutral starting point |  | redo |
+| Init Exciter | Exciter | Template | neutral starting point |  | redo |
+
+### Standards
+
+| Name | Engine | Types | Idea | Seed | Status |
+|---|---|---|---|---|---|
+| Dented Bell | BLEP | Bell, Synth | ring-mod sine bell with a long echo | mk2-05 dented-bell (keep) | seed |
+| Tremopad | BLEP | Pad | lush tremolo pad, heavy chorus | mk2-39 tremopad (keep) | seed |
+| Low Saw Bass | BLEP | Bass | mono saw + sub, plucky ladder. Twist: velocity opens the double saw (Shape) | mac-00 pluck-synth-bass | new |
+| Solo Lead | BLEP | Lead | glide saw/pulse lead. Twist: pressure and wheel push it into sync growl | fac-15 classic-sync, mk2-58 sync-scream | new |
+| Brass Section | BLEP | Brass | filter-env brass, velocity bite, slight scoop. Twist: wheel = growl | fac-42 analog-brass-section, pi-27 big-brass | new |
+| String Machine | BLEP | Strings, Pad | ensemble strings, slow phasing chorus. Twist: Shape skews the triangles | fac-31 string-machine, mk2-37 string-phase | new |
+| Tine Piano | Wavetable | Keys | EP from the keys set, velocity barks. Twist: stereo tremolo on the wheel | mac-03 ep-strong, pi-08 mellow-ep, ai-27 | new |
+| Vox Organ | Wavetable | Organ | combo organ, key-click percussion. Twist: wheel = fast vibrato/chorus | mac-15 vox-organ | new |
+| Drawbar Organ | Additive | Organ | odd-heavy drawbars. Twist: wheel = rotary (fast pitch+vol LFO) | ai-37 | new |
+| Marimba | Additive | Perc, Bell | wooden mallet, partial decay. Twist: wheel stretches it into gamelan | ai-38 gamelan | new |
+| Finger Bass | Exciter | Bass, Pluck | plucked string bass, velocity = brightness. Twist: wheel moves the pluck point | ai-54 muted-bass | new |
+| Steel Guitar | Exciter | Pluck | bright steel strings, strummed. Twist: wheel = slide up | fac-39 steely-strings, ai-50 | new |
+
+### Space
+
+| Name | Engine | Types | Idea | Seed | Status |
+|---|---|---|---|---|---|
+| Cathedral Ghost | Additive | Voice, Pad | additive formants a fifth apart drifting against each other, huge digital space | `patches/ai/wild.py` | pilot |
+| Frozen Lake | Exciter | FX, Pad | exciter strings that never stop ringing, tape echo with wow, a wall of reverb | `patches/ai/wild.py` | pilot |
+| Event Horizon | BLEP | Pad, Bass | double saw (Shape) phasing under an LFO, a resonant ladder swept over a minute | `patches/ai/wild.py` | pilot |
+| Deep Sky | BLEP | Pad | detuned pulses an octave down, 40 Hz LFO shimmer on the width, endless tail | pi-12 deep-sky, mk2-32 phalanx | new |
+| Ice Cave | Wavetable | Pad | hollow set scanned slowly, ping-pong delay into a cold reverb | fac-23/mac-06 icy-plain, mac-11 spacy-fours | new |
+| Starfield | Exciter | Bell, Pluck | noise-excited high strings, sparkles that hang in the reverb |  | new |
+| Whale Song | Additive | Voice, FX | mono formant voice, long glide, slow pitch drift, ocean-sized reverb |  | new |
+| Tape Memory | Wavetable | Keys | keys set into a tape echo whose time wanders; feedback near the edge |  | new |
+| Bowed Glass | Exciter | Strings, Pad | strings that never decay, slow swell, a high glassy damping |  | new |
+| Aurora | Additive | Pad | bright shimmering partials, slow comb sweep, wide |  | new |
+| Otherworldly | BLEP | Synth | sine fifths, ring, a ladder at the edge of oscillation, deep delay | pi-31 otherworldly | new |
+| Distant Horns | BLEP | Brass, Pad | slow brass swells far away in the hall | pi-27 big-brass | new |
+
+### Dirt
+
+| Name | Engine | Types | Idea | Seed | Status |
+|---|---|---|---|---|---|
+| Rust Engine | BLEP | Bass, Lead | ring mod at a non-integer ratio, overdriven ladder, octave zap | `patches/ai/wild.py` | pilot |
+| Broken Speaker | Wavetable | Keys, Perc | LFO 1 at audio rate as FM, its depth from a velocity envelope; band-pass and drive | `patches/ai/wild.py` | pilot |
+| Grinder | BLEP | Lead | hard sync swept by a looping envelope, S&H on the double saw, drive into overdrive | `patches/ai/wild.py` | pilot |
+| Fuzz Organ | Additive | Organ | odd-only drawbars into the overdrive, wheel = rotary |  | new |
+| Ring Bass | Wavetable | Bass | FM set low, ring mod on velocity, drive |  | new |
+| Fuzz Guitar | Exciter | Pluck, Lead | power-chord strings into overdrive, wheel = wah | fac-34 distorted, fac-35 distorted-5th, fac-41 wah-guitar-dist | new |
+| Squelch | BLEP | Bass, Lead | resonant ladder, looping filter env, glide | mk2-20 squelchy-bubbles, mk2-06 dirty-resonance | new |
+| Electric Mayhem | BLEP | FX | S&H pulses two octaves down, drive | pi-01 electric-mayhem | new |
+| Gritty Brass | Wavetable | Brass | gap-saw brass, a touch of audio-rate FM on velocity |  | new |
+| Junk Drums | Exciter | Perc | noise-excited, short damped strings with ring mod: scrap-metal kit across the keys | mac-08 scary-strange-noise | new |
+| Grind Pad | Additive | Pad | comb + odd partials, driven, slow |  | new |
+| Voltage | BLEP | Bass, Synth | triangle/pulse two octaves down, ring, overdriven | mk2-21 voltage | new |
+
+### Motion
+
+| Name | Engine | Types | Idea | Seed | Status |
+|---|---|---|---|---|---|
+| Clockwork Bugs | BLEP | FX, Perc | looping amp envelope as a clock, S&H on pitch 2 and a screaming band-pass, skewed triangle | `patches/ai/wild.py` | pilot |
+| Pulse Garden | Wavetable | Synth, Pad | looping amp and filter envelopes out of step, LFO 2 morphing the vowel tables | `patches/ai/wild.py` | pilot |
+| Seasick | Additive | Pad, Keys | free-running per-voice LFO 2 on pitch, LFO 1 warping the partial stretch, tape wow | `patches/ai/wild.py` | pilot |
+| Insectoids | BLEP | FX | sync + S&H band-pass chatter | mk2-61 insectoids-talking (keep) | seed |
+| Two-Note Box | Wavetable | Synth, Pluck | looping amp env + square LFO on pitch 2: each key plays its own little riff |  | new |
+| Vortex | BLEP | FX | screaming high-pass, looping mod env, deep delay | mk2-62 into-da-vortex | new |
+| Tremolo Harp | Exciter | Pluck | harp strings, LFO 2 tremolo drifting in rate, ping-pong | ai-51 harp | new |
+| Breathing Organ | Additive | Organ | odd/even morphing at different rates on the two oscillators |  | new |
+| Wobble Bass | BLEP | Bass | LFO on the ladder, the wheel sets the wobble speed |  | new |
+| Morse Choir | Additive | Voice | formant choir gated by S&H on the formant per voice |  | new |
+| Spinning Top | Wavetable | FX | wave position under a fast LFO whose rate drifts: a whirring top |  | new |
+| Tidal Strings | Exciter | Strings | sustained strings swelling with a slow LFO on volume | ai-57 bowed-cello | new |
+
+### Strange
+
+| Name | Engine | Types | Idea | Seed | Status |
+|---|---|---|---|---|---|
+| Glass Lung | Additive | Bell, FX | stretched and compressed partials, a looping envelope breathing through the comb | `patches/ai/wild.py` | pilot |
+| Wrong Piano | Exciter | Keys | two exciter strings a detuned tritone apart, ring mod, S&H excitation per note | `patches/ai/wild.py` | pilot |
+| Robot Babble | Wavetable | Voice, Lead | S&H on the vowel tables and a band-pass, glide, pitch scoop | `patches/ai/wild.py` | pilot |
+| Ghost Harmonium | Wavetable | Organ | reeds a hair apart beating slowly, hollow |  | new |
+| DTMF | BLEP | Lead, FX | sine/tri ring through a ringing band-pass | mk2-54 dtmf | new |
+| Something Broken | BLEP | Synth | S&H chatter on a ring-modded sine | mk2-18 something-broken | new |
+| Prepared Harp | Exciter | Pluck, Perc | muted thunks and buzzes from extreme pluck points |  | new |
+| Underwater Piano | Wavetable | Keys | keys set, slow low-pass sweep, pitch wobble, deep chorus |  | new |
+| Singing Saw | Exciter | Lead, Strings | sine-excited endless string, mono glide, eerie vibrato |  | new |
+| Alien Brass | Additive | Brass | brass envelope on odd/even with inharmonic stretch |  | new |
+| Sunken Bells | Exciter | Bell | bells sinking in pitch under a dark delay |  | new |
+| Spectral Ghost | Additive | FX | partials scattered by shimmer and decay, whispering |  | new |
+
+## Process
+
+1. **You edit this brief**: strike ideas, add your own, move slots between territories. Names are working titles.
+2. **Batches of 12**, mixed across territories, as recipes in `patches/ai/` (the pilot's tooling: `tools/ai_patches.py`, levelled, Pi-checked with the wheel at rest and at full). For ideas where the right amount is unclear, I write two or three variants from tame to wild and you pick.
+3. **You listen** in the audition sheet and on the synth: keep / rework / drop plus a word. One round of reworks, then the keeps go into `patches/factory/` (`tools/patches.py pull`).
+4. **The four inits last**, then slots are numbered, the gate runs and the bank is staged on the Pi for a full listen.
+
+Order of batches: the seeds and the standards first (they set the bank's reference level and the house sound), then Space and Strange, then Dirt and Motion.
+
+## Open questions
+
+- **Engine freeze.** Lifted on 2026-12-03. Voicing against a moving engine cost a lot last time; freeze again once batch 1 starts, or only before the final listen?
+- **Standards: 12 enough?** Organ, brass and strings reach 4 only because some wild patches carry those tags.
+- **Seeds you'd add** from your own patches, or ideas you've always wanted from this synth.
