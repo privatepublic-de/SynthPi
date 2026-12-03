@@ -12,6 +12,8 @@ volume so the phrase lands on the level target. The audition pool
   tools/ai_patches.py            build, render, level, write
   tools/ai_patches.py --name X   only these (repeatable), for quick iteration
   tools/ai_patches.py --no-level keep the recipe volumes
+  tools/ai_patches.py --set wild the "go wild" set: patches/ai/wild.py ->
+                                 wild-patches.json (recipes.py's helpers too)
 """
 import argparse
 import importlib.util
@@ -26,7 +28,8 @@ import patches as T  # noqa: E402
 
 AI_DIR = T.REPO / "patches" / "ai"
 RECIPES = AI_DIR / "recipes.py"
-OUT = AI_DIR / "ai-patches.json"
+SETS = {"drafts": (RECIPES, AI_DIR / "ai-patches.json"),
+        "wild": (AI_DIR / "wild.py", AI_DIR / "wild-patches.json")}
 TARGET_DB = -22.0     # phrase RMS (PatchReport), about the middle of the existing patches
 LEVEL_TOL_DB = 0.5
 PEAK_MAX = 0.95
@@ -163,13 +166,22 @@ HELPERS = {k: v for k, v in globals().items() if callable(v) and not k.startswit
 
 # ---- build ------------------------------------------------------------------
 
-def load_recipes():
-    spec = importlib.util.spec_from_file_location("recipes", RECIPES)
+def _load(path, names):
+    spec = importlib.util.spec_from_file_location(path.stem, path)
     mod = importlib.util.module_from_spec(spec)
-    for k, v in HELPERS.items():
+    for k, v in names.items():
         setattr(mod, k, v)
     spec.loader.exec_module(mod)
-    return mod.PATCHES
+    return mod
+
+
+def load_recipes(path=RECIPES):
+    """a recipe file; other sets than recipes.py also get its helpers (base, blep, P, ...)"""
+    names = dict(HELPERS)
+    if path != RECIPES:
+        names.update({k: v for k, v in vars(_load(RECIPES, HELPERS)).items()
+                      if not k.startswith("_") and k != "PATCHES"})
+    return _load(path, names).PATCHES
 
 
 def build(recipes):
@@ -238,8 +250,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--name", action="append")
     ap.add_argument("--no-level", action="store_true")
+    ap.add_argument("--set", choices=SETS, default="drafts")
     a = ap.parse_args()
-    recipes = load_recipes()
+    src, OUT = SETS[a.set]
+    recipes = load_recipes(src)
     names = [r["name"] for r in recipes]
     dup = {n for n in names if names.count(n) > 1}
     if dup:

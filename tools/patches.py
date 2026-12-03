@@ -607,7 +607,9 @@ def pool_sources():
     mk2 = json.loads(subprocess.run([sys.executable, str(MK2_CONVERTER), str(ARCHIVE / "mk2-factory.json")],
                                     check=True, capture_output=True, text=True).stdout)
     ai = REPO / "patches" / "ai" / "ai-patches.json"  # tools/ai_patches.py
-    return [("ai", "AI draft", json.loads(ai.read_text()) if ai.exists() else []),
+    wild = REPO / "patches" / "ai" / "wild-patches.json"  # tools/ai_patches.py --set wild
+    return [("wild", "AI wild", json.loads(wild.read_text()) if wild.exists() else []),
+            ("ai", "AI draft", json.loads(ai.read_text()) if ai.exists() else []),
             ("fac", "old factory", fac),
             ("f16", "factory 2016", f16),
             ("mac", "Mac user", json.loads((ARCHIVE / "mac-user-2026-12-02.json").read_text())),
