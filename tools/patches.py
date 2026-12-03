@@ -468,6 +468,9 @@ MK2_CONVERTER = REPO / "raspi" / "tools" / "convert_mk2_patches.py"
 # 7d8ebdb (2026-12-01 14:50 UTC) replaced the wave sets; wavetable patches
 # saved before it were voiced on the old five (the first is "Basic analog")
 WAVESET_CHANGE_MS = 1796136656000
+VA_SHAPE_MS = 1796257177000  # 97b828a: Width shapes sine, triangle and saw (was pulse only)
+VA_PW_MODS = ("MOD_PW{o}_AMOUNT", "MOD_LFO2_PW{o}_AMOUNT", "MOD_ENV1_PW{o}_AMOUNT", "MOD_ENV2_PW{o}_AMOUNT",
+              "MOD_PRESS_PW{o}_AMOUNT", "MOD_KEY_PW{o}_AMOUNT", "MOD_VEL_PW{o}_AMOUNT", "MOD_WHEEL_PW{o}_AMOUNT")
 OLD_SETS = ["Basic analog", "Overtones", "Strings", "Keyboards", "Voices"]
 NEW_SETS = ["Gap Saw", "Hollow", "Metal", "Octave", "FM", "Vowels", "Keys"]
 # old set -> closest new set, for wavetable patches that can't go to BLEP
@@ -570,6 +573,23 @@ def port_old_wavetable(v, C, notes):
     notes.append("wave sets changed: " + ", ".join(changed))
 
 
+def neutral_va_shape(v, C, notes):
+    """A BLEP patch saved when Width acted on the pulse only: centre Width and
+    its routings on sine, triangle and saw oscillators, so it keeps the sound
+    it was voiced with."""
+    done = []
+    for o in (1, 2):
+        if v[C[f"OSC{o}_WAVE"]] >= 0.75:  # pulse: unchanged
+            continue
+        keys = [C[f"OSC{o}_PULSE_WIDTH"]] + [C[k.format(o=o)] for k in VA_PW_MODS]
+        if any(abs(v[k] - 0.5) > 1e-6 for k in keys):
+            for k in keys:
+                v[k] = 0.5
+            done.append(str(o))
+    if done:
+        notes.append(f"Shape centred on osc {' and '.join(done)} (it didn't act on this wave then)")
+
+
 def migrate_list(patches):
     """migrate() for a whole list in one JVM."""
     with tempfile.TemporaryDirectory() as d:
@@ -615,6 +635,8 @@ def build_pool():
             port_old_wavetable(v, C, notes)
         if _mode(v, C) == "Additive" and p.get("date", 0) < WAVESET_CHANGE_MS:
             notes.append("additive redesign: rebuild by ear")
+        if _mode(v, C) == "BLEP" and p.get("date", 0) < VA_SHAPE_MS:
+            neutral_va_shape(v, C, notes)
         pool.append({"id": p["id"], "name": p["name"], "source": p["source"], "tags": source_tags(p, vocab),
                      "hint": p.get("hint", ""), "showcases": p.get("showcases", ""),
                      "version": p["version"], "date": p.get("date", 0), "notes": notes,
