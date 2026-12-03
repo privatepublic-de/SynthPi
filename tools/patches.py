@@ -633,11 +633,12 @@ def build_pool():
         notes = []
         if p["source"] == "MK2 factory":
             notes.append("MK2 conversion")
-        if _mode(v, C) == "Wavetable" and p.get("date", 0) < WAVESET_CHANGE_MS:
+        old = p.get("date", 0) if not p["source"].startswith("AI") else math.inf  # AI sets: current engine, no date
+        if _mode(v, C) == "Wavetable" and old < WAVESET_CHANGE_MS:
             port_old_wavetable(v, C, notes)
-        if _mode(v, C) == "Additive" and p.get("date", 0) < WAVESET_CHANGE_MS:
+        if _mode(v, C) == "Additive" and old < WAVESET_CHANGE_MS:
             notes.append("additive redesign: rebuild by ear")
-        if _mode(v, C) == "BLEP" and p.get("date", 0) < VA_SHAPE_MS:
+        if _mode(v, C) == "BLEP" and old < VA_SHAPE_MS:
             neutral_va_shape(v, C, notes)
         pool.append({"id": p["id"], "name": p["name"], "source": p["source"], "tags": source_tags(p, vocab),
                      "hint": p.get("hint", ""), "showcases": p.get("showcases", ""),
