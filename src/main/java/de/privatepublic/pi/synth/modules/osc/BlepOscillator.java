@@ -187,31 +187,119 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		return val;
 	}
 
-	/** Triangle generated as integrated square (one-pole leak prevents DC drift). */
-	private float triangleAccum = 0f;
-	private float bandlimitedTriangle(final float p, final float dt, final float lastTri) {
-		// Use 50% pulse as derivative source; integrate with a leaky one-pole.
-		final float sq = bandlimitedPulse(p, dt, 0.5f);
-		// Integration step proportional to dt to keep amplitude consistent across pitch.
-		final float step = dt * 4f;
-		float tri = lastTri + step * sq;
-		// Light leak (decays toward 0) prevents long-term DC drift accumulation.
-		tri *= 0.999f;
-		return FastCalc.ensureRange(tri, -1f, 1f);
+	/**
+	 * PolyBLAMP residual {@code d} samples from a corner where the slope rises
+	 * by one per sample: the integral of the {@link #polyBlep} residual, the
+	 * same cubic B-spline. Even in {@code d}; add {@code slopeChange * dt *}
+	 * this. Above dt = 0.25 the two-point (linear) one, like polyBlep.
+	 */
+	private static float polyBlamp(final float d, final float dt) {
+		if (dt < 0.25f) {
+			if (d >= 2f) return 0f;
+			if (d >= 1f) {
+				final float u = 2f - d;
+				final float u2 = u * u;
+				return u2 * u2 * u * (1f / 120f);
+			}
+			final float d2 = d * d;
+			return 7f / 30f - 0.5f * d + d2 * (1f / 3f) - d2 * d2 * (1f / 12f) + d2 * d2 * d * (1f / 40f);
+		}
+		if (d >= 1f) return 0f;
+		final float u = 1f - d;
+		return u * u * u * (1f / 6f);
+	}
+
+	/** phase distance of {@code a} and {@code b} round the cycle, 0..0.5 */
+	private static float cycleDistance(final float a, final float b) {
+		float d = a - b;
+		if (d < 0f) d = -d;
+		return d > 0.5f ? 1f - d : d;
+	}
+
+	/**
+	 * Skewed triangle: the low corner at phase 0, the peak at {@code pw}
+	 * (0.5: the plain triangle; near 0 or 1 a falling or rising ramp). Its
+	 * two corners are PolyBLAMP'd; stateless, so it follows sync exactly.
+	 */
+	private static float bandlimitedTriangle(final float p, final float dt, final float pw) {
+		final float val = p < pw ? -1f + 2f * p / pw : 1f - 2f * (p - pw) / (1f - pw);
+		if (dt >= 0.5f) return val;
+		// slope change at the corners, per sample: up by 2/(pw(1-pw)) at 0, down by as much at pw
+		final float bend = 2f * dt / (pw * (1f - pw));
+		final float invDt = 1f / dt;
+		return val + bend * (polyBlamp(cycleDistance(p, 0f) * invDt, dt) - polyBlamp(cycleDistance(p, pw) * invDt, dt));
+	}
+
+	/** shortest half of a bent sine, in samples */
+	private static final float SINE_BEND_MIN_SAMPLES = 4f;
+	private static final float TWO_PI = (float) (2 * Math.PI);
+
+	/**
+	 * Phase-distorted sine (CZ style): the cycle runs from trough to peak in
+	 * {@code pw} of the period and back in the rest, the bends sitting at the
+	 * peaks, where the slope is zero. 0.5: the plain sine, as before.
+	 */
+	private static float distortedSine(final float p, final float dt, float pw) {
+		// neither half shorter than SINE_BEND_MIN_SAMPLES: a steeper half-cosine aliases like a raw edge
+		final float minHalf = SINE_BEND_MIN_SAMPLES * dt;
+		float u = p + 0.25f;
+		if (u >= 1f) u -= 1f;
+		// the plain sine (also where the limit leaves no room to bend): no divisions
+		if (minHalf >= 0.5f || pw == 0.5f) return cos2Pi(u - 0.5f);
+		if (pw < minHalf) pw = minHalf;
+		else if (pw > 1f - minHalf) pw = 1f - minHalf;
+		// x = q - 0.5 of the warped phase q: -cos(2πq) = cos(2πx)
+		final float x = u < pw ? 0.5f * u / pw - 0.5f : 0.5f * (u - pw) / (1f - pw);
+		return cos2Pi(x);
+	}
+
+	/**
+	 * cos(2πx) for x in -0.5..0.5, Taylor to x⁸ on a quarter cycle (error
+	 * below 3e-6; ~-106 dB with the float phase): Math.sin / Math.cos cost the Pi 3B ~5 points
+	 * of load with six voices on both oscillators.
+	 */
+	private static float cos2Pi(final float x) {
+		float a = x < 0f ? -x : x;
+		float sign = 1f;
+		if (a > 0.25f) {
+			a = 0.5f - a;
+			sign = -1f;
+		}
+		final float y = TWO_PI * a;
+		final float z = y * y;
+		return sign * (1f + z * (-0.5f + z * (1f / 24f + z * (-1f / 720f + z * (1f / 40320f)))));
+	}
+
+	/**
+	 * Double saw: the saw plus a copy of itself {@code pw - 0.5} of a cycle
+	 * later (0.5: the plain saw; at the ends an octave saw), levelled to the
+	 * plain saw's RMS: the copy's correlation with it is 1 - 6d(1-d).
+	 */
+	private static float doubleSaw(final float p, final float dt, final float pw) {
+		final float d = pw - 0.5f;
+		if (d == 0f) return bandlimitedSaw(p, dt);
+		float p2 = p + d;
+		if (p2 >= 1f) p2 -= 1f;
+		else if (p2 < 0f) p2 += 1f;
+		final float ad = d < 0f ? -d : d;
+		final float corr = 1f - 6f * ad * (1f - ad);
+		final float gain = 0.5f / (float) Math.sqrt(0.5f * (1f + corr));
+		return (bandlimitedSaw(p, dt) + bandlimitedSaw(p2, dt)) * gain;
 	}
 
 	/**
 	 * Generate one sample for the current waveform selection.
 	 * waveSel: 0..1 — 0..0.25 sine, 0.25..0.5 triangle, 0.5..0.75 saw, else pulse.
+	 * {@code pw} shapes every wave, 0.5 being the plain one: pulse width,
+	 * triangle skew, sine phase distortion, double-saw offset.
 	 */
-	private float generateSample(final float waveSel, final float p, final float dt, final float pw) {
+	private static float generateSample(final float waveSel, final float p, final float dt, final float pw) {
 		if (waveSel < 0.25f) {
-			return (float) Math.sin(p * 2f * Math.PI);
+			return distortedSine(p, dt, pw);
 		} else if (waveSel < 0.5f) {
-			triangleAccum = bandlimitedTriangle(p, dt, triangleAccum);
-			return triangleAccum;
+			return bandlimitedTriangle(p, dt, pw);
 		} else if (waveSel < 0.75f) {
-			return bandlimitedSaw(p, dt);
+			return doubleSaw(p, dt, pw);
 		} else {
 			return bandlimitedPulse(p, dt, pw);
 		}
@@ -322,10 +410,8 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 				+ env2.outValue * P.VALC[paramModEnv2PW];
 		final float pw = FastCalc.ensureRange(pwBase + pwMod, 0.05f, 0.95f);
 		final float waveSel = P.VAL[paramOscWave];
-		final float savedAccum = triangleAccum;
 		float val = generateSample(waveSel, phase, dt, pw);
 		if (!ampmod && P.IS[P.OSC2_SYNC] && syncOnFrameBuffer[sampleNo]) {
-			triangleAccum = savedAccum;
 			final float afterVal = generateSample(waveSel, 0f, dt, pw);
 			syncCorrection += val - afterVal;
 			syncFadeRemaining = SYNC_FADE_SAMPLES;
@@ -518,10 +604,8 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 					+ channelPressure*pwModPressDepth + kn*pwModKeyDepth + nv*pwModVelDepth + wh*pwModWheelDepth
 					+ pwLfo2;
 			final float pw = FastCalc.ensureRange(pwBase + pwMod, 0.05f, 0.95f);
-			final float savedAccum = triangleAccum;
 			float val = generateSample(waveSel, p, dt, pw);
 			if (!ampmodLocal && osc2SyncIs && syncOnFrameBuffer[sampleNo]) {
-				triangleAccum = savedAccum;
 				final float afterVal = generateSample(waveSel, 0f, dt, pw);
 				syncCorrection += val - afterVal;
 				syncFadeRemaining = SYNC_FADE_SAMPLES;

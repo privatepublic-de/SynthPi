@@ -248,6 +248,19 @@ public class FancyParam {
 		case P.OSC_MODE:
 			result = P.VAL_OSCILLATOR_MODE.toString();
 			break;
+		case P.OSC1_PULSE_WIDTH:
+		case P.OSC2_PULSE_WIDTH: {
+			// what VA Width does to sine / tri / saw (BlepOscillator.generateSample);
+			// pulse and the other engines keep the plain number
+			final float wave = P.TARGET_VAL[paramindex == P.OSC1_PULSE_WIDTH ? P.OSC1_WAVE : P.OSC2_WAVE];
+			final int centred = Math.round((value - 0.5f) * 200);
+			final String signed = centred > 0 ? "+" + centred : String.valueOf(centred);
+			if (P.VAL_OSCILLATOR_MODE != P.OscillatorMode.BLEP || wave >= 0.75f) result = FORMAT_FLOAT.format(value * 100);
+			else if (wave < 0.25f) result = "Bend " + signed;
+			else if (wave < 0.5f) result = "Skew " + signed;
+			else result = "Dbl " + Math.abs(centred);
+			break;
+		}
 		case P.OSC2_AM:
 			result = FORMAT_FLOAT.format(value*100); // the target: VAL still ramps (SET_INTERPOLATED)
 			break;

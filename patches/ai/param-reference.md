@@ -35,7 +35,7 @@ All `*/depth/*` matrix cells default to **0.5 (neutral)** except the two LFO 1 d
 | /osc/1/wave · /osc/2/wave | .3333 · .5 | tri · saw (BLEP) |
 | /osc/2/tuning · /tuning/fine | .5 · .6667 | 0 st · +1.23 ct |
 | /osc/mix · /osc/gain | .5 · .8 | equal · 0.307 per-osc scale |
-| /osc/1/pw · /osc/2/pw | .5 · .5 | square |
+| /osc/1/pw · /osc/2/pw | .5 · .5 | the plain wave: square pulse; sine / tri / saw unbent. Width shapes every VA wave (clamped .05–.95): pulse width, sine phase distortion ("Bend", peak at pw; steepness limited to 4 samples per half), triangle skew ("Skew", peak at pw; near the ends a ramp), double saw ("Dbl", plus a copy |pw−.5| of a cycle later, RMS-levelled; ends ≈ octave saw) |
 | /osc/2/keytrack | 1 | on |
 | /amp/volume | .79 | ×0.623 (−4.1 dB) |
 | /amp/env/1..4 | 0,0,1,0 | 2 ms, 2 ms, full, 2 ms |
@@ -93,7 +93,7 @@ LFO 2 works the same way with `/mod/2/amount` and the `*/lfo2amt` cells.
 |---|---|---|---|
 | Pitch All | `f·(1 − lfo1·amt1·d − lfo2·amt2·d + env1·d + env2·d + press·d + key·d + wheel·d)` · bend | LFO: ×0..×2 (inverted: +depth → down while LFO > 0). env: +100 % (+1 oct) at env 1; −depth → toward 0 Hz | WaveTableOscillator.java:126-129 |
 | Pitch 2 (OSC2 only, ×Pitch All) | `1 + (lfo+1)/2·amt·d + env1·d + env2·d + press·d + key·d + wheel·d` | LFO **unipolar upward**: ×1..×(1+d). env +1 oct | WaveTableOscillator.java:258-262 |
-| PW n (BLEP pulse; additive pwdest) | `pw + Σ src·d`, clamped .05–.95 | ±1 pulse-width units. env uses VALC | BlepOscillator.java:402-405 |
+| PW n (BLEP Width on every wave; additive pwdest) | `pw + Σ src·d`, clamped .05–.95 | ±1 pulse-width units. env uses VALC | BlepOscillator.java:402-405 |
 | Wave n (WT position; additive wavedest; exciter Excite) | `wave + Σ src·d`, clamped 0..1 | ±1 of the full travel | WaveTableOscillator.java:130-133 |
 | Filter n | `MAXF·(VALX(freq) + fenv·VALXC(envamt) + Σ src·d)` · keytrack · `(1 − lfo1·amt1·d − lfo2·amt2·d)`, clamped 20..21600 | env, key, vel, wheel, press: **+21600 Hz linear** at full. LFOs: **×0..×2 (multiplicative, inverted)** | MultiModeFilter.java:104-118 |
 | Noise | `max(0, VALX(noise) + Σ src·d)` | +1.0 level (= noise fader at 1) | AnalogSynthVoice.java:675-684 |
@@ -116,7 +116,7 @@ LFO 2 works the same way with `/mod/2/amount` and the `*/lfo2amt` cells.
 | target | BLEP | Wavetable | Additive | Exciter |
 |---|---|---|---|---|
 | Pitch All via env2/press/key/wheel | **OSC1 only**: OSC2 drops them, so they detune (BlepOscillator.java:510-515) | both | both | both |
-| PW columns | pulse width | — | `pwdest` control | — |
+| PW columns | Width (pulse width, sine bend, triangle skew, double-saw offset) | — | `pwdest` control | — |
 | Wave columns | **—** (BLEP reads `VAL` raw) | frame position | `wavedest` control | LFO1/LFO2 rows only, Excite sampled **at note-on** from the global LFO (ExciterOscillator.java:117-119) |
 | Ring via matrix | yes | yes | yes | **no**: `/osc/2/am` base only |
 | sub, `/osc/2/keytrack` | yes | — | — | — |

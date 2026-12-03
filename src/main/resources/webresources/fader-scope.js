@@ -1,7 +1,8 @@
 // Waveform / harmonics display in the fader UI's OSC 1 and OSC 2 modules.
 //
 //  - VA (BLEP): drawn here from the Wave selector (sine/tri/saw/pulse in
-//    quarters of 0..1) and the pulse width (0.05..0.95), as the engine does.
+//    quarters of 0..1) and Width (0.05..0.95: pulse width, sine bend,
+//    triangle skew, double saw), as the engine does.
 //  - Wavetable: the engine pushes /waveform/oscN = 50 samples -> trace.
 //  - Additive: the engine pushes 50 negative harmonic volumes -> bars.
 //  - Exciter (plucked string): calculated here like the engine does it
@@ -139,12 +140,23 @@ function setup(canvas) {
 	return { ctx, W, H, color: getComputedStyle(canvas).color };
 }
 
-/** VA shapes, one cycle, y in -1..1 */
+/** VA shapes, one cycle, y in -1..1; Width shapes each (BlepOscillator.generateSample) */
 function vaSample(wave, pw, p) {
-	if (wave < 0.25) return Math.sin(p * 2 * Math.PI);
-	if (wave < 0.5) return p < 0.5 ? 4 * p - 1 : 3 - 4 * p;
-	if (wave < 0.75) return 1 - 2 * p;
-	return p < Math.min(0.95, Math.max(0.05, pw)) ? 1 : -1;
+	pw = Math.min(0.95, Math.max(0.05, pw));
+	if (wave < 0.25) {
+		// phase-distorted sine: trough to peak in pw of the cycle
+		const u = (p + 0.25) % 1;
+		const q = u < pw ? 0.5 * u / pw : 0.5 + 0.5 * (u - pw) / (1 - pw);
+		return -Math.cos(q * 2 * Math.PI);
+	}
+	if (wave < 0.5) return p < pw ? -1 + 2 * p / pw : 1 - 2 * (p - pw) / (1 - pw); // skewed triangle
+	if (wave < 0.75) {
+		// double saw: plus a copy pw - 0.5 later, levelled to the plain saw's RMS
+		const d = Math.abs(pw - 0.5);
+		const gain = 0.5 / Math.sqrt(0.5 * (2 - 6 * d * (1 - d)));
+		return (2 - 2 * p - 2 * ((p + d) % 1)) * gain;
+	}
+	return p < pw ? 1 : -1;
 }
 
 function trace(ctx, W, H, color, n, yAt) {

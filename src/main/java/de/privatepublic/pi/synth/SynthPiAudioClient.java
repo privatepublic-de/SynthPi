@@ -208,6 +208,7 @@ public class SynthPiAudioClient implements AudioClient {
 			}
 			warmupChord(warm, buffers, wL, wR, chord, 120, 30);
 		}
+		warmupVa(warm, buffers, wL, wR, chord);
 		warmupAdditive(warm, buffers, wL, wR, chord);
 		warmupWavetable(warm, buffers, wL, wR, chord);
 		warmupExciter(warm, buffers, wL, wR, chord);
@@ -327,6 +328,54 @@ public class SynthPiAudioClient implements AudioClient {
 				renderBuffers(warm, buffers, wL, wR, 12);
 			}
 			noteAll(warm, chord, ShortMessage.NOTE_OFF);
+			renderBuffers(warm, buffers, wL, wR, 30);
+		}
+	}
+
+	/**
+	 * VA (BlepOscillator): every wave at Width 0.5 (the plain shapes, the
+	 * double saw's shortcut) and at both ends, low and high notes (the bent
+	 * sine's steepness limit, the two-point BLEP / BLAMP above 12 kHz), then
+	 * Width swept by the LFO, with sync. Random patches roll Width only
+	 * between 0.35 and 0.65: same reason as {@link #warmupAdditive}.
+	 */
+	private static void warmupVa(AnalogSynth warm, List<FloatBuffer> buffers, FloatBuffer wL, FloatBuffer wR, int[] chord) {
+		final int[] high = {96, 103, 108, 115, 120, 127};
+		final float[] waves = {.1f, .4f, .6f, .9f};
+		final float[] widths = {.5f, .05f, .95f, .3f};
+		for (int pass = 0; pass < 2; pass++) {
+			P.setToDefaults();
+			P.setDirectly(P.OSC_MODE, 0f);
+			P.setDirectly(P.AMP_ENV_S, 1f);
+			for (final float wave : waves) {
+				P.set(P.OSC1_WAVE, wave);
+				P.set(P.OSC2_WAVE, waves[waves.length - 1 - (int) (wave * 4)]);
+				for (final float width : widths) {
+					P.set(P.OSC1_PULSE_WIDTH, width);
+					P.set(P.OSC2_PULSE_WIDTH, 1f - width);
+					noteAll(warm, chord, ShortMessage.NOTE_ON);
+					renderBuffers(warm, buffers, wL, wR, 8);
+					noteAll(warm, chord, ShortMessage.NOTE_OFF);
+					noteAll(warm, high, ShortMessage.NOTE_ON);
+					renderBuffers(warm, buffers, wL, wR, 8);
+					noteAll(warm, high, ShortMessage.NOTE_OFF);
+				}
+				// Width swept through 0.5 and both ends, with sync
+				P.set(P.OSC1_PULSE_WIDTH, .5f);
+				P.set(P.OSC2_PULSE_WIDTH, .5f);
+				P.set(P.MOD_AMOUNT_BASE, 1f);
+				P.set(P.MOD_PW1_AMOUNT, 1f);
+				P.set(P.MOD_PW2_AMOUNT, 0f);
+				P.set(P.OSC2_SYNC, 1f);
+				noteAll(warm, chord, ShortMessage.NOTE_ON);
+				renderBuffers(warm, buffers, wL, wR, 16);
+				noteAll(warm, chord, ShortMessage.NOTE_OFF);
+				noteAll(warm, high, ShortMessage.NOTE_ON);
+				renderBuffers(warm, buffers, wL, wR, 12);
+				noteAll(warm, high, ShortMessage.NOTE_OFF);
+				final float[] d = P.defaultValues();
+				for (final int i : new int[] {P.MOD_AMOUNT_BASE, P.MOD_PW1_AMOUNT, P.MOD_PW2_AMOUNT, P.OSC2_SYNC}) P.set(i, d[i]);
+			}
 			renderBuffers(warm, buffers, wL, wR, 30);
 		}
 	}

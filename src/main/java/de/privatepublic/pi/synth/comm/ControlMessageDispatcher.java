@@ -325,6 +325,9 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 			msgLabel.append('=');
 			msgLabel.append(FancyParam.valueOf(paramIndex));
 			msgLabel.append('\n');
+			// the VA Width label names what it does to the chosen wave
+			if (paramIndex==P.OSC1_WAVE) msgLabel.append(createLabelMessage(P.OSC1_PULSE_WIDTH));
+			else if (paramIndex==P.OSC2_WAVE) msgLabel.append(createLabelMessage(P.OSC2_PULSE_WIDTH));
 			// special case for enums
 			if (paramIndex==P.FILTER1_TYPE || paramIndex==P.FILTER2_TYPE || paramIndex==P.FILTER_PARALLEL || paramIndex==P.MOD_LFO_TYPE || paramIndex==P.OSC_MODE) {
 				msgLabel.append("/option");
