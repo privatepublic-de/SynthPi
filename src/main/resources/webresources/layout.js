@@ -20,13 +20,16 @@
 //             between them (`switch` names that group).
 //   ghost     "va" | "split" | "digital": shown but inactive unless the
 //             engine is VA / filter routing is Parallel or Per OSC (serial
-//             routing is mono: no filter mix, no spread) / the delay is digital
+//             routing is mono: no filter mix, no spread) / the delay is digital;
+//             an inactive fader says why in its track (layout-render GHOST_WHY)
 //   scope     oscillator number: waveform display for that oscillator
 //   core      the engine's main modules (OSC 1 / 2, String 1 / 2): set apart
 //   inner     Pi: the module's slot is wider than its control columns; its
 //             own grid of this many columns instead of the page's (oscPage)
 //   view      { id, title, kind: "pad" }: the module can show its XY pad
 //             instead of the plain faders (remembered per id)
+//   off       on/off path ("{n}" = instance): the module's controls are
+//             drawn dimmed while it is 0 (a switched-off filter)
 // Control   { kind, path, label, col, ... }
 //   kind      fader | select | toggle | stack (toggles in one column)
 //             | envelope (ADSR: graph, with its four faders below on the
@@ -56,9 +59,16 @@ const ADSR = ["Attack", "Decay", "Sustain", "Release"];
 // PW n) modulate, picked in their OSC module (AdditiveOscillator order). The
 // matrix then names those columns after their target, e.g. "Formant 1".
 export const ADD_DESTS = ["Bright", "Odd/Even", "Formant", "Focus", "Stretch", "Comb"];
-/** Exciter mode: what the Shape columns do (only Wave n: string n's Excite,
- * LFO at note start); PW n do nothing there */
-export const EXC_MTX_NAMES = { 4: "Excite 1", 5: "Excite 2", 2: "—", 3: "—" };
+/** Shape column names per oscillator mode (matrix column → name), where they
+ * differ from the plain "Wave n" / "PW n". "—" marks a column that engine
+ * doesn't read: VA has no wave to sweep (PW n is its Shape fader), Table and
+ * Exciter have no pulse width (Exciter: Wave n is string n's Excite, LFO at
+ * note start). Additive names them after their picks (ADD_MTX_COLUMNS). */
+export const MTX_MODE_NAMES = {
+	blep: { 2: "Shape 1", 3: "Shape 2", 4: "—", 5: "—" },
+	wt: { 2: "—", 3: "—" },
+	exc: { 4: "Excite 1", 5: "Excite 2", 2: "—", 3: "—" },
+};
 /** matrix column (matrix.js TARGETS index) → [its destination pick, oscillator, default] */
 export const ADD_MTX_COLUMNS = {
 	2: ["/osc/1/add/pwdest", 1, 1],
@@ -247,7 +257,7 @@ export const PAGES = [
 		id: "flt", tab: "FLT", tint: "cat1", cols: 10,
 		modules: [
 			{
-				id: "filter", title: "Filter", span: 5, instances: [1, 2], switch: "flt",
+				id: "filter", title: "Filter", span: 5, instances: [1, 2], switch: "flt", off: "/filter/{n}/enable",
 				view: { id: "filter", kind: "pad", title: "Pad / faders" },
 				header: [
 					{ kind: "switch", onPath: "/filter/{n}/enable", left: true },
@@ -269,7 +279,7 @@ export const PAGES = [
 				],
 			},
 			{
-				id: "fltenv", title: "Filter {n} env", span: 5, instances: [1, 2], switch: "flt",
+				id: "fltenv", title: "Filter {n} env", span: 5, instances: [1, 2], switch: "flt", off: "/filter/{n}/enable",
 				header: [
 					{ kind: "toggle", path: "/filter/{n}/env/loop", label: "Loop" },
 					{ kind: "toggle", path: "/filter/{n}/velocity", label: "Velocity" },

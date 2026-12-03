@@ -212,3 +212,10 @@ body.fui.desk {
 body.desk.learnmode #topbar {
   box-shadow: inset 0 -2px 0 var(--tint-1);
 }
+
+/* overview: columns the engine doesn't read, rows of an LFO whose Amount is 0 */
+.mtx-cell.dead,
+.mtx-map.mute-0 > [data-r="0"],
+.mtx-map.mute-1 > [data-r="1"] {
+  opacity: 0.35;
+}

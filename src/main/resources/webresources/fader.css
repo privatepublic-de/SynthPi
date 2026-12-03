@@ -712,13 +712,65 @@ body[data-osc-mode="exc"] [data-modes]:not([data-modes~="exc"]) {
 /* keep the column, show the control as an inactive ghost */
 /* serial routing is mono: filter 1·2 mix and stereo spread need Parallel or Per OSC */
 body[data-filter-routing="serial"] .split-only,
-body:not([data-delay-type="digital"]) .digital-only {
-  opacity: 0.4; /* still legible on the Pi's panel, but clearly off */
+body:not([data-delay-type="digital"]) .digital-only,
+body:not([data-osc-mode="blep"]) .va-dim {
   pointer-events: none;
 }
-body:not([data-osc-mode="blep"]) .va-dim {
+body[data-filter-routing="serial"] .split-only:not(.tf),
+body:not([data-delay-type="digital"]) .digital-only:not(.tf),
+body:not([data-osc-mode="blep"]) .va-dim:not(.tf),
+body[data-filter-routing="serial"] .tf.split-only > label,
+body:not([data-delay-type="digital"]) .tf.digital-only > label,
+body:not([data-osc-mode="blep"]) .tf.va-dim > label {
+  opacity: 0.4; /* still legible on the Pi's panel, but clearly off */
+}
+/* a ghost fader: no value, its empty track says why (layout-render GHOST_WHY) */
+body[data-filter-routing="serial"] .split-only .tf-track > :not(.tf-why),
+body:not([data-delay-type="digital"]) .digital-only .tf-track > :not(.tf-why),
+body:not([data-osc-mode="blep"]) .va-dim .tf-track > :not(.tf-why) {
+  display: none;
+}
+.tf-why {
+  display: none;
+  position: absolute;
+  inset: 0;
+  align-items: center;
+  justify-content: center;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg); /* reads bottom to top, like a fader label */
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  color: var(--ink);
+  opacity: 0.7;
+}
+body[data-filter-routing="serial"] .split-only .tf-why,
+body:not([data-delay-type="digital"]) .digital-only .tf-why,
+body:not([data-osc-mode="blep"]) .va-dim .tf-why {
+  display: flex;
+}
+
+/* ---- controls the engine is ignoring right now (fader.js wireInactive) ----- */
+/* a switched-off filter: its controls dim but stay usable (set it up, then
+   switch it on); the header with its On chip stays bright */
+.mod.off-1 > .sub[data-sub="1"],
+.mod.off-2 > .sub[data-sub="2"] {
   opacity: 0.4;
-  pointer-events: none;
+}
+/* Sync while OSC 2 ring-modulates: the engine skips it */
+.fui .toggle.chip.idle {
+  opacity: 0.4;
+}
+/* MTX: a matrix column the engine doesn't read ("—"), and the routings of an
+   LFO whose Amount is 0 (wireLfoMute) */
+.mtx .tf.dead,
+.page.mtx.mute-0 .mod > .sub[data-sub="0"],
+.page.mtx.mute-1 .mod > .sub[data-sub="1"] {
+  opacity: 0.4;
+}
+.mtx .sources button.muted:not(.on) {
+  color: var(--ink-off);
 }
 
 /* ---- dialogs: larger touch targets ---------------------------------------- */

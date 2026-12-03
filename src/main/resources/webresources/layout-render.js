@@ -17,6 +17,8 @@
 import { PAGES } from "./layout.js";
 
 const GHOST_CLASS = { va: "va-dim", split: "split-only", digital: "digital-only" };
+// what an inactive (ghost) fader shows in its empty track
+const GHOST_WHY = { va: "VA engine only", split: "Off in Serial routing", digital: "Digital delay only" };
 const VIEW_ICON = {
 	pad: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 4 V20 M4 12 H20"/><circle cx="15" cy="9" r="2"/></svg>',
 };
@@ -60,6 +62,7 @@ function fader(ctl, n, path = ctl.path, label = ctl.label, col = ctl.col) {
 		["data-bipolar", !!ctl.bipolar],
 		["data-server-label", !!ctl.serverLabel],
 		["data-mix", !!ctl.mix],
+		["data-why", ctl.ghost ? GHOST_WHY[ctl.ghost] : undefined],
 	])}></div>`;
 }
 
@@ -212,6 +215,7 @@ function module(mod) {
 		["class", cls.join(" ")],
 		["style", `--span: ${mod.span}${gridPlace(mod)}` + (mod.inner ? `; grid-template-columns: repeat(${mod.inner}, minmax(0, 1fr))` : "")],
 		["data-envmod", mod.view?.id],
+		["data-off", mod.off],
 	])}>${head}${scope}${body}</div>`;
 }
 

@@ -12,7 +12,7 @@ import { Toggle, Select } from "./controls.js";
 import { initPatches } from "./patches.js";
 import { initSettings } from "./settings.js";
 import { PATHS } from "./matrix.js";
-import { MATRIX, ADD_DESTS, ADD_MTX_COLUMNS, EXC_MTX_NAMES } from "./layout.js";
+import { MATRIX, ADD_DESTS, ADD_MTX_COLUMNS, MTX_MODE_NAMES } from "./layout.js";
 import { buildFaderPages, buildDeskPanes } from "./layout-render.js";
 import { initLearn } from "./learn.js";
 import { initKeyboard } from "./keyboard.js";
@@ -94,6 +94,13 @@ class TouchFader {
 			el.classList.add("mix");
 			// under the cap (before it in the track), so the cap covers them at the ends
 			this.cap.insertAdjacentHTML("beforebegin", '<span class="tf-end top">1</span><span class="tf-end bottom">2</span>');
+		}
+		// a ghost fader's reason, shown in its emptied track while inactive (fader.css)
+		if (el.dataset.why) {
+			const why = document.createElement("span");
+			why.className = "tf-why";
+			why.textContent = el.dataset.why;
+			this.track.appendChild(why);
 		}
 		this.labelEl = el.querySelector("label");
 		this.labelEl.textContent = el.dataset.label || "";
@@ -453,6 +460,7 @@ function buildMatrix(isDesk) {
 		seg.appendChild(b);
 	});
 	const map = isDesk ? matrixMap(page, seg) : null;
+	wireLfoMute(page, dots, map);
 	for (const [title, targets, titles] of MTX_GROUPS) {
 		const mod = document.createElement("div");
 		mod.className = "mod";
@@ -506,6 +514,7 @@ function matrixMap(page, seg) {
 		const src = document.createElement("button");
 		src.type = "button";
 		src.className = "mtx-map-src";
+		src.dataset.r = String(r);
 		src.textContent = name;
 		src.style.gridRow = String(r + 1);
 		src.addEventListener("click", () => tab(r).click());
@@ -515,6 +524,8 @@ function matrixMap(page, seg) {
 			const path = PATHS[r][c];
 			const cell = document.createElement(path ? "button" : "span");
 			cell.className = path ? "mtx-cell" : "mtx-cell off";
+			cell.dataset.r = String(r);
+			cell.dataset.c = String(c);
 			cell.style.gridArea = `${r + 1} / ${k + 1}`;
 			row.push(cell);
 			map.appendChild(cell);
@@ -549,14 +560,16 @@ function matrixMap(page, seg) {
 	seg.after(map);
 	const select = (sub) => rows.forEach((row, r) => row.forEach((el) => el.classList.toggle("cur", String(r) === sub)));
 	seg.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => select(b.dataset.sub)));
-	return { select };
+	return { select, el: map };
 }
 
 /**
  * Additive mode: name the matrix Shape columns after what they modulate
- * (the ADD page picks), e.g. "Formant 1"; group "Spectrum". Exciter mode:
- * "Excite 1/2" (EXC_MTX_NAMES); group "Strings". Other modes keep "PW 1" …
- * "Wave 2". Runs after wireModes' own label reset.
+ * (the ADD page picks), e.g. "Formant 1"; group "Spectrum". Other modes:
+ * MTX_MODE_NAMES (VA "Shape 1/2", Exciter "Excite 1/2"; group "Strings"),
+ * else the plain "PW 1" … "Wave 2". A column the engine doesn't read is
+ * named "—" and drawn dimmed (.dead), its overview cells too.
+ * Runs after wireModes' own label reset.
  */
 function wireMatrixTargets(faders) {
 	const dest = {};
@@ -566,8 +579,14 @@ function wireMatrixTargets(faders) {
 		for (const [col, [path, osc, def]] of Object.entries(ADD_MTX_COLUMNS)) {
 			// may break after "/" ("Odd/" + "Even 1"): matrix columns are narrow
 			const name = add ? `${ADD_DESTS[dest[path] ?? def].replace("/", "/\u200b")} ${osc}`
-				: mode === "exc" ? EXC_MTX_NAMES[col] : null;
-			for (const f of faders) if (f.el.dataset.mtxCol === col) f.setLabel(name ?? f.el.dataset.label);
+				: MTX_MODE_NAMES[mode]?.[col] ?? null;
+			const dead = name === "—";
+			for (const f of faders) {
+				if (f.el.dataset.mtxCol !== col) continue;
+				f.setLabel(name ?? f.el.dataset.label);
+				f.el.classList.toggle("dead", dead);
+			}
+			document.querySelectorAll(`.mtx-cell[data-c="${col}"]`).forEach((c) => c.classList.toggle("dead", dead));
 		}
 		const key = `title${mode ? mode[0].toUpperCase() + mode.slice(1) : ""}`;
 		document.querySelectorAll("[data-title-add], [data-title-exc]").forEach((el) => (el.textContent = el.dataset[key] ?? el.dataset.title));
@@ -579,6 +598,79 @@ function wireMatrixTargets(faders) {
 		});
 	}
 	socket.onParam("/osc/mode", relabel);
+}
+
+/**
+ * MTX: an LFO's routings only move anything while its Amount (MOD page) is
+ * up, or something modulates that Amount (the matrix "LFO n amt" column).
+ * Otherwise its source tab, its faders and its overview row are dimmed.
+ */
+function wireLfoMute(page, tabs, map) {
+	const AMT_COL = [11, 15]; // matrix.js columns: LFO 1 amt, LFO 2 amt
+	AMT_COL.forEach((col, r) => {
+		const amtPath = `/mod/${r + 1}/amount`;
+		let base = 0;
+		const depths = new Map();
+		const update = () => {
+			const muted = base <= 0 && ![...depths.values()].some((d) => Math.abs(d - 0.5) > 1e-4);
+			const tab = tabs[r];
+			tab.classList.toggle("muted", muted);
+			tab.title = muted ? `${MTX_SOURCES[r]} Amount is 0 (MOD page): its routings do nothing` : "";
+			page.classList.toggle(`mute-${r}`, muted);
+			map?.el.classList.toggle(`mute-${r}`, muted);
+		};
+		socket.onParam(amtPath, (v) => {
+			base = v;
+			update();
+		});
+		PATHS.forEach((row) => {
+			if (!row[col]) return;
+			socket.onParam(row[col], (v) => {
+				depths.set(row[col], v);
+				update();
+			});
+		});
+	});
+}
+
+/**
+ * Controls the engine is ignoring right now, drawn as such:
+ *  - modules with an on/off path (layout.js `off`, the filters): each
+ *    instance's controls dim while it is switched off (.off-<n>);
+ *  - Sync: OSC 2 can't sync while it ring-modulates (Ringmod above 0, or,
+ *    except on the Exciter, any matrix routing to Ring), in every engine.
+ */
+function wireInactive() {
+	document.querySelectorAll(".mod[data-off]").forEach((mod) => {
+		const subs = new Set([...mod.children].map((c) => c.dataset.sub).filter(Boolean));
+		for (const n of subs) {
+			socket.onParam(mod.dataset.off.replace(/\{n\}/g, n), (v) => mod.classList.toggle(`off-${n}`, v <= 0));
+		}
+	});
+	const RING_COL = 9; // matrix.js column: Ring
+	const sync = document.querySelectorAll('.toggle[data-osc="/osc/2/sync"]');
+	let am = 0;
+	const depths = new Map();
+	const update = () => {
+		const routed = document.body.dataset.oscMode !== "exc" && [...depths.values()].some((d) => Math.abs(d - 0.5) > 1e-4);
+		const idle = am > 0 || routed;
+		sync.forEach((el) => {
+			el.classList.toggle("idle", idle);
+			el.title = idle ? "No sync while Ringmod is on" : "";
+		});
+	};
+	socket.onParam("/osc/2/am", (v) => {
+		am = v;
+		update();
+	});
+	PATHS.forEach((row) => {
+		if (!row[RING_COL]) return;
+		socket.onParam(row[RING_COL], (v) => {
+			depths.set(row[RING_COL], v);
+			update();
+		});
+	});
+	socket.onParam("/osc/mode", update);
 }
 
 function wireModes(faders, tabs) {
@@ -642,6 +734,7 @@ document.addEventListener("DOMContentLoaded", () => {
 	initAddMods();
 	wireModes(faders, tabs);
 	wireMatrixTargets(faders);
+	wireInactive();
 	if (isDesk) {
 		initLearn();
 		initKeyboard();
