@@ -1,5 +1,6 @@
-/* Desktop UI (index.html, body.fui.desk): the Pi's pages (fader.css), two
-   at a time. Each pane has its own tabs; a page shows in one pane at a time
+/* Desktop UI (index.html, body.fui.desk): the Pi's pages (fader.css), as
+   many at a time as the window fits (fader.js deskGrid: up to 3 columns ×
+   2 rows). Each pane has its own tabs; a page shows in one pane at a time
    (fader.js initTabs swaps them). Only the frame differs from the Pi:
    panes, the keyboard row, mouse niceties and the matrix overview. */
 
@@ -24,17 +25,32 @@ body.fui.desk {
   color: #1a1715;
 }
 
-/* panes and the Out strip. On tall screens the faders stop growing at
-   about 1.6× the Pi's height; the keyboard stays at the bottom edge. */
+/* panes and the Out strip: a grid of --cols × --rows panes (fader.js sets
+   both), the Out strip over all rows on the right. On tall screens a row's
+   faders stop growing at about 1.6× the Pi's height; the keyboard stays at
+   the bottom edge. */
 .desk #main {
   flex: 1 1 auto;
-  max-height: 720px;
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)) 76px;
+  grid-template-rows: repeat(var(--rows, 1), minmax(0, 1fr));
+  max-height: calc(var(--rows, 1) * 720px);
 }
 .desk .pane {
-  flex: 1 1 0;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
+}
+.desk .pane[hidden] {
+  display: none;
+}
+/* lines between panes */
+.desk .pane:not(.r1) {
+  border-top: 1px solid var(--line);
+}
+.desk .pane:not(.c1) .tabs {
+  border-left: 1px solid var(--line);
 }
 .desk .pane-body {
   flex: 1;
@@ -46,6 +62,8 @@ body.fui.desk {
   flex: 1;
 }
 .desk #outstrip {
+  grid-column: -2;
+  grid-row: 1 / -1;
   margin-top: var(--tabs-h);
 }
 
@@ -67,12 +85,10 @@ body.fui.desk {
 .desk .tabs button:not(.on):hover {
   border-color: color-mix(in srgb, var(--color) 50%, transparent);
 }
-/* the page the other pane shows: choosing it swaps the two panes */
+/* a page another pane shows: underlined in its colour (open, not
+   disabled); choosing it swaps the two panes */
 .desk .tabs button.elsewhere:not(.on) {
-  opacity: 0.45;
-}
-.desk .pane + .pane .tabs {
-  border-left: 1px solid var(--line);
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--color) 55%, transparent);
 }
 
 /* mouse: the touch faders also take the wheel (fader.js) */
@@ -80,15 +96,6 @@ body.fui.desk {
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--color) 45%, transparent);
 }
 
-/* narrow windows: one pane, like the Pi */
-@media (max-width: 1180px) {
-  .desk .pane + .pane {
-    display: none;
-  }
-  .desk .tabs button.elsewhere:not(.on) {
-    opacity: 1;
-  }
-}
 
 /* ---- MTX page: the overview between the source tabs and the faders ------ */
 /* Its cells sit in the faders' columns (subgrid); the source names hang in
@@ -128,7 +135,13 @@ body.fui.desk {
   cursor: pointer;
 }
 .mtx-map-src:hover,
-.mtx-map-src.cur {
+.mtx-map-src.cur,
+.mtx-map-src.hint {
+  color: var(--color);
+}
+/* a hovered cell names itself: its source on the left, its fader's label
+   below */
+.desk .mtx .tf.hint > label {
   color: var(--color);
 }
 .mtx-cell {

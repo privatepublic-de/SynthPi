@@ -89,7 +89,7 @@ class Patches {
 		onClick("patch-btn", () => this.openPatchList()); // fader.html
 		onClick("btn-save", () => this.openSave());
 		this._wireSaveDialog();
-		// fader.html: Init and Randomize sit in the patch list's fixed header
+		// both pages: Init and Randomize sit in the patch list's fixed header
 		onClick("patch-init", () => {
 			socket.send("/command/initpatch", 1);
 			this.closeAll();

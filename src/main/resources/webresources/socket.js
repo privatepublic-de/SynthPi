@@ -21,7 +21,11 @@ class Socket {
 		this.ws.addEventListener("open", () => {
 			this.connected = true;
 			document.body.classList.remove("connecting", "restarting", "shuttingdown");
-			document.body.classList.add("connected");
+			// until the synth's full state is in (it ends with /patch/name),
+			// the controls would show their zeros: keep them greyed (fader.css)
+			document.body.classList.add("connected", "loading");
+			clearTimeout(this._loadingTimer);
+			this._loadingTimer = setTimeout(() => document.body.classList.remove("loading"), 5000);
 			while (this.outbox.length) this.ws.send(this.outbox.shift());
 			this._watchWarmup();
 		});
@@ -163,6 +167,7 @@ class Socket {
 			if (eq < 0) continue;
 			const path = msg.slice(0, eq);
 			const value = msg.slice(eq + 1);
+			if (path === "/patch/name") document.body.classList.remove("loading");
 			for (let k = 0; k < this.prefixSubs.length; k++) {
 				if (path.startsWith(this.prefixSubs[k][0])) this.prefixSubs[k][1](path, value);
 			}

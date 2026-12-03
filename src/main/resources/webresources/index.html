@@ -22,9 +22,6 @@
         <button id="patch-btn" class="patchbtn" title="Load a patch"><span id="patch-name">Init patch</span><span class="caret">▾</span></button>
         <button id="patch-next" class="stepbtn" title="Next patch" aria-label="Next patch"><svg viewBox="0 0 24 24"><path d="M9 5 L16 12 L9 19"/></svg></button>
       </div>
-      <button id="btn-random" class="iconbtn" title="Randomize" aria-label="Randomize">
-        <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.4"/><circle cx="15" cy="15" r="1.4"/><circle cx="15" cy="9" r="1.4"/><circle cx="9" cy="15" r="1.4"/></svg>
-      </button>
       <button id="btn-save" class="iconbtn" title="Save" aria-label="Save">
         <svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4"/><rect x="8" y="13" width="8" height="5"/></svg>
       </button>
@@ -128,6 +125,7 @@
           <button type="button" data-source="user">User</button>
           <button type="button" data-source="factory">Factory</button>
         </div>
+        <button id="btn-random" class="modal-action" type="button">Randomize</button>
         <button id="patch-init" class="modal-action" type="button">Init patch</button>
         <button class="modal-close" type="button">×</button>
       </div>

@@ -28,6 +28,8 @@ import { initNoteStrip } from "./notestrip.js";
 const OSC_MODE_NAMES = ["blep", "wt", "add", "exc"];
 const PAGE_KEY = "synthpi.fader.page";
 const DESK_PANES_KEY = "synthpi.desk.panes";
+// window height from which the desktop stacks two rows of panes
+const DESK_TWO_ROWS_H = 940;
 // Matrix sources and target groups come from layout.js (MATRIX).
 const MTX_GROUPS = MATRIX.groups;
 const MTX_SOURCES = MATRIX.sources;
@@ -274,23 +276,28 @@ function store(key, value) {
 
 /**
  * Page tabs. Pi: one pane (the top bar's tabs, the pages in #main), one page
- * at a time. Desktop: two panes side by side (layout-render.js
- * buildDeskPanes), each with its own tabs; a page lives in one pane at a
- * time and moves into the pane that shows it. Choosing the page the other
- * pane shows swaps the two. Returns the panes and show(pane, id).
+ * at a time. Desktop: as many panes as the window fits (deskGrid: up to
+ * three columns, two rows; layout-render.js buildDeskPanes makes them all),
+ * each with its own tabs; a page lives in one pane at a time and moves into
+ * the pane that shows it. Choosing a page another pane shows swaps the two.
+ * Returns the panes in use (a getter: the count follows the window) and
+ * show(pane, id).
  */
 function initTabs(isDesk) {
 	const pages = [...document.querySelectorAll(".page")];
 	const byId = (id) => pages.find((p) => p.dataset.page === id);
-	const panes = isDesk
-		? [...document.querySelectorAll(".pane")].map((el) => ({ nav: el.querySelector("nav"), body: el.querySelector(".pane-body"), page: null }))
-		: [{ nav: document.getElementById("tabs"), body: null, page: null }];
+	const all = isDesk
+		? [...document.querySelectorAll(".pane")].map((el) => ({ el, nav: el.querySelector("nav"), body: el.querySelector(".pane-body"), page: null }))
+		: [{ el: null, nav: document.getElementById("tabs"), body: null, page: null }];
+	let panes = isDesk ? [] : all;
 	const key = isDesk ? DESK_PANES_KEY : PAGE_KEY;
 	const refresh = () => {
 		for (const pane of panes) {
 			pane.nav.querySelectorAll("button").forEach((t) => {
+				const elsewhere = panes.some((q) => q !== pane && q.page === t.dataset.page);
 				t.classList.toggle("on", t.dataset.page === pane.page);
-				t.classList.toggle("elsewhere", panes.some((q) => q !== pane && q.page === t.dataset.page));
+				t.classList.toggle("elsewhere", elsewhere);
+				t.title = elsewhere ? "Shown in another pane: click to swap the two" : "";
 			});
 		}
 		pages.forEach((p) => p.classList.toggle("shown", panes.some((q) => q.page === p.dataset.page)));
@@ -307,13 +314,69 @@ function initTabs(isDesk) {
 		place(pane, id);
 		refresh();
 	};
-	panes.forEach((pane) => pane.nav.querySelectorAll("button").forEach((t) => t.addEventListener("click", () => show(pane, t.dataset.page))));
-	const saved = (store(key) || "").split(",");
-	const ok = saved.length >= panes.length && saved.every((id) => byId(id)) && new Set(saved).size === saved.length;
-	const ids = ok ? saved : isDesk ? ["osc", "flt"] : ["osc"];
-	panes.forEach((pane, i) => place(pane, ids[i]));
-	refresh();
-	return { panes, show };
+	all.forEach((pane) => pane.nav.querySelectorAll("button").forEach((t) => t.addEventListener("click", () => show(pane, t.dataset.page))));
+	// pages for panes that have none yet: the saved ones first, then the
+	// tabs in order (only those of the current oscillator mode)
+	const mode = () => document.body.dataset.oscMode || "blep";
+	const inMode = (id) => {
+		const m = byId(id)?.dataset.modes;
+		return !!byId(id) && (!m || m.split(" ").includes(mode()));
+	};
+	// a page of another mode stands for its counterpart (same tab name, e.g.
+	// the additive OSC page for the VA one)
+	const tabButtons = [...all[0].nav.querySelectorAll("button")];
+	const tabName = (id) => tabButtons.find((b) => b.dataset.page === id)?.textContent;
+	const resolve = (id) => (inMode(id) ? id : tabButtons.map((b) => b.dataset.page).find((x) => inMode(x) && tabName(x) === tabName(id)));
+	const saved = (store(key) || "").split(",").map(resolve).filter(Boolean);
+	const fill = () => {
+		const order = [...saved, ...tabButtons.map((b) => b.dataset.page)];
+		for (const pane of panes) {
+			if (pane.page) continue;
+			const id = order.find((x) => inMode(x) && !panes.some((q) => q.page && tabName(q.page) === tabName(x)));
+			if (id) place(pane, id);
+		}
+	};
+	if (!isDesk) {
+		place(all[0], saved[0] || "osc");
+		refresh();
+		return { get panes() { return panes; }, show };
+	}
+	const main = document.getElementById("main");
+	const layout = () => {
+		const { cols, rows } = deskGrid();
+		const n = Math.min(cols * rows, all.length);
+		main.style.setProperty("--cols", String(cols));
+		main.style.setProperty("--rows", String(rows));
+		all.forEach((pane, i) => {
+			const used = i < n;
+			pane.el.hidden = !used;
+			pane.el.classList.toggle("c1", i % cols === 0);
+			pane.el.classList.toggle("r1", i < cols);
+			if (!used) pane.page = null;
+		});
+		if (n === panes.length) return;
+		panes = all.slice(0, n);
+		fill();
+		refresh();
+	};
+	layout();
+	let timer = 0;
+	window.addEventListener("resize", () => {
+		clearTimeout(timer);
+		timer = setTimeout(layout, 150);
+	});
+	return { get panes() { return panes; }, show };
+}
+
+/** Desktop pane grid for the window: columns of at least ~560 px (one below
+ * 1180 px, like the Pi), and a second row once both rows get pages about
+ * 80 % of the Pi's height. */
+function deskGrid() {
+	const w = window.innerWidth;
+	const h = window.innerHeight;
+	const cols = w < 1180 ? 1 : w < 2100 ? 2 : 3;
+	const rows = cols > 1 && h >= DESK_TWO_ROWS_H ? 2 : 1;
+	return { cols, rows };
 }
 
 /** Segment buttons switching which .sub[data-sub] controls of a page show. */
@@ -543,11 +606,20 @@ function matrixMap(page, seg) {
 			});
 			// the fader's label: what the column modulates in the current mode
 			const fader = () => page.querySelector(`.tf[data-osc="${path}"]`);
+			// the column's fader of the shown source (same label in every row)
+			const column = () => page.querySelector(`.tf[data-mtx-col="${c}"]:not(.hidden)`);
 			cell.addEventListener("pointerenter", () => {
 				const p = Math.round((value - 0.5) * 200);
 				cell.title = `${name} → ${fader()?.querySelector("label").textContent} ${p > 0 ? "+" : ""}${p}`;
+				column()?.classList.add("hint");
+				src.classList.add("hint");
+			});
+			cell.addEventListener("pointerleave", () => {
+				column()?.classList.remove("hint");
+				src.classList.remove("hint");
 			});
 			cell.addEventListener("click", () => {
+				column()?.classList.remove("hint");
 				tab(r).click();
 				const f = fader();
 				f.classList.remove("pointed");
@@ -710,7 +782,7 @@ document.addEventListener("DOMContentLoaded", () => {
 		initOnScreenKeyboard([document.getElementById("savename")]);
 	}
 	const isDesk = document.body.classList.contains("desk");
-	if (isDesk) buildDeskPanes(document.getElementById("main"), 2);
+	if (isDesk) buildDeskPanes(document.getElementById("main"), 6);
 	else buildFaderPages(document.getElementById("tabs"), document.getElementById("main"), document.getElementById("outstrip"));
 	buildMatrix(isDesk);
 	const faders = [...document.querySelectorAll(".tf")].map((el) => new TouchFader(el));
