@@ -39,11 +39,31 @@ const clamp01 = (v) => Math.min(1, Math.max(0, v));
 // ends hold for END_DETENT px, the centre of bipolar faders for 2 × MID_DETENT.
 const END_DETENT = 8;
 const MID_DETENT = 5;
+// Double-tap: each touch shorter than this, with less than TAP_SLOP px of travel.
+const TAP_GAP_MS = 300;
+const TAP_SLOP = 6;
+// WebKit (cog on the Pi) turns a touch drag that runs off the fader into
+// wheel events, which moved the fader against the drag (down past the bottom
+// raised it). Wheel input is ignored while a touch is down and for
+// TOUCH_WHEEL_QUIET_MS after it (scroll momentum).
+const TOUCH_WHEEL_QUIET_MS = 1000;
+const touchesDown = new Set();
+let lastTouch = -Infinity;
+const touchSeen = (e) => {
+	if (e.pointerType !== "touch") return;
+	lastTouch = performance.now();
+	if (e.type === "pointerdown") touchesDown.add(e.pointerId);
+	else if (e.type !== "pointermove") touchesDown.delete(e.pointerId);
+};
+for (const t of ["pointerdown", "pointermove", "pointerup", "pointercancel"]) {
+	window.addEventListener(t, touchSeen, true);
+}
 
 
 /**
  * Touch fader, vertical; .horiz: horizontal (left = 0). Drag is relative (moves from the current value, the
- * first touch never jumps); double-tap resets bipolar faders to centre; the
+ * first touch never jumps; past an end it holds until the finger comes back);
+ * double-tap resets to centre (bipolar) or 0; the
  * mouse wheel (desktop) moves it in 0..127 steps, with Shift one at a time.
  * data-push-return (the keyboard row's pitch and mod wheels): springs back
  * to its rest (centre / 0) on release, and takes no mouse wheel.
@@ -106,13 +126,16 @@ class TouchFader {
 
 	_down(e) {
 		e.preventDefault();
-		const now = e.timeStamp;
-		if (this.bipolar && now - this.lastTap < 300) {
-			this._user(0.5);
+		const now = performance.now();
+		// double-tap: two short touches that didn't move, so two quick drags
+		// in a row never reset a fader
+		if (!this.pushReturn && now - this.lastTap < TAP_GAP_MS) {
+			this._user(this.bipolar ? 0.5 : 0);
 			this.lastTap = 0;
 			return;
 		}
-		this.lastTap = now;
+		this.downAt = now;
+		this.moved = 0;
 		this.el.setPointerCapture(e.pointerId);
 		this.active = true;
 		this.last = this._coord(e);
@@ -127,28 +150,36 @@ class TouchFader {
 	_move(e) {
 		if (!this.active) return;
 		const dir = this.mix ? -1 : 1; // mix: up = towards the first source (0)
-		// dragging past an end moves nothing
 		const c = this._coord(e);
-		this.pos = Math.min(this.span, Math.max(0, this.pos + dir * (c - this.last)));
+		this.moved += Math.abs(c - this.last);
+		// pos is not clamped: dragging past an end keeps counting, and the
+		// value only leaves the end once the finger is back where it got
+		// there. A clamped pos turned any jitter beyond the end (the panel
+		// edge, a finger rolling) straight into movement off the end.
+		this.pos += dir * (c - this.last);
 		this.last = c;
 		const v = this._valueOf(this.pos);
 		if (v === this.value) return;
 		// arriving at an end (or the centre) snaps into its detent: leaving it
 		// takes the whole detent's travel, however briefly the finger got there
-		const held = v === 0 || v === 1 || (this.mid && v === 0.5);
-		if (held) this.pos = this._posOf(v);
+		if (v === 0) this.pos = Math.min(this.pos, 0);
+		else if (v === 1) this.pos = Math.max(this.pos, this.span);
+		else if (this.mid && v === 0.5) this.pos = this._posOf(v);
 		this._user(v);
 	}
 
 	_release() {
 		if (!this.active) return;
 		this.active = false;
+		const tap = this.moved < TAP_SLOP && performance.now() - this.downAt < TAP_GAP_MS;
+		this.lastTap = tap ? performance.now() : 0;
 		if (this.pushReturn) this._user(this.bipolar ? 0.5 : 0);
 	}
 
 	_wheel(e) {
 		if (this.pushReturn) return;
 		e.preventDefault();
+		if (touchesDown.size || performance.now() - lastTouch < TOUCH_WHEEL_QUIET_MS) return;
 		// a mouse notch is ~100 px of delta, a trackpad sends many small ones
 		const per = e.shiftKey ? 40 : 12;
 		this.wheel += this.horiz ? e.deltaX || -e.deltaY : -e.deltaY;
