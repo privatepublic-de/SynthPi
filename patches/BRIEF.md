@@ -169,3 +169,4 @@ Order of batches: the seeds and the standards first (they set the bank's referen
 ## Batches
 
 - **Batch 1** (2026-12-04, `patches/ai/batch1.py`, pool source "Bank batch 1"): the three seeds and the ten other standards. The seeds keep their sound and only get the bank's level and velocity (Insectoids also a wheel: its old one did next to nothing). Pi 3B at most 55 %.
+  - Review 1: 5 keep (the seeds, Low Saw Bass, Brass Section), 8 rework, all reworked: Solo Lead less delay and grit; String Machine less phasing; Stage Tines mellower (gentler bark, tine ping an octave lower and quieter, darker); Upright Piano softer hammer and strings that ring on when held; Jazz Organ a much quieter key click; Marimba's wheel now brightens as well as stretches (at Bright .3 there was little to stretch); Finger Bass mellow with more fundamental; Steel Guitar rings longer.
