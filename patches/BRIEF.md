@@ -111,11 +111,11 @@ One idea per slot. **Status:** *pilot* = done and kept, *batch N* = built in tha
 | Ring Bass | Wavetable | Bass | FM set low, ring mod on velocity, drive |  | batch 3 |
 | Fuzz Guitar | Exciter | Pluck, Lead | power-chord strings into overdrive, wheel = wah | fac-34 distorted, fac-35 distorted-5th, fac-41 wah-guitar-dist | batch 3 |
 | Squelch | BLEP | Bass, Lead | resonant ladder, looping filter env, glide | mk2-20 squelchy-bubbles, mk2-06 dirty-resonance | batch 3 |
-| Electric Mayhem | BLEP | FX | S&H pulses two octaves down, drive | pi-01 electric-mayhem | new |
+| Electric Mayhem | BLEP | FX | S&H pulses two octaves down, drive | pi-01 electric-mayhem | batch 4 |
 | Gritty Brass | Wavetable | Brass | gap-saw brass, a touch of audio-rate FM on velocity |  | batch 3 |
 | Junk Drums | Exciter | Perc | noise-excited, short damped strings with ring mod: scrap-metal kit across the keys | mac-08 scary-strange-noise | batch 3 |
-| Grind Pad | Additive | Pad | comb + odd partials, driven, slow |  | new |
-| Voltage | BLEP | Bass, Synth | triangle/pulse two octaves down, ring, overdriven | mk2-21 voltage | new |
+| Grind Pad | Additive | Pad | comb + odd partials, driven, slow |  | batch 4 |
+| Voltage | BLEP | Bass, Synth | triangle/pulse two octaves down, ring, overdriven | mk2-21 voltage | batch 4 |
 
 ### Motion
 
@@ -125,14 +125,14 @@ One idea per slot. **Status:** *pilot* = done and kept, *batch N* = built in tha
 | Pulse Garden | Wavetable | Synth, Pad | looping amp and filter envelopes out of step, LFO 2 morphing the vowel tables | `patches/ai/wild.py` | pilot |
 | Seasick | Additive | Pad, Keys | free-running per-voice LFO 2 on pitch, LFO 1 warping the partial stretch, tape wow | `patches/ai/wild.py` | pilot |
 | Insectoids | BLEP | FX | sync + S&H band-pass chatter | mk2-61 insectoids-talking (keep) | batch 1 |
-| Two-Note Box | Wavetable | Synth, Pluck | looping amp env + square LFO on pitch 2: each key plays its own little riff |  | new |
-| Vortex | BLEP | FX | screaming high-pass, looping mod env, deep delay | mk2-62 into-da-vortex | new |
-| Tremolo Harp | Exciter | Pluck | harp strings, LFO 2 tremolo drifting in rate, ping-pong | ai-51 harp | new |
-| Breathing Organ | Additive | Organ | odd/even morphing at different rates on the two oscillators |  | new |
-| Wobble Bass | BLEP | Bass | LFO on the ladder, the wheel sets the wobble speed |  | new |
-| Morse Choir | Additive | Voice | formant choir gated by S&H on the formant per voice |  | new |
-| Spinning Top | Wavetable | FX | wave position under a fast LFO whose rate drifts: a whirring top |  | new |
-| Tidal Strings | Exciter | Strings | sustained strings swelling with a slow LFO on volume | ai-57 bowed-cello | new |
+| Two-Note Box | Wavetable | Synth, Pluck | looping amp env + square LFO on pitch 2: each key plays its own little riff |  | batch 4 |
+| Vortex | BLEP | FX | screaming high-pass, looping mod env, deep delay | mk2-62 into-da-vortex | batch 4 |
+| Tremolo Harp | Exciter | Pluck | harp strings, LFO 2 tremolo drifting in rate, ping-pong | ai-51 harp | batch 4 |
+| Breathing Organ | Additive | Organ | odd/even morphing at different rates on the two oscillators |  | batch 4 |
+| Wobble Bass | BLEP | Bass | LFO on the ladder, the wheel sets the wobble speed |  | batch 4 |
+| Morse Choir | Additive | Voice | formant choir gated by S&H on the formant per voice |  | batch 4 |
+| Spinning Top | Wavetable | FX | wave position under a fast LFO whose rate drifts: a whirring top |  | batch 4 |
+| Tidal Strings | Exciter | Strings | sustained strings swelling with a slow LFO on volume | ai-57 bowed-cello | batch 4 |
 
 ### Strange
 
@@ -177,8 +177,9 @@ Order of batches: the seeds and the standards first (they set the bank's referen
   - Review 1: 5 keep (Ice Cave, Starfield, Bowed Glass, Underwater Piano, Alien Brass), 7 rework, and "in almost all cases the wheel is too subtle". Every wheel got stronger, most with two or three targets (checked by rendering at rest and at full: spectra now differ by 6–34 dB, or the wheel moves pitch, drift or vibrato), levels kept within about 3 dB. Softer echoes on Tape Memory, Prepared Harp and Sunken Bells; Whale Song closes as a note is held; Aurora dawns from dull; Ghost Harmonium lost its low end (high-pass at 250 Hz); Singing Saw clicked on legato notes (mono legato re-plucks the exciter's string: engine behaviour, frozen), so it is now an additive near-sine.
   - Review 2: all 12 keep.
 - **Batch 3** (2026-12-04, `patches/ai/batch3.py`, pool source "Bank batch 3"): the rest of Space and Strange (Deep Sky, Otherworldly, Distant Horns, DTMF, Something Broken from their seeds' ideas, not ported; Spectral Ghost) and the first six of Dirt (Fuzz Organ, Ring Bass, Fuzz Guitar, Squelch, Gritty Brass, Junk Drums). Every wheel has two to four targets and changes the spectrum by 7–29 dB at full (Fuzz Organ's is the rotor speed); the level at full wheel stays within about 2.5 dB (wheel → volume trims where a wheel opened or closed a filter a lot). Pi 3B at most 59 % (Distant Horns), wheel at full included. Junk Drums is a peak-limited percussion patch (−29.3 dB); in the exciter, ring mode multiplies two short strings into near silence, so it uses a detuned tritone instead.
-  - Review 1: 11 keep, Spectral Ghost rework ("softer noise": breath noise down to a third, less on the wheel).
+  - Review 1: 11 keep, Spectral Ghost rework ("softer noise": breath noise down to a third, less on the wheel). Review 2: keep.
+- **Batch 4** (2026-12-04, `patches/ai/batch4.py`, pool source "Bank batch 4"): the rest of Dirt (Electric Mayhem, Grind Pad, Voltage) and all eight of Motion (Two-Note Box, Vortex, Tremolo Harp, Breathing Organ, Wobble Bass, Morse Choir, Spinning Top, Tidal Strings). Every loop has something slower varying it (a drifting LFO rate, a second LFO out of step). Wheels: 7–20 dB of spectral change at full, or speed and depth of the motion (Wobble Bass, Tremolo Harp); levels at full wheel within about 2 dB. Pi 3B at most 59 % (Grind Pad), wheel at full included; the first patches of a Pi run can read 15–30 points high (Otherworldly, Grind Pad), so a high reading gets re-measured on its own. Tremolo Harp is a peak-limited pluck (−28 dB).
 
 ## In the bank
 
-2026-12-04: the 12 pilot, 13 batch 1, 12 batch 2 and 11 batch 3 keepers are in `patches/factory/` (status *voiced*, slots 0–47 provisional: final numbers by primary type when the bank is complete). `tools/patches.py check --render` passes with known warnings: the plucked and struck patches sit 2.5–7 dB below the level target because their attacks hit the peak limit (to settle before release: a peak-limited exception in the gate, or more drive/compression on those patches); the space pads have long tails and no velocity by design (Cathedral Ghost, Frozen Lake, Event Horizon); String Machine, Jazz Organ, Fuzz Organ, Whale Song, Bowed Glass and Ghost Harmonium have no velocity by design (Whale Song and Otherworldly also long tails); Junk Drums is peak-limited like the plucks. Every engine has its 8 (BLEP 19, Exciter 11, Additive 9, Wavetable 9).
+2026-12-04: the 12 pilot, 13 batch 1, 12 batch 2 and 12 batch 3 keepers are in `patches/factory/` (status *voiced*, slots 0–48 provisional: final numbers by primary type when the bank is complete). `tools/patches.py check --render` passes with known warnings: the plucked and struck patches sit 2.5–7 dB below the level target because their attacks hit the peak limit (to settle before release: a peak-limited exception in the gate, or more drive/compression on those patches); the space pads have long tails and no velocity by design (Cathedral Ghost, Frozen Lake, Event Horizon); String Machine, Jazz Organ, Fuzz Organ, Whale Song, Bowed Glass and Ghost Harmonium have no velocity by design (Whale Song and Otherworldly also long tails); Junk Drums is peak-limited like the plucks. Every engine has its 8 (BLEP 19, Exciter 11, Additive 9, Wavetable 9).
