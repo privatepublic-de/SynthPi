@@ -420,7 +420,7 @@ def cmd_check(a):
                 warnings.append(f"{n}: no velocity response")
             if a.pi and r["loadPct"] > LOAD_MAX_PCT:
                 warnings.append(f"{n}: Pi render load {r['loadPct']:.0f} % (budget {LOAD_MAX_PCT:.0f} %)")
-        for e in ("BLEP", "Wavetable", "Additive", "Exciter"):
+        for e in ("VA", "Table", "Additive", "Exciter"):
             if engines.get(e, 0) < ENGINE_MIN:
                 warnings.append(f"bank: {engines.get(e, 0)} {e} patches, at least {ENGINE_MIN} planned")
         types = {}
@@ -473,7 +473,7 @@ VA_PW_MODS = ("MOD_PW{o}_AMOUNT", "MOD_LFO2_PW{o}_AMOUNT", "MOD_ENV1_PW{o}_AMOUN
               "MOD_PRESS_PW{o}_AMOUNT", "MOD_KEY_PW{o}_AMOUNT", "MOD_VEL_PW{o}_AMOUNT", "MOD_WHEEL_PW{o}_AMOUNT")
 OLD_SETS = ["Basic analog", "Overtones", "Strings", "Keyboards", "Voices"]
 NEW_SETS = ["Gap Saw", "Hollow", "Metal", "Octave", "FM", "Vowels", "Keys"]
-# old set -> closest new set, for wavetable patches that can't go to BLEP
+# old set -> closest new set, for Table patches that can't go to VA
 OLD_TO_NEW_SET = {0: 0, 1: 1, 2: 0, 3: 6, 4: 5}
 # wave modulation -> pulse width modulation, per oscillator: (wave depth, PW depth, PW curve)
 WAVE_TO_PW = {
@@ -486,7 +486,7 @@ WAVE_TO_PW = {
         ("MOD_KEY_WAVE2_AMOUNT", "MOD_KEY_PW2_AMOUNT", "xc"), ("MOD_VEL_WAVE2_AMOUNT", "MOD_VEL_PW2_AMOUNT", "xc"),
         ("MOD_LFO2_WAVE2_AMOUNT", "MOD_LFO2_PW2_AMOUNT", "xc"), ("MOD_WHEEL_WAVE2_AMOUNT", "MOD_WHEEL_PW2_AMOUNT", "xc")],
 }
-MODES = ["BLEP", "Wavetable", "Additive", "Exciter"]  # P.OscillatorMode order
+MODES = ["VA", "Table", "Additive", "Exciter"]  # P.OscillatorMode order, named as in the synth UI
 
 
 def p_consts():
@@ -562,7 +562,7 @@ def port_old_wavetable(v, C, notes):
         v[C["OSC_SUB_VOLUME"]] = 0.0
         for o in (1, 2):
             _analog_to_blep(v, C, o, notes)
-        notes.insert(0, "ported to BLEP")
+        notes.insert(0, "ported to VA")
         return
     changed = []
     for o, s in zip((1, 2), sets):
@@ -599,7 +599,7 @@ def migrate_list(patches):
         return json.loads(Path(d, "out.json").read_text())
 
 
-AI_SET_LABELS = {"ai": "AI draft", "wild": "AI wild", "batch1": "Bank batch 1", "batch2": "Bank batch 2", "batch3": "Bank batch 3", "batch4": "Bank batch 4"}
+AI_SET_LABELS = {"ai": "AI draft", "wild": "AI wild", "batch1": "Bank batch 1", "batch2": "Bank batch 2", "batch3": "Bank batch 3", "batch4": "Bank batch 4", "inits": "Bank inits"}
 
 
 def ai_set_files():
@@ -645,11 +645,11 @@ def build_pool():
         if p["source"] == "MK2 factory":
             notes.append("MK2 conversion")
         old = math.inf if p["id"].split("-")[0] in ai_prefixes else p.get("date", 0)  # AI sets: current engine, no date
-        if _mode(v, C) == "Wavetable" and old < WAVESET_CHANGE_MS:
+        if _mode(v, C) == "Table" and old < WAVESET_CHANGE_MS:
             port_old_wavetable(v, C, notes)
         if _mode(v, C) == "Additive" and old < WAVESET_CHANGE_MS:
             notes.append("additive redesign: rebuild by ear")
-        if _mode(v, C) == "BLEP" and old < VA_SHAPE_MS:
+        if _mode(v, C) == "VA" and old < VA_SHAPE_MS:
             neutral_va_shape(v, C, notes)
         pool.append({"id": p["id"], "name": p["name"], "source": p["source"], "tags": source_tags(p, vocab),
                      "hint": p.get("hint", ""), "showcases": p.get("showcases", ""),

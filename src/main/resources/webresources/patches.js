@@ -274,7 +274,7 @@ class Patches {
 		name.textContent = item.name;
 		const meta = document.createElement("span");
 		meta.className = "meta";
-		meta.textContent = item.auto.map(tagName).join(" ");
+		meta.textContent = item.auto.join(" ");
 		link.append(name, meta);
 		// the list stays open: browse and audition patches one tap each
 		// (the loaded one is highlighted); × or the dimmer closes it
@@ -327,7 +327,7 @@ class Patches {
 				b.type = "button";
 				b.className = "tag";
 				if (facet === "type") b.style.setProperty("--cat", typeColor(tag));
-				b.innerHTML = `${escapeHtml(facet === "auto" ? tagName(tag) : tag)}<span class="n"></span>`;
+				b.innerHTML = `${escapeHtml(tag)}<span class="n"></span>`;
 				b.addEventListener("click", () => this._toggleFilter(facet, tag));
 				r.appendChild(b);
 				this.chips.push({ el: b, facet, tag });
@@ -551,7 +551,7 @@ class Patches {
 		for (const tag of this.saveAuto || []) {
 			const s = document.createElement("span");
 			s.className = "tag fixed";
-			s.textContent = tagName(tag);
+			s.textContent = tag;
 			box.appendChild(s);
 		}
 	}
@@ -713,10 +713,9 @@ class Patches {
 
 const FACETS = ["type", "character", "behaviour", "auto"];
 
-// automatic tags as the UI names them: the engines as on the OSC page's Mode
-// buttons (the server and the patch tools keep "BLEP" / "Wavetable")
-const TAG_NAMES = { BLEP: "VA", Wavetable: "Table" };
-const tagName = (t) => TAG_NAMES[t] || t;
+// engine tags before they were named as on the OSC page's Mode buttons:
+// a filter saved by an older version still finds its patches
+const OLD_ENGINE_TAGS = { BLEP: "VA", Wavetable: "Table" };
 
 const FILTER_KEY = "synthpi.patchfilter";
 
@@ -728,7 +727,7 @@ function loadFilter() {
 		if (s && typeof s === "object") {
 			if (["all", "user", "factory"].includes(s.source)) f.source = s.source;
 			f.more = !!s.more;
-			for (const k of FACETS) if (Array.isArray(s[k])) f[k] = s[k].filter((t) => typeof t === "string");
+			for (const k of FACETS) if (Array.isArray(s[k])) f[k] = s[k].filter((t) => typeof t === "string").map((t) => OLD_ENGINE_TAGS[t] || t);
 		}
 	} catch (_e) {
 		// no storage (private mode, kiosk without profile): defaults

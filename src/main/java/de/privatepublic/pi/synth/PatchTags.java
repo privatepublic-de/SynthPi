@@ -34,7 +34,7 @@ public final class PatchTags {
 		"Bright", "Dark", "Warm", "Clean", "Dirty", "Metallic", "Airy", "Hollow" };
 	public static final String[] BEHAVIOUR = {
 		"Punchy", "Slow", "Evolving", "Expressive" };
-	public static final String[] ENGINE = { "BLEP", "Wavetable", "Additive", "Exciter" };
+	public static final String[] ENGINE = { "VA", "Table", "Additive", "Exciter" }; // as on the OSC page's Mode buttons
 	public static final String MONO = "Mono";
 	public static final String GLIDE = "Glide";
 
