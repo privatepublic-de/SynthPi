@@ -113,7 +113,7 @@ PATCHES = [
       filter1("lp12", 2200, 0.0, env=1500, d=1800, s=0.5, vel=True, key=0.6),
       {"/mod/wheel/depth/filter/1": fenv(-1800)},
       amp(6, 16000, None, 450),
-      fx(reverb=0.3)),
+      fx(reverb=0.3, bass=0.3, drive=0.2)),  # review 2: bass up and a tiny amount of drive (the bass boost costs level, the drive wins it back)
 
     # wish: a jazz drawbar organ, mostly the lower drawbars, fake rotary
     P("Jazz Organ", ["Organ", "Warm", "Dirty"], "comping and runs; the wheel speeds up the rotary",
