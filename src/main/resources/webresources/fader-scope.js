@@ -7,7 +7,8 @@
 //  - Additive: the engine pushes the partials' volumes (negative) -> bars.
 //    The large spectrum in the additive pad view (canvas[data-pad], inside
 //    the XY pad of fader-pads.js) draws them on a log axis laid out like
-//    the Formant control, in dB, with the formant window over them.
+//    the Formant control, in dB, as one outline through the partials'
+//    tops, with the formant window over them.
 //  - Exciter (plucked string): calculated here like the engine does it
 //    (ExciterOscillator): the burst Excite puts into the string on each note
 //    (bright), and the same cycle after ~50 trips round the string, filtered
@@ -36,6 +37,36 @@ const FORMANT_SPAN = 5, FORMANT_WIDE = 1.5, FORMANT_NARROW = 0.3, FOCUS_DEPTH = 
 const PAD_DB = 40; // pad height: 0 dB (strongest partial) … −40 dB (the volumes come in 1 % steps)
 const PAD_TOP = 22; // px above 0 dB: the partial numbers
 
+/** Smooth curve through points (x increasing) as cubic Béziers: monotone
+ * (Fritsch–Carlson) tangents, so it never swings above or below its
+ * points (no peaks that aren't there). move: start with moveTo, else lineTo. */
+function monotoneCurve(path, p, move) {
+	const n = p.length;
+	move ? path.moveTo(p[0][0], p[0][1]) : path.lineTo(p[0][0], p[0][1]);
+	if (n < 2) return;
+	const d = [], m = new Array(n);
+	for (let k = 0; k < n - 1; k++) d.push((p[k + 1][1] - p[k][1]) / Math.max(p[k + 1][0] - p[k][0], 1e-6));
+	m[0] = d[0];
+	m[n - 1] = d[n - 2];
+	for (let k = 1; k < n - 1; k++) m[k] = d[k - 1] * d[k] <= 0 ? 0 : (d[k - 1] + d[k]) / 2;
+	for (let k = 0; k < n - 1; k++) {
+		if (d[k] === 0) {
+			m[k] = m[k + 1] = 0;
+			continue;
+		}
+		const a = m[k] / d[k], b = m[k + 1] / d[k], q = a * a + b * b;
+		if (q > 9) {
+			const t = 3 / Math.sqrt(q);
+			m[k] = t * a * d[k];
+			m[k + 1] = t * b * d[k];
+		}
+	}
+	for (let k = 0; k < n - 1; k++) {
+		const h = (p[k + 1][0] - p[k][0]) / 3;
+		path.bezierCurveTo(p[k][0] + h, p[k][1] + m[k] * h, p[k + 1][0] - h, p[k + 1][1] - m[k + 1] * h, p[k + 1][0], p[k + 1][1]);
+	}
+}
+
 /** the pad's large spectrum: partials on a log axis (x as the Formant
  * control, so the window's peak sits under the point), bar height in dB,
  * the formant window as a line */
@@ -57,21 +88,33 @@ function drawSpectrumPad(ctx, W, H, color, mags, s, grid, ink) {
 		ctx.textAlign = o === FORMANT_SPAN ? "right" : o === 0 ? "left" : "center";
 		ctx.fillText(String(2 ** o), o === 0 ? x + 3 : o === FORMANT_SPAN ? x - 3 : x, 14);
 	}
-	// partials
+	// partials: one smooth outline through their tops (a filled area), and a
+	// faint stem at each, so odd/even and comb gaps still read as single
+	// partials. Past the last partial the outline eases down to the floor at
+	// the right edge (drawn, not measured: nothing sounds there).
 	if (mags) {
 		const max = Math.max(...mags) || 1;
+		const pts = mags.map((v, i) => [xOf(Math.log2(i + 1)), yOf(v > 0 ? 20 * Math.log10(v / max) : -PAD_DB)]);
 		ctx.fillStyle = color;
-		for (let k = 1; k <= mags.length; k++) {
-			const m = mags[k - 1] / max;
-			if (m <= 0) continue;
-			const db = Math.max(-PAD_DB, 20 * Math.log10(m));
-			const x0 = Math.max(0, xOf(Math.log2(k - 0.5)));
-			const x1 = xOf(Math.log2(k + 0.5)) - 1;
-			const y = yOf(db);
-			ctx.globalAlpha = 0.35 + 0.65 * (1 + db / PAD_DB);
-			ctx.fillRect(x0, y, Math.max(x1 - x0, 1), H - y);
-		}
+		ctx.globalAlpha = 0.3;
+		for (const [x, y] of pts) ctx.fillRect(Math.round(x) - 0.5, y, 1, H - y);
+		const [xl] = pts[pts.length - 1];
+		const knots = [[0, pts[0][1]], ...pts];
+		if (xl < W - 4) knots.push([W, H]);
+		const curve = new Path2D();
+		monotoneCurve(curve, knots, true);
+		const area = new Path2D();
+		area.moveTo(0, H);
+		monotoneCurve(area, knots, false);
+		area.lineTo(knots[knots.length - 1][0], H);
+		area.closePath();
+		ctx.globalAlpha = 0.28;
+		ctx.fill(area);
 		ctx.globalAlpha = 1;
+		ctx.strokeStyle = color;
+		ctx.lineWidth = 2;
+		ctx.lineJoin = "round";
+		ctx.stroke(curve);
 	}
 	// formant window: flat at 0 dB while Focus is 0 (off)
 	const c = s.formant * FORMANT_SPAN;
