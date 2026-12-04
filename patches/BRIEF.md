@@ -187,4 +187,24 @@ Order of batches: the seeds and the standards first (they set the bank's referen
 
 ## In the bank
 
-2026-12-04: the 12 pilot, 13 batch 1, 12 batch 2, 12 batch 3 and 11 batch 4 keepers and the 4 inits are in `patches/factory/`: all 64 slots (status *voiced*, slots 0–63 provisional: final numbers by primary type when the bank is complete). `tools/patches.py check --render` passes with known warnings: the plucked and struck patches sit 2.5–7 dB below the level target because their attacks hit the peak limit (to settle before release: a peak-limited exception in the gate, or more drive/compression on those patches); the space pads have long tails and no velocity by design (Cathedral Ghost, Frozen Lake, Event Horizon); String Machine, Jazz Organ, Fuzz Organ, Breathing Organ, Whale Song, Bowed Glass, Ghost Harmonium, Tidal Strings and Vortex have no velocity by design (Whale Song, Otherworldly and Vortex also long tails); Junk Drums is peak-limited like the plucks. Morse Choir has no velocity by design too. Engines: VA 24, Additive 14, Exciter 14, Table 12 (inits included). Strings has 3 (the floor is 4): a fourth would have to replace a patch.
+2026-12-04: the 12 pilot, 13 batch 1, 12 batch 2, 12 batch 3 and 11 batch 4 keepers and the 4 inits are in `patches/factory/`: all 64 slots, status *voiced*.
+
+**Slots (final, 2026-12-04)**, the MIDI program numbers: grouped by primary type in the tag vocabulary's order, each group opening with its standard, then by territory (Space, Dirt, Motion, Strange), the inits last so program 0 is a real sound.
+
+| Slots | Type | Patches |
+|---|---|---|
+| 0–6 | Bass | Low Saw Bass, Finger Bass, Rust Engine, Ring Bass, Squelch, Voltage, Wobble Bass |
+| 7–10 | Lead | Solo Lead, Grinder, DTMF, Singing Saw |
+| 11–17 | Pad | Tremopad, Event Horizon, Deep Sky, Ice Cave, Aurora, Grind Pad, Seasick |
+| 18–21 | Synth | Otherworldly, Pulse Garden, Two-Note Box, Something Broken |
+| 22–27 | Keys | Stage Tines, Upright Piano, Tape Memory, Broken Speaker, Wrong Piano, Underwater Piano |
+| 28–31 | Organ | Jazz Organ, Fuzz Organ, Breathing Organ, Ghost Harmonium |
+| 32–35 | Pluck | Steel Guitar, Fuzz Guitar, Tremolo Harp, Prepared Harp |
+| 36–39 | Bell | Dented Bell, Starfield, Glass Lung, Sunken Bells |
+| 40–41 | Perc | Marimba, Junk Drums |
+| 42–45 | Brass | Brass Section, Distant Horns, Gritty Brass, Alien Brass |
+| 46–48 | Strings | String Machine, Bowed Glass, Tidal Strings |
+| 49–52 | Voice | Cathedral Ghost, Whale Song, Morse Choir, Robot Babble |
+| 53–59 | FX | Frozen Lake, Electric Mayhem, Clockwork Bugs, Insectoids, Vortex, Spinning Top, Spectral Ghost |
+| 60–63 | Template | Init VA, Init Table, Init Additive, Init Exciter |
+ `tools/patches.py check --render` passes with known warnings: the plucked and struck patches sit 2.5–7 dB below the level target because their attacks hit the peak limit (to settle before release: a peak-limited exception in the gate, or more drive/compression on those patches); the space pads have long tails and no velocity by design (Cathedral Ghost, Frozen Lake, Event Horizon); String Machine, Jazz Organ, Fuzz Organ, Breathing Organ, Whale Song, Bowed Glass, Ghost Harmonium, Tidal Strings and Vortex have no velocity by design (Whale Song, Otherworldly and Vortex also long tails); Junk Drums is peak-limited like the plucks. Morse Choir has no velocity by design too. Engines: VA 24, Additive 14, Exciter 14, Table 12 (inits included). Strings has 3 (the floor is 4): a fourth would have to replace a patch.
