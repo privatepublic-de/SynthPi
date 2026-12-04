@@ -1273,19 +1273,30 @@ public class P {
 	 * overloaded the audio for ~250 ms while notes were held.) Waits until
 	 * applied; without running audio it applies the values itself.
 	 */
-	public static void setAllAtBufferStart(final float[] values) {
+	public static synchronized void setAllAtBufferStart(final float[] values) {
+		// Wait for APPLIED_PATCH, not for PENDING_PATCH to empty: the audio
+		// thread takes the values before it has set them, and a caller that
+		// went on at once (markPatchClean) saw half the old patch and marked
+		// the freshly loaded one as edited. Synchronized: a second load must
+		// not replace values the first one is still waiting for.
 		PENDING_PATCH.set(values);
-		final long deadline = System.nanoTime() + 50_000_000L;
-		while (PENDING_PATCH.get() == values) {
-			if (System.nanoTime() > deadline) {
-				if (PENDING_PATCH.compareAndSet(values, null)) {
-					setAll(values); // no audio thread took it
-				}
-				return;
+		final long t0 = System.nanoTime();
+		while (APPLIED_PATCH != values) {
+			final long waited = System.nanoTime() - t0;
+			if (waited > 50_000_000L && PENDING_PATCH.compareAndSet(values, null)) {
+				setAll(values); // no audio thread took it
+				break;
+			}
+			if (waited > 1_000_000_000L) {
+				break; // taken but never finished (audio thread died)
 			}
 			LockSupport.parkNanos(500_000);
 		}
+		APPLIED_PATCH = null;
 	}
+
+	/** The values the audio thread last finished applying from {@link #PENDING_PATCH}. */
+	private static volatile float[] APPLIED_PATCH = null;
 
 	/**
 	 * JIT warm-up (no audio thread yet): queues the values like
@@ -1307,6 +1318,7 @@ public class P {
 			if (patch != null) {
 				setAll(patch);
 				PATCH_SWITCHES++;
+				APPLIED_PATCH = patch;
 			}
 		}
 		for (int i=0;i<SET_INTERPOLATED_SIZE;i++) {
