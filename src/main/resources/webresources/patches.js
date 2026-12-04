@@ -135,6 +135,14 @@ class Patches {
 				console.error("malformed /saveinfo payload", e);
 			}
 		});
+		// the sound was edited since it was loaded, saved or initialised
+		socket.onCommand("/patch/modified", (path, value) => {
+			const btn = document.getElementById("patch-btn");
+			if (!btn) return;
+			const on = value === "1";
+			btn.classList.toggle("modified", on);
+			btn.title = on ? "Load a patch (the current sound is edited)" : "Load a patch";
+		});
 		// /patch/name carries a string, not a number — handle as command.
 		socket.onCommand("/patch/name", (path, value) => {
 			if (this.patchNameDisplay) this.patchNameDisplay.textContent = value;

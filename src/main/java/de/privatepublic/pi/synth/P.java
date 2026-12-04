@@ -112,7 +112,32 @@ public class P {
 	 * that is in no list (init, randomize). Ids are list positions: check the
 	 * name before trusting it (PresetHandler.patchSaveInfo). */
 	public static String LAST_LOADED_PATCH_ID = null;
-	
+	/** The values the current sound started from (patch load, save, init,
+	 * randomize): {@link #isPatchModified()} compares against it. Replaced,
+	 * never changed in place. */
+	public static volatile float[] PATCH_BASELINE = null;
+
+	/** The current sound is now the unedited one. */
+	public static void markPatchClean() {
+		PATCH_BASELINE = TARGET_VAL.clone();
+	}
+
+	/** True if a stored parameter of the sound differs from what it started
+	 * from. The mod wheel is playing, not editing; it is left out. */
+	public static boolean isPatchModified() {
+		final float[] base = PATCH_BASELINE;
+		if (base == null) {
+			return false;
+		}
+		for (int i=0;i<PARAM_STORE_SIZE;i++) {
+			if (OSC_PATH[i] != null && i != MOD_WHEEL
+					&& Math.abs(TARGET_VAL[i] - base[i]) > 1e-4f) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** Number of available parameters */
 	public static final int PARAM_STORE_SIZE = 234;
 	

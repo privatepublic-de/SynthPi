@@ -121,6 +121,15 @@ body.fui {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* the sound differs from the patch it was loaded (or saved) as */
+#patch-btn.modified::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tint-4);
+}
 .caret {
   color: var(--ink);
   font-size: 11px;

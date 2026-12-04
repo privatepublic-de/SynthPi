@@ -223,6 +223,9 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 		}
 	}
 	
+	/** Last /patch/modified sent: the flag goes out only when it flips. */
+	private volatile boolean modifiedSent = false;
+
 	public void updateSelectedParam(int paramSelected) {
 		sendToAll("/paramselected="+P.OSC_PATH[paramSelected]);
 	}
@@ -247,6 +250,9 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 		}
 		// meta data
 		completeMsg.append("/config/performancedata="+P.HTTP_SEND_PERFORMACE_DATA+"\n");
+		final boolean modified = P.isPatchModified();
+		modifiedSent = modified;
+		completeMsg.append("/patch/modified="+(modified?1:0)+"\n");
 		completeMsg.append("/patch/name="+P.LAST_LOADED_PATCH_NAME);
 		String completeMessage = completeMsg.toString();
 		synchronized (SynthSocket.ACTIVE_SESSIONS) {
@@ -281,6 +287,13 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 		// all osc-aware thingys are updated with value and label, matching websocket session only gets label update
 		String labelMsg = createLabelMessage(paramIndex);
 		String labelAndValueMsg = createValueAndLabelMessage(paramIndex);
+		final boolean modified = P.isPatchModified();
+		if (modified != modifiedSent) {
+			modifiedSent = modified;
+			final String flag = "/patch/modified="+(modified?1:0)+"\n";
+			labelMsg += flag;
+			labelAndValueMsg += flag;
+		}
 		synchronized (SynthSocket.ACTIVE_SESSIONS) {
 			for (Session aSession:SynthSocket.ACTIVE_SESSIONS) {
 				if (!aSession.isOpen()) continue;

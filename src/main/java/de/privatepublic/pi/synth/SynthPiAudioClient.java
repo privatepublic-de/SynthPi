@@ -168,10 +168,17 @@ public class SynthPiAudioClient implements AudioClient {
 		STATE = STATE_WARMING;
 		final long t0 = System.nanoTime();
 		final float[] snapshot = P.VAL.clone();
+		// a ramped parameter of the restored patch is still on its way
+		// (VAL = default, TARGET_VAL = the patch's value): keep where it goes
+		for (int i = 0; i < P.SET_INTERPOLATED_SIZE; i++) {
+			final int pi = P.SET_INTERPOLATED[i];
+			snapshot[pi] = P.TARGET_VAL[pi];
+		}
 		// Randomizer also renames the patch: keep the loaded patch's name
 		final String patchName = P.LAST_LOADED_PATCH_NAME;
 		final String[] patchTags = P.LAST_LOADED_PATCH_TAGS;
 		final String patchId = P.LAST_LOADED_PATCH_ID;
+		final float[] patchBaseline = P.PATCH_BASELINE;
 		try {
 			runWarmup();
 		} catch (Throwable t) {
@@ -185,6 +192,7 @@ public class SynthPiAudioClient implements AudioClient {
 		P.LAST_LOADED_PATCH_NAME = patchName;
 		P.LAST_LOADED_PATCH_TAGS = patchTags;
 		P.LAST_LOADED_PATCH_ID = patchId;
+		P.PATCH_BASELINE = patchBaseline;
 		log.info("JIT warmup complete in {} ms ({} buffers, {} estimated).",
 				(System.nanoTime() - t0) / 1000000, warmupBuffers, warmupExpected);
 	}

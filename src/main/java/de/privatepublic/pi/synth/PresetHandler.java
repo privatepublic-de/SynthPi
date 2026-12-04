@@ -48,6 +48,7 @@ public class PresetHandler {
 		P.LAST_LOADED_PATCH_NAME = "Init patch";
 		P.LAST_LOADED_PATCH_TAGS = PatchTags.NONE;
 		P.LAST_LOADED_PATCH_ID = null;
+		P.markPatchClean();
 		SynthPi.uiMessage("Patch initialized to defaults");
 	}
 	
@@ -350,6 +351,7 @@ public class PresetHandler {
 			return false;
 		}
 		P.setAllAtBufferStart(patchValues(patch));
+		P.markPatchClean();
 		P.LAST_PATCH_LOAD_NANOS = System.nanoTime();
 		P.LAST_LOADED_PATCH_NAME = patch.name;
 		P.LAST_LOADED_PATCH_TAGS = patch.tags;
@@ -544,6 +546,7 @@ public class PresetHandler {
 			P.LAST_LOADED_PATCH_NAME = name;
 			P.LAST_LOADED_PATCH_TAGS = tags;
 			P.LAST_LOADED_PATCH_ID = "u" + newIndex;
+			P.markPatchClean();
 			ControlMessageDispatcher.INSTANCE.updateAllParams();
 		} catch (IOException e) {
 			log.error("Error writing patch file", e);
@@ -855,12 +858,24 @@ public class PresetHandler {
 			// Same migration chain as loadPatchWithId — a recent.json written
 			// by an older build must land on the same sound.
 			migrate(v, patchVersion);
+			final String name = patch.getString(K.PATCH_NAME.key());
+			final String id = patch.optString(K.UI_LOADED_ID.key(), null);
+			// edited before the restart: compare with the patch as stored
+			final Patch stored = id != null && id.length() > 1 ? findPatch(id) : null;
+			if (stored != null && name.equals(stored.name)) {
+				P.setToDefaults();
+				P.setAll(patchValues(stored));
+				P.markPatchClean();
+			}
 			P.setToDefaults();
 			P.setAll(v);
-			P.LAST_LOADED_PATCH_NAME = patch.getString(K.PATCH_NAME.key());
+			if (stored == null || !name.equals(stored.name)) {
+				P.markPatchClean();
+			}
+			P.LAST_LOADED_PATCH_NAME = name;
 			P.LAST_LOADED_PATCH_TAGS = PatchTags.of(patch);
 			// checked against the name before use (patchSaveInfo)
-			P.LAST_LOADED_PATCH_ID = patch.optString(K.UI_LOADED_ID.key(), null);
+			P.LAST_LOADED_PATCH_ID = id;
 			log.debug("Loaded recent patch {}", P.LAST_LOADED_PATCH_NAME);
 			SynthPi.uiMessage("Loaded recent patch: "+P.LAST_LOADED_PATCH_NAME);
 		} catch (JSONException | IOException e) {
