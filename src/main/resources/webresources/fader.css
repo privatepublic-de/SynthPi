@@ -247,6 +247,9 @@ body.fui {
 .fui .mod.headless > .col.stack .toggle {
   flex: 0 0 30px;
 }
+.fui .mod.headless > .col.stack .toggle.chip {
+  align-self: center;
+}
 
 /* the engine's main modules (layout.js core: OSC 1 / 2, String 1 / 2):
    raised off the page, a tinted body and a stronger header, so they read
@@ -503,7 +506,9 @@ body.fui {
   }
 }
 
-/* selector / toggle columns: one fader column of large buttons */
+/* selector / toggle columns: one fader column of buttons, 40 px each (the
+   Sub toggles' size), so Wave, Routing, Mode… read as one family; a short
+   module (Engine on the Pi) squeezes them below that */
 .fui .col {
   display: flex;
   flex-direction: column;
@@ -520,9 +525,9 @@ body.fui {
   color: var(--ink);
 }
 .fui .col .option,
-.fui .col .toggle {
-  flex: 1 1 0;
-  max-height: 54px;
+.fui .col .toggle:not(.chip) {
+  flex: 0 1 40px;
+  min-height: 0;
   margin: 0;
   padding: 0 2px;
   display: flex;
@@ -537,13 +542,8 @@ body.fui {
   cursor: pointer;
   overflow: hidden;
 }
-/* buttons under a fader (Sub): their own height, the row fits them */
-.fui .col.r2 .option,
-.fui .col.r2 .toggle {
-  flex: 0 0 40px;
-}
 .fui .col .option.selected,
-.fui .col .toggle.selected {
+.fui .col .toggle:not(.chip).selected {
   background: var(--color);
   color: #1a1715;
 }

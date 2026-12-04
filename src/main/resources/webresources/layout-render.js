@@ -81,7 +81,7 @@ function control(ctl, n) {
 			])}></div>`;
 		case "stack":
 			return `<div${attrs([...common(ctl, "col stack", n), ["style", gridCol(ctl.col)], ["data-label", ctl.label]])}>${ctl.items
-				.map((it) => `<div class="toggle" data-osc="${esc(fill(it.path, n))}">${esc(it.label)}</div>`)
+				.map((it) => `<div class="toggle${it.lamp ? " chip" : ""}" data-osc="${esc(fill(it.path, n))}">${esc(it.label)}</div>`)
 				.join("")}</div>`;
 		case "envelope": {
 			// graph over the four columns + the faders it replaces (envgraph.js)

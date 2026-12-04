@@ -40,6 +40,8 @@
 //             missing = all
 //   labels    per mode, e.g. { add: "Timbre", exc: "Excite" }
 //   col       fader-UI column inside the module (1-based), or "2 / span 3"
+//   stack     items: [{ path, label, lamp }]: toggles in a column; lamp =
+//             drawn as a header lamp chip (on/off) instead of a big button
 //   bipolar   centred value; mix: a two-way balance; serverLabel: show the
 //             synth's own value text (units like "st", "¢", "Hz")
 // Header items: { kind: toggle | pick | segselect | view | switch, ... }
@@ -112,12 +114,12 @@ const OSC2_TUNE = {
 		{ kind: "fader", path: "/osc/2/tuning/fine", label: "Fine", bipolar: true, serverLabel: true, col: 2 },
 	],
 };
-// Glide and Mono act on the whole voice; no header: the Mono toggle takes
-// its place, the fader names itself
+// Glide and Mono act on the whole voice; no header: the Mono toggle (a lamp
+// chip like the headers' on/off switches) takes its place, the fader names itself
 const GLIDE = {
 	id: "glide", title: null, span: 1, header: false,
 	controls: [
-		{ kind: "stack", col: 1, items: [{ path: "/osc/mono", label: "Mono" }] },
+		{ kind: "stack", col: 1, items: [{ path: "/osc/mono", label: "Mono", lamp: true }] },
 		{ kind: "fader", path: "/osc/gliderate", label: "Glide", col: 1 },
 	],
 };
