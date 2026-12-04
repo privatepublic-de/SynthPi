@@ -4611,7 +4611,7 @@
  },
  {
   "date": 0,
-  "hint": "hold chords and let them whisper; the wheel scatters the partials and brings up the breath",
+  "hint": "hold chords and let them whisper; the wheel scatters the partials and brings up a little breath",
   "name": "Spectral Ghost",
   "showcases": "bright additive partials scattered by full shimmer, each dying at its own rate, a formant drifting through them, breath noise",
   "params": [
@@ -4632,7 +4632,7 @@
     "index": 4
    },
    {
-    "val": 0.34996355,
+    "val": 0.2659148,
     "index": 5
    },
    {
@@ -5260,7 +5260,7 @@
     "index": 167
    },
    {
-    "val": 0.09048187,
+    "val": 0.1299586,
     "index": 168
    },
    {
@@ -5272,7 +5272,7 @@
     "index": 170
    },
    {
-    "val": 0.8535534,
+    "val": 0.7942831,
     "index": 171
    },
    {
