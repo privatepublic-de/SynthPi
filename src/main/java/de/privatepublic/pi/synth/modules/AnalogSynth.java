@@ -39,8 +39,8 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		float p = STAGE_PEAK[stage];
 		for (int i = 0; i < n; i++) {
 			final float a = Math.abs(l[i]), b = Math.abs(r[i]);
-			if (a > p) p = a;
-			if (b > p) p = b;
+			if (a > p || a != a) p = a; // NaN sticks: shows a broken stage
+			if (b > p || b != b) p = b;
 		}
 		STAGE_PEAK[stage] = p;
 	}

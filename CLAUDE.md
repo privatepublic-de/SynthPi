@@ -24,7 +24,7 @@ mvn verify -P macos-x64
 
 The `-P macos-*` profiles (defined in `pom.xml`) download the matching Temurin 21 JDK into `target/` on first run, then call `jpackage` to produce a self-contained `.app` bundle wrapped in a DMG. The JDK tarballs are cached so subsequent runs are fast.
 
-There are **no tests** — `mvn test` is a no-op.
+There are **no tests** — `mvn test` is a no-op. For robustness there is a parameter fuzzer that plays settings through the real engine offline and fails on exceptions, NaN/∞ output, levels exploding or growing over a 30 s hold, and an engine that no longer plays clean after the defaults are reloaded (single parameters at 0/½/1 per engine, random patches shrunk to their culprits, live parameter jumps, out-of-range and NaN values, long holds): `java -cp target/SynthPi-1.0.0-SNAPSHOT-boxed.jar de.privatepublic.pi.synth.tools.ParamFuzz` (~10 min on a Mac; `--phase`, `--match`, `--set /path=v,...` and `--hold s` to look at one case). Run it after DSP changes.
 
 All dependencies resolve from Maven Central — no manual installation step.
 

@@ -80,8 +80,8 @@ public class DigitalDelay extends DelayBase {
 			final float tappedR = valR0 + (valR1-valR0)*indexFractR;
 			// self-feedback (per-channel), input mixed in mono-sum to feed both lines
 			final float inSum = in1 + in2;
-			delayLineL[writeIndex] = inSum + tappedL*feedback + DC_OFFSET;
-			delayLineR[writeIndex] = inSum + tappedR*feedback + DC_OFFSET;
+			delayLineL[writeIndex] = bound(inSum + tappedL*feedback) + DC_OFFSET;
+			delayLineR[writeIndex] = bound(inSum + tappedR*feedback) + DC_OFFSET;
 			outL = tappedL*wet;
 			outR = tappedR*wet;
 			bufL[i] = in1*wetInv+outL;

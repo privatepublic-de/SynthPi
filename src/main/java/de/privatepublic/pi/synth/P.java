@@ -1195,6 +1195,16 @@ public class P {
 		if (index==CHORUS_LFO_RATE || index==CHORUS_LFO_TYPE) {
 			return; // ugly, but these are immutable and only set by defaults
 		}
+		// Every parameter is 0..1. A value from outside (a websocket frame, an
+		// edited patch file) beyond that threw on the enum lookups (filter type,
+		// routing, engine) or drove the DSP to infinity; NaN keeps the old value.
+		if (!(val >= 0f)) {
+			if (val != val) return;
+			val = 0f;
+		}
+		else if (val > 1f) {
+			val = 1f;
+		}
 		// Wave-set index is computed as (int)(val * WAVE_SET_COUNT) at every
 		// audio buffer; val == 1.0 would multiply to WAVE_SET_COUNT and walk
 		// off the end of the WAVES array. The MIDI path already caps inputs

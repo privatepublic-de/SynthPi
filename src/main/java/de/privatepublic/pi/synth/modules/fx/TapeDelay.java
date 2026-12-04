@@ -72,8 +72,8 @@ public class TapeDelay extends DelayBase {
 			feedbackL += (valR1*feedback-feedbackL)*indexFract;
 			feedbackR = valL0*feedback;
 			feedbackR += (valL1*feedback-feedbackR)*indexFract;
-			delayLineL[writeIndex] = feedbackL+in1+in2+DC_OFFSET;
-			delayLineR[writeIndex] = feedbackR+DC_OFFSET;
+			delayLineL[writeIndex] = bound(feedbackL+in1+in2)+DC_OFFSET;
+			delayLineR[writeIndex] = bound(feedbackR)+DC_OFFSET;
 			out1 = valL0*wet;
 			out1 += (valL1*wet-out1)*indexFract;
 			out2 = valR0*wet;

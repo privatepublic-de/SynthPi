@@ -59,6 +59,8 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 	/** whole + fraction never below this (allpass fraction stays in 0.5..1.5) */
 	private static final float MIN_DELAY = 1.5f;
 	private static final float MAX_DELAY = LEN - 4;
+	/** largest sample on the string (a pluck at full velocity stays well below 1) */
+	private static final float LOOP_BOUND = 4f;
 	/** Damping above this freezes the loop (1 = no new input at all) */
 	private static final float MAX_DAMPING = 0.97f;
 
@@ -263,7 +265,10 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		int since = sinceSync;
 
 		// the lowpass's phase delay, once per buffer at the unmodulated pitch
-		final float baseFreq = Math.max(effFreq * pitchBend, 1);
+		// pitch kept below Nyquist: above it the allpass coefficient leaves the unit circle and the string blows up
+		final float maxFreq = sampleRate * 0.45f;
+		final float bf = effFreq * pitchBend;
+		final float baseFreq = bf > 1 ? (bf < maxFreq ? bf : maxFreq) : 1;
 		final float pd = phaseDelay(damping, baseFreq, sampleRate);
 		// allpass coefficient for an exact delay `frac` at ω is
 		// sin(ω(1−frac)/2) / sin(ω(1+frac)/2) ≈ (1−frac)/(1+frac) · (1 + ω²·frac/6):
@@ -313,7 +318,7 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 			if (freq != lastFreq) {
 				// loop length = one period: whole samples + allpass fraction (0.5..1.5) + lowpass delay
 				lastFreq = freq;
-				period = sampleRate / (freq > 1 ? freq : 1);
+				period = sampleRate / (freq > 1 ? (freq < maxFreq ? freq : maxFreq) : 1); // NaN: 1 Hz
 				float dl = period - pd;
 				dl = dl < MIN_DELAY ? MIN_DELAY : (dl > MAX_DELAY ? MAX_DELAY : dl);
 				n = (int) (dl - 0.5f);
@@ -325,6 +330,12 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 			ax1 = x;
 			ay1 = ap;
 			s = lpIn * ap + damping * s;
+			// Bound on the loop: with Damping 0 and Decay full the loop is lossless, and
+			// pitch modulation (changing length and allpass every sample) pumps energy
+			// in until it overflows (1e26 after ~10 s of vibrato). Normal strings stay
+			// far below it. NaN fails both tests and is reset too.
+			if (!(s <= LOOP_BOUND)) s = s > 0 ? LOOP_BOUND : 0;
+			else if (s < -LOOP_BOUND) s = -LOOP_BOUND;
 			d[wp] = s;
 			final int newest = wp;
 			wp = (wp + 1) & MASK;

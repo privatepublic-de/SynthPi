@@ -104,7 +104,8 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 				// dispatch can't handle it. Treat the UI's 0..1 rotary value
 				// as a bipolar bend ((v - 0.5) * 2 → -1..+1) and run the same
 				// math the MIDI pitch-bend handler uses.
-				final float v01 = Float.valueOf(msg.substring("/play/mod/pitchbend=".length()));
+				final float raw = Float.valueOf(msg.substring("/play/mod/pitchbend=".length()));
+				final float v01 = raw >= 0f ? Math.min(raw, 1f) : (raw < 0f ? 0f : .5f); // NaN: centre
 				final float bipolar = (v01 - 0.5f) * 2f;
 				P.VAL[P.PITCH_BEND] = (float)(Math.signum(bipolar) * (bipolar * bipolar));
 				P.VAL_RAW_MIDI[P.PITCH_BEND] = Math.round(v01 * 16383f);

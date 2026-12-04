@@ -69,7 +69,14 @@ public class SynthSocket {
 			// warm-up engine instead (the page shows "warming up" meanwhile)
 			return;
 		}
-		ControlMessageDispatcher.INSTANCE.handleOscMessage(msg, session);
+		try {
+			ControlMessageDispatcher.INSTANCE.handleOscMessage(msg, session);
+		}
+		catch (RuntimeException e) {
+			// a malformed frame (no number after '=', a note that isn't one) is
+			// dropped; thrown out of here it closed this browser's connection
+			log.warn("Ignoring message {}: {}", msg.length() > 200 ? msg.substring(0, 200) + "…" : msg, e.toString());
+		}
 	}
 
 	@OnWebSocketError

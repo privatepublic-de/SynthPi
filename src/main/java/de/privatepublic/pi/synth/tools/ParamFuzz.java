@@ -1,0 +1,481 @@
+package de.privatepublic.pi.synth.tools;
+
+import java.io.File;
+import java.nio.FloatBuffer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Random;
+
+import javax.sound.midi.ShortMessage;
+
+import org.json.JSONArray;
+
+import de.privatepublic.pi.synth.P;
+import de.privatepublic.pi.synth.PresetHandler;
+import de.privatepublic.pi.synth.comm.MidiHandler;
+import de.privatepublic.pi.synth.modules.AnalogSynth;
+import de.privatepublic.pi.synth.modules.mod.LFO;
+import de.privatepublic.pi.synth.modules.osc.WaveTables;
+import de.privatepublic.pi.synth.util.Seeds;
+
+/**
+ * Robustness fuzzer: plays parameter settings through the real engine,
+ * offline, and looks for settings that break it.
+ *
+ * <pre>
+ * java -cp SynthPi.jar de.privatepublic.pi.synth.tools.ParamFuzz [--phase P] [--seed N]
+ *     [--random N] [--live N] [--long N] [--hold SECONDS] [--match TEXT]
+ * java -cp SynthPi.jar de.privatepublic.pi.synth.tools.ParamFuzz --set /path=value,/path=value [--hold SECONDS]
+ * </pre>
+ *
+ * Phases ({@code --phase}, default all):
+ * <ul>
+ * <li>single: every parameter alone at 0, ½ and 1, on the defaults and on
+ * the first factory patch of each engine</li>
+ * <li>random: whole random patches, half the values at 0 or 1; each broken
+ * one is shrunk to the few parameters it needs to break</li>
+ * <li>live: a chord held while random parameters jump every buffer (engine,
+ * filter type, routing, delay type switched mid-note)</li>
+ * <li>range: values the UI never sends (below 0, above 1, NaN, infinity),
+ * through {@link P#set} while playing and in a loaded patch</li>
+ * <li>long: random patches held 30 s, for slow divergence</li>
+ * </ul>
+ *
+ * Every run plays a phrase: a 7-note chord on 6 voices (velocity 127 and
+ * 1) held {@code --hold} seconds with bend up and down, wheel and pressure
+ * full, then notes 0 and 127. A run is broken if it throws, puts out a
+ * non-finite sample, goes above 10⁴ × full scale anywhere inside, keeps
+ * growing (holds of 10 s and more: the loudest stage in the last quarter of
+ * the hold above 4 × the first, and above 4 × full scale), or if the same
+ * engine doesn't play a clean note after the defaults are loaded again
+ * (state poisoned until restart). Loud but bounded sounds are listed as
+ * "hot" and slow renders as "slow", without failing the run. Exit code 1 if
+ * any run broke.
+ */
+public final class ParamFuzz {
+
+	/** A stage level above this (× full scale, before the soft clip) is listed as hot. */
+	private static final float HOT = 64f;
+	/** Growth over a long hold that counts as divergence, and the level it must reach. */
+	private static final float GROWTH = 4f, GROWTH_MIN = 4f;
+	/** Holds at least this long are judged for growth (shorter ones change wheel and pressure inside the windows). */
+	private static final int GROWTH_HOLD_MS = 10000;
+	/** No sound reaches this inside the engine (× full scale): exploded, whatever the hold. */
+	private static final float EXPLODED = 1e4f;
+	/** Render time above this factor times the median is listed as slow. */
+	private static final double SLOW_FACTOR = 3;
+
+	private static final int N = P.SAMPLE_BUFFER_SIZE;
+	private static final double BUF_MS = N * 1000.0 / P.SAMPLE_RATE_HZ;
+	private static final FloatBuffer L = FloatBuffer.allocate(N), R = FloatBuffer.allocate(N);
+	private static final List<FloatBuffer> BUFS = List.of(L, R);
+
+	/** Chord hold time. */
+	private static int holdMs = 1000;
+	/** Only runs whose label contains this (to look at one case). */
+	private static String match = null;
+	private static final List<Double> TIMES = new ArrayList<>();
+
+	static final class Result {
+		String label;
+		boolean skipped;
+		float[] values;
+		String exception;
+		long nonFinite;
+		final float[] stage = new float[AnalogSynth.STAGE_NAMES.length];
+		float peak, early, late;
+		double renderMs;
+		String recovery; // null = fine
+
+		boolean longHold;
+		boolean diverging() { return longHold && late > GROWTH_MIN && late > GROWTH * Math.max(early, 0.25f); }
+		boolean exploded() { return peak > EXPLODED; }
+		boolean bad() { return !skipped && (exception != null || nonFinite > 0 || exploded() || diverging() || recovery != null); }
+		boolean hot() { return !skipped && peak > HOT; }
+
+		String problems() {
+			final List<String> p = new ArrayList<>();
+			if (exception != null) p.add("exception " + exception);
+			if (nonFinite > 0) p.add("non-finite output");
+			if (exploded() && nonFinite == 0) p.add("exploded");
+			if (diverging()) p.add("diverging");
+			if (recovery != null) p.add("no recovery: " + recovery);
+			return String.join(", ", p);
+		}
+
+		String levels() {
+			final StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "hold %.3g → %.3g |", early, late));
+			for (int i = 0; i < stage.length; i++) b.append(String.format(Locale.ROOT, " %s %.3g", AnalogSynth.STAGE_NAMES[i], stage[i]));
+			return b.toString();
+		}
+	}
+
+	interface Automation { void apply(int buffer, Random rnd); }
+
+	public static void main(String[] args) throws Exception {
+		long seed = 1;
+		int randomRuns = 400, liveRuns = 150, longRuns = 60;
+		String phase = "all";
+		float[] custom = null;
+		for (int i = 0; i < args.length; i++) {
+			switch (args[i]) {
+			case "--seed": seed = Long.parseLong(args[++i]); break;
+			case "--random": randomRuns = Integer.parseInt(args[++i]); break;
+			case "--live": liveRuns = Integer.parseInt(args[++i]); break;
+			case "--long": longRuns = Integer.parseInt(args[++i]); break;
+			case "--phase": phase = args[++i]; break;
+			case "--match": match = args[++i]; break;
+			case "--hold": holdMs = (int) (Double.parseDouble(args[++i]) * 1000); break;
+			case "--set":
+				custom = P.defaultValues().clone();
+				for (String e : args[++i].split(",")) {
+					final String[] kv = e.split("=");
+					final int ix = indexOf(kv[0]);
+					if (ix < 0) { System.err.println("unknown parameter " + kv[0]); System.exit(2); }
+					custom[ix] = Float.parseFloat(kv[1]);
+				}
+				break;
+			default: System.err.println("unknown option " + args[i]); System.exit(2);
+			}
+		}
+		P.POLYPHONY = 6; // the Pi's setting
+		WaveTables.init();
+		LFO.init();
+		final float[] defaults = P.defaultValues().clone();
+		for (int i = 0; i < 3; i++) run("warm", defaults, null, new Random(0)); // JIT
+
+		if (custom != null) {
+			final Result r = run("custom", custom, null, new Random(0));
+			System.out.println((r.bad() ? r.problems() : "ok") + "  " + r.levels());
+			System.exit(r.bad() ? 1 : 0);
+		}
+
+		final Map<String, float[]> bases = new LinkedHashMap<>();
+		bases.put("defaults", defaults);
+		bases.putAll(enginePatches());
+		final boolean every = phase.equals("all");
+		final List<Result> all = new ArrayList<>();
+
+		if (every || phase.equals("single")) {
+			final List<Result> rs = new ArrayList<>();
+			for (Map.Entry<String, float[]> b : bases.entrySet()) {
+				for (int ix = 0; ix < P.PARAM_STORE_SIZE; ix++) {
+					if (ix == P.CHORUS_LFO_RATE || ix == P.CHORUS_LFO_TYPE) continue;
+					for (float x : new float[] { 0f, 0.5f, 1f }) {
+						final float[] v = b.getValue().clone();
+						v[ix] = x;
+						rs.add(run("single " + b.getKey() + " " + name(ix) + "=" + x, v, null, new Random(ix)));
+					}
+				}
+			}
+			report("single", rs);
+			all.addAll(rs);
+		}
+		if (every || phase.equals("random")) {
+			final List<Result> rs = new ArrayList<>();
+			final Random rnd = new Random(seed);
+			for (int r = 0; r < randomRuns; r++) {
+				rs.add(run("random #" + r, randomPatch(rnd, defaults), null, new Random(seed + r)));
+			}
+			report("random", rs);
+			shrinkAll(rs, defaults);
+			all.addAll(rs);
+		}
+		if (every || phase.equals("live")) {
+			final List<Result> rs = new ArrayList<>();
+			final Random rnd = new Random(seed * 31);
+			final float[][] baseList = bases.values().toArray(new float[0][]);
+			for (int r = 0; r < liveRuns; r++) {
+				final float[] v = r % 2 == 0 ? baseList[r / 2 % baseList.length] : randomPatch(rnd, defaults);
+				final int perBuffer = 1 + rnd.nextInt(8);
+				rs.add(run("live #" + r + " (" + perBuffer + " changes/buffer)", v, (buf, rr) -> {
+					for (int k = 0; k < perBuffer; k++) {
+						P.set(rr.nextInt(P.PARAM_STORE_SIZE), rr.nextBoolean() ? (rr.nextBoolean() ? 0f : 1f) : rr.nextFloat());
+					}
+				}, new Random(seed * 7 + r)));
+			}
+			report("live", rs);
+			all.addAll(rs);
+		}
+		if (every || phase.equals("range")) {
+			final List<Result> rs = new ArrayList<>();
+			final float[] odd = { -1f, -0.001f, 1.001f, 2f, 127f, 1e30f, -1e30f, Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY };
+			for (int ix = 0; ix < P.PARAM_STORE_SIZE; ix++) {
+				if (ix == P.CHORUS_LFO_RATE || ix == P.CHORUS_LFO_TYPE) continue;
+				for (float x : odd) {
+					final int fix = ix;
+					rs.add(run("range set " + name(ix) + "=" + x, defaults, (buf, rr) -> { if (buf == 2) P.set(fix, x); }, new Random(ix)));
+					final float[] v = defaults.clone();
+					v[ix] = x;
+					rs.add(run("range patch " + name(ix) + "=" + x, v, null, new Random(ix)));
+				}
+			}
+			report("range", rs);
+			all.addAll(rs);
+		}
+		if (every || phase.equals("long")) {
+			final List<Result> rs = new ArrayList<>();
+			final int keep = holdMs;
+			holdMs = Math.max(holdMs, 30000);
+			final Random rnd = new Random(seed * 131);
+			final float[][] baseList = bases.values().toArray(new float[0][]);
+			for (float[] b : baseList) rs.add(run("long base " + P.selectedOscillatorMode(b[P.OSC_MODE]), b, null, new Random(0)));
+			for (int r = 0; r < longRuns; r++) {
+				rs.add(run("long #" + r, randomPatch(rnd, defaults), null, new Random(seed + r)));
+			}
+			report("long (" + holdMs / 1000 + " s)", rs);
+			shrinkAll(rs, defaults);
+			holdMs = keep;
+			all.addAll(rs);
+		}
+		final long bad = all.stream().filter(Result::bad).count();
+		System.out.printf(Locale.ROOT, "%n%d runs, %d broken%n", all.stream().filter(r -> !r.skipped).count(), bad);
+		System.exit(bad > 0 ? 1 : 0);
+	}
+
+	private static float[] randomPatch(Random rnd, float[] defaults) {
+		final float[] v = defaults.clone();
+		for (int i = 0; i < v.length; i++) {
+			final double p = rnd.nextDouble();
+			v[i] = p < 0.25 ? 0f : p < 0.5 ? 1f : rnd.nextFloat();
+		}
+		return v;
+	}
+
+	/** One factory patch of each engine, the first in the bank. */
+	private static Map<String, float[]> enginePatches() throws Exception {
+		final Map<String, float[]> m = new LinkedHashMap<>();
+		final File f = new File("src/main/resources/factory-patches.json");
+		if (!f.exists()) return m;
+		final JSONArray a = new JSONArray(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+		for (int i = 0; i < a.length(); i++) {
+			final float[] v = PresetHandler.valuesOf(a.getJSONObject(i));
+			m.putIfAbsent(P.selectedOscillatorMode(v[P.OSC_MODE]).name(), v);
+		}
+		return m;
+	}
+
+	/** Shrinks broken runs to the parameters they need to break (8 distinct ones at most). */
+	private static void shrinkAll(List<Result> rs, float[] defaults) {
+		final List<String> seen = new ArrayList<>();
+		for (Result r : rs) {
+			if (!r.bad() || seen.size() >= 8) continue;
+			final float[] cur = r.values.clone();
+			boolean changed = true;
+			while (changed) {
+				changed = false;
+				for (int i = 0; i < cur.length; i++) {
+					if (cur[i] == defaults[i]) continue;
+					final float keep = cur[i];
+					cur[i] = defaults[i];
+					if (run("shrink", cur, null, new Random(0)).bad()) changed = true;
+					else cur[i] = keep;
+				}
+			}
+			final StringBuilder b = new StringBuilder();
+			for (int i = 0; i < cur.length; i++) {
+				if (cur[i] != defaults[i]) b.append(b.length() == 0 ? "" : ",").append(String.format(Locale.ROOT, "%s=%.3f", name(i), cur[i]));
+			}
+			if (seen.contains(b.toString())) continue;
+			seen.add(b.toString());
+			System.out.println("  shrunk " + r.label + ": --set " + b + "  → " + run("shrunk", cur, null, new Random(0)).problems());
+		}
+	}
+
+	private static Result run(String label, float[] values, Automation auto, Random rnd) {
+		final Result r = new Result();
+		r.label = label;
+		r.values = values;
+		if (match != null && !label.equals("warm") && !label.equals("shrink") && !label.equals("shrunk") && !label.contains(match)) {
+			r.skipped = true;
+			return r;
+		}
+		// growth: the first quarter of the hold after the phrase's changes (1 s) against the last quarter
+		r.longHold = holdMs >= GROWTH_HOLD_MS;
+		final int holdBufs = (int) (holdMs / BUF_MS);
+		final int q = Math.max(1, holdBufs / 4);
+		final int attack = (int) Math.ceil(1000 / BUF_MS);
+		AnalogSynth s = null;
+		try {
+			P.setToDefaults();
+			P.PITCH_BEND_FACTOR = 1;
+			P.CHANNEL_PRESSURE = P.CHANNEL_PRESSURE_TARGET = 0;
+			Seeds.reset(0x5EEDL);
+			s = new AnalogSynth(false);
+			s.onAllNotesOff(false); // the key list is static: release the last run's
+			P.queueAllForNextBuffer(values); // applied by the next interpolate(), as a live patch load
+			render(s, new Result());
+			final int total = (int) Math.ceil((holdMs + 1200) / BUF_MS);
+			final long t0 = System.nanoTime();
+			for (int b = 0; b < total; b++) {
+				final double ms = b * BUF_MS;
+				phraseEvents(s, ms, ms + BUF_MS);
+				if (auto != null) auto.apply(b, rnd);
+				final float p = render(s, r);
+				if (b >= attack && b < attack + q) r.early = Math.max(r.early, p);
+				if (b >= holdBufs - q && b < holdBufs) r.late = Math.max(r.late, p);
+			}
+			r.renderMs = (System.nanoTime() - t0) / 1e6;
+		}
+		catch (Throwable t) {
+			r.exception = describe(t);
+		}
+		P.discardQueuedValues();
+		if (s != null) r.recovery = recovery(s);
+		forgetReceivers();
+		if (r.exception == null && !r.skipped && !label.startsWith("warm") && !label.startsWith("shr") && holdMs == 1000) TIMES.add(r.renderMs);
+		return r;
+	}
+
+	/**
+	 * Oscillators register with {@link MidiHandler} for pitch bend when they
+	 * are made and never leave: thousands of throw-away engines ran out of
+	 * heap. Nothing else registers in this tool.
+	 */
+	@SuppressWarnings("unchecked")
+	private static void forgetReceivers() {
+		for (String f : new String[] { "noteReceivers", "pitchbendReceivers" }) {
+			try {
+				final java.lang.reflect.Field field = MidiHandler.class.getDeclaredField(f);
+				field.setAccessible(true);
+				((List<Object>) field.get(null)).clear();
+			}
+			catch (ReflectiveOperationException e) {
+				throw new IllegalStateException(e);
+			}
+		}
+	}
+
+	/** Same engine, defaults back: one note must sound clean. Null if it does. */
+	private static String recovery(AnalogSynth s) {
+		try {
+			P.setAll(P.defaultValues());
+			P.PITCH_BEND_FACTOR = 1;
+			P.CHANNEL_PRESSURE = P.CHANNEL_PRESSURE_TARGET = 0;
+			s.onAllNotesOff(true);
+			final Result rec = new Result();
+			for (int b = 0; b < (int) (500 / BUF_MS); b++) render(s, rec); // fade, tails, limiter release
+			s.onMidiNoteMessage(null, ShortMessage.NOTE_ON, 60, 100, 0);
+			float peak = 0, level = 0;
+			for (int b = 0; b < (int) (300 / BUF_MS); b++) {
+				level = Math.max(level, render(s, rec));
+				for (int i = 0; i < N; i++) peak = Math.max(peak, Math.abs(L.get(i)));
+			}
+			s.onMidiNoteMessage(null, ShortMessage.NOTE_OFF, 60, 0, 0);
+			if (rec.nonFinite > 0) return "non-finite output";
+			if (peak < 1e-3f) return String.format(Locale.ROOT, "silent (peak %.2g)", peak);
+			if (level > HOT) return String.format(Locale.ROOT, "still at %.3g", level);
+			return null;
+		}
+		catch (Throwable t) {
+			return describe(t);
+		}
+	}
+
+	/** Renders one buffer; returns the loudest stage of it (before the soft clip), ∞ for NaN. */
+	private static float render(AnalogSynth s, Result r) {
+		L.clear(); R.clear();
+		Arrays.fill(AnalogSynth.STAGE_PEAK, 0);
+		P.interpolate();
+		s.process(BUFS, N);
+		for (int i = 0; i < N; i++) {
+			if (!Float.isFinite(L.get(i)) || !Float.isFinite(R.get(i))) r.nonFinite++;
+		}
+		float max = 0;
+		for (int k = 0; k < AnalogSynth.STAGE_PEAK.length; k++) {
+			final float p = Float.isNaN(AnalogSynth.STAGE_PEAK[k]) ? Float.POSITIVE_INFINITY : AnalogSynth.STAGE_PEAK[k];
+			if (p > r.stage[k]) r.stage[k] = p;
+			if (p > max) max = p;
+		}
+		if (max > r.peak) r.peak = max;
+		return max;
+	}
+
+	private static final int[] CHORD = { 36, 48, 60, 64, 67, 72, 96 };
+
+	/** The phrase's events in [from, to) ms. */
+	private static void phraseEvents(AnalogSynth s, double from, double to) {
+		if (in(0, from, to)) {
+			for (int k = 0; k < CHORD.length; k++) {
+				s.onMidiNoteMessage(null, ShortMessage.NOTE_ON, CHORD[k], k == CHORD.length - 1 ? 1 : 127, 0);
+			}
+		}
+		if (in(300, from, to)) bend(1);
+		if (in(450, from, to)) bend(-1);
+		if (in(600, from, to)) { bend(0); P.set(P.MOD_WHEEL, 1f); }
+		if (in(700, from, to)) P.CHANNEL_PRESSURE_TARGET = 1f;
+		final int rel = holdMs;
+		if (in(rel, from, to)) {
+			for (int note : CHORD) s.onMidiNoteMessage(null, ShortMessage.NOTE_OFF, note, 0, 0);
+			P.set(P.MOD_WHEEL, 0f);
+			P.CHANNEL_PRESSURE_TARGET = 0f;
+		}
+		if (in(rel + 100, from, to)) s.onMidiNoteMessage(null, ShortMessage.NOTE_ON, 0, 127, 0);
+		if (in(rel + 200, from, to)) s.onMidiNoteMessage(null, ShortMessage.NOTE_ON, 127, 127, 0);
+		if (in(rel + 400, from, to)) {
+			s.onMidiNoteMessage(null, ShortMessage.NOTE_OFF, 0, 0, 0);
+			s.onMidiNoteMessage(null, ShortMessage.NOTE_OFF, 127, 0, 0);
+		}
+	}
+
+	private static boolean in(double t, double from, double to) { return t >= from && t < to; }
+
+	private static void bend(float x) {
+		P.VAL[P.PITCH_BEND] = x;
+		P.PITCH_BEND_FACTOR = (float) Math.pow(2d, (P.BEND_RANGE_CENTS * x) / P.OCTAVE_CENTS);
+	}
+
+	private static int indexOf(String path) {
+		for (int i = 0; i < P.PARAM_STORE_SIZE; i++) if (path.equals(P.OSC_PATH[i])) return i;
+		return -1;
+	}
+
+	private static String name(int ix) {
+		return P.OSC_PATH[ix] != null ? P.OSC_PATH[ix] : "#" + ix;
+	}
+
+	private static String describe(Throwable t) {
+		String where = "";
+		for (StackTraceElement e : t.getStackTrace()) {
+			if (e.getClassName().startsWith("de.privatepublic")) {
+				where = " at " + e.getClassName().replace("de.privatepublic.pi.synth.", "") + "." + e.getMethodName() + ":" + e.getLineNumber();
+				break;
+			}
+		}
+		return t.getClass().getSimpleName() + (t.getMessage() != null ? " (" + t.getMessage() + ")" : "") + where;
+	}
+
+	private static void report(String phase, List<Result> rs) {
+		final double[] ts = TIMES.stream().mapToDouble(Double::doubleValue).sorted().toArray();
+		final double median = ts.length == 0 ? 0 : ts[ts.length / 2];
+		final Map<String, List<Result>> groups = new LinkedHashMap<>();
+		int bad = 0, hot = 0, slow = 0, ran = 0;
+		for (Result r : rs) {
+			if (r.skipped) continue;
+			ran++;
+			if (r.bad()) { bad++; groups.computeIfAbsent(r.problems(), k -> new ArrayList<>()).add(r); }
+			else if (r.hot()) { hot++; groups.computeIfAbsent(String.format(Locale.ROOT, "hot (above %.0f× full scale inside, bounded)", HOT), k -> new ArrayList<>()).add(r); }
+			else if (match != null) System.out.printf(Locale.ROOT, "  ok: %s  %.0f ms  %s%n", r.label, r.renderMs, r.levels());
+			if (holdMs == 1000 && median > 0 && r.renderMs > SLOW_FACTOR * median) slow++;
+		}
+		System.out.printf(Locale.ROOT, "%n== %s: %d runs, %d broken, %d hot, %d slow (median render %.0f ms)%n", phase, ran, bad, hot, slow, median);
+		for (Map.Entry<String, List<Result>> g : groups.entrySet()) {
+			System.out.printf(Locale.ROOT, "  %s  [%d]%n", g.getKey(), g.getValue().size());
+			g.getValue().stream().limit(10).forEach(r -> System.out.println("      " + r.label + "  " + r.levels()));
+			if (g.getValue().size() > 10) System.out.println("      …");
+		}
+		if (slow > 0) {
+			System.out.printf(Locale.ROOT, "  slow (> %.0f× median)%n", SLOW_FACTOR);
+			rs.stream().filter(r -> !r.skipped && r.renderMs > SLOW_FACTOR * median)
+				.sorted(Comparator.comparingDouble((Result r) -> -r.renderMs)).limit(10)
+				.forEach(r -> System.out.printf(Locale.ROOT, "      %s  %.0f ms%n", r.label, r.renderMs));
+		}
+	}
+}

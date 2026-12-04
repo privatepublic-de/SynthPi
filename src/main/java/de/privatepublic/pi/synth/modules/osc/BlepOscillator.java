@@ -124,6 +124,18 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 	// --- Waveform helpers ---
 
 	/**
+	 * Phase increment kept to 0..Nyquist: pitch modulation can push the
+	 * frequency past Nyquist or below zero (key tracking at full depth on
+	 * note 127, ring mod's ×4, a negative sum of pitch mods), and the phase
+	 * wraps only once per sample, so it ran away (output in the thousands,
+	 * then infinity and NaN in the filters). Negative or NaN: the oscillator
+	 * stands still, as the Table one does.
+	 */
+	private static float safeDt(final float dt) {
+		return dt > 0f ? (dt < 0.5f ? dt : 0.5f) : 0f;
+	}
+
+	/**
 	 * PolyBLEP residual at phase {@code t} given per-sample phase increment
 	 * {@code dt}, for a step of +2 at phase 0: subtract it from a naive
 	 * waveform that jumps down by 2 there (add it where it jumps up).
@@ -223,7 +235,8 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 	 */
 	private static float bandlimitedTriangle(final float p, final float dt, final float pw) {
 		final float val = p < pw ? -1f + 2f * p / pw : 1f - 2f * (p - pw) / (1f - pw);
-		if (dt >= 0.5f) return val;
+		// dt 0 (stopped: ring amount 0, pitch modulated to zero) gave 0 · ∞ = NaN below
+		if (dt >= 0.5f || dt <= 0f) return val;
 		// slope change at the corners, per sample: up by 2/(pw(1-pw)) at 0, down by as much at pw
 		final float bend = 2f * dt / (pw * (1f - pw));
 		final float invDt = 1f / dt;
@@ -341,7 +354,7 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 				+ env2.outValue * P.VALXC[paramModEnv2Pitch]
 				+ P.CHANNEL_PRESSURE * P.VALXC[paramModPressPitch];
 		final float freq = effectiveFrequency * (pitchModLfo + pitchModEnv) * P.PITCH_BEND_FACTOR;
-		final float dt = freq / P.SAMPLE_RATE_HZ;
+		final float dt = safeDt(freq / P.SAMPLE_RATE_HZ);
 		// Compute pulse width with all modulation
 		final float pwBase = P.VAL[paramOscPW];
 		final float pwMod = lfoVal*modAmount*P.VALXC[paramModPW]
@@ -403,7 +416,7 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 				+ P.CHANNEL_PRESSURE * P.VALXC[paramModPressPitch];
 		final float freq = effectiveFrequency * (pitchModLfo + pitchModEnv) * P.PITCH_BEND_FACTOR
 				* (pitch2Lfo + pitch2Env);
-		final float dt = freq / P.SAMPLE_RATE_HZ;
+		final float dt = safeDt(freq / P.SAMPLE_RATE_HZ);
 		final float pwBase = P.VAL[paramOscPW];
 		final float pwMod = lfoVal*modAmount*P.VALXC[paramModPW]
 				+ modEnvelope.outValue * P.VALC[paramModEnv1PW]
@@ -484,7 +497,7 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 			final float pitchModEnv = modEnvVal*pitchModEnv1Depth + env2Val*pitchModEnv2Depth
 					+ channelPressure*pitchModPressDepth + kn*pitchModKeyDepth + wh*pitchWheelDepth;
 			final float freq = effFreq * (pitchModLfo + pitchModEnv) * pitchBend;
-			final float dt = freq * invSampleRate * driftRatio;
+			final float dt = safeDt(freq * invSampleRate * driftRatio);
 			final float pwMod = lfoVal*modAmount*pwLfoDepth + modEnvVal*pwModEnv1Depth + env2Val*pwModEnv2Depth
 					+ channelPressure*pwModPressDepth + kn*pwModKeyDepth + nv*pwModVelDepth + wh*pwModWheelDepth
 					+ pwLfo2;
@@ -599,7 +612,7 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 			final float pitch2Env = modEnvVal*pitch2ModEnv1Depth + env2Val*pitch2ModEnv2Depth
 					+ channelPressure*pitch2ModPressDepth + kn*pitch2ModKeyDepth + wh*pitch2WheelDepth;
 			final float freq = effFreq * (pitchModLfo + pitchModEnv) * pitchBend * (pitch2Lfo + pitch2Env);
-			final float dt = freq * invSampleRate;
+			final float dt = safeDt(freq * invSampleRate);
 			final float pwMod = lfoVal*modAmount*pwLfoDepth + modEnvVal*pwModEnv1Depth + env2Val*pwModEnv2Depth
 					+ channelPressure*pwModPressDepth + kn*pwModKeyDepth + nv*pwModVelDepth + wh*pwModWheelDepth
 					+ pwLfo2;

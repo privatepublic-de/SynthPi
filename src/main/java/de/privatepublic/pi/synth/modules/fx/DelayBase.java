@@ -19,6 +19,18 @@ public abstract class DelayBase implements IProcessor, IControlProcessor {
 	 */
 	public abstract void initPatch();
 
+	/** Largest value a delay line holds (16 × full scale). */
+	protected static final float LINE_BOUND = 16f;
+
+	/**
+	 * What gets written into the line: at Feedback 1.0 every repeat adds the
+	 * new input on top of the old, and the line grew without end (100× full
+	 * scale after 30 s of noise). Normal levels pass unchanged; NaN becomes 0.
+	 */
+	protected static float bound(final float x) {
+		return x <= LINE_BOUND ? (x >= -LINE_BOUND ? x : -LINE_BOUND) : (x > 0 ? LINE_BOUND : 0f);
+	}
+
 	@Override
 	public void controlTick() {
 		// default no-op
