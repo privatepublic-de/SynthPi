@@ -1841,16 +1841,16 @@
  },
  {
   "date": 0,
-  "hint": "a saw-like additive spectrum to start from; the wheel is a gentle vibrato",
+  "hint": "a hollow additive spectrum to start from; the wheel is a gentle vibrato",
   "name": "Init Additive",
-  "showcases": "one additive oscillator at saw brightness, no shaping, an open filter, no effects",
+  "showcases": "one additive oscillator, rounder than a saw, odd partials favoured, a touch of shimmer, an open filter, no effects",
   "params": [
    {
     "val": 0,
     "index": 1
    },
    {
-    "val": 0.592,
+    "val": 0.45,
     "index": 2
    },
    {
@@ -1926,7 +1926,7 @@
     "index": 22
    },
    {
-    "val": 0.686084,
+    "val": 0.702065,
     "index": 23
    },
    {
@@ -2230,7 +2230,7 @@
     "index": 101
    },
    {
-    "val": 0.5,
+    "val": 0.25,
     "index": 102
    },
    {
@@ -2594,7 +2594,7 @@
     "index": 193
    },
    {
-    "val": 0,
+    "val": 0.25,
     "index": 194
    },
    {
