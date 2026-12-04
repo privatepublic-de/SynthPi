@@ -113,6 +113,14 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 	private final int soundOffFrames = Math.max(1, (int) (P.SAMPLE_RATE_HZ * 0.04f));
 	/** Frames left in the All Sound Off fade (audio thread only). */
 	private int soundOffLeft = 0;
+	/** Patch switch: the output dips for 2 × this (10 ms out, 10 ms in), and
+	 * the delay and reverb lines are emptied at the bottom, so the old
+	 * patch's tails don't ring on in the new one. Voices keep playing. */
+	private final int switchFrames = Math.max(1, (int) (P.SAMPLE_RATE_HZ * 0.01f));
+	/** Patch switches seen ({@link P#PATCH_SWITCHES}). */
+	private int switchesSeen = P.PATCH_SWITCHES;
+	/** Frames left in the fade out (> 0), then in (< 0, counting up). */
+	private int switchLeft = 0;
 
 	@Override
 	public void process(final List<FloatBuffer> outbuffers, final int nframes) {
@@ -191,6 +199,35 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 			if (soundOffLeft == 0) {
 				activeDelay.initPatch();
 				reverb.clear();
+			}
+		}
+		if (switchesSeen != P.PATCH_SWITCHES) {
+			switchesSeen = P.PATCH_SWITCHES;
+			if (switchLeft <= 0) {
+				// from the current gain when a fade in was still running
+				switchLeft = switchLeft < 0 ? Math.max(1, switchFrames + switchLeft) : switchFrames;
+			}
+		}
+		if (switchLeft > 0) {
+			// fade out, silent to the end of the buffer, then empty the lines
+			for (int i = 0; i < nframes; i++) {
+				final float g = (float) switchLeft / switchFrames;
+				outputL[i] *= g;
+				outputR[i] *= g;
+				if (switchLeft > 0) switchLeft--;
+			}
+			if (switchLeft == 0) {
+				activeDelay.initPatch();
+				reverb.clear();
+				switchLeft = -switchFrames;
+			}
+		}
+		else if (switchLeft < 0) {
+			for (int i = 0; i < nframes; i++) {
+				final float g = 1f - (float) -switchLeft / switchFrames;
+				outputL[i] *= g;
+				outputR[i] *= g;
+				if (switchLeft < 0) switchLeft++;
 			}
 		}
 		final FloatBuffer outL = outbuffers.get(0);

@@ -106,6 +106,10 @@ public class P {
 	public static String LAST_LOADED_PATCH_NAME = "Init patch";
 	/** System.nanoTime() of the last patch load (diagnostics). */
 	public static volatile long LAST_PATCH_LOAD_NANOS = 0;
+	/** Counts patch loads applied at a buffer start (audio thread only):
+	 * AnalogSynth drops the delay and reverb tails of the old patch when it
+	 * changes. */
+	public static int PATCH_SWITCHES = 0;
 	/** Hand-set tags of the last loaded or saved patch (PatchTags). */
 	public static String[] LAST_LOADED_PATCH_TAGS = PatchTags.NONE;
 	/** Id ("u3", "f12") of the last loaded or saved patch, null for a sound
@@ -1302,6 +1306,7 @@ public class P {
 			final float[] patch = PENDING_PATCH.getAndSet(null);
 			if (patch != null) {
 				setAll(patch);
+				PATCH_SWITCHES++;
 			}
 		}
 		for (int i=0;i<SET_INTERPOLATED_SIZE;i++) {
