@@ -36,26 +36,26 @@ Counted from the slot list below (inits included in the type count, not in the e
 
 | Engine | Patches | | Type tag | Patches (primary) |
 |---|---|---|---|---|
-| BLEP | 21 + init | | Pad | 13 (7) |
-| Wavetable | 13 + init | | FX | 10 (7) |
-| Additive | 13 + init | | Bass | 8 (7) |
-| Exciter | 13 + init | | Lead | 8 (4) |
+| BLEP | 23 + init | | Pad | 13 (7) |
+| Wavetable | 11 + init | | FX | 10 (7) |
+| Additive | 12 + init | | Bass | 8 (7) |
+| Exciter | 14 + init | | Lead | 8 (4) |
 | | | | Pluck | 7 (4) |
 | | | | Synth | 6 (4) |
-| | | | Keys | 6 (5) |
+| | | | Keys | 7 (6) |
 | | | | Bell | 5 (4) |
-| | | | Organ | 5 (5) |
+| | | | Organ | 4 (4) |
 | | | | Perc | 5 (2) |
 | | | | Template | 4 (4) |
 | | | | Brass | 4 (4) |
 | | | | Strings | 4 (3) |
 | | | | Voice | 4 (4) |
 
-Every engine has at least 8 (PLAN.md's floor), every type at least 4. BLEP leads because the standards lean on it; the other three engines are even.
+Every engine has at least 8 (PLAN.md's floor), every type at least 4. BLEP leads because the standards lean on it.
 
 ## Slot list
 
-One idea per slot. **Status:** *pilot* = done and kept, *seed* = an old keeper to re-voice, *new* = to design, *redo* = rebuild at the end. Seeds are pool ids (`tools/patches.py audition`); a seed is a starting point to mine, not a patch to port. Slot numbers are assigned when the bank is complete, grouped by primary type (PLAN.md decision 5); the first type tag is the primary one.
+One idea per slot. **Status:** *pilot* = done and kept, *batch N* = built in that batch, *seed* = an old keeper to re-voice, *new* = to design, *redo* = rebuild at the end. Seeds are pool ids (`tools/patches.py audition`); a seed is a starting point to mine, not a patch to port. Slot numbers are assigned when the bank is complete, grouped by primary type (PLAN.md decision 5); the first type tag is the primary one.
 
 ### Init
 
@@ -70,18 +70,18 @@ One idea per slot. **Status:** *pilot* = done and kept, *seed* = an old keeper t
 
 | Name | Engine | Types | Idea | Seed | Status |
 |---|---|---|---|---|---|
-| Dented Bell | BLEP | Bell, Synth | ring-mod sine bell with a long echo | mk2-05 dented-bell (keep) | seed |
-| Tremopad | BLEP | Pad | lush tremolo pad, heavy chorus | mk2-39 tremopad (keep) | seed |
-| Low Saw Bass | BLEP | Bass | mono saw + sub, plucky ladder. Twist: velocity opens the double saw (Shape) | mac-00 pluck-synth-bass | new |
-| Solo Lead | BLEP | Lead | glide saw/pulse lead. Twist: pressure and wheel push it into sync growl | fac-15 classic-sync, mk2-58 sync-scream | new |
-| Brass Section | BLEP | Brass | filter-env brass, velocity bite, slight scoop. Twist: wheel = growl | fac-42 analog-brass-section, pi-27 big-brass | new |
-| String Machine | BLEP | Strings, Pad | ensemble strings, slow phasing chorus. Twist: Shape skews the triangles | fac-31 string-machine, mk2-37 string-phase | new |
-| Tine Piano | Wavetable | Keys | EP from the keys set, velocity barks. Twist: stereo tremolo on the wheel | mac-03 ep-strong, pi-08 mellow-ep, ai-27 | new |
-| Vox Organ | Wavetable | Organ | combo organ, key-click percussion. Twist: wheel = fast vibrato/chorus | mac-15 vox-organ | new |
-| Drawbar Organ | Additive | Organ | odd-heavy drawbars. Twist: wheel = rotary (fast pitch+vol LFO) | ai-37 | new |
-| Marimba | Additive | Perc, Bell | wooden mallet, partial decay. Twist: wheel stretches it into gamelan | ai-38 gamelan | new |
-| Finger Bass | Exciter | Bass, Pluck | plucked string bass, velocity = brightness. Twist: wheel moves the pluck point | ai-54 muted-bass | new |
-| Steel Guitar | Exciter | Pluck | bright steel strings, strummed. Twist: wheel = slide up | fac-39 steely-strings, ai-50 | new |
+| Dented Bell | BLEP | Bell, Synth | ring-mod sine bell with a long echo | mk2-05 dented-bell (keep) | batch 1 |
+| Tremopad | BLEP | Pad | lush tremolo pad, heavy chorus | mk2-39 tremopad (keep) | batch 1 |
+| Low Saw Bass | BLEP | Bass | mono saw + sub, plucky ladder. Twist: velocity opens the double saw (Shape) | mac-00 pluck-synth-bass | batch 1 |
+| Solo Lead | BLEP | Lead | glide saw/pulse lead. Twist: pressure and wheel push it into sync growl | fac-15 classic-sync, mk2-58 sync-scream | batch 1 |
+| Brass Section | BLEP | Brass | filter-env brass, velocity bite, slight scoop. Twist: wheel = growl | fac-42 analog-brass-section, pi-27 big-brass | batch 1 |
+| String Machine | BLEP | Strings, Pad | ensemble strings, slow phasing chorus. Twist: Shape skews the triangles | fac-31 string-machine, mk2-37 string-phase | batch 1 |
+| Stage Tines | BLEP | Keys | Mk1-style tine e-piano (wish): sine bent by velocity (the bark), a tine ping. Twist: tremolo on the wheel | mac-03 ep-strong, pi-08 mellow-ep, ai-27 | batch 1 |
+| Upright Piano | Exciter | Keys | an upright that tries hard and slightly fails (wish): two strings per note, a damper. Twist: the wheel is the felt | ai-44 stretched-piano | batch 1 |
+| Jazz Organ | BLEP | Organ | jazz drawbars 16' 5 1/3' 8' (wish), key click. Twist: two fake rotors, the wheel speeds them up | ai-37 | batch 1 |
+| Marimba | Additive | Perc, Bell | wooden mallet, partial decay. Twist: wheel stretches it into gamelan | ai-38 gamelan | batch 1 |
+| Finger Bass | Exciter | Bass, Pluck | plucked string bass, velocity = brightness. Twist: the wheel opens the tone | ai-54 muted-bass | batch 1 |
+| Steel Guitar | Exciter | Pluck | bright steel strings, strummed. Twist: wheel = slide up | fac-39 steely-strings, ai-50 | batch 1 |
 
 ### Space
 
@@ -124,7 +124,7 @@ One idea per slot. **Status:** *pilot* = done and kept, *seed* = an old keeper t
 | Clockwork Bugs | BLEP | FX, Perc | looping amp envelope as a clock, S&H on pitch 2 and a screaming band-pass, skewed triangle | `patches/ai/wild.py` | pilot |
 | Pulse Garden | Wavetable | Synth, Pad | looping amp and filter envelopes out of step, LFO 2 morphing the vowel tables | `patches/ai/wild.py` | pilot |
 | Seasick | Additive | Pad, Keys | free-running per-voice LFO 2 on pitch, LFO 1 warping the partial stretch, tape wow | `patches/ai/wild.py` | pilot |
-| Insectoids | BLEP | FX | sync + S&H band-pass chatter | mk2-61 insectoids-talking (keep) | seed |
+| Insectoids | BLEP | FX | sync + S&H band-pass chatter | mk2-61 insectoids-talking (keep) | batch 1 |
 | Two-Note Box | Wavetable | Synth, Pluck | looping amp env + square LFO on pitch 2: each key plays its own little riff |  | new |
 | Vortex | BLEP | FX | screaming high-pass, looping mod env, deep delay | mk2-62 into-da-vortex | new |
 | Tremolo Harp | Exciter | Pluck | harp strings, LFO 2 tremolo drifting in rate, ping-pong | ai-51 harp | new |
@@ -160,8 +160,12 @@ One idea per slot. **Status:** *pilot* = done and kept, *seed* = an old keeper t
 
 Order of batches: the seeds and the standards first (they set the bank's reference level and the house sound), then Space and Strange, then Dirt and Motion.
 
-## Open questions
+## Decisions (review of this brief, 2026-12-04)
 
-- **Engine freeze.** Lifted on 2026-12-03. Voicing against a moving engine cost a lot last time; freeze again once batch 1 starts, or only before the final listen?
-- **Standards: 12 enough?** Organ, brass and strings reach 4 only because some wild patches carry those tags.
-- **Seeds you'd add** from your own patches, or ideas you've always wanted from this synth.
+- **Engine freeze:** "We'll stay at this engine for now. No more feature creep." The engine is frozen from batch 1 on.
+- **Standards:** 12 are enough, "could even be less, cause standards are just common ground to start on."
+- **Wishes,** built in batch 1: "One decent rhodes mk1 like e-piano. one upright piano sound, that desperately tries to sound like one, but slightly can fail. a decent jimmy smith like hammond organ (mostly lower drawbars) with fake rotary effect." They replace the standards Tine Piano, Vox Organ and Drawbar Organ (Stage Tines, Upright Piano, Jazz Organ).
+
+## Batches
+
+- **Batch 1** (2026-12-04, `patches/ai/batch1.py`, pool source "Bank batch 1"): the three seeds and the ten other standards. The seeds keep their sound and only get the bank's level and velocity (Insectoids also a wheel: its old one did next to nothing). Pi 3B at most 55 %.

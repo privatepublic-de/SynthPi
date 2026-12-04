@@ -12,8 +12,13 @@ volume so the phrase lands on the level target. The audition pool
   tools/ai_patches.py            build, render, level, write
   tools/ai_patches.py --name X   only these (repeatable), for quick iteration
   tools/ai_patches.py --no-level keep the recipe volumes
-  tools/ai_patches.py --set wild the "go wild" set: patches/ai/wild.py ->
-                                 wild-patches.json (recipes.py's helpers too)
+  tools/ai_patches.py --set NAME another set: patches/ai/NAME.py ->
+                                 NAME-patches.json (recipes.py's helpers too),
+                                 e.g. wild (the pilot), batch1, ...
+
+A recipe can start from an audition candidate: pool("mk2-05-dented-bell")
+gives that candidate's parameters as a path dict (from the pool, built if
+target/audition/pool.json is missing).
 """
 import argparse
 import importlib.util
@@ -28,8 +33,13 @@ import patches as T  # noqa: E402
 
 AI_DIR = T.REPO / "patches" / "ai"
 RECIPES = AI_DIR / "recipes.py"
-SETS = {"drafts": (RECIPES, AI_DIR / "ai-patches.json"),
-        "wild": (AI_DIR / "wild.py", AI_DIR / "wild-patches.json")}
+
+
+def set_files(name):
+    """recipe file and output of a set; "drafts" is recipes.py -> ai-patches.json"""
+    if name == "drafts":
+        return RECIPES, AI_DIR / "ai-patches.json"
+    return AI_DIR / f"{name}.py", AI_DIR / f"{name}-patches.json"
 TARGET_DB = -22.0     # phrase RMS (PatchReport), about the middle of the existing patches
 LEVEL_TOL_DB = 0.5
 PEAK_MAX = 0.95
@@ -155,6 +165,22 @@ def exc_decay(s):
     return clamp(math.log(s / 0.05) / math.log(600))
 
 
+_POOL = {}
+
+
+def pool(cid):
+    """an audition candidate's parameters as {path: value}, to start a recipe from"""
+    if not _POOL:
+        f = T.POOL_FILE
+        cands = json.loads(f.read_text()) if f.exists() else T.build_pool()
+        paths = T.osc_paths()
+        for p in cands:
+            _POOL[p["id"]] = {paths[q["index"]]: q["val"] for q in p["params"] if q["index"] in paths}
+    if cid not in _POOL:
+        sys.exit(f"pool: no candidate {cid}")
+    return dict(_POOL[cid])
+
+
 def exc_position(fraction):
     """pluck point as a share of the string: 0..0.5 (0 = off)"""
     return clamp(fraction * 2)
@@ -250,9 +276,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--name", action="append")
     ap.add_argument("--no-level", action="store_true")
-    ap.add_argument("--set", choices=SETS, default="drafts")
+    ap.add_argument("--set", default="drafts")
     a = ap.parse_args()
-    src, OUT = SETS[a.set]
+    src, OUT = set_files(a.set)
+    if not src.exists():
+        sys.exit(f"no recipe file {src.relative_to(T.REPO)}")
     recipes = load_recipes(src)
     names = [r["name"] for r in recipes]
     dup = {n for n in names if names.count(n) > 1}

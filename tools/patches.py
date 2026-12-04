@@ -599,6 +599,17 @@ def migrate_list(patches):
         return json.loads(Path(d, "out.json").read_text())
 
 
+AI_SET_LABELS = {"ai": "AI draft", "wild": "AI wild", "batch1": "Bank batch 1"}
+
+
+def ai_set_files():
+    """(prefix, file) of every set tools/ai_patches.py built: patches/ai/NAME-patches.json.
+    Bank batches first (newest first), then the others; "ai" is the drafts."""
+    sets = {f.name[:-len("-patches.json")]: f for f in (REPO / "patches" / "ai").glob("*-patches.json")}
+    batches = sorted((p for p in sets if p.startswith("batch")), key=lambda p: -int(p[5:] or 0))
+    return [(p, sets[p]) for p in batches + sorted(p for p in sets if not p.startswith("batch"))[::-1]]
+
+
 def pool_sources():
     """(prefix, label, patches) for every candidate source, from the archive."""
     fac = json.loads((ARCHIVE / "factory-2026-12-02.json").read_text())
@@ -606,10 +617,9 @@ def pool_sources():
     f16 = [p for p in json.loads((ARCHIVE / "factory-2016-09c7ed0.json").read_text()) if p["name"] not in names]
     mk2 = json.loads(subprocess.run([sys.executable, str(MK2_CONVERTER), str(ARCHIVE / "mk2-factory.json")],
                                     check=True, capture_output=True, text=True).stdout)
-    ai = REPO / "patches" / "ai" / "ai-patches.json"  # tools/ai_patches.py
-    wild = REPO / "patches" / "ai" / "wild-patches.json"  # tools/ai_patches.py --set wild
-    return [("wild", "AI wild", json.loads(wild.read_text()) if wild.exists() else []),
-            ("ai", "AI draft", json.loads(ai.read_text()) if ai.exists() else []),
+    ai_sets = [(prefix, AI_SET_LABELS.get(prefix, f"AI {prefix}"), json.loads(f.read_text()))
+               for prefix, f in ai_set_files()]
+    return ai_sets + [
             ("fac", "old factory", fac),
             ("f16", "factory 2016", f16),
             ("mac", "Mac user", json.loads((ARCHIVE / "mac-user-2026-12-02.json").read_text())),
@@ -619,6 +629,7 @@ def pool_sources():
 
 def build_pool():
     vocab, C = vocabulary(), p_consts()
+    ai_prefixes = {p for p, _ in ai_set_files()}
     raw = []
     for prefix, label, patches in pool_sources():
         for i, p in enumerate(patches):
@@ -633,7 +644,7 @@ def build_pool():
         notes = []
         if p["source"] == "MK2 factory":
             notes.append("MK2 conversion")
-        old = p.get("date", 0) if not p["source"].startswith("AI") else math.inf  # AI sets: current engine, no date
+        old = math.inf if p["id"].split("-")[0] in ai_prefixes else p.get("date", 0)  # AI sets: current engine, no date
         if _mode(v, C) == "Wavetable" and old < WAVESET_CHANGE_MS:
             port_old_wavetable(v, C, notes)
         if _mode(v, C) == "Additive" and old < WAVESET_CHANGE_MS:
