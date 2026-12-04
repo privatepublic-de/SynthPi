@@ -63,6 +63,7 @@ function fader(ctl, n, path = ctl.path, label = ctl.label, col = ctl.col) {
 		["data-server-label", !!ctl.serverLabel],
 		["data-mix", !!ctl.mix],
 		["data-why", ctl.ghost ? GHOST_WHY[ctl.ghost] : undefined],
+		["data-idle-on", ctl.idleOn ? fill(ctl.idleOn, n) : undefined],
 	])}></div>`;
 }
 
@@ -104,11 +105,12 @@ function control(ctl, n) {
 					["data-x", fill(ctl.x, n)],
 					["data-y", fill(ctl.y, n)],
 					["data-type", ctl.type ? fill(ctl.type, n) : undefined],
+					["data-spectrum", ctl.spectrum],
 					["data-xlabel", ctl.xlabel],
 					["data-ylabel", ctl.ylabel],
 				])}></div>` +
-				`<div class="pad-faders">${ctl.faders
-					.map((f) => `<div class="tf horiz" data-osc="${esc(fill(f.path, n))}" data-label="${esc(f.label)}"></div>`)
+				`<div class="pad-faders${ctl.vertical ? " vert" : ""}">${ctl.faders
+					.map((f) => `<div${attrs([["class", ctl.vertical ? "tf" : "tf horiz"], ["data-osc", fill(f.path, n)], ["data-label", f.label], ["data-bipolar", !!f.bipolar]])}></div>`)
 					.join("")}</div></div>`
 			);
 		default:

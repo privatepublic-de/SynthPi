@@ -4,7 +4,10 @@
 //    quarters of 0..1) and Width (0.05..0.95: pulse width, sine bend,
 //    triangle skew, double saw), as the engine does.
 //  - Wavetable: the engine pushes /waveform/oscN = 50 samples -> trace.
-//  - Additive: the engine pushes 50 negative harmonic volumes -> bars.
+//  - Additive: the engine pushes the partials' volumes (negative) -> bars.
+//    The large spectrum in the additive pad view (canvas[data-pad], inside
+//    the XY pad of fader-pads.js) draws them on a log axis laid out like
+//    the Formant control, in dB, with the formant window over them.
 //  - Exciter (plucked string): calculated here like the engine does it
 //    (ExciterOscillator): the burst Excite puts into the string on each note
 //    (bright), and the same cycle after ~50 trips round the string, filtered
@@ -19,11 +22,76 @@
 
 import { socket } from "./socket.js";
 import { EXC_PATHS } from "./layout.js";
+import { INSET } from "./fader-pads.js";
 
 const state = {
-	1: { wave: 0, pw: 0.5, csv: null },
-	2: { wave: 0, pw: 0.5, csv: null },
+	1: { wave: 0, pw: 0.5, csv: null, formant: 0.5, focus: 0 },
+	2: { wave: 0, pw: 0.5, csv: null, formant: 0.5, focus: 0 },
 };
+
+// Additive formant (AdditiveOscillator): Formant 0..1 spans partials 1..32
+// (log2 0..5); window width in octaves of partial number from WIDE (Focus 0+)
+// to NARROW (Focus 1); depth Focus × 0.98; Focus 0 = off.
+const FORMANT_SPAN = 5, FORMANT_WIDE = 1.5, FORMANT_NARROW = 0.3, FOCUS_DEPTH = 0.98;
+const PAD_DB = 40; // pad height: 0 dB (strongest partial) … −40 dB (the volumes come in 1 % steps)
+const PAD_TOP = 22; // px above 0 dB: the partial numbers
+
+/** the pad's large spectrum: partials on a log axis (x as the Formant
+ * control, so the window's peak sits under the point), bar height in dB,
+ * the formant window as a line */
+function drawSpectrumPad(ctx, W, H, color, mags, s, grid, ink) {
+	const span = W - 2 * INSET;
+	const xOf = (lg) => INSET + (lg / FORMANT_SPAN) * span;
+	const yOf = (db) => PAD_TOP + (Math.max(-PAD_DB, Math.min(0, db)) / -PAD_DB) * (H - PAD_TOP);
+	// partial numbers 1, 2, 4 … 32
+	ctx.font = "12px sans-serif";
+	ctx.lineWidth = 1;
+	for (let o = 0; o <= FORMANT_SPAN; o++) {
+		const x = Math.round(xOf(o)) + 0.5;
+		ctx.strokeStyle = grid;
+		ctx.beginPath();
+		ctx.moveTo(x, PAD_TOP - 4);
+		ctx.lineTo(x, H);
+		ctx.stroke();
+		ctx.fillStyle = ink;
+		ctx.textAlign = o === FORMANT_SPAN ? "right" : o === 0 ? "left" : "center";
+		ctx.fillText(String(2 ** o), o === 0 ? x + 3 : o === FORMANT_SPAN ? x - 3 : x, 14);
+	}
+	// partials
+	if (mags) {
+		const max = Math.max(...mags) || 1;
+		ctx.fillStyle = color;
+		for (let k = 1; k <= mags.length; k++) {
+			const m = mags[k - 1] / max;
+			if (m <= 0) continue;
+			const db = Math.max(-PAD_DB, 20 * Math.log10(m));
+			const x0 = Math.max(0, xOf(Math.log2(k - 0.5)));
+			const x1 = xOf(Math.log2(k + 0.5)) - 1;
+			const y = yOf(db);
+			ctx.globalAlpha = 0.35 + 0.65 * (1 + db / PAD_DB);
+			ctx.fillRect(x0, y, Math.max(x1 - x0, 1), H - y);
+		}
+		ctx.globalAlpha = 1;
+	}
+	// formant window: flat at 0 dB while Focus is 0 (off)
+	const c = s.formant * FORMANT_SPAN;
+	const w = FORMANT_WIDE + (FORMANT_NARROW - FORMANT_WIDE) * s.focus;
+	const d = s.focus * FOCUS_DEPTH;
+	ctx.strokeStyle = "#fff";
+	ctx.globalAlpha = 0.7;
+	ctx.lineWidth = 1.5;
+	ctx.setLineDash([4, 4]);
+	ctx.beginPath();
+	for (let px = 0; px <= W; px += 2) {
+		const x = (((px - INSET) / span) * FORMANT_SPAN - c) / w;
+		const g = 1 - d + d * Math.exp(-x * x);
+		const y = yOf(20 * Math.log10(g));
+		px === 0 ? ctx.moveTo(px, y) : ctx.lineTo(px, y);
+	}
+	ctx.stroke();
+	ctx.setLineDash([]);
+	ctx.globalAlpha = 1;
+}
 const tuning = { semi: 0.5, fine: 0.5 };
 /** Exciter: each string's settings (paths: layout.js EXC_PATHS) */
 const exc = {
@@ -178,9 +246,17 @@ function render(num) {
 }
 
 function draw(canvas, num) {
+	const isPad = canvas.dataset.pad !== undefined;
+	const m = mode();
+	if (isPad && (m !== "add" || !canvas.clientWidth)) return; // additive only; hidden pads have no size
 	const { ctx, W, H, color } = setup(canvas);
 	const s = state[num];
-	const m = mode();
+	if (isPad) {
+		const css = getComputedStyle(canvas);
+		const mags = s.csv ? s.csv.split(",").map((x) => -Number(x)) : null;
+		drawSpectrumPad(ctx, W, H, color, mags, s, css.getPropertyValue("--line") || "#615953", css.getPropertyValue("--ink-off") || "#9a928a");
+		return;
+	}
 	if (m === "blep") {
 		// pulse edges need enough points to look vertical
 		trace(ctx, W, H, color, 200, (i) => vaSample(s.wave, s.pw, i / 200));
@@ -237,6 +313,13 @@ export function initFaderScopes() {
 			state[num].csv = csv;
 			scheduleRender();
 		});
+		// the pad's formant window
+		for (const key of ["formant", "focus"]) {
+			socket.onParam(`/osc/${num}/add/${key}`, (v) => {
+				state[num][key] = v;
+				if (mode() === "add") scheduleRender();
+			});
+		}
 	}
 	for (const num of [1, 2]) {
 		for (const key of ["excite", "damping", "decay", "position"]) {

@@ -6,7 +6,13 @@
 //   response curve for that cutoff, resonance and type (data-type), on a
 //   frequency axis laid out like the cutoff control, so its peak sits under
 //   the point.
-// The row of horizontal faders below it (.tf.horiz) are plain TouchFaders
+// <div class="xypad" data-spectrum="n" ...>: the additive oscillator n's
+//   formant: Formant (x) and Focus (y). Behind the point: its partials on a
+//   log axis laid out like the Formant control, and the formant window
+//   (fader-scope.js draws both into the canvas[data-scope]). At Focus 0 the
+//   formant is off: the point is drawn hollow.
+// The row of faders below it (.pad-faders: horizontal .tf.horiz, or short
+// vertical ones) are plain TouchFaders
 // (fader.js).
 //
 // Values come from / go to the synth like the faders' (the module's vertical
@@ -17,7 +23,7 @@ import { socket } from "./socket.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
-const INSET = 13; // px, = half the XY dot (see fader.css)
+export const INSET = 13; // px, = half the XY dot (see fader.css)
 
 /** /label/<path> -> callback(text); one shared prefix subscription */
 const labelSubs = new Map();
@@ -40,7 +46,12 @@ function onLabel(path, cb) {
 /** hide the module's vertical faders for these paths in the pad view */
 function hideFaders(el, paths) {
 	const mod = el.closest(".mod");
-	for (const p of paths) mod.querySelector(`.tf:not(.horiz)[data-osc="${p}"]`)?.classList.add("env-fader");
+	// (not the pad's own faders below it)
+	for (const p of paths) {
+		for (const f of mod.querySelectorAll(`.tf[data-osc="${p}"]`)) {
+			if (!f.closest(".pad-faders")) f.classList.add("env-fader");
+		}
+	}
 }
 
 // ---- filter response (MultiModeFilter.java) ----------------------------------
@@ -90,16 +101,20 @@ class XYPad {
 		this.px = el.dataset.x;
 		this.py = el.dataset.y;
 		this.pt = el.dataset.type;
+		this.spectrum = el.dataset.spectrum;
 		this.v = [0, 0];
 		this.type = 0;
 		this.size = [0, 0];
 		this.dragging = false;
-		el.innerHTML = `
-			<div class="xy-field">
-				<svg class="xy-curve" aria-hidden="true">
+		const back = this.spectrum
+			? `<canvas class="xy-spectrum" data-scope="${this.spectrum}" data-pad></canvas>`
+			: `<svg class="xy-curve" aria-hidden="true">
 					<g class="xy-grid"></g>
 					<path class="xy-area"/><path class="xy-line"/>
-				</svg>
+				</svg>`;
+		el.innerHTML = `
+			<div class="xy-field">
+				${back}
 				<div class="xy-h"></div><div class="xy-v"></div><div class="xy-dot"></div>
 			</div>
 			<div class="xy-values"><span><b>${el.dataset.xlabel}</b> <span class="xy-xv"></span></span><span><b>${el.dataset.ylabel}</b> <span class="xy-yv"></span></span></div>`;
@@ -158,6 +173,7 @@ class XYPad {
 		this.v = [x, y];
 		this.field.style.setProperty("--x", x);
 		this.field.style.setProperty("--y", y);
+		if (this.spectrum) this.el.classList.toggle("xy-off", y <= 0);
 		this.draw();
 	}
 
@@ -173,7 +189,7 @@ class XYPad {
 	/** decades (100 Hz, 1 kHz, 10 kHz) and the 0 dB line */
 	drawGrid() {
 		const [w, h] = this.size;
-		if (!w || !h) return;
+		if (!w || !h || this.spectrum) return;
 		this.svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
 		let g = "";
 		for (const [f, text] of [[100, "100"], [1000, "1k"], [10000, "10k"]]) {
@@ -187,7 +203,7 @@ class XYPad {
 
 	draw() {
 		const [w, h] = this.size;
-		if (!w || !h) return;
+		if (!w || !h || this.spectrum) return;
 		const fc = Math.max(F_MIN, F_MAX * Math.pow(this.v[0], 4));
 		const res = this.v[1];
 		const span = w - 2 * INSET;
@@ -208,6 +224,6 @@ class XYPad {
 export function initPads() {
 	document.querySelectorAll(".xypad").forEach((el) => new XYPad(el));
 	// the vertical faders the horizontal ones stand in for
-	document.querySelectorAll(".padcol .tf.horiz").forEach((el) =>
+	document.querySelectorAll(".padcol .pad-faders .tf").forEach((el) =>
 		hideFaders(el, [el.dataset.osc]));
 }

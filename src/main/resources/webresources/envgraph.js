@@ -189,7 +189,8 @@ export function initEnvGraphs() {
 		if (!chip) return;
 		chip.addEventListener("click", () => {
 			const graph = !mod.classList.contains("graph-view");
-			mod.classList.toggle("graph-view", graph);
+			// every module sharing the view (the additive OSC 1 and 2) switches together
+			document.querySelectorAll(`.mod[data-envmod="${id}"]`).forEach((m) => m.classList.toggle("graph-view", graph));
 			saveView(id, graph);
 		});
 	});

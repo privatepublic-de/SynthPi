@@ -34,7 +34,12 @@
 //   kind      fader | select | toggle | stack (toggles in one column)
 //             | envelope (ADSR: graph, with its four faders below on the
 //             Pi) | pad (XY with the filter's response curve and a row of
-//             horizontal faders below; x, y, type, faders[].path: paths)
+//             horizontal faders below; x, y, type, faders[].path: paths;
+//             vertical: the faders below are short vertical ones;
+//             spectrum: oscillator number = the additive spectrum behind
+//             the point instead of a filter curve, x Formant, y Focus)
+//   idleOn    path: the fader is drawn dimmed while that parameter is 0
+//             (Formant does nothing at Focus 0); it still works
 //   row       2: a second row of controls under the first
 //   modes     oscillator modes that show it ("blep", "wt", "add", "exc");
 //             missing = all
@@ -83,17 +88,30 @@ export const ADD_MTX_COLUMNS = {
 /** one oscillator's column on the additive OSC page: title, the targets of
  * its two matrix columns, spectrum display, then two rows of faders: the
  * overall shape (Bright, Odd/Even, Comb), the peak and the partials'
- * positions (Formant, Focus, Stretch) */
+ * positions (Formant, Focus, Stretch). The pad view (default) shows the
+ * spectrum large instead: drag the formant peak in it (x Formant, y Focus),
+ * the other four as short faders in a row below. Both oscillators share the view. */
 function addOsc(n) {
 	return {
 		id: `add${n}`, title: `OSC ${n}`, span: 3, scope: n, core: true,
+		view: { id: "addspectrum", kind: "pad", title: "Spectrum pad / faders" },
 		// what the oscillator's two matrix columns modulate (addmods.js)
-		header: [{ kind: "modbtn", osc: n }],
+		header: [{ kind: "view" }, { kind: "modbtn", osc: n }],
 		controls: [
+			{
+				kind: "pad", col: "1 / span 3", spectrum: n, vertical: true,
+				x: `/osc/${n}/add/formant`, y: `/osc/${n}/add/focus`, xlabel: "Formant", ylabel: "Focus",
+				faders: [
+					{ path: `/osc/${n}/wave`, label: "Bright" },
+					{ path: `/osc/${n}/pw`, label: "Odd/Ev", bipolar: true }, // short: four equal columns
+					{ path: `/osc/${n}/add/comb`, label: "Comb" },
+					{ path: `/osc/${n}/add/stretch`, label: "Stretch", bipolar: true },
+				],
+			},
 			{ kind: "fader", path: `/osc/${n}/wave`, label: "Bright", col: 1 },
 			{ kind: "fader", path: `/osc/${n}/pw`, label: "Odd/Even", bipolar: true, col: 2 },
 			{ kind: "fader", path: `/osc/${n}/add/comb`, label: "Comb", col: 3 },
-			{ kind: "fader", path: `/osc/${n}/add/formant`, label: "Formant", col: 1, row: 2 },
+			{ kind: "fader", path: `/osc/${n}/add/formant`, label: "Formant", col: 1, row: 2, idleOn: `/osc/${n}/add/focus` },
 			{ kind: "fader", path: `/osc/${n}/add/focus`, label: "Focus", col: 2, row: 2 },
 			{ kind: "fader", path: `/osc/${n}/add/stretch`, label: "Stretch", bipolar: true, col: 3, row: 2 },
 		],

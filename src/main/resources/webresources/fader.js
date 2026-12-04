@@ -802,13 +802,17 @@ document.addEventListener("DOMContentLoaded", () => {
 	document.getElementById("btn-panic").addEventListener("click", () => socket.send("/command/panic", 1));
 	initSelectSheets();
 	initOutStrip();
+	initPads(); // first: the additive pads hold spectrum canvases the scopes draw into
 	initFaderScopes();
-	initPads();
 	initEnvGraphs();
 	initAddMods();
 	wireModes(faders, tabs);
 	wireMatrixTargets(faders);
 	wireInactive();
+	// faders that do nothing while another parameter is 0 (Formant at Focus 0): dimmed, still usable
+	document.querySelectorAll(".tf[data-idle-on]").forEach((el) => {
+		socket.onParam(el.dataset.idleOn, (v) => el.classList.toggle("idle", v <= 0));
+	});
 	if (isDesk) {
 		initLearn();
 		initKeyboard();

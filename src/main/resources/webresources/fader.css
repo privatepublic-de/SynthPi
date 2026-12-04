@@ -1640,6 +1640,75 @@ body.desk #limiter > i {
   font-weight: normal;
   color: var(--color);
 }
+/* additive spectrum pad (layout.js addOsc): the strip goes, the pad draws
+   the spectrum itself. The module spans both page rows; its faders take the
+   height a module in the lower row gives its faders (head, row gap, bottom
+   padding: .mod), so they line up with Partials beside it, and the pad gets
+   the rest: about square on the Pi. */
+.mod.has-scope.two-rows.graph-view {
+  /* (% counts without the 6px bottom padding: half of it back) */
+  grid-template-rows: var(--head) minmax(0, 1fr) calc(50% + 3px - var(--gap) / 2 - var(--head) - 14px);
+}
+.mod.has-scope.graph-view > .scope {
+  display: none;
+}
+.mod.has-scope.graph-view > .padcol {
+  display: contents;
+}
+.mod.has-scope.graph-view > .padcol > .xypad {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  margin: 0 3px;
+}
+.mod.has-scope.graph-view > .padcol > .pad-faders {
+  grid-row: 3;
+  grid-column: 1 / -1;
+  margin: 0 3px;
+}
+.xy-spectrum {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+/* Focus 0: the formant is off, the point hollow */
+.xypad.xy-off .xy-dot {
+  background: var(--well);
+  box-shadow: inset 0 0 0 3px currentColor;
+}
+.xypad.xy-off.active .xy-dot {
+  background: #fff;
+}
+/* the additive pad's faders: short vertical ones in a row under it */
+/* equal fixed shares, not content sizes (WPE on the Pi sized them from
+   content and the row overflowed); labels may reach into the gaps */
+.pad-faders.vert {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  min-height: 0;
+  min-width: 0;
+}
+.pad-faders.vert > .tf {
+  min-width: 0;
+  min-height: 0;
+}
+.pad-faders.vert > .tf > label {
+  max-width: none;
+  overflow: visible;
+  font-size: 12px;
+  letter-spacing: -0.3px; /* the Pi's font runs wider */
+}
+.pad-faders.vert > .tf.modtarget > label::after {
+  margin-left: 3px;
+}
+/* a fader that does nothing right now (data-idle-on is 0): dimmed, still works */
+.tf.idle > label,
+.tf.idle .tf-track {
+  opacity: 0.45;
+}
+
 /* Drive / Keytrack: horizontal faders in one row under the pad, label
    above the track, the value in the cap (a narrow cap: more travel) */
 .pad-faders {
