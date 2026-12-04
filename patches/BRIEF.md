@@ -91,12 +91,12 @@ One idea per slot. **Status:** *pilot* = done and kept, *batch N* = built in tha
 | Frozen Lake | Exciter | FX, Pad | exciter strings that never stop ringing, tape echo with wow, a wall of reverb | `patches/ai/wild.py` | pilot |
 | Event Horizon | BLEP | Pad, Bass | double saw (Shape) phasing under an LFO, a resonant ladder swept over a minute | `patches/ai/wild.py` | pilot |
 | Deep Sky | BLEP | Pad | detuned pulses an octave down, 40 Hz LFO shimmer on the width, endless tail | pi-12 deep-sky, mk2-32 phalanx | new |
-| Ice Cave | Wavetable | Pad | hollow set scanned slowly, ping-pong delay into a cold reverb | fac-23/mac-06 icy-plain, mac-11 spacy-fours | new |
-| Starfield | Exciter | Bell, Pluck | noise-excited high strings, sparkles that hang in the reverb |  | new |
-| Whale Song | Additive | Voice, FX | mono formant voice, long glide, slow pitch drift, ocean-sized reverb |  | new |
-| Tape Memory | Wavetable | Keys | keys set into a tape echo whose time wanders; feedback near the edge |  | new |
-| Bowed Glass | Exciter | Strings, Pad | strings that never decay, slow swell, a high glassy damping |  | new |
-| Aurora | Additive | Pad | bright shimmering partials, slow comb sweep, wide |  | new |
+| Ice Cave | Wavetable | Pad | hollow set scanned slowly, ping-pong delay into a cold reverb | fac-23/mac-06 icy-plain, mac-11 spacy-fours | batch 2 |
+| Starfield | Exciter | Bell, Pluck | noise-excited high strings, sparkles that hang in the reverb |  | batch 2 |
+| Whale Song | Additive | Voice, FX | mono formant voice, long glide, slow pitch drift, ocean-sized reverb |  | batch 2 |
+| Tape Memory | Wavetable | Keys | keys set into a tape echo whose time wanders; feedback near the edge |  | batch 2 |
+| Bowed Glass | Exciter | Strings, Pad | strings that never decay, slow swell, a high glassy damping |  | batch 2 |
+| Aurora | Additive | Pad | bright shimmering partials, slow comb sweep, wide |  | batch 2 |
 | Otherworldly | BLEP | Synth | sine fifths, ring, a ladder at the edge of oscillation, deep delay | pi-31 otherworldly | new |
 | Distant Horns | BLEP | Brass, Pad | slow brass swells far away in the hall | pi-27 big-brass | new |
 
@@ -141,14 +141,14 @@ One idea per slot. **Status:** *pilot* = done and kept, *batch N* = built in tha
 | Glass Lung | Additive | Bell, FX | stretched and compressed partials, a looping envelope breathing through the comb | `patches/ai/wild.py` | pilot |
 | Wrong Piano | Exciter | Keys | two exciter strings a detuned tritone apart, ring mod, S&H excitation per note | `patches/ai/wild.py` | pilot |
 | Robot Babble | Wavetable | Voice, Lead | S&H on the vowel tables and a band-pass, glide, pitch scoop | `patches/ai/wild.py` | pilot |
-| Ghost Harmonium | Wavetable | Organ | reeds a hair apart beating slowly, hollow |  | new |
+| Ghost Harmonium | Wavetable | Organ | reeds a hair apart beating slowly, hollow |  | batch 2 |
 | DTMF | BLEP | Lead, FX | sine/tri ring through a ringing band-pass | mk2-54 dtmf | new |
 | Something Broken | BLEP | Synth | S&H chatter on a ring-modded sine | mk2-18 something-broken | new |
-| Prepared Harp | Exciter | Pluck, Perc | muted thunks and buzzes from extreme pluck points |  | new |
-| Underwater Piano | Wavetable | Keys | keys set, slow low-pass sweep, pitch wobble, deep chorus |  | new |
-| Singing Saw | Exciter | Lead, Strings | sine-excited endless string, mono glide, eerie vibrato |  | new |
-| Alien Brass | Additive | Brass | brass envelope on odd/even with inharmonic stretch |  | new |
-| Sunken Bells | Exciter | Bell | bells sinking in pitch under a dark delay |  | new |
+| Prepared Harp | Exciter | Pluck, Perc | muted thunks and buzzes from extreme pluck points |  | batch 2 |
+| Underwater Piano | Wavetable | Keys | keys set, slow low-pass sweep, pitch wobble, deep chorus |  | batch 2 |
+| Singing Saw | Exciter | Lead, Strings | sine-excited endless string, mono glide, eerie vibrato |  | batch 2 |
+| Alien Brass | Additive | Brass | brass envelope on odd/even with inharmonic stretch |  | batch 2 |
+| Sunken Bells | Exciter | Bell | bells sinking in pitch under a dark delay |  | batch 2 |
 | Spectral Ghost | Additive | FX | partials scattered by shimmer and decay, whispering |  | new |
 
 ## Process
@@ -173,6 +173,7 @@ Order of batches: the seeds and the standards first (they set the bank's referen
   - Review 2: 11 keep. Upright Piano got bass boost and a little drive.
   - Review 3: 12 keep. Steel Guitar turns duller after the pluck (damping, a closing filter). Upright Piano "still sounds more like a guitar, not hammered": two takes, A (noise hammer, a short and a long string decay, a hammer flash on the filter, a knock) and B (felt hammer on damped strings, darker, honky-tonk detune), to pick one.
   - Review 4: all kept, B as the Upright Piano (A dropped).
+- **Batch 2** (2026-12-04, `patches/ai/batch2.py`, pool source "Bank batch 2"): the twelve new Space and Strange ideas for the three engines short of their 8 (4 Wavetable, 3 Additive, 5 Exciter). The BLEP and seed ideas of Space and Strange follow in batch 3 with Dirt and Motion. Every wheel takes the patch further (faster drift, brighter, deeper, the second string in). Pi 3B at most 55 % (Aurora; it lost its second filter for that), wheel at full included; Underwater Piano and Prepared Harp trim their level on the wheel. Prepared Harp is a peak-limited pluck (−26.8 dB), like the batch 1 plucks.
 
 ## In the bank
 
