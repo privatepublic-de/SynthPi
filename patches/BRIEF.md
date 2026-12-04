@@ -38,8 +38,8 @@ Counted from the slot list below (inits included in the type count, not in the e
 |---|---|---|---|---|
 | BLEP | 23 + init | | Pad | 13 (7) |
 | Wavetable | 11 + init | | FX | 10 (7) |
-| Additive | 12 + init | | Bass | 8 (7) |
-| Exciter | 14 + init | | Lead | 8 (4) |
+| Additive | 13 + init | | Bass | 8 (7) |
+| Exciter | 13 + init | | Lead | 8 (4) |
 | | | | Pluck | 7 (4) |
 | | | | Synth | 6 (4) |
 | | | | Keys | 7 (6) |
@@ -48,10 +48,10 @@ Counted from the slot list below (inits included in the type count, not in the e
 | | | | Perc | 5 (2) |
 | | | | Template | 4 (4) |
 | | | | Brass | 4 (4) |
-| | | | Strings | 4 (3) |
+| | | | Strings | 3 (3) |
 | | | | Voice | 4 (4) |
 
-Every engine has at least 8 (PLAN.md's floor), every type at least 4. BLEP leads because the standards lean on it.
+Every engine has at least 8 (PLAN.md's floor), every type at least 4 except Strings (3 since Singing Saw left the exciter; one Strings idea still to find). BLEP leads because the standards lean on it.
 
 ## Slot list
 
@@ -146,7 +146,7 @@ One idea per slot. **Status:** *pilot* = done and kept, *batch N* = built in tha
 | Something Broken | BLEP | Synth | S&H chatter on a ring-modded sine | mk2-18 something-broken | new |
 | Prepared Harp | Exciter | Pluck, Perc | muted thunks and buzzes from extreme pluck points |  | batch 2 |
 | Underwater Piano | Wavetable | Keys | keys set, slow low-pass sweep, pitch wobble, deep chorus |  | batch 2 |
-| Singing Saw | Exciter | Lead, Strings | sine-excited endless string, mono glide, eerie vibrato |  | batch 2 |
+| Singing Saw | Additive | Lead | an almost pure sine, mono glide, eerie vibrato (additive: legato re-plucks the exciter string, which clicks) |  | batch 2 |
 | Alien Brass | Additive | Brass | brass envelope on odd/even with inharmonic stretch |  | batch 2 |
 | Sunken Bells | Exciter | Bell | bells sinking in pitch under a dark delay |  | batch 2 |
 | Spectral Ghost | Additive | FX | partials scattered by shimmer and decay, whispering |  | new |
@@ -174,6 +174,7 @@ Order of batches: the seeds and the standards first (they set the bank's referen
   - Review 3: 12 keep. Steel Guitar turns duller after the pluck (damping, a closing filter). Upright Piano "still sounds more like a guitar, not hammered": two takes, A (noise hammer, a short and a long string decay, a hammer flash on the filter, a knock) and B (felt hammer on damped strings, darker, honky-tonk detune), to pick one.
   - Review 4: all kept, B as the Upright Piano (A dropped).
 - **Batch 2** (2026-12-04, `patches/ai/batch2.py`, pool source "Bank batch 2"): the twelve new Space and Strange ideas for the three engines short of their 8 (4 Wavetable, 3 Additive, 5 Exciter). The BLEP and seed ideas of Space and Strange follow in batch 3 with Dirt and Motion. Every wheel takes the patch further (faster drift, brighter, deeper, the second string in). Pi 3B at most 55 % (Aurora; it lost its second filter for that), wheel at full included; Underwater Piano and Prepared Harp trim their level on the wheel. Prepared Harp is a peak-limited pluck (−26.8 dB), like the batch 1 plucks.
+  - Review 1: 5 keep (Ice Cave, Starfield, Bowed Glass, Underwater Piano, Alien Brass), 7 rework, and "in almost all cases the wheel is too subtle". Every wheel got stronger, most with two or three targets (checked by rendering at rest and at full: spectra now differ by 6–34 dB, or the wheel moves pitch, drift or vibrato), levels kept within about 3 dB. Softer echoes on Tape Memory, Prepared Harp and Sunken Bells; Whale Song closes as a note is held; Aurora dawns from dull; Ghost Harmonium lost its low end (high-pass at 250 Hz); Singing Saw clicked on legato notes (mono legato re-plucks the exciter's string: engine behaviour, frozen), so it is now an additive near-sine.
 
 ## In the bank
 

@@ -1,7 +1,7 @@
 [
  {
   "date": 0,
-  "hint": "hold chords and let the cave answer; the wheel makes the ice glint faster",
+  "hint": "hold chords and let the cave answer; the wheel makes the ice glint, faster and brighter",
   "name": "Ice Cave",
   "showcases": "the hollow set scanned slowly in opposite directions, ping-pong delay into a cold reverb",
   "params": [
@@ -642,7 +642,7 @@
     "index": 165
    },
    {
-    "val": 0.5,
+    "val": 0.84681594,
     "index": 166
    },
    {
@@ -902,7 +902,7 @@
     "index": 230
    },
    {
-    "val": 0.6170174,
+    "val": 0.6495349,
     "index": 231
    },
    {
@@ -924,7 +924,7 @@
  },
  {
   "date": 0,
-  "hint": "high single notes and sparse chords; the wheel brings in the twelfth",
+  "hint": "high single notes and sparse chords; the wheel turns it to the twelfth and thins it to dust",
   "name": "Starfield",
   "showcases": "noise-excited strings plucked at the very end, each note excited differently (S&H), a twelfth above, a huge tail",
   "params": [
@@ -1565,7 +1565,7 @@
     "index": 165
    },
    {
-    "val": 0.5,
+    "val": 0.8172295,
     "index": 166
    },
    {
@@ -1577,7 +1577,7 @@
     "index": 168
    },
    {
-    "val": 0.9204482,
+    "val": 0.94895035,
     "index": 169
    },
    {
@@ -1849,7 +1849,7 @@
   "date": 0,
   "hint": "slow mono phrases with big leaps; the wheel makes it drift further, pressure opens the mouth",
   "name": "Whale Song",
-  "showcases": "a mono additive formant voice gliding slowly, rising into each note, drifting, in an ocean of reverb",
+  "showcases": "a mono additive formant voice gliding slowly, rising into each note and closing as it is held, drifting, in an ocean of reverb",
   "params": [
    {
     "val": 0,
@@ -1872,35 +1872,35 @@
     "index": 5
    },
    {
-    "val": 0.5,
+    "val": 0.451801,
     "index": 6
    },
    {
-    "val": 0,
+    "val": 0.1,
     "index": 7
    },
    {
-    "val": 0.5,
+    "val": 0.8172295,
     "index": 8
    },
    {
-    "val": 0,
+    "val": 0.2,
     "index": 9
    },
    {
-    "val": 0,
+    "val": 0.39763537,
     "index": 10
    },
    {
-    "val": 0,
+    "val": 0.6287167,
     "index": 11
    },
    {
-    "val": 0,
+    "val": 0.622333,
     "index": 12
    },
    {
-    "val": 0,
+    "val": 0.3700414,
     "index": 13
    },
    {
@@ -1932,7 +1932,7 @@
     "index": 22
    },
    {
-    "val": 0.645843,
+    "val": 0.63845,
     "index": 23
    },
    {
@@ -2040,7 +2040,7 @@
     "index": 49
    },
    {
-    "val": 0,
+    "val": 1,
     "index": 50
    },
    {
@@ -2640,11 +2640,11 @@
     "index": 203
    },
    {
-    "val": 0.4,
+    "val": 0.15,
     "index": 204
    },
    {
-    "val": 0.7068689,
+    "val": 0.7742467,
     "index": 205
    },
    {
@@ -2660,7 +2660,7 @@
     "index": 208
    },
    {
-    "val": 0.87004143,
+    "val": 0.9204482,
     "index": 209
    },
    {
@@ -2720,7 +2720,7 @@
     "index": 223
    },
    {
-    "val": 0.94005585,
+    "val": 0.9800923,
     "index": 224
    },
    {
@@ -2748,7 +2748,7 @@
     "index": 230
    },
    {
-    "val": 0.5,
+    "val": 0.5782542,
     "index": 231
    },
    {
@@ -2770,7 +2770,7 @@
  },
  {
   "date": 0,
-  "hint": "slow chords with space between them; the wheel bends the echoes",
+  "hint": "slow chords with space between them; the wheel bends the echoes, doubles the wow and wears the tape dull",
   "name": "Tape Memory",
   "showcases": "e-piano frames into a tape echo near the edge, its time wandering at two rates",
   "params": [
@@ -2855,7 +2855,7 @@
     "index": 22
    },
    {
-    "val": 0.824854,
+    "val": 0.886395,
     "index": 23
    },
    {
@@ -2883,7 +2883,7 @@
     "index": 29
    },
    {
-    "val": 0.6213688,
+    "val": 0.64439523,
     "index": 30
    },
    {
@@ -3019,7 +3019,7 @@
     "index": 65
    },
    {
-    "val": 1,
+    "val": 0.5,
     "index": 66
    },
    {
@@ -3039,7 +3039,7 @@
     "index": 70
    },
    {
-    "val": 0.45,
+    "val": 0.28,
     "index": 71
    },
    {
@@ -3075,7 +3075,7 @@
     "index": 80
    },
    {
-    "val": 0.82,
+    "val": 0.72,
     "index": 81
    },
    {
@@ -3095,7 +3095,7 @@
     "index": 85
    },
    {
-    "val": 0.81116647,
+    "val": 0.87004143,
     "index": 86
    },
    {
@@ -3411,7 +3411,7 @@
     "index": 165
    },
    {
-    "val": 0.5,
+    "val": 0.23135751,
     "index": 166
    },
    {
@@ -3455,7 +3455,7 @@
     "index": 176
    },
    {
-    "val": 0.5,
+    "val": 0.9204482,
     "index": 177
    },
    {
@@ -3692,7 +3692,7 @@
  },
  {
   "date": 0,
-  "hint": "long chords; the wheel brightens the glass",
+  "hint": "long chords; the wheel brightens the glass and lifts the octave",
   "name": "Bowed Glass",
   "showcases": "exciter strings that never decay under a slow swell, so no pluck is heard; a slow filter drift and chorus",
   "params": [
@@ -4333,7 +4333,7 @@
     "index": 165
    },
    {
-    "val": 0.8279983,
+    "val": 0.9017142,
     "index": 166
    },
    {
@@ -4345,7 +4345,7 @@
     "index": 168
    },
    {
-    "val": 0.5,
+    "val": 0.89763534,
     "index": 169
    },
    {
@@ -4615,7 +4615,7 @@
  },
  {
   "date": 0,
-  "hint": "wide chords, held; the wheel speeds up the curtains",
+  "hint": "wide chords, held; it dawns slowly; the wheel speeds up the curtains, hollows and brightens them",
   "name": "Aurora",
   "showcases": "two bright shimmering additive oscillators, combs sweeping in opposite directions, spread wide",
   "params": [
@@ -4640,7 +4640,7 @@
     "index": 5
    },
    {
-    "val": 0.7801158,
+    "val": 0.5832726,
     "index": 6
    },
    {
@@ -4648,7 +4648,7 @@
     "index": 7
    },
    {
-    "val": 0.5,
+    "val": 0.85517895,
     "index": 8
    },
    {
@@ -4656,7 +4656,7 @@
     "index": 9
    },
    {
-    "val": 0.10573713,
+    "val": 0.6287167,
     "index": 10
    },
    {
@@ -4664,11 +4664,11 @@
     "index": 11
    },
    {
-    "val": 0,
+    "val": 1,
     "index": 12
    },
    {
-    "val": 0.3700414,
+    "val": 0.7476744,
     "index": 13
    },
    {
@@ -4700,7 +4700,7 @@
     "index": 22
    },
    {
-    "val": 0.7588,
+    "val": 0.767586,
     "index": 23
    },
    {
@@ -5240,7 +5240,7 @@
     "index": 161
    },
    {
-    "val": 0.5,
+    "val": 0.07955179,
     "index": 162
    },
    {
@@ -5256,7 +5256,7 @@
     "index": 165
    },
    {
-    "val": 0.5,
+    "val": 0.84681594,
     "index": 166
    },
    {
@@ -5516,7 +5516,7 @@
     "index": 230
    },
    {
-    "val": 0.60573715,
+    "val": 0.6391579,
     "index": 231
    },
    {
@@ -5538,7 +5538,7 @@
  },
  {
   "date": 0,
-  "hint": "slow chords; the wheel makes the reeds beat faster",
+  "hint": "slow chords; the wheel makes the reeds beat and the bellows pump faster",
   "name": "Ghost Harmonium",
   "showcases": "hollow reeds a hair apart beating slowly, a bellows that pumps unevenly, a nasal band-pass",
   "params": [
@@ -5623,7 +5623,7 @@
     "index": 22
    },
    {
-    "val": 0.971912,
+    "val": 0.986,
     "index": 23
    },
    {
@@ -5663,7 +5663,7 @@
     "index": 32
    },
    {
-    "val": 0.5,
+    "val": 0.32799828,
     "index": 33
    },
    {
@@ -5675,7 +5675,7 @@
     "index": 35
    },
    {
-    "val": 0.16666667,
+    "val": 0.6,
     "index": 36
    },
    {
@@ -5683,7 +5683,7 @@
     "index": 37
    },
    {
-    "val": 0,
+    "val": 1,
     "index": 38
    },
    {
@@ -5691,11 +5691,11 @@
     "index": 39
    },
    {
-    "val": 0,
+    "val": 0.10573713,
     "index": 40
    },
    {
-    "val": 0,
+    "val": 0.3700414,
     "index": 41
    },
    {
@@ -5703,7 +5703,7 @@
     "index": 42
    },
    {
-    "val": 0,
+    "val": 0.3700414,
     "index": 43
    },
    {
@@ -6159,7 +6159,7 @@
     "index": 160
    },
    {
-    "val": 0.6654875,
+    "val": 0.6880302,
     "index": 161
    },
    {
@@ -6439,7 +6439,7 @@
     "index": 230
    },
    {
-    "val": 0.5,
+    "val": 0.6329574,
     "index": 231
    },
    {
@@ -6460,7 +6460,7 @@
  },
  {
   "date": 0,
-  "hint": "arpeggios and rhythms; every note comes out a little different; the wheel brings in the buzz",
+  "hint": "arpeggios and rhythms; every note comes out a little different; the wheel brings in the bright buzz",
   "name": "Prepared Harp",
   "showcases": "a muted string plucked at the very end against an open one in the middle a semitone off, random excitation",
   "params": [
@@ -6729,7 +6729,7 @@
     "index": 70
    },
    {
-    "val": 0.15,
+    "val": 0.07,
     "index": 71
    },
    {
@@ -6737,7 +6737,7 @@
     "index": 72
    },
    {
-    "val": 0.95085,
+    "val": 0.925663,
     "index": 73
    },
    {
@@ -6765,7 +6765,7 @@
     "index": 80
    },
    {
-    "val": 0.3,
+    "val": 0.2,
     "index": 81
    },
    {
@@ -7101,7 +7101,7 @@
     "index": 165
    },
    {
-    "val": 0.5,
+    "val": 0.8378,
     "index": 166
    },
    {
@@ -7109,11 +7109,11 @@
     "index": 167
    },
    {
-    "val": 0.115419716,
+    "val": 0.09048187,
     "index": 168
    },
    {
-    "val": 0.9204482,
+    "val": 0.93058676,
     "index": 169
    },
    {
@@ -8023,7 +8023,7 @@
     "index": 165
    },
    {
-    "val": 0.7686425,
+    "val": 0.8279983,
     "index": 166
    },
    {
@@ -8031,7 +8031,7 @@
     "index": 167
    },
    {
-    "val": 0.14644662,
+    "val": 0.115419716,
     "index": 168
    },
    {
@@ -8304,20 +8304,20 @@
  },
  {
   "date": 0,
-  "hint": "slow mono melodies; the vibrato grows by itself, pressure deepens it, the wheel bends up",
+  "hint": "slow mono melodies, legato; the vibrato grows by itself, pressure deepens it, the wheel makes it sing harder",
   "name": "Singing Saw",
-  "showcases": "a sine-excited string that never stops, a slow glide, vibrato fading in",
+  "showcases": "an almost pure additive sine, mono with a slow glide, vibrato fading in (additive, not exciter: legato re-plucks the exciter's string)",
   "params": [
    {
     "val": 0,
     "index": 1
    },
    {
-    "val": 0,
+    "val": 0.15,
     "index": 2
    },
    {
-    "val": 0.05,
+    "val": 0.5,
     "index": 3
    },
    {
@@ -8389,7 +8389,7 @@
     "index": 22
    },
    {
-    "val": 0.963556,
+    "val": 0.936218,
     "index": 23
    },
    {
@@ -8577,7 +8577,7 @@
     "index": 71
    },
    {
-    "val": 1,
+    "val": 0.6666667,
     "index": 72
    },
    {
@@ -8921,7 +8921,7 @@
     "index": 158
    },
    {
-    "val": 0.74690616,
+    "val": 0.5,
     "index": 160
    },
    {
@@ -8937,7 +8937,7 @@
     "index": 163
    },
    {
-    "val": 0.5,
+    "val": 0.88458025,
     "index": 164
    },
    {
@@ -8989,7 +8989,7 @@
     "index": 176
    },
    {
-    "val": 0.5,
+    "val": 0.94005585,
     "index": 177
    },
    {
@@ -9061,11 +9061,11 @@
     "index": 194
    },
    {
-    "val": 0,
+    "val": 0.3333334,
     "index": 195
    },
    {
-    "val": 0.05,
+    "val": 0.5,
     "index": 196
    },
    {
@@ -9077,11 +9077,11 @@
     "index": 198
    },
    {
-    "val": 0.5,
+    "val": 0,
     "index": 199
    },
    {
-    "val": 0.5,
+    "val": 0,
     "index": 200
    },
    {
@@ -9220,13 +9220,12 @@
   "version": 4,
   "tags": [
    "Lead",
-   "Strings",
    "Expressive"
   ]
  },
  {
   "date": 0,
-  "hint": "stabs and swells, velocity for the blat; the wheel adds vibrato",
+  "hint": "stabs and swells, velocity for the blat; the wheel adds vibrato, brightens and bends the partials further",
   "name": "Alien Brass",
   "showcases": "an additive brass envelope on brightness, the partials stretching on the attack and settling, a pitch scoop",
   "params": [
@@ -9339,7 +9338,7 @@
     "index": 29
    },
    {
-    "val": 0.681804,
+    "val": 0.7166735,
     "index": 30
    },
    {
@@ -9851,7 +9850,7 @@
     "index": 161
    },
    {
-    "val": 0.5,
+    "val": 0.88458025,
     "index": 162
    },
    {
@@ -9859,7 +9858,7 @@
     "index": 163
    },
    {
-    "val": 0.5,
+    "val": 0.8535534,
     "index": 164
    },
    {
@@ -9875,7 +9874,7 @@
     "index": 167
    },
    {
-    "val": 0.5,
+    "val": 0.94005585,
     "index": 168
    },
    {
@@ -10148,7 +10147,7 @@
  },
  {
   "date": 0,
-  "hint": "single notes, far apart; they sink as they ring; the wheel takes them deeper",
+  "hint": "single notes, far apart; they sink as they ring; the wheel sinks them a whole tone deeper and darker",
   "name": "Sunken Bells",
   "showcases": "bright struck strings a fifth apart whose pitch sinks over seconds, under a dark tape echo",
   "params": [
@@ -10417,7 +10416,7 @@
     "index": 70
    },
    {
-    "val": 0.5,
+    "val": 0.3,
     "index": 71
    },
    {
@@ -10425,7 +10424,7 @@
     "index": 72
    },
    {
-    "val": 0.964866,
+    "val": 1.0,
     "index": 73
    },
    {
@@ -10453,7 +10452,7 @@
     "index": 80
    },
    {
-    "val": 0.7,
+    "val": 0.55,
     "index": 81
    },
    {
@@ -10765,7 +10764,7 @@
     "index": 158
    },
    {
-    "val": 0.5,
+    "val": 0.20421892,
     "index": 160
    },
    {
@@ -10789,7 +10788,7 @@
     "index": 165
    },
    {
-    "val": 0.25725412,
+    "val": 0.22418742,
     "index": 166
    },
    {
@@ -10817,7 +10816,7 @@
     "index": 172
    },
    {
-    "val": 0.5,
+    "val": 0.89763534,
     "index": 173
    },
    {
