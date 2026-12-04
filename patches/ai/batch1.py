@@ -103,17 +103,21 @@ PATCHES = [
       amp(5, 6000, None, 450),
       fx(drive=0.1, chorus=0.15, reverb=0.2)),
 
-    # wish: an upright piano that tries hard to sound like one, and slightly fails
+    # wish: an upright piano that tries hard to sound like one, and slightly fails.
+    # review 3: "still sounds more like a guitar, not hammered". A plucked string
+    # starts from a shaped displacement; a hammer is a short broadband knock that
+    # loses its top fast, and a piano note has two decays (prompt sound and
+    # aftersound, from strings that drift apart). Two takes to choose from:
     P("Upright Piano", ["Keys"], "play it like a piano; the wheel is the felt (moderator)",
-      "two exciter strings per note, a few cents apart, struck near an eighth; a damper release", "exc",
-      # review: too plucky, tame the attack, rings out too fast when held.
-      # Softer hammer (towards sine), longer strings, a slower filter envelope
-      strings(excite1=0.25, damping1=0.45, decay1=14.0, position1=0.12,
-              excite2=0.28, damping2=0.47, decay2=12.0, position2=0.13, mix=0.5, fine=4),
-      filter1("lp12", 2200, 0.0, env=1500, d=1800, s=0.5, vel=True, key=0.6),
-      {"/mod/wheel/depth/filter/1": fenv(-1800)},
-      amp(6, 16000, None, 450),
-      fx(reverb=0.3, bass=0.3, drive=0.2)),  # review 2: bass up and a tiny amount of drive (the bass boost costs level, the drive wins it back)
+      "A: a noise hammer, strings with a short and a long decay, a hammer flash on the filter, a knock", "exc",
+      strings(excite1=0.8, damping1=0.55, decay1=4.0, position1=0.12,     # the prompt sound
+              excite2=0.8, damping2=0.5, decay2=14.0, position2=0.14,     # the aftersound
+              mix=0.5, fine=3),
+      env2(0, 35, 0, 30, vel=True), {"/mod/env/2/depth/noise": xc(0.04)},  # the knock
+      filter1("lp12", 1600, 0.0, env=3500, d=180, s=0.25, vel=True, key=0.6),
+      {"/mod/wheel/depth/filter/1": fenv(-1300)},
+      amp(1, 16000, None, 450),
+      fx(reverb=0.3, bass=0.3, drive=0.2)),  # review 2: bass up and a tiny amount of drive
 
     # wish: a jazz drawbar organ, mostly the lower drawbars, fake rotary
     P("Jazz Organ", ["Organ", "Warm", "Dirty"], "comping and runs; the wheel speeds up the rotary",
@@ -151,10 +155,24 @@ PATCHES = [
 
     P("Steel Guitar", ["Pluck", "Bright"], "strummed chords and picking; the wheel slides up a whole tone",
       "two bright exciter strings an octave apart (12-string), picked near the bridge", "exc",
-      strings(excite1=0.55, damping1=0.15, decay1=9.0, position1=0.08,
-              excite2=0.6, damping2=0.15, decay2=9.0, position2=0.1, mix=0.4, semi=12, fine=3),  # review: ring longer
+      # review 1: ring longer; review 3: duller after the pluck (more string damping,
+      # a filter that closes after the attack)
+      strings(excite1=0.55, damping1=0.3, decay1=9.0, position1=0.08,
+              excite2=0.6, damping2=0.3, decay2=9.0, position2=0.1, mix=0.4, semi=12, fine=3),
       {"/mod/wheel/depth/pitch": vib(2)},
-      filter1("lp12", 5000, 0.0, env=3000, d=300, s=0.4, vel=True),
+      filter1("lp12", 1500, 0.0, env=5000, d=250, s=0.05, vel=True, key=0.5),
       amp(1, 12000, None, 400),
       fx(chorus=0.25, reverb=0.25, delay=0.15, feedback=0.3, time=330)),
+
+    # review 3: the second take on the upright (see Upright Piano); last, so the ids above stay
+    P("Upright Piano B", ["Keys"], "play it like a piano; the wheel is the felt (moderator)",
+      "B: a felt hammer (saw) on damped strings, darker, a honky-tonk detune, the knock", "exc",
+      strings(excite1=0.5, damping1=0.6, decay1=5.0, position1=0.12,
+              excite2=0.5, damping2=0.55, decay2=14.0, position2=0.13,
+              mix=0.5, fine=7),
+      env2(0, 35, 0, 30, vel=True), {"/mod/env/2/depth/noise": xc(0.04)},
+      filter1("lp12", 1800, 0.0, env=6000, d=120, s=0.2, vel=True, key=0.6),
+      {"/mod/wheel/depth/filter/1": fenv(-1500)},
+      amp(1, 16000, None, 450),
+      fx(reverb=0.3, bass=0.3, drive=0.2, chorus=0.1)),
 ]

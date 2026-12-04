@@ -16,6 +16,9 @@ volume so the phrase lands on the level target. The audition pool
                                  NAME-patches.json (recipes.py's helpers too),
                                  e.g. wild (the pilot), batch1, ...
 
+Add new patches at the end of a set: audition ids carry the position
+(batch1-09-jazz-organ), and the triage verdicts hang on the ids.
+
 A recipe can start from an audition candidate: pool("mk2-05-dented-bell")
 gives that candidate's parameters as a path dict (from the pool, built if
 target/audition/pool.json is missing).
