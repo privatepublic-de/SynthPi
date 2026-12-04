@@ -90,15 +90,15 @@ One idea per slot. **Status:** *pilot* = done and kept, *batch N* = built in tha
 | Cathedral Ghost | Additive | Voice, Pad | additive formants a fifth apart drifting against each other, huge digital space | `patches/ai/wild.py` | pilot |
 | Frozen Lake | Exciter | FX, Pad | exciter strings that never stop ringing, tape echo with wow, a wall of reverb | `patches/ai/wild.py` | pilot |
 | Event Horizon | BLEP | Pad, Bass | double saw (Shape) phasing under an LFO, a resonant ladder swept over a minute | `patches/ai/wild.py` | pilot |
-| Deep Sky | BLEP | Pad | detuned pulses an octave down, 40 Hz LFO shimmer on the width, endless tail | pi-12 deep-sky, mk2-32 phalanx | new |
+| Deep Sky | BLEP | Pad | detuned pulses an octave down, 40 Hz LFO shimmer on the width, endless tail | pi-12 deep-sky, mk2-32 phalanx | batch 3 |
 | Ice Cave | Wavetable | Pad | hollow set scanned slowly, ping-pong delay into a cold reverb | fac-23/mac-06 icy-plain, mac-11 spacy-fours | batch 2 |
 | Starfield | Exciter | Bell, Pluck | noise-excited high strings, sparkles that hang in the reverb |  | batch 2 |
 | Whale Song | Additive | Voice, FX | mono formant voice, long glide, slow pitch drift, ocean-sized reverb |  | batch 2 |
 | Tape Memory | Wavetable | Keys | keys set into a tape echo whose time wanders; feedback near the edge |  | batch 2 |
 | Bowed Glass | Exciter | Strings, Pad | strings that never decay, slow swell, a high glassy damping |  | batch 2 |
 | Aurora | Additive | Pad | bright shimmering partials, slow comb sweep, wide |  | batch 2 |
-| Otherworldly | BLEP | Synth | sine fifths, ring, a ladder at the edge of oscillation, deep delay | pi-31 otherworldly | new |
-| Distant Horns | BLEP | Brass, Pad | slow brass swells far away in the hall | pi-27 big-brass | new |
+| Otherworldly | BLEP | Synth | sine fifths, ring, a ladder at the edge of oscillation, deep delay | pi-31 otherworldly | batch 3 |
+| Distant Horns | BLEP | Brass, Pad | slow brass swells far away in the hall | pi-27 big-brass | batch 3 |
 
 ### Dirt
 
@@ -107,13 +107,13 @@ One idea per slot. **Status:** *pilot* = done and kept, *batch N* = built in tha
 | Rust Engine | BLEP | Bass, Lead | ring mod at a non-integer ratio, overdriven ladder, octave zap | `patches/ai/wild.py` | pilot |
 | Broken Speaker | Wavetable | Keys, Perc | LFO 1 at audio rate as FM, its depth from a velocity envelope; band-pass and drive | `patches/ai/wild.py` | pilot |
 | Grinder | BLEP | Lead | hard sync swept by a looping envelope, S&H on the double saw, drive into overdrive | `patches/ai/wild.py` | pilot |
-| Fuzz Organ | Additive | Organ | odd-only drawbars into the overdrive, wheel = rotary |  | new |
-| Ring Bass | Wavetable | Bass | FM set low, ring mod on velocity, drive |  | new |
-| Fuzz Guitar | Exciter | Pluck, Lead | power-chord strings into overdrive, wheel = wah | fac-34 distorted, fac-35 distorted-5th, fac-41 wah-guitar-dist | new |
-| Squelch | BLEP | Bass, Lead | resonant ladder, looping filter env, glide | mk2-20 squelchy-bubbles, mk2-06 dirty-resonance | new |
+| Fuzz Organ | Additive | Organ | odd-only drawbars into the overdrive, wheel = rotary |  | batch 3 |
+| Ring Bass | Wavetable | Bass | FM set low, ring mod on velocity, drive |  | batch 3 |
+| Fuzz Guitar | Exciter | Pluck, Lead | power-chord strings into overdrive, wheel = wah | fac-34 distorted, fac-35 distorted-5th, fac-41 wah-guitar-dist | batch 3 |
+| Squelch | BLEP | Bass, Lead | resonant ladder, looping filter env, glide | mk2-20 squelchy-bubbles, mk2-06 dirty-resonance | batch 3 |
 | Electric Mayhem | BLEP | FX | S&H pulses two octaves down, drive | pi-01 electric-mayhem | new |
-| Gritty Brass | Wavetable | Brass | gap-saw brass, a touch of audio-rate FM on velocity |  | new |
-| Junk Drums | Exciter | Perc | noise-excited, short damped strings with ring mod: scrap-metal kit across the keys | mac-08 scary-strange-noise | new |
+| Gritty Brass | Wavetable | Brass | gap-saw brass, a touch of audio-rate FM on velocity |  | batch 3 |
+| Junk Drums | Exciter | Perc | noise-excited, short damped strings with ring mod: scrap-metal kit across the keys | mac-08 scary-strange-noise | batch 3 |
 | Grind Pad | Additive | Pad | comb + odd partials, driven, slow |  | new |
 | Voltage | BLEP | Bass, Synth | triangle/pulse two octaves down, ring, overdriven | mk2-21 voltage | new |
 
@@ -142,14 +142,14 @@ One idea per slot. **Status:** *pilot* = done and kept, *batch N* = built in tha
 | Wrong Piano | Exciter | Keys | two exciter strings a detuned tritone apart, ring mod, S&H excitation per note | `patches/ai/wild.py` | pilot |
 | Robot Babble | Wavetable | Voice, Lead | S&H on the vowel tables and a band-pass, glide, pitch scoop | `patches/ai/wild.py` | pilot |
 | Ghost Harmonium | Wavetable | Organ | reeds a hair apart beating slowly, hollow |  | batch 2 |
-| DTMF | BLEP | Lead, FX | sine/tri ring through a ringing band-pass | mk2-54 dtmf | new |
-| Something Broken | BLEP | Synth | S&H chatter on a ring-modded sine | mk2-18 something-broken | new |
+| DTMF | BLEP | Lead, FX | sine/tri ring through a ringing band-pass | mk2-54 dtmf | batch 3 |
+| Something Broken | BLEP | Synth | S&H chatter on a ring-modded sine | mk2-18 something-broken | batch 3 |
 | Prepared Harp | Exciter | Pluck, Perc | muted thunks and buzzes from extreme pluck points |  | batch 2 |
 | Underwater Piano | Wavetable | Keys | keys set, slow low-pass sweep, pitch wobble, deep chorus |  | batch 2 |
 | Singing Saw | Additive | Lead | an almost pure sine, mono glide, eerie vibrato (additive: legato re-plucks the exciter string, which clicks) |  | batch 2 |
 | Alien Brass | Additive | Brass | brass envelope on odd/even with inharmonic stretch |  | batch 2 |
 | Sunken Bells | Exciter | Bell | bells sinking in pitch under a dark delay |  | batch 2 |
-| Spectral Ghost | Additive | FX | partials scattered by shimmer and decay, whispering |  | new |
+| Spectral Ghost | Additive | FX | partials scattered by shimmer and decay, whispering |  | batch 3 |
 
 ## Process
 
@@ -176,6 +176,7 @@ Order of batches: the seeds and the standards first (they set the bank's referen
 - **Batch 2** (2026-12-04, `patches/ai/batch2.py`, pool source "Bank batch 2"): the twelve new Space and Strange ideas for the three engines short of their 8 (4 Wavetable, 3 Additive, 5 Exciter). The BLEP and seed ideas of Space and Strange follow in batch 3 with Dirt and Motion. Every wheel takes the patch further (faster drift, brighter, deeper, the second string in). Pi 3B at most 55 % (Aurora; it lost its second filter for that), wheel at full included; Underwater Piano and Prepared Harp trim their level on the wheel. Prepared Harp is a peak-limited pluck (−26.8 dB), like the batch 1 plucks.
   - Review 1: 5 keep (Ice Cave, Starfield, Bowed Glass, Underwater Piano, Alien Brass), 7 rework, and "in almost all cases the wheel is too subtle". Every wheel got stronger, most with two or three targets (checked by rendering at rest and at full: spectra now differ by 6–34 dB, or the wheel moves pitch, drift or vibrato), levels kept within about 3 dB. Softer echoes on Tape Memory, Prepared Harp and Sunken Bells; Whale Song closes as a note is held; Aurora dawns from dull; Ghost Harmonium lost its low end (high-pass at 250 Hz); Singing Saw clicked on legato notes (mono legato re-plucks the exciter's string: engine behaviour, frozen), so it is now an additive near-sine.
   - Review 2: all 12 keep.
+- **Batch 3** (2026-12-04, `patches/ai/batch3.py`, pool source "Bank batch 3"): the rest of Space and Strange (Deep Sky, Otherworldly, Distant Horns, DTMF, Something Broken from their seeds' ideas, not ported; Spectral Ghost) and the first six of Dirt (Fuzz Organ, Ring Bass, Fuzz Guitar, Squelch, Gritty Brass, Junk Drums). Every wheel has two to four targets and changes the spectrum by 7–29 dB at full (Fuzz Organ's is the rotor speed); the level at full wheel stays within about 2.5 dB (wheel → volume trims where a wheel opened or closed a filter a lot). Pi 3B at most 59 % (Distant Horns), wheel at full included. Junk Drums is a peak-limited percussion patch (−29.3 dB); in the exciter, ring mode multiplies two short strings into near silence, so it uses a detuned tritone instead.
 
 ## In the bank
 

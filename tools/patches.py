@@ -599,7 +599,7 @@ def migrate_list(patches):
         return json.loads(Path(d, "out.json").read_text())
 
 
-AI_SET_LABELS = {"ai": "AI draft", "wild": "AI wild", "batch1": "Bank batch 1", "batch2": "Bank batch 2"}
+AI_SET_LABELS = {"ai": "AI draft", "wild": "AI wild", "batch1": "Bank batch 1", "batch2": "Bank batch 2", "batch3": "Bank batch 3"}
 
 
 def ai_set_files():
