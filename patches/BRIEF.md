@@ -172,3 +172,8 @@ Order of batches: the seeds and the standards first (they set the bank's referen
   - Review 1: 5 keep (the seeds, Low Saw Bass, Brass Section), 8 rework, all reworked: Solo Lead less delay and grit; String Machine less phasing; Stage Tines mellower (gentler bark, tine ping an octave lower and quieter, darker); Upright Piano softer hammer and strings that ring on when held; Jazz Organ a much quieter key click; Marimba's wheel now brightens as well as stretches (at Bright .3 there was little to stretch); Finger Bass mellow with more fundamental; Steel Guitar rings longer.
   - Review 2: 11 keep. Upright Piano got bass boost and a little drive.
   - Review 3: 12 keep. Steel Guitar turns duller after the pluck (damping, a closing filter). Upright Piano "still sounds more like a guitar, not hammered": two takes, A (noise hammer, a short and a long string decay, a hammer flash on the filter, a knock) and B (felt hammer on damped strings, darker, honky-tonk detune), to pick one.
+  - Review 4: all kept, B as the Upright Piano (A dropped).
+
+## In the bank
+
+2026-12-04: the 12 pilot and 13 batch 1 keepers are in `patches/factory/` (status *voiced*, slots 0–24 provisional: final numbers by primary type when the bank is complete). `tools/patches.py check --render` passes with known warnings: the plucked and struck patches sit 2.5–7 dB below the level target because their attacks hit the peak limit (to settle before release: a peak-limited exception in the gate, or more drive/compression on those patches); the space pads have long tails and no velocity by design (Cathedral Ghost, Frozen Lake, Event Horizon); String Machine and Jazz Organ have no velocity by design.
