@@ -66,9 +66,25 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 	private static final float MAX_STRETCH = 0.35f;
 	/** Shimmer: partial detune up to ±1 % at full. */
 	private static final float MAX_SHIMMER = 0.01f;
-	/** Decay: halvings per second per octave of partial number at full. */
-	private static final float MAX_DECAY = 40f;
+	/** Decay: halvings per second per octave of partial number, from the
+	 * shortest (fader just above 0) to the longest (fader at 1). 0 = no decay. */
+	private static final float MAX_DECAY = 40f, MIN_DECAY = 0.1f;
 	private static final float LOG2E = 1.4426950f;
+
+	/** Decay fader → halvings per second per octave of partial number: 0 = no
+	 * decay, then from {@link #MAX_DECAY} (shortest) exponentially down to
+	 * {@link #MIN_DECAY} (longest) at 1. */
+	public static float decayRate(float v) {
+		if (!(v > 0)) return 0;
+		return MAX_DECAY * (float) Math.pow(MIN_DECAY / MAX_DECAY, Math.min(v, 1f));
+	}
+
+	/** Fader value for a decay rate (inverse of {@link #decayRate}); 0 for no decay. */
+	public static float decayValue(float rate) {
+		if (!(rate > 0)) return 0;
+		final float v = (float) (Math.log(rate / MAX_DECAY) / Math.log(MIN_DECAY / MAX_DECAY));
+		return Math.max(1e-3f, Math.min(1f, v));
+	}
 
 	// spectrum controls, index = matrix destination (pick order in layout.js)
 	private static final int BRIGHT = 0, ODDEVEN = 1, FORMANT = 2, FOCUS = 3, STRETCH = 4, COMB = 5, CONTROLS = 6;
@@ -115,7 +131,7 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 	private int blockLeft = 0;       // samples until the next control step
 	private float fundPhase = 0;     // OSC 1: fundamental cycle 0..1 for hard sync
 	private float fundInc = 0;
-	private float lastF0 = -1, lastStretch = -1, lastShimmer = -1, lastDecayRate = -1;
+	private float lastF0 = -1, lastStretch = -1, lastShimmer = -1, lastDecayRate = -1, lastDecayVal = -1;
 	private float noteTime = 0;      // seconds since the note started (Decay)
 	private boolean ampmod;
 
@@ -269,7 +285,10 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 		final float shim = P.VAL[P.ADD_SHIMMER];
 		shimmer = MAX_SHIMMER * shim * shim;
 		final float dec = P.VAL[P.ADD_DECAY];
-		decayRate = MAX_DECAY * dec * dec;
+		if (dec != lastDecayVal) {
+			decayRate = decayRate(dec);
+			lastDecayVal = dec;
+		}
 		final float[] b = ctlBase;
 		if (isBase) {
 			b[BRIGHT] = P.VAL[P.OSC1_WAVE];

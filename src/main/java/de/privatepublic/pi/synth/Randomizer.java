@@ -93,7 +93,7 @@ public class Randomizer {
 				if (enable(.3f)) P.setDirectly(o[5], (RANDOM.nextBoolean() ? 2 : 5) / 5f);
 				if (enable(.3f)) P.setDirectly(o[6], (RANDOM.nextBoolean() ? 2 : 3) / 5f);
 			}
-			if (archetype == Archetype.PLUCK ? enable(.8f) : enable(.15f)) P.setDirectly(P.ADD_DECAY, range(.15f, .6f));
+			if (archetype == Archetype.PLUCK ? enable(.8f) : enable(.15f)) P.setDirectly(P.ADD_DECAY, range(.2f, .65f));
 			if (enable(.25f)) P.setDirectly(P.ADD_SHIMMER, range(.2f, .7f));
 		}
 

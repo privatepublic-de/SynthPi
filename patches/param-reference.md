@@ -282,7 +282,7 @@ Chain: overdrive → bass boost → chorus → delay → reverb → ×volume →
 | Focus | `/osc/n/add/focus` | 0 = formant **off**. Width 1.5 → 0.3 octaves of partial number. Off-peak floor (1−.98·focus), −34 dB at 1 (:213-219,225-227) |
 | Stretch | `/osc/n/add/stretch` | ratio k^(1+.35c³). .5 harmonic, .75 → k^1.044, 1 → k^1.35 (bell), 0 → k^0.65 (:229-233) |
 | Comb | `/osc/n/add/comb` | gain .5+.5cos(2π·i·.5v²), i = k−1, fundamental kept. 1 = even partials notched (:220,229) |
-| Decay | `/osc/add/decay` | partial k × 2^(−40v²·t·log2 k): .1 → 0.4, .25 → 2.5, .5 → 10 halvings/s per octave of k (:270-272,460-468) |
+| Decay | `/osc/add/decay` | 0 = off; else partial k × 2^(−r·t·log2 k), r = 40·(0.1/40)^v halvings/s per octave of k: .1 → 22, .3 → 6.6, .5 → 2, 1 → 0.1 (higher = longer; label = 1/r, the halving time of partial 2) |
 | Shimmer | `/osc/add/shimmer` | fixed random detune per partial ±1 %·v², fundamental exact (:269-270) |
 | wavedest, pwdest | `/osc/n/add/wavedest`, `pwdest` | `round(v·5)`: 0 Bright, .2 Odd/Even, .4 Formant, .6 Focus, .8 Stretch, 1 Comb (:281-282,314). Defaults: wave → Bright, pw → Odd/Even |
 

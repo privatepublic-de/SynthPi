@@ -6,7 +6,7 @@
   "hint": "play it like a piano; every note comes out different; the wheel brings in the clang",
   "showcases": "two exciter strings a detuned tritone apart, ring mod, S&H excitation per note",
   "origin": "AI wild: Wrong Piano",
-  "version": 4,
+  "version": 5,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

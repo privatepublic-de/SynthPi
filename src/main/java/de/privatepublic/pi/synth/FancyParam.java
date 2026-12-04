@@ -5,6 +5,7 @@ import java.text.DecimalFormat;
 import de.privatepublic.pi.synth.modules.fx.MultiModeFilter;
 import de.privatepublic.pi.synth.modules.mod.EnvADSR;
 import de.privatepublic.pi.synth.modules.mod.LFO;
+import de.privatepublic.pi.synth.modules.osc.AdditiveOscillator;
 import de.privatepublic.pi.synth.modules.osc.ExciterOscillator;
 import de.privatepublic.pi.synth.modules.osc.WaveTables;
 
@@ -213,6 +214,14 @@ public class FancyParam {
 				result = seconds +"s";
 			}
 			break;
+		case P.ADD_DECAY: {
+			// time for a partial an octave above the fundamental to halve
+			final float r = AdditiveOscillator.decayRate(value);
+			if (r <= 0) result = "OFF";
+			else if (1 / r < 1) result = Math.round(1000 / r) + "ms";
+			else result = FORMAT_FLOAT2.format(1 / r) + "s";
+			break;
+		}
 		case P.EXC1_DECAY:
 		case P.EXC2_DECAY: {
 			final float t = ExciterOscillator.decaySeconds(value);

@@ -6,7 +6,7 @@
   "hint": "slow chords; the wheel grinds it harder and brighter",
   "showcases": "two odd-heavy additive oscillators with combs drifting at different rates, into the overdrive",
   "origin": "Bank batch 4: Grind Pad",
-  "version": 4,
+  "version": 5,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

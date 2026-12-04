@@ -1,5 +1,6 @@
 package de.privatepublic.pi.synth;
 
+import de.privatepublic.pi.synth.modules.osc.AdditiveOscillator;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
@@ -73,9 +74,12 @@ public class PresetHandler {
 	 *       used string 1's. Older loads copy string 1's values over, and an
 	 *       Exciter patch's LFO depth on Wave 1 (which excited both strings)
 	 *       also goes to Wave 2. See {@link #migrate}.</li>
+	 *   <li>5 — Additive Decay turned around: 0 is still no decay, but higher
+	 *       now means a longer decay (was: a faster one). Older loads are
+	 *       converted to the same rate.</li>
 	 * </ul>
 	 */
-	public static final int CURRENT_PATCH_VERSION = 4;
+	public static final int CURRENT_PATCH_VERSION = 5;
 
 	/** Brings a patch's assembled parameter values (defaults + its own) from
 	 * {@code version} up to {@link #CURRENT_PATCH_VERSION}. */
@@ -96,6 +100,11 @@ public class PresetHandler {
 				// Wave 2 did nothing in Exciter mode
 				v[P.MOD_WAVE2_AMOUNT] = v[P.MOD_WAVE1_AMOUNT];
 			}
+		}
+		if (version < 5) {
+			// was rate = 40 v² halvings/s per octave of partial number
+			final float old = v[P.ADD_DECAY];
+			v[P.ADD_DECAY] = AdditiveOscillator.decayValue(40f * old * old);
 		}
 	}
 

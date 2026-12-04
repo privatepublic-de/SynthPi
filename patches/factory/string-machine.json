@@ -6,7 +6,7 @@
   "hint": "slow chords; the wheel brightens",
   "showcases": "skewed triangles (Shape) phasing slowly against each other under an ensemble chorus",
   "origin": "Bank batch 1: String Machine",
-  "version": 4,
+  "version": 5,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

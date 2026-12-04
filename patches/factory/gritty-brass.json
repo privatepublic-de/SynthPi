@@ -6,7 +6,7 @@
   "hint": "stabs and riffs, velocity for the grit; the wheel brightens and tears it",
   "showcases": "gap-saw brass with a scoop, audio-rate pitch modulation on velocity, a driven filter envelope",
   "origin": "Bank batch 3: Gritty Brass",
-  "version": 4,
+  "version": 5,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

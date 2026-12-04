@@ -6,7 +6,7 @@
   "hint": "slow single notes; it breathes while held; the wheel brightens the glass",
   "showcases": "stretched and compressed partials, a looping envelope breathing through the comb",
   "origin": "AI wild: Glass Lung",
-  "version": 4,
+  "version": 5,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -195,7 +195,7 @@
     {"index": 190, "val": 0.0, "path": "/osc/2/add/wavedest"},
     {"index": 191, "val": 0.4, "path": "/osc/1/add/pwdest"},
     {"index": 192, "val": 0.2, "path": "/osc/2/add/pwdest"},
-    {"index": 193, "val": 0.3, "path": "/osc/add/decay"},
+    {"index": 193, "val": 0.402, "path": "/osc/add/decay"},
     {"index": 194, "val": 0.6, "path": "/osc/add/shimmer"},
     {"index": 195, "val": 0.333333, "path": "/osc/2/exc/excite"},
     {"index": 196, "val": 0.5, "path": "/osc/2/exc/damping"},

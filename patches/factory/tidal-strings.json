@@ -6,7 +6,7 @@
   "hint": "long chords; the tide swells by itself; the wheel brings faster, higher waves",
   "showcases": "sustained exciter strings swelling and ebbing on a slow LFO, a filter tide out of step with it",
   "origin": "Bank batch 4: Tidal Strings",
-  "version": 4,
+  "version": 5,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

@@ -6,7 +6,7 @@
   "hint": "hold chords and let them whisper; the wheel scatters the partials and brings up a little breath",
   "showcases": "bright additive partials scattered by full shimmer, each dying at its own rate, a formant drifting through them, breath noise",
   "origin": "Bank batch 3: Spectral Ghost",
-  "version": 4,
+  "version": 5,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -195,7 +195,7 @@
     {"index": 190, "val": 0.0, "path": "/osc/2/add/wavedest"},
     {"index": 191, "val": 0.8, "path": "/osc/1/add/pwdest"},
     {"index": 192, "val": 0.2, "path": "/osc/2/add/pwdest"},
-    {"index": 193, "val": 0.18, "path": "/osc/add/decay"},
+    {"index": 193, "val": 0.572, "path": "/osc/add/decay"},
     {"index": 194, "val": 1.0, "path": "/osc/add/shimmer"},
     {"index": 195, "val": 0.333333, "path": "/osc/2/exc/excite"},
     {"index": 196, "val": 0.5, "path": "/osc/2/exc/damping"},

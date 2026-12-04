@@ -6,7 +6,7 @@
   "hint": "hold notes and let them stutter; the wheel breaks it further",
   "showcases": "a sine ring-modulated at an odd ratio, the ratio jumping by S&H, a looping envelope throwing in the second oscillator and noise",
   "origin": "Bank batch 3: Something Broken",
-  "version": 4,
+  "version": 5,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

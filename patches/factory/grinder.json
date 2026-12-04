@@ -6,7 +6,7 @@
   "hint": "mono lead, hold notes and let it chew; the wheel pushes the sync higher",
   "showcases": "hard sync swept by a looping envelope, S&H on the double saw, drive into overdrive",
   "origin": "AI wild: Grinder",
-  "version": 4,
+  "version": 5,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
