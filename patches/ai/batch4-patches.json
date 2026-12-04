@@ -4613,18 +4613,18 @@
   "date": 0,
   "hint": "arpeggios and broken chords; the wheel deepens the tremolo and speeds it up",
   "name": "Tremolo Harp",
-  "showcases": "harp strings with an octave shimmer, a tremolo whose rate wanders, a light ping-pong",
+  "showcases": "finger-plucked harp strings (soft, sine-like excitation near the middle) with an octave shimmer, a tremolo whose rate wanders, a light ping-pong",
   "params": [
    {
     "val": 0,
     "index": 1
    },
    {
-    "val": 0.4,
+    "val": 0.12,
     "index": 2
    },
    {
-    "val": 0.25,
+    "val": 0.35,
     "index": 3
    },
    {
@@ -4636,7 +4636,7 @@
     "index": 5
    },
    {
-    "val": 0.634459,
+    "val": 0.6000343,
     "index": 6
    },
    {
@@ -4668,7 +4668,7 @@
     "index": 13
    },
    {
-    "val": 0.10573713,
+    "val": 0.14953488,
     "index": 14
    },
    {
@@ -4888,7 +4888,7 @@
     "index": 72
    },
    {
-    "val": 0.89052,
+    "val": 0.862403,
     "index": 73
    },
    {
@@ -5368,11 +5368,11 @@
     "index": 194
    },
    {
-    "val": 0.35,
+    "val": 0.1,
     "index": 195
    },
    {
-    "val": 0.4,
+    "val": 0.45,
     "index": 196
    },
    {
@@ -5384,11 +5384,11 @@
     "index": 198
    },
    {
-    "val": 0.2,
+    "val": 0.44,
     "index": 199
    },
    {
-    "val": 0.26,
+    "val": 0.5,
     "index": 200
    },
    {
@@ -7379,14 +7379,14 @@
   "date": 0,
   "hint": "hold chords and let the voices signal; the wheel makes them chatter faster and brighter",
   "name": "Morse Choir",
-  "showcases": "an additive formant choir whose vowel and level jump by S&H per voice, the S&H rate drifting",
+  "showcases": "a shimmering additive source through two fixed formant band-passes (an 'ah'); S&H per voice pushes F1 and F2 apart and together, so the vowel and level jump; the S&H rate drifts",
   "params": [
    {
     "val": 0,
     "index": 1
    },
    {
-    "val": 0.55,
+    "val": 0.62,
     "index": 2
    },
    {
@@ -7398,15 +7398,15 @@
     "index": 4
    },
    {
-    "val": 0,
+    "val": 0.2514867,
     "index": 5
    },
    {
-    "val": 0.6104736,
+    "val": 0.4242883,
     "index": 6
    },
    {
-    "val": 0.1,
+    "val": 0.6,
     "index": 7
    },
    {
@@ -7414,7 +7414,7 @@
     "index": 8
    },
    {
-    "val": 0.2,
+    "val": 0.4,
     "index": 9
    },
    {
@@ -7454,7 +7454,7 @@
     "index": 18
    },
    {
-    "val": 0.5,
+    "val": 0.88458025,
     "index": 20
    },
    {
@@ -7462,7 +7462,7 @@
     "index": 22
    },
    {
-    "val": 0.733039,
+    "val": 0.640291,
     "index": 23
    },
    {
@@ -7482,7 +7482,7 @@
     "index": 27
    },
    {
-    "val": 0.5,
+    "val": 0,
     "index": 28
    },
    {
@@ -7502,11 +7502,11 @@
     "index": 32
    },
    {
-    "val": 0.5,
+    "val": 0.48035356,
     "index": 33
    },
    {
-    "val": 0,
+    "val": 0.6,
     "index": 34
    },
    {
@@ -7514,27 +7514,27 @@
     "index": 35
    },
    {
-    "val": 0.16666667,
+    "val": 0.4,
     "index": 36
    },
    {
-    "val": 0.5,
+    "val": 0.1299586,
     "index": 37
    },
    {
-    "val": 0,
+    "val": 1,
     "index": 38
    },
    {
-    "val": 0.5,
+    "val": 0,
     "index": 39
    },
    {
-    "val": 0,
+    "val": 0.10573713,
     "index": 40
    },
    {
-    "val": 0,
+    "val": 0.3700414,
     "index": 41
    },
    {
@@ -7542,7 +7542,7 @@
     "index": 42
    },
    {
-    "val": 0,
+    "val": 0.3700414,
     "index": 43
    },
    {
@@ -7558,7 +7558,7 @@
     "index": 46
    },
    {
-    "val": 0.88458025,
+    "val": 0.5,
     "index": 47
    },
    {
@@ -7574,11 +7574,11 @@
     "index": 50
    },
    {
-    "val": 0,
+    "val": 0.5,
     "index": 51
    },
    {
-    "val": 0.5,
+    "val": 0.45,
     "index": 52
    },
    {
@@ -7622,7 +7622,7 @@
     "index": 62
    },
    {
-    "val": 0.4,
+    "val": 0.5,
     "index": 65
    },
    {
@@ -7670,7 +7670,7 @@
     "index": 77
    },
    {
-    "val": 0.88458025,
+    "val": 0.87004143,
     "index": 78
    },
    {
@@ -8010,7 +8010,7 @@
     "index": 163
    },
    {
-    "val": 0.5,
+    "val": 0.87004143,
     "index": 164
    },
    {
@@ -8018,7 +8018,7 @@
     "index": 165
    },
    {
-    "val": 0.8052368,
+    "val": 0.5,
     "index": 166
    },
    {
@@ -8026,7 +8026,7 @@
     "index": 167
    },
    {
-    "val": 0.5,
+    "val": 0.94005585,
     "index": 168
    },
    {
@@ -8078,7 +8078,7 @@
     "index": 180
    },
    {
-    "val": 0.45,
+    "val": 0.5,
     "index": 181
    },
    {
@@ -8086,7 +8086,7 @@
     "index": 182
    },
    {
-    "val": 0.6,
+    "val": 0,
     "index": 183
    },
    {
@@ -8110,7 +8110,7 @@
     "index": 188
    },
    {
-    "val": 0.4,
+    "val": 0,
     "index": 189
    },
    {
@@ -8130,7 +8130,7 @@
     "index": 193
    },
    {
-    "val": 0.45,
+    "val": 0.5,
     "index": 194
    },
    {
@@ -8174,7 +8174,7 @@
     "index": 204
    },
    {
-    "val": 0.5,
+    "val": 0.6304381,
     "index": 205
    },
    {
