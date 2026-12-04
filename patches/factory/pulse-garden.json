@@ -2,7 +2,7 @@
   "slot": 19,
   "name": "Pulse Garden",
   "tags": ["Synth", "Pad", "Evolving", "Airy"],
-  "status": "voiced",
+  "status": "approved",
   "hint": "hold chords; two loops at different speeds make the rhythm; the wheel speeds up the vowels",
   "showcases": "looping amp and filter envelopes out of step, LFO 2 morphing the vowel tables",
   "origin": "AI wild: Pulse Garden",

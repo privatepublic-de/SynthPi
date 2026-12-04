@@ -2,7 +2,7 @@
   "slot": 36,
   "name": "Dented Bell",
   "tags": ["Bell", "Synth"],
-  "status": "voiced",
+  "status": "approved",
   "hint": "single notes and slow melodies; the wheel deepens the slow drift",
   "showcases": "ring-modulated sines two octaves apart, a long digital echo",
   "origin": "Bank batch 1: Dented Bell",

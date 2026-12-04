@@ -29,7 +29,7 @@ import de.privatepublic.pi.synth.modules.mod.LFO;
 /**
  * Offline patch report for the factory bank tooling (tools/patches.py):
  * renders every patch of a patch list through the real engine with a fixed
- * phrase and measures what the bank's gate checks (patches/PLAN.md §4.3).
+ * phrase and measures what the bank's gate checks (tools/patches.py check).
  *
  * <pre>
  * java -cp SynthPi.jar de.privatepublic.pi.synth.tools.PatchReport [--wav DIR] [--name NAME]... IN.json OUT.json

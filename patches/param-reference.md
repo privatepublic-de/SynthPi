@@ -1,6 +1,6 @@
 # SynthPi parameter reference (read from engine code, 2026-12-02)
 
-What each raw 0..1 parameter value means in musical units, for writing patches by hand or by tool (`tools/ai_patches.py`, `patches/ai/recipes.py`). Read from the engine at commit `f90e000`; re-check after DSP changes.
+What each raw 0..1 parameter value means in musical units, for writing patches by hand or by tool (the 2026-12 recipes used it: `ai/` in `patches/triage-2026-12-04.zip`). Read from the engine at commit `f90e000`; re-check after DSP changes.
 
 Paths relative to `src/main/java/de/privatepublic/pi/synth/`. `v` = raw 0..1 value.
 `c = (v−.5)·2` (VALC), `v⁴` (VALX), `sign(c)·c⁴` (VALXC). SR = 48 kHz, `MAXF = 21600` (0.45·SR).

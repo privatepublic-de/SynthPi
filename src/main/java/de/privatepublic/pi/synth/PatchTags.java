@@ -9,7 +9,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Patch tags (patches/PLAN.md §2a): a fixed vocabulary in three hand-set
+ * Patch tags (PLAN.md §2a in patches/triage-2026-12-04.zip): a fixed vocabulary in three hand-set
  * facets plus tags derived from the parameters.
  *
  * <ul>

@@ -2,7 +2,7 @@
   "slot": 18,
   "name": "Otherworldly",
   "tags": ["Synth", "Metallic", "Evolving"],
-  "status": "voiced",
+  "status": "approved",
   "hint": "slow notes and fifths; velocity opens it; the wheel bends the ring into metal and opens the ladder",
   "showcases": "sine fifths ring-modulated through a ladder at the edge of self-oscillation, a slow tremolo, a deep echo",
   "origin": "Bank batch 3: Otherworldly",

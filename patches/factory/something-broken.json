@@ -2,7 +2,7 @@
   "slot": 21,
   "name": "Something Broken",
   "tags": ["Synth", "FX", "Metallic"],
-  "status": "voiced",
+  "status": "approved",
   "hint": "hold notes and let them stutter; the wheel breaks it further",
   "showcases": "a sine ring-modulated at an odd ratio, the ratio jumping by S&H, a looping envelope throwing in the second oscillator and noise",
   "origin": "Bank batch 3: Something Broken",

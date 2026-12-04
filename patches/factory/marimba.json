@@ -2,7 +2,7 @@
   "slot": 40,
   "name": "Marimba",
   "tags": ["Perc", "Bell", "Warm"],
-  "status": "voiced",
+  "status": "approved",
   "hint": "melodies and fast runs; the wheel stretches it into a gamelan",
   "showcases": "a soft additive body with fast partial decay and a sine two octaves up; the wheel stretches the partials",
   "origin": "Bank batch 1: Marimba",

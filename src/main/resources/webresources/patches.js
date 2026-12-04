@@ -37,7 +37,7 @@ class Patches {
 		this.order = [];
 		this.currentId = null;
 		this.pendingNames = []; // names of loads sent, not yet reported back
-		// Tag filter of the patch list (patches/PLAN.md §2a): source plus one
+		// Tag filter of the patch list (PLAN.md §2a in patches/triage-2026-12-04.zip): source plus one
 		// set per facet. OR inside a facet, AND across facets. Previous/next
 		// steps through what the filter shows.
 		this.items = []; // every listed patch, display order, with its row

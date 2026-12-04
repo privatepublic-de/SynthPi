@@ -2,7 +2,7 @@
   "slot": 11,
   "name": "Tremopad",
   "tags": ["Pad", "Warm"],
-  "status": "voiced",
+  "status": "approved",
   "hint": "slow chords; the wheel deepens the tremolo",
   "showcases": "a ring-modulated triangle under deep chorus, envelope-swept filter",
   "origin": "Bank batch 1: Tremopad",

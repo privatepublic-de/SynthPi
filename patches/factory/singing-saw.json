@@ -2,7 +2,7 @@
   "slot": 10,
   "name": "Singing Saw",
   "tags": ["Lead", "Expressive"],
-  "status": "voiced",
+  "status": "approved",
   "hint": "slow mono melodies, legato; the vibrato grows by itself, pressure deepens it, the wheel makes it sing harder",
   "showcases": "an almost pure additive sine, mono with a slow glide, vibrato fading in (additive, not exciter: legato re-plucks the exciter's string)",
   "origin": "Bank batch 2: Singing Saw",

@@ -2,7 +2,7 @@
   "slot": 17,
   "name": "Seasick",
   "tags": ["Pad", "Keys", "Warm", "Evolving"],
-  "status": "voiced",
+  "status": "approved",
   "hint": "chords, held; every voice drifts on its own; the wheel bends the overtones",
   "showcases": "free-running per-voice LFO 2 on pitch, LFO 1 warping the partial stretch, tape wow",
   "origin": "AI wild: Seasick",

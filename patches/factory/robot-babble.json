@@ -2,7 +2,7 @@
   "slot": 52,
   "name": "Robot Babble",
   "tags": ["Voice", "Lead", "Expressive", "Dirty"],
-  "status": "voiced",
+  "status": "approved",
   "hint": "mono phrases; it talks by itself; the wheel makes it talk faster",
   "showcases": "S&H on the vowel tables and a band-pass, glide, pitch scoop",
   "origin": "AI wild: Robot Babble",

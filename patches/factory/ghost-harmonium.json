@@ -2,7 +2,7 @@
   "slot": 31,
   "name": "Ghost Harmonium",
   "tags": ["Organ", "Hollow", "Evolving"],
-  "status": "voiced",
+  "status": "approved",
   "hint": "slow chords; the wheel makes the reeds beat and the bellows pump faster",
   "showcases": "hollow reeds a hair apart beating slowly, a bellows that pumps unevenly, a nasal band-pass",
   "origin": "Bank batch 2: Ghost Harmonium",

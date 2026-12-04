@@ -2,7 +2,7 @@
   "slot": 56,
   "name": "Insectoids",
   "tags": ["FX", "Metallic"],
-  "status": "voiced",
+  "status": "approved",
   "hint": "hold a note and let it talk; the wheel makes it chatter",
   "showcases": "hard sync, S&H band-pass and width, a looping envelope on noise and OSC 2",
   "origin": "Bank batch 1: Insectoids",

@@ -2,7 +2,7 @@
   "slot": 60,
   "name": "Init VA",
   "tags": ["Template"],
-  "status": "voiced",
+  "status": "approved",
   "hint": "a plain saw to start from; the wheel is a gentle vibrato",
   "showcases": "one band-limited saw, an open filter, no effects",
   "origin": "Bank inits: Init VA",

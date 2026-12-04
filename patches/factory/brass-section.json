@@ -2,7 +2,7 @@
   "slot": 42,
   "name": "Brass Section",
   "tags": ["Brass", "Warm", "Punchy"],
-  "status": "voiced",
+  "status": "approved",
   "hint": "chords and stabs, velocity for bite; the wheel growls",
   "showcases": "two saws, a filter envelope that bites with velocity, a pitch scoop",
   "origin": "Bank batch 1: Brass Section",

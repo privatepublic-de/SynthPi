@@ -2,7 +2,7 @@
   "slot": 30,
   "name": "Breathing Organ",
   "tags": ["Organ", "Hollow", "Evolving"],
-  "status": "voiced",
+  "status": "approved",
   "hint": "long chords; the organ breathes by itself; the wheel makes it breathe faster and brighter",
   "showcases": "two additive organ voices an octave apart, their odd/even balance morphing at different slow rates",
   "origin": "Bank batch 4: Breathing Organ",

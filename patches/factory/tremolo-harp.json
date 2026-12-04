@@ -2,7 +2,7 @@
   "slot": 34,
   "name": "Tremolo Harp",
   "tags": ["Pluck", "Bright", "Evolving"],
-  "status": "voiced",
+  "status": "approved",
   "hint": "arpeggios and broken chords; the wheel deepens the tremolo and speeds it up",
   "showcases": "finger-plucked harp strings (soft, sine-like excitation near the middle) with an octave shimmer, a tremolo whose rate wanders, a light ping-pong",
   "origin": "Bank batch 4: Tremolo Harp",

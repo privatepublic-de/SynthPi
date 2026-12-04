@@ -2,7 +2,7 @@
   "slot": 63,
   "name": "Init Exciter",
   "tags": ["Template"],
-  "status": "voiced",
+  "status": "approved",
   "hint": "a plain plucked string to start from; the wheel is a gentle vibrato",
   "showcases": "one string excited by a soft sine/saw burst, plucked a fifth of the way along, a three-second decay, an open filter, no effects",
   "origin": "Bank inits: Init Exciter",

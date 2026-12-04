@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SynthPi Factory Bank</title>
+<!-- Served by tools/patches.py editor (GET /state, /user; POST /meta, /params, /fromuser, /delete, /stage, /unstage) -->
+<style>
+:root {
+	--bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1b; --mute: #6d6b66; --line: #e3e1dc;
+	--sel: #fff6d6; --acc: #2f6fde; --ok: #1f8a4c; --bad: #c0392b; --chip: #efede8; --chipon: #2f6fde;
+}
+@media (prefers-color-scheme: dark) {
+	:root {
+		--bg: #18181a; --panel: #212124; --ink: #ecebe7; --mute: #9a988f; --line: #333336;
+		--sel: #3a3420; --acc: #6c9cff; --ok: #3cc17a; --bad: #ef6a5b; --chip: #2d2d31; --chipon: #4a7be0;
+	}
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.35 -apple-system, system-ui, sans-serif; }
+header { position: sticky; top: 0; z-index: 2; background: var(--panel); border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+h1 { font-size: 16px; margin: 0 8px 0 0; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--mute); margin: 18px 0 8px; }
+h2:first-child { margin-top: 0; }
+select, input, textarea { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+textarea { width: 100%; resize: vertical; min-height: 2.6em; }
+label { color: var(--mute); display: inline-flex; gap: 4px; align-items: center; }
+button { font: inherit; color: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--bg); border-radius: 6px; padding: 4px 10px; }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--acc); border-color: var(--acc); color: #fff; }
+button.danger { color: var(--bad); border-color: var(--bad); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); display: inline-block; }
+.dot.on { background: var(--ok); } .dot.err { background: var(--bad); }
+#msg { flex: 1 1 260px; color: var(--mute); font-size: 13px; }
+#msg.ok { color: var(--ok); } #msg.bad { color: var(--bad); }
+main { display: grid; grid-template-columns: minmax(360px, 1fr) minmax(380px, 1.15fr); gap: 16px; padding: 12px 16px 40px; align-items: start; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+#side { position: sticky; top: 64px; max-height: calc(100vh - 80px); overflow: auto; }
+.row { display: grid; grid-template-columns: 30px 1fr 70px; gap: 8px; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.row:last-child { border-bottom: 0; }
+.row:hover { background: var(--bg); }
+.row.sel { background: var(--sel); }
+.row.free { color: var(--mute); font-style: italic; }
+.row.loaded .name::after { content: " ●"; color: var(--acc); font-size: 11px; }
+.slot { font: 12px ui-monospace, monospace; color: var(--mute); text-align: right; }
+.type { color: var(--mute); font-size: 12px; }
+.eng { font-size: 12px; color: var(--mute); text-align: right; }
+.group { font-size: 11px; text-transform: uppercase; color: var(--mute); padding: 10px 8px 2px; border-bottom: 1px solid var(--line); }
+.grid2 { display: grid; grid-template-columns: 90px 1fr; gap: 6px 10px; align-items: center; }
+.grid2 > span { color: var(--mute); }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.chip { background: var(--chip); border: 0; border-radius: 4px; padding: 1px 7px; font-size: 12px; }
+.chip.on { background: var(--chipon); color: #fff; }
+.chip.primary { outline: 2px solid var(--ok); }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.note { color: var(--mute); font-size: 12px; margin-top: 6px; }
+.urow { display: grid; grid-template-columns: 1fr 70px auto auto; gap: 6px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.urow .sub { color: var(--mute); font-size: 12px; }
+.urow button { padding: 2px 8px; }
+.problems { color: var(--bad); font-size: 12px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+	<h1>Factory bank</h1>
+	<label title="The running synth to load patches into, take sounds from and read user patches of">
+		<span class="dot" id="wsdot"></span> Synth
+		<select id="synth"><option value="">Off</option><option value="mac">This Mac</option><option value="pi">Pi</option></select>
+	</label>
+	<span id="stage"></span>
+	<input type="search" id="q" placeholder="Search">
+	<span id="msg"></span>
+</header>
+<main>
+	<div class="panel" id="bank">Loading …</div>
+	<div class="panel" id="side"></div>
+</main>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const HOSTS = { mac: 'localhost', pi: 'synthpi.local' };
+const LS = 'synthpi.bankeditor';
+const prefs = (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { return {}; } })();
+const savePrefs = () => { try { localStorage.setItem(LS, JSON.stringify(prefs)); } catch (e) {} };
+let state = null, users = [], staged = false, slot = prefs.slot ?? 0, loaded = null, form = null;
+
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const bySlot = n => state.bank.find(p => p.slot === n);
+const date = ms => ms ? new Date(ms).toISOString().slice(0, 10) : '';
+function say(text, kind = '') { const m = $('#msg'); m.textContent = text; m.className = kind; }
+
+async function api(path, data) {
+	const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+	const out = await r.json().catch(() => ({ error: 'HTTP ' + r.status }));
+	if (out.error) say(out.error, 'bad'); else say(out.message || 'done', 'ok');
+	if (!out.error) await refresh();
+	return out;
+}
+
+async function refresh() {
+	state = await fetch('state').then(r => r.json());
+	renderBank(); renderSide();
+}
+
+async function loadUsers() {
+	users = []; staged = false; renderStage();
+	const src = $('#synth').value; if (!src) { renderSide(); return; }
+	say(`Reading the user patches on ${src === 'mac' ? 'this Mac' : 'the Pi'} …`);
+	try {
+		const r = await fetch('user?src=' + src).then(r => r.json());
+		users = r.patches || []; staged = r.staged; say(`${users.length} user patches on ${src === 'mac' ? 'this Mac' : 'the Pi'}`);
+	} catch (e) { say('Could not read the user patches: ' + e, 'bad'); }
+	renderStage(); renderSide();
+}
+
+function renderStage() {
+	const src = $('#synth').value;
+	$('#stage').innerHTML = !src ? '' : staged
+		? `<button id="unstage" title="Remove ~/synthpi/factory-patches.json there: the synth uses the bank in its jar again">Staged ✓ · unstage</button>`
+		: `<button id="dostage" title="Copy this bank to ~/synthpi/factory-patches.json there: the synth's factory list shows it at once, without a new jar">Stage bank on synth</button>`;
+}
+
+function renderBank() {
+	const q = $('#q').value.trim().toLowerCase();
+	let html = '', lastType = null;
+	for (let n = 0; n < state.slots; n++) {
+		const p = bySlot(n);
+		if (q && !(p && (p.name + ' ' + (p.tags || []).join(' ') + ' ' + p.engine).toLowerCase().includes(q))) continue;
+		const type = p ? (p.tags || [])[0] : lastType;
+		if (!q && type !== lastType) { html += `<div class="group">${esc(type || '')}</div>`; lastType = type; }
+		html += p
+			? `<div class="row${n === slot ? ' sel' : ''}${loaded === p.file ? ' loaded' : ''}" data-slot="${n}"><span class="slot">${n}</span><span class="name">${esc(p.name)} <span class="type">${esc((p.tags || []).slice(1).join(' · '))}</span></span><span class="eng">${esc(p.engine)}</span></div>`
+			: `<div class="row free${n === slot ? ' sel' : ''}" data-slot="${n}"><span class="slot">${n}</span><span>free</span><span></span></div>`;
+	}
+	const used = state.bank.length;
+	const problems = [...state.errors.map(e => 'error: ' + e)];
+	$('#bank').innerHTML = `<div class="note" style="margin:0 0 6px 8px">${used} patches, ${state.slots - used} free · ● = loaded into the synth from here</div>${html}`
+		+ (problems.length ? `<div class="problems">${esc(problems.join('\n'))}</div>` : '');
+}
+
+function tagChips(tags) {
+	const v = state.vocab, types = tags.filter(t => v.type.includes(t));
+	const chip = t => `<button class="chip${tags.includes(t) ? ' on' : ''}${types[0] === t ? ' primary' : ''}" data-tag="${esc(t)}">${esc(t)}</button>`;
+	return `<div class="note">Type (1–${v.maxtypes}, the first, outlined, is the primary one)</div><div class="chips">${v.type.map(chip).join('')}</div>
+		<div class="note">Character</div><div class="chips">${v.character.map(chip).join('')}</div>
+		<div class="note">Behaviour</div><div class="chips">${v.behaviour.map(chip).join('')}</div>`;
+}
+
+function renderSide() {
+	if (!state) return;
+	const p = bySlot(slot), src = $('#synth').value, on = ws && ws.readyState === 1;
+	let html = '';
+	if (p) {
+		if (!form || form.file !== p.file) form = { file: p.file, name: p.name, slot: p.slot, tags: [...(p.tags || [])], hint: p.hint || '', showcases: p.showcases || '' };
+		html += `<h2>Slot ${p.slot} · ${esc(p.engine)}</h2>
+		<div class="grid2">
+			<span>Name</span><input id="fname" maxlength="${state.namemax}" value="${esc(form.name)}">
+			<span>Slot</span><input id="fslot" type="number" min="0" max="${state.slots - 1}" value="${form.slot}" style="width:6em">
+			<span>Play hint</span><textarea id="fhint">${esc(form.hint)}</textarea>
+			<span>Shows off</span><textarea id="fshow">${esc(form.showcases)}</textarea>
+		</div>
+		<div style="margin-top:8px">${tagChips(form.tags)}</div>
+		<div class="actions"><button class="primary" id="savemeta">Save details</button><button id="resetmeta">Revert</button></div>
+		<div class="note">${esc(p.origin || '')}${p.date ? ' · sound from ' + date(p.date) : ''}</div>
+		<h2>Sound</h2>
+		<div class="actions">
+			<button id="load" ${on ? '' : 'disabled'}>Load into synth</button>
+			<button id="take" ${on ? '' : 'disabled'}>Take sound from synth</button>
+			<button class="danger" id="delete">Delete patch</button>
+		</div>
+		<div class="note">${on ? 'Load it, change it on the synth, take it back: the patch keeps its name, slot, tags and hint. The wheel is stored at rest.' : 'Pick a synth above to load and take sounds.'}</div>`;
+	} else {
+		html += `<h2>Slot ${slot} · free</h2><div class="note">Put a user patch here from the list below.</div>`;
+	}
+	html += `<h2>User patches${src ? ' on ' + (src === 'mac' ? 'this Mac' : 'the Pi') : ''}</h2>`;
+	if (!src) html += `<div class="note">Pick a synth above to see its user patches.</div>`;
+	else if (!users.length) html += `<div class="note">None.</div>`;
+	else {
+		if (p) html += `<label style="margin-bottom:6px"><input type="checkbox" id="keepmeta" ${prefs.keepmeta !== false ? 'checked' : ''}> When replacing, keep the name, tags and hint of “${esc(p.name)}”</label>`;
+		html += users.map((u, i) => `<div class="urow"><div>${esc(u.name)}<div class="sub">${esc((u.tags || []).join(' · '))} ${date(u.date)}</div></div>
+			<span class="eng">${esc(u.engine)}</span>
+			<button data-uplay="${i}" ${on ? '' : 'disabled'} title="Load into the synth to hear it">▶</button>
+			<button data-uput="${i}" title="${p ? `Replace “${esc(p.name)}” in slot ${slot} with this sound` : `Add it as a factory patch in slot ${slot}`}">${p ? 'Replace' : 'Add'} → ${slot}</button></div>`).join('');
+	}
+	$('#side').innerHTML = html;
+}
+
+function readForm() {
+	if (!form || !$('#fname')) return;
+	form.name = $('#fname').value; form.slot = +$('#fslot').value; form.hint = $('#fhint').value; form.showcases = $('#fshow').value;
+}
+
+function toggleTag(t) {
+	readForm();
+	const v = state.vocab, tags = form.tags;
+	if (tags.includes(t)) tags.splice(tags.indexOf(t), 1);
+	else if (v.type.includes(t)) {
+		if (tags.filter(x => v.type.includes(x)).length >= v.maxtypes) { say(`At most ${v.maxtypes} Type tags`, 'bad'); return; }
+		tags.push(t);
+	} else tags.push(t);
+	form.tags = [...tags.filter(x => v.type.includes(x)), ...tags.filter(x => !v.type.includes(x))];
+	renderSide();
+}
+
+// ---- the synth's own websocket ----
+let ws = null, capture = null;
+function connect() {
+	if (ws) { ws.onclose = null; ws.close(); ws = null; }
+	const src = $('#synth').value, dot = $('#wsdot'); dot.className = 'dot';
+	if (!src) { renderSide(); return; }
+	ws = new WebSocket(`ws://${HOSTS[src]}:31415/oscsocket`);
+	ws.onopen = () => { dot.className = 'dot on'; renderSide(); };
+	ws.onerror = () => { dot.className = 'dot err'; };
+	ws.onclose = () => { dot.className = 'dot err'; ws = null; renderSide(); say('The synth is not reachable', 'bad'); };
+	ws.onmessage = e => { if (capture) capture(String(e.data)); };
+}
+function sendParams(params) {
+	const mode = Object.keys(state.paths).find(i => state.paths[i] === '/osc/mode');
+	const sorted = [...params].sort((a, b) => (b.index == mode) - (a.index == mode));
+	for (const q of sorted) if (state.paths[q.index]) ws.send(`${state.paths[q.index]}=${q.val}`);
+}
+function takeValues() { // every parameter value the synth has now: /command/updaterequest answers with all of them
+	return new Promise((resolve, reject) => {
+		const values = {};
+		const timer = setTimeout(() => { capture = null; reject(new Error('no answer from the synth')); }, 5000);
+		capture = text => {
+			let done = false;
+			for (const line of text.split('\n')) {
+				const i = line.indexOf('=');
+				if (i < 0) continue;
+				const path = line.slice(0, i);
+				if (path === '/patch/name') done = true;
+				else if (!path.startsWith('/label/') && !path.startsWith('/option/')) { const v = parseFloat(line.slice(i + 1)); if (!isNaN(v)) values[path] = v; }
+			}
+			if (done) { clearTimeout(timer); capture = null; resolve(values); }
+		};
+		ws.send('/command/updaterequest=1');
+	});
+}
+
+// ---- events ----
+$('#bank').addEventListener('click', e => {
+	const r = e.target.closest('.row'); if (!r) return;
+	readForm(); slot = +r.dataset.slot; prefs.slot = slot; savePrefs(); form = null; renderBank(); renderSide();
+});
+$('#side').addEventListener('click', async e => {
+	const t = e.target, p = bySlot(slot);
+	if (t.dataset.tag) toggleTag(t.dataset.tag);
+	else if (t.id === 'resetmeta') { form = null; renderSide(); }
+	else if (t.id === 'savemeta') {
+		readForm();
+		const out = await api('meta', { file: p.file, name: form.name, slot: form.slot, tags: form.tags, hint: form.hint, showcases: form.showcases });
+		if (!out.error) { slot = form.slot; prefs.slot = slot; savePrefs(); form = null; renderBank(); renderSide(); }
+	}
+	else if (t.id === 'load') { sendParams(p.params); loaded = p.file; renderBank(); say(`“${p.name}” loaded into the synth`, 'ok'); }
+	else if (t.id === 'take') {
+		if (loaded !== p.file && !confirm(`“${p.name}” wasn't loaded into the synth from here. Take whatever the synth has now as its sound anyway?`)) return;
+		try { const values = await takeValues(); await api('params', { file: p.file, values }); }
+		catch (err) { say('Not taken: ' + err.message, 'bad'); }
+	}
+	else if (t.id === 'delete') {
+		if (!confirm(`Delete “${p.name}” from the factory bank? Slot ${p.slot} becomes free (git still has the file).`)) return;
+		if (loaded === p.file) loaded = null;
+		await api('delete', { file: p.file });
+	}
+	else if (t.dataset.uplay) { const u = users[+t.dataset.uplay]; sendParams(u.params); loaded = null; renderBank(); say(`User patch “${u.name}” loaded into the synth`, 'ok'); }
+	else if (t.dataset.uput) {
+		const u = users[+t.dataset.uput], keep = $('#keepmeta') ? $('#keepmeta').checked : false;
+		if (p && !confirm(`Replace the sound of “${p.name}” (slot ${slot}) with the user patch “${u.name}”?` + (keep ? `\nName, tags and hint of “${p.name}” stay.` : `\nIt takes the name “${u.name}” and its tags.`))) return;
+		await api('fromuser', { src: $('#synth').value, name: u.name, slot, keepmeta: keep });
+	}
+});
+$('#side').addEventListener('change', e => { if (e.target.id === 'keepmeta') { prefs.keepmeta = e.target.checked; savePrefs(); } });
+$('#stage').addEventListener('click', async e => {
+	const src = $('#synth').value;
+	if (e.target.id === 'dostage') { const out = await api('stage', { where: src }); if (!out.error) { staged = true; renderStage(); } }
+	if (e.target.id === 'unstage') { const out = await api('unstage', { where: src }); if (!out.error) { staged = false; renderStage(); } }
+});
+$('#synth').addEventListener('change', () => { prefs.synth = $('#synth').value; savePrefs(); loaded = null; connect(); loadUsers(); });
+$('#q').addEventListener('input', () => renderBank());
+
+if (prefs.synth) $('#synth').value = prefs.synth;
+refresh().then(() => { connect(); loadUsers(); }).catch(err => { $('#bank').textContent = "Couldn't load the bank: " + err; });
+</script>
+</body>
+</html>

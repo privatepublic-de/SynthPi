@@ -1,36 +1,30 @@
 #!/usr/bin/env python3
-"""Factory bank tooling (patches/PLAN.md section 4).
+"""Factory bank tooling.
 
 The bank lives in patches/factory/, one JSON file per patch. The synth's
-factory-patches.json is generated from it. The voicing loop:
+src/main/resources/factory-patches.json is generated from it.
 
-  1. Tweak a sound in the synth UI, save it as a user patch.
-  2. tools/patches.py pull mac "Acid Line" --slot 4     (or: pull pi ...)
-     Re-pulling the same name later updates the sound and keeps the bank
-     metadata (slot, hint, showcases, origin, status).
-  3. tools/patches.py stage pi        audition the draft bank on the Pi
-  4. tools/patches.py check --render  the gate (static + rendered checks)
-  5. tools/patches.py build --release write src/main/resources/factory-patches.json
+  tools/patches.py editor             the bank editor in the browser (port 8766): edit
+                                      name, slot, tags, hint; load a patch into a running
+                                      synth (Mac or Pi), change it there, take it back; add,
+                                      replace or delete factory patches with that machine's
+                                      user patches. Every change rebuilds the release list.
 
 Commands:
-  pull SOURCE NAME [--slot N] [--as NAME]  copy a patch into the bank; SOURCE is
-                                           mac, pi, pool (NAME may be a candidate id)
-                                           or a patch list file
+  editor [--port N] [--nobrowser]          the bank editor ("audition" is its old name)
+  pull SOURCE NAME [--slot N] [--as NAME]  copy a user patch into the bank; SOURCE is
+                                           mac, pi or a patch list file
   list                                     the bank, by slot
   build [--release] [--out FILE]           assemble the bank (default: target/factory-draft.json)
   check [--render] [--pi] [--target DB]    static checks, plus rendered ones with --render
   report [--file LIST] [--pi] [--wav]      render a patch list (default: the bank) and
                                            print levels, tails, load, controllers
-  audition [--render] [--serve]            candidate pool from patches/archive (old
-                                           wavetable patches ported), rendered, and
-                                           the triage sheet; decisions go to
-                                           patches/triage.json
-  stage mac|pi / unstage mac|pi            draft bank as factory override on that machine
+  stage mac|pi / unstage mac|pi            the bank as factory override on that machine
                                            (~/synthpi/factory-patches.json, no restart needed)
 
-Rendered checks use PatchReport from target/SynthPi-*-boxed.jar (mvn package)
-or, with --pi, the deployed jar on the Pi (raspi/deploy.sh first). Load
-figures only mean something on the Pi.
+A new jar carries the release list: mvn package, raspi/deploy.sh. Rendered
+checks use PatchReport from target/SynthPi-*-boxed.jar or, with --pi, the
+deployed jar on the Pi. Load figures only mean something on the Pi.
 """
 import argparse
 import json
@@ -51,7 +45,6 @@ SRC = REPO / "src" / "main" / "java" / "de" / "privatepublic" / "pi" / "synth"
 RELEASE_FILE = REPO / "src" / "main" / "resources" / "factory-patches.json"
 DRAFT_FILE = REPO / "target" / "factory-draft.json"
 REPORT_FILE = REPO / "target" / "patch-report.json"
-AUDITION_DIR = REPO / "target" / "audition"
 WAV_DIR = REPO / "target" / "wav"
 PI = os.environ.get("SYNTHPI_HOST", "pi@synthpi.local")
 PI_JAR = "/opt/synthpi/SynthPi.jar"
@@ -69,6 +62,7 @@ TAIL_MAX_S = 8.0
 LOAD_MAX_PCT = 65.0   # offline render, 6 voices, on the Pi
 META_KEYS = ["slot", "name", "tags", "status", "hint", "showcases", "origin", "version", "date"]
 STATUSES = ["sketch", "voiced", "approved"]
+MODES = ["VA", "Table", "Additive", "Exciter"]  # P.OscillatorMode order, named as in the synth UI
 
 
 # ---- facts read from the Java sources (one source of truth) ---------------
@@ -153,10 +147,6 @@ def read_source(source):
         with tempfile.TemporaryDirectory() as d:
             subprocess.run(["scp", "-q", f"{PI}:synthpi/user-patches.json", f"{d}/u.json"], check=True)
             return json.loads(Path(d, "u.json").read_text()), "pi user"
-    if source == "pool":
-        if not POOL_FILE.exists():
-            sys.exit("No candidate pool yet: tools/patches.py audition --render")
-        return json.loads(POOL_FILE.read_text()), "pool"
     path = Path(source)
     return json.loads(path.read_text()), path.name
 
@@ -196,8 +186,6 @@ def cmd_pull(a):
     want = a.name.strip().lower()
     hits = [p for p in patches if p.get("id") == a.name] or \
         [p for p in patches if p.get("name", "").strip().lower() == want]
-    if len(hits) > 1 and a.source == "pool":
-        sys.exit(f'"{a.name}" is ambiguous in the pool; use its id: ' + ", ".join(p["id"] for p in hits))
     if not hits:
         close = [p["name"] for p in patches if want in p.get("name", "").lower()]
         sys.exit(f'No patch "{a.name}" in {origin}.' + (f" Similar: {', '.join(close)}" if close else ""))
@@ -469,312 +457,246 @@ def cmd_unstage(a):
     print(f"Factory override removed on {a.where}: the bundled bank is back.")
 
 
-# ---- audition: candidate pool, port, sheet --------------------------------
+# ---- editor: the bank in the browser, next to a running synth ---------------
 
-ARCHIVE = REPO / "patches" / "archive"
-TRIAGE_FILE = REPO / "patches" / "triage.json"
-POOL_FILE = AUDITION_DIR / "pool.json"
-SHEET = Path(__file__).resolve().parent / "audition.html"
-MK2_CONVERTER = REPO / "raspi" / "tools" / "convert_mk2_patches.py"
-# 7d8ebdb (2026-12-01 14:50 UTC) replaced the wave sets; wavetable patches
-# saved before it were voiced on the old five (the first is "Basic analog")
-WAVESET_CHANGE_MS = 1796136656000
-VA_SHAPE_MS = 1796257177000  # 97b828a: Width shapes sine, triangle and saw (was pulse only)
-VA_PW_MODS = ("MOD_PW{o}_AMOUNT", "MOD_LFO2_PW{o}_AMOUNT", "MOD_ENV1_PW{o}_AMOUNT", "MOD_ENV2_PW{o}_AMOUNT",
-              "MOD_PRESS_PW{o}_AMOUNT", "MOD_KEY_PW{o}_AMOUNT", "MOD_VEL_PW{o}_AMOUNT", "MOD_WHEEL_PW{o}_AMOUNT")
-OLD_SETS = ["Basic analog", "Overtones", "Strings", "Keyboards", "Voices"]
-NEW_SETS = ["Gap Saw", "Hollow", "Metal", "Octave", "FM", "Vowels", "Keys"]
-# old set -> closest new set, for Table patches that can't go to VA
-OLD_TO_NEW_SET = {0: 0, 1: 1, 2: 0, 3: 6, 4: 5}
-# wave modulation -> pulse width modulation, per oscillator: (wave depth, PW depth, PW curve)
-WAVE_TO_PW = {
-    1: [("MOD_WAVE1_AMOUNT", "MOD_PW1_AMOUNT", "xc"), ("MOD_ENV1_WAVE_AMOUNT", "MOD_ENV1_PW1_AMOUNT", "c"),
-        ("MOD_ENV2_WAVE1_AMOUNT", "MOD_ENV2_PW1_AMOUNT", "c"), ("MOD_PRESS_WAVE1_AMOUNT", "MOD_PRESS_PW1_AMOUNT", "xc"),
-        ("MOD_KEY_WAVE1_AMOUNT", "MOD_KEY_PW1_AMOUNT", "xc"), ("MOD_VEL_WAVE1_AMOUNT", "MOD_VEL_PW1_AMOUNT", "xc"),
-        ("MOD_LFO2_WAVE1_AMOUNT", "MOD_LFO2_PW1_AMOUNT", "xc"), ("MOD_WHEEL_WAVE1_AMOUNT", "MOD_WHEEL_PW1_AMOUNT", "xc")],
-    2: [("MOD_WAVE2_AMOUNT", "MOD_PW2_AMOUNT", "xc"), ("MOD_ENV1_WAVE2_AMOUNT", "MOD_ENV1_PW2_AMOUNT", "c"),
-        ("MOD_ENV2_WAVE2_AMOUNT", "MOD_ENV2_PW2_AMOUNT", "c"), ("MOD_PRESS_WAVE2_AMOUNT", "MOD_PRESS_PW2_AMOUNT", "xc"),
-        ("MOD_KEY_WAVE2_AMOUNT", "MOD_KEY_PW2_AMOUNT", "xc"), ("MOD_VEL_WAVE2_AMOUNT", "MOD_VEL_PW2_AMOUNT", "xc"),
-        ("MOD_LFO2_WAVE2_AMOUNT", "MOD_LFO2_PW2_AMOUNT", "xc"), ("MOD_WHEEL_WAVE2_AMOUNT", "MOD_WHEEL_PW2_AMOUNT", "xc")],
-}
-MODES = ["VA", "Table", "Additive", "Exciter"]  # P.OscillatorMode order, named as in the synth UI
+EDITOR_PAGE = Path(__file__).resolve().parent / "editor.html"
+WHEEL = 1  # /play/mod/wheel: a performance control, always stored at rest
 
 
-def p_consts():
-    src = (SRC / "P.java").read_text()
-    return {n: int(i) for n, i in re.findall(r"public static final int (\w+)\s*=\s*(\d+);", src)}
+def engine_of(p, paths):
+    mode = next((q["val"] for q in p["params"] if paths.get(q["index"]) == "/osc/mode"), 0)
+    return MODES[round(mode * (len(MODES) - 1))]
 
 
-def _xc(v):      # P.VALXC: signed quartic of the centred value
-    c = (v - 0.5) * 2
-    return math.copysign(c ** 4, c)
+def read_user(where):
+    """The user patch list of the Mac or the Pi ([] if there is none)."""
+    try:
+        return read_source(where)[0]
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        return []
 
 
-def _xc_inv(x):
-    x = max(-1.0, min(1.0, x))
-    return 0.5 + math.copysign(abs(x) ** 0.25, x) / 2
+def staged(where):
+    if where == "mac":
+        return (Path.home() / OVERRIDE).exists()
+    r = subprocess.run(["ssh", "-o", "ConnectTimeout=5", PI, f"test -e {OVERRIDE}"])
+    return r.returncode == 0
 
 
-def _c_inv(c):   # P.VALC
-    return 0.5 + max(-1.0, min(1.0, c)) / 2
+class BankError(Exception):
+    pass
 
 
-def _mode(v, C):
-    return MODES[round(v[C["OSC_MODE"]] * (len(MODES) - 1))]
+class BankEdit:
+    """One change to patches/factory/: files are written, the bank is checked,
+    and on errors every touched file goes back to what it was. On success the
+    release list (src/main/resources/factory-patches.json) is rebuilt."""
 
+    def __init__(self):
+        self.saved = {}
 
-# old "Basic analog" frames: sine, triangle, saw, square, pulse 25 %, 12.5 %, 1.6 %
-_PULSE = [(3, 0.5), (4, 0.25), (5, 0.125), (6, 0.05)]  # 1.6 % is below BLEP's 5 % clamp
+    def keep(self, f):
+        if f not in self.saved:
+            self.saved[f] = f.read_bytes() if f.exists() else None
 
+    def write(self, p, paths):
+        f = p.get("_file") or BANK / f"{slug(p['name'])}.json"
+        self.keep(f)
+        p["_file"] = f
+        write_patch(p, paths)
 
-def _analog_to_blep(v, C, osc, notes):
-    """One oscillator's old analog wave position as BLEP wave + pulse width."""
-    pos = max(0.0, min(6.0, v[C[f"OSC{osc}_WAVE"]] * 6))
-    pulse = pos >= 2.5
-    if pulse:
-        p = max(pos, 3.0)
-        for (a, wa), (b, wb) in zip(_PULSE, _PULSE[1:]):
-            if p <= b:
-                pw = wa + (wb - wa) * (p - a)
-                slope = (wb - wa) * 6  # d pw / d wave knob
-                break
-        v[C[f"OSC{osc}_WAVE"]] = 0.875
-        v[C[f"OSC{osc}_PULSE_WIDTH"]] = pw
-    else:
-        v[C[f"OSC{osc}_WAVE"]] = [0.125, 0.375, 0.625][round(pos)]
-        v[C[f"OSC{osc}_PULSE_WIDTH"]] = 0.5
-    lost = []
-    for wave_k, pw_k, curve in WAVE_TO_PW[osc]:
-        d = _xc(v[C[wave_k]])
-        if abs(d) < 1e-4:
-            continue
-        if pulse:
-            have = _xc(v[C[pw_k]]) if curve == "xc" else (v[C[pw_k]] - 0.5) * 2
-            x = have + d * slope
-            v[C[pw_k]] = _xc_inv(x) if curve == "xc" else _c_inv(x)
-        else:
-            lost.append(wave_k)
-        v[C[wave_k]] = 0.5
-    if lost:
-        notes.append(f"osc {osc} wave sweep lost")
-
-
-def port_old_wavetable(v, C, notes):
-    """A wavetable patch voiced on the old wave sets: to BLEP when every
-    oscillator that is heard used "Basic analog", otherwise the old sets mapped
-    to the closest new ones. Changes v in place, explains itself in notes."""
-    sets = [min(4, int(v[C[f"OSC{o}_WAVE_SET"]] * 5)) for o in (1, 2)]
-    mix = v[C["OSC_1_2_MIX"]]
-    hear2 = mix > 0.02
-    hear1 = mix < 0.98 or (hear2 and v[C["OSC2_AM"]] > 0)  # osc 1 also shapes osc 2 through ring mod
-    needed = [s for s, h in zip(sets, (hear1, hear2)) if h]
-    if all(s == 0 for s in needed):
-        v[C["OSC_MODE"]] = 0.0
-        v[C["OSC_SUB_VOLUME"]] = 0.0
-        for o in (1, 2):
-            _analog_to_blep(v, C, o, notes)
-        notes.insert(0, "ported to VA")
-        return
-    changed = []
-    for o, s in zip((1, 2), sets):
-        n = OLD_TO_NEW_SET[s]
-        v[C[f"OSC{o}_WAVE_SET"]] = (n + 0.5) / len(NEW_SETS)
-        if (hear1, hear2)[o - 1]:
-            changed.append(f"osc {o} {OLD_SETS[s]} → {NEW_SETS[n]}")
-    notes.append("wave sets changed: " + ", ".join(changed))
-
-
-def neutral_va_shape(v, C, notes):
-    """A BLEP patch saved when Width acted on the pulse only: centre Width and
-    its routings on sine, triangle and saw oscillators, so it keeps the sound
-    it was voiced with."""
-    done = []
-    for o in (1, 2):
-        if v[C[f"OSC{o}_WAVE"]] >= 0.75:  # pulse: unchanged
-            continue
-        keys = [C[f"OSC{o}_PULSE_WIDTH"]] + [C[k.format(o=o)] for k in VA_PW_MODS]
-        if any(abs(v[k] - 0.5) > 1e-6 for k in keys):
-            for k in keys:
-                v[k] = 0.5
-            done.append(str(o))
-    if done:
-        notes.append(f"Shape centred on osc {' and '.join(done)} (it didn't act on this wave then)")
-
-
-def migrate_list(patches):
-    """migrate() for a whole list in one JVM."""
-    with tempfile.TemporaryDirectory() as d:
-        Path(d, "in.json").write_text(json.dumps(patches))
-        subprocess.run(["java", "-Djava.awt.headless=true", f"-Duser.home={d}", "-cp", str(local_jar()),
-                        MIGRATE_CLASS, f"{d}/in.json", f"{d}/out.json"], check=True, stdout=subprocess.DEVNULL)
-        return json.loads(Path(d, "out.json").read_text())
-
-
-AI_SET_LABELS = {"ai": "AI draft", "wild": "AI wild", "batch1": "Bank batch 1", "batch2": "Bank batch 2", "batch3": "Bank batch 3", "batch4": "Bank batch 4", "inits": "Bank inits"}
-
-
-def ai_set_files():
-    """(prefix, file) of every set tools/ai_patches.py built: patches/ai/NAME-patches.json.
-    Bank batches first (newest first), then the others; "ai" is the drafts."""
-    sets = {f.name[:-len("-patches.json")]: f for f in (REPO / "patches" / "ai").glob("*-patches.json")}
-    batches = sorted((p for p in sets if p.startswith("batch")), key=lambda p: -int(p[5:] or 0))
-    return [(p, sets[p]) for p in batches + sorted(p for p in sets if not p.startswith("batch"))[::-1]]
-
-
-def pool_sources():
-    """(prefix, label, patches) for every candidate source, from the archive."""
-    fac = json.loads((ARCHIVE / "factory-2026-12-02.json").read_text())
-    names = {p["name"] for p in fac}
-    f16 = [p for p in json.loads((ARCHIVE / "factory-2016-09c7ed0.json").read_text()) if p["name"] not in names]
-    mk2 = json.loads(subprocess.run([sys.executable, str(MK2_CONVERTER), str(ARCHIVE / "mk2-factory.json")],
-                                    check=True, capture_output=True, text=True).stdout)
-    ai_sets = [(prefix, AI_SET_LABELS.get(prefix, f"AI {prefix}"), json.loads(f.read_text()))
-               for prefix, f in ai_set_files()]
-    return ai_sets + [
-            ("fac", "old factory", fac),
-            ("f16", "factory 2016", f16),
-            ("mac", "Mac user", json.loads((ARCHIVE / "mac-user-2026-12-02.json").read_text())),
-            ("pi", "Pi user", json.loads((ARCHIVE / "pi-user-2026-12-02.json").read_text())),
-            ("mk2", "MK2 factory", mk2)]
-
-
-def build_pool():
-    vocab, C = vocabulary(), p_consts()
-    ai_prefixes = {p for p, _ in ai_set_files()}
-    raw = []
-    for prefix, label, patches in pool_sources():
-        for i, p in enumerate(patches):
-            q = dict(p)
-            q["id"] = f"{prefix}-{i:02d}-{slug(p.get('name', ''))}"
-            q["source"] = label
-            q["_from_version"] = p.get("version", 1)
-            raw.append(q)
-    pool = []
-    for p in migrate_list(raw):
-        v = {q["index"]: q["val"] for q in p["params"]}
-        notes = []
-        if p["source"] == "MK2 factory":
-            notes.append("MK2 conversion")
-        old = math.inf if p["id"].split("-")[0] in ai_prefixes else p.get("date", 0)  # AI sets: current engine, no date
-        if _mode(v, C) == "Table" and old < WAVESET_CHANGE_MS:
-            port_old_wavetable(v, C, notes)
-        if _mode(v, C) == "Additive" and old < WAVESET_CHANGE_MS:
-            notes.append("additive redesign: rebuild by ear")
-        if _mode(v, C) == "VA" and old < VA_SHAPE_MS:
-            neutral_va_shape(v, C, notes)
-        pool.append({"id": p["id"], "name": p["name"], "source": p["source"], "tags": source_tags(p, vocab),
-                     "hint": p.get("hint", ""), "showcases": p.get("showcases", ""),
-                     "version": p["version"], "date": p.get("date", 0), "notes": notes,
-                     "params": [{"index": i, "val": round(v[i], 6)} for i in sorted(v)]})
-    return pool
-
-
-def read_triage():
-    return json.loads(TRIAGE_FILE.read_text()) if TRIAGE_FILE.exists() else {}
-
-
-def write_triage(t):
-    tmp = TRIAGE_FILE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(dict(sorted(t.items())), indent=1, ensure_ascii=False) + "\n")
-    tmp.replace(TRIAGE_FILE)
-
-
-def compress_audio(wav_dir):
-    """WAV -> AAC (afconvert, macOS) so the sheet stays light; keeps WAV elsewhere."""
-    if not shutil.which("afconvert"):
-        return "wav"
-    from concurrent.futures import ThreadPoolExecutor
-    def one(f):
-        subprocess.run(["afconvert", "-f", "m4af", "-d", "aac", "-b", "160000", str(f), str(f.with_suffix(".m4a"))],
-                       check=True)
+    def remove(self, f):
+        self.keep(f)
         f.unlink()
-    with ThreadPoolExecutor(os.cpu_count() or 4) as ex:
-        list(ex.map(one, sorted(wav_dir.glob("*.wav"))))
-    return "m4a"
+
+    def rollback(self):
+        for f, data in self.saved.items():
+            if data is None:
+                f.unlink(missing_ok=True)
+            else:
+                f.write_bytes(data)
+
+    def commit(self):
+        bank = load_bank()
+        errors, _ = static_problems(bank, release=True)
+        if errors:
+            self.rollback()
+            raise BankError("; ".join(errors))
+        RELEASE_FILE.write_text(json.dumps([built_patch(p) for p in bank], indent=1) + "\n")
 
 
-def cmd_audition(a):
-    if a.render or not POOL_FILE.exists():
-        pool = build_pool()
-        AUDITION_DIR.mkdir(parents=True, exist_ok=True)
-        POOL_FILE.write_text(json.dumps(pool))
-        print(f"{len(pool)} candidates; rendering ...")
-        audio = AUDITION_DIR / "audio"
-        shutil.rmtree(audio, ignore_errors=True)
-        rows = {r["id"]: r for r in run_report(POOL_FILE, wav_dir=audio)}
-        ext = compress_audio(audio)
-        for p in pool:
-            r = rows[p["id"]]
-            p["report"] = {k: r[k] for k in ("engine", "wavesets", "auto", "peak", "clippedSamples", "rmsDb",
-                                             "chordRmsDb", "tailS", "tailCapped", "wheel", "velocity", "pressure")
-                           if k in r}
-            p["audio"] = f"audio/{slug(p['id'])}.{ext}"
-        POOL_FILE.write_text(json.dumps(pool))
-    pool = json.loads(POOL_FILE.read_text())
-    t = read_triage()
-    done = sum(1 for p in pool if p["id"] in t and t[p["id"]].get("verdict"))
-    print(f"{len(pool)} candidates, {done} decided ({TRIAGE_FILE.relative_to(REPO)})")
-    if a.serve:
-        serve_sheet(a.port)
+def bank_patch(file_name):
+    f = BANK / Path(file_name).name
+    p = next((p for p in load_bank() if p["_file"] == f), None)
+    if p is None:
+        raise BankError(f"{file_name}: no such bank patch")
+    return p
 
 
-def serve_sheet(port):
+def rename(edit, p, name, paths):
+    """New name; the file follows the name (patches/factory/<slug>.json)."""
+    p["name"] = name.strip()
+    f = BANK / f"{slug(p['name'])}.json"
+    if f != p.get("_file"):
+        if f.exists():
+            raise BankError(f'"{p["name"]}": {f.name} exists already')
+        if p.get("_file"):
+            edit.remove(p["_file"])
+        p["_file"] = f
+    edit.write(p, paths)
+
+
+def set_meta(p, d, vocab):
+    for k in ("hint", "showcases"):
+        if k in d:
+            p[k] = d[k].strip()
+    if "tags" in d:
+        p["tags"] = normalise_tags(d["tags"], vocab)
+    if "slot" in d and d["slot"] != p.get("slot"):
+        clash = next((q for q in load_bank() if q.get("slot") == d["slot"] and q["_file"] != p.get("_file")), None)
+        if clash:
+            raise BankError(f'Slot {d["slot"]} is taken by "{clash["name"]}"')
+        p["slot"] = d["slot"]
+
+
+def stamp(p):
+    p["date"] = int(time.time() * 1000)
+    p["params"] = [dict(q, val=0.0) if q["index"] == WHEEL else q for q in p["params"]]
+
+
+def editor_api(path, d, paths, vocab):
+    """Every write the editor makes. Returns the answer's JSON."""
+    edit = BankEdit()
+    try:
+        if path == "/meta":            # name, slot, tags, hint, showcases of a bank patch
+            p = bank_patch(d["file"])
+            set_meta(p, d, vocab)
+            rename(edit, p, d.get("name", p["name"]), paths)
+            what = f'"{p["name"]}" updated'
+        elif path == "/params":        # the sound, as the synth has it now
+            p = bank_patch(d["file"])
+            missing = [paths[q["index"]] for q in p["params"] if paths.get(q["index"]) not in d["values"]]
+            if missing:
+                raise BankError("the synth didn't send " + ", ".join(missing[:5]))
+            new = [{"index": q["index"], "val": 0.0 if q["index"] == WHEEL else float(d["values"][paths[q["index"]]])}
+                   for q in p["params"]]
+            if all(abs(a["val"] - b["val"]) < 1e-6 for a, b in zip(new, p["params"])):
+                return {"ok": True, "message": f'"{p["name"]}": the synth has the same sound, nothing changed'}
+            p["params"] = new
+            stamp(p)
+            edit.write(p, paths)
+            what = f'"{p["name"]}": sound taken from the synth'
+        elif path == "/fromuser":      # a user patch into a slot: add (free slot) or replace
+            src = migrate(next(u for u in read_user(d["src"]) if u.get("name") == d["name"]))
+            target = next((p for p in load_bank() if p.get("slot") == d["slot"]), None)
+            if target is None:
+                p = {"slot": d["slot"], "name": src["name"], "tags": source_tags(src, vocab), "status": "approved",
+                     "hint": src.get("hint", ""), "showcases": "", "origin": f'{d["src"]} user: {src["name"]}'}
+                what = f'"{src["name"]}" added in slot {d["slot"]}'
+            else:
+                p = target
+                p["origin"] = f'{d["src"]} user: {src["name"]}'
+                what = f'slot {d["slot"]}: "{target["name"]}" replaced by "{src["name"]}"'
+                if not d.get("keepmeta"):
+                    p["tags"] = source_tags(src, vocab) or p["tags"]
+                    if src.get("hint"):
+                        p["hint"] = src["hint"]
+            p["version"], p["params"] = src["version"], src["params"]
+            stamp(p)
+            if target is None or not d.get("keepmeta"):
+                rename(edit, p, src["name"], paths)
+            else:
+                edit.write(p, paths)
+        elif path == "/delete":
+            p = bank_patch(d["file"])
+            edit.remove(p["_file"])
+            what = f'"{p["name"]}" deleted (slot {p["slot"]} is free)'
+        elif path in ("/stage", "/unstage"):
+            (cmd_stage if path == "/stage" else cmd_unstage)(argparse.Namespace(where=d["where"]))
+            return {"ok": True, "message": f'{"staged on" if path == "/stage" else "unstaged on"} {d["where"]}'}
+        else:
+            return {"error": "not found"}
+        edit.commit()
+        return {"ok": True, "message": what}
+    except BankError as e:
+        edit.rollback()
+        return {"error": str(e)}
+    except StopIteration:
+        edit.rollback()
+        return {"error": f'no user patch "{d.get("name")}" on {d.get("src")}'}
+    except Exception as e:
+        edit.rollback()
+        raise
+
+
+def editor_state(paths):
+    bank = load_bank()
+    errors, warnings = static_problems(bank, release=True)
+    out = []
+    for p in bank:
+        q = {k: p.get(k) for k in META_KEYS if k in p}
+        q["file"] = p["_file"].name
+        q["engine"] = engine_of(p, paths)
+        q["params"] = [{"index": x["index"], "val": x["val"]} for x in p["params"]]
+        out.append(q)
+    return {"bank": out, "errors": errors, "warnings": warnings, "slots": SLOTS, "vocab": vocabulary(),
+            "paths": paths, "namemax": NAME_MAX}
+
+
+def cmd_editor(a):
     import http.server
+    import threading
     import webbrowser
+    from urllib.parse import urlparse, parse_qs
 
-    paths = osc_paths()
+    paths, vocab, lock = osc_paths(), vocabulary(), threading.Lock()
 
-    class Handler(http.server.SimpleHTTPRequestHandler):
-        def __init__(self, *args, **kw):
-            super().__init__(*args, directory=str(AUDITION_DIR), **kw)
-
+    class Handler(http.server.BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
 
-        def _json(self, obj, code=200):
-            body = json.dumps(obj).encode()
+        def _send(self, body, ctype, code=200):
             self.send_response(code)
-            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(body)
 
+        def _json(self, obj, code=200):
+            self._send(json.dumps(obj).encode(), "application/json", code)
+
         def do_GET(self):
-            if self.path in ("/", "/index.html"):
-                body = SHEET.read_bytes()  # read every time: edit the sheet, reload
-                self.send_response(200)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-            elif self.path == "/triage":
-                self._json(read_triage())
-            elif self.path == "/paths":
-                self._json(paths)
+            u = urlparse(self.path)
+            if u.path in ("/", "/index.html"):
+                self._send(EDITOR_PAGE.read_bytes(), "text/html; charset=utf-8")  # read every time
+            elif u.path == "/state":
+                with lock:
+                    self._json(editor_state(paths))
+            elif u.path == "/user":
+                where = parse_qs(u.query).get("src", ["mac"])[0]
+                users = read_user(where)
+                self._json({"patches": [{"name": p.get("name", ""), "tags": source_tags(p, vocab),
+                                          "date": p.get("date", 0),
+                                          "engine": engine_of({"params": p.get("params", [])}, paths),
+                                          "params": p.get("params", [])} for p in users],
+                            "staged": staged(where)})
             else:
-                super().do_GET()
+                self._json({"error": "not found"}, 404)
 
         def do_POST(self):
-            if self.path != "/triage":
-                return self._json({"error": "not found"}, 404)
-            d = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            t = read_triage()
-            e = t.get(d["id"], {})
-            for k in ("verdict", "note"):
-                if k in d:
-                    e[k] = d[k]
-            e["name"], e["source"] = d.get("name", e.get("name")), d.get("source", e.get("source"))
-            if not e.get("verdict") and not e.get("note"):
-                t.pop(d["id"], None)
-            else:
-                t[d["id"]] = e
-            write_triage(t)
-            self._json({"ok": True})
+            d = json.loads(self.rfile.read(int(self.headers["Content-Length"])) or b"{}")
+            with lock:
+                try:
+                    self._json(editor_api(urlparse(self.path).path, d, paths, vocab))
+                except Exception as e:
+                    self._json({"error": f"{type(e).__name__}: {e}"}, 500)
 
-    srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    url = f"http://127.0.0.1:{port}/"
-    print(f"Audition sheet: {url}  (Ctrl-C to stop; decisions go to {TRIAGE_FILE.relative_to(REPO)})")
-    if not os.environ.get("NO_BROWSER"):
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
+    url = f"http://127.0.0.1:{a.port}/"
+    print(f"Factory bank editor: {url}  (Ctrl-C to stop; writes {BANK.relative_to(REPO)} "
+          f"and {RELEASE_FILE.relative_to(REPO)})")
+    if not os.environ.get("NO_BROWSER") and not a.nobrowser:
         webbrowser.open(url)
     try:
         srv.serve_forever()
@@ -807,11 +729,12 @@ def main():
     p.add_argument("--wav", action="store_true", help=f"write WAVs to {WAV_DIR.relative_to(REPO)}")
     p.add_argument("--name", action="append", help="only this patch (repeatable)")
     p.set_defaults(fn=cmd_report)
-    p = sub.add_parser("audition", help="candidate pool, renders and the triage sheet")
-    p.add_argument("--render", action="store_true", help="rebuild the pool and render it again")
-    p.add_argument("--serve", action="store_true", help="serve the sheet and record decisions")
-    p.add_argument("--port", type=int, default=8765)
-    p.set_defaults(fn=cmd_audition)
+    for name in ("editor", "audition"):  # audition: the old name (the triage sheet it was)
+        p = sub.add_parser(name, help="the bank editor in the browser" if name == "editor" else argparse.SUPPRESS)
+        p.add_argument("--port", type=int, default=8766)
+        p.add_argument("--serve", action="store_true", help=argparse.SUPPRESS)  # the old flag, now always
+        p.add_argument("--nobrowser", action="store_true", help="don't open a browser")
+        p.set_defaults(fn=cmd_editor)
     for name, fn in (("stage", cmd_stage), ("unstage", cmd_unstage)):
         p = sub.add_parser(name)
         p.add_argument("where", choices=["mac", "pi"])

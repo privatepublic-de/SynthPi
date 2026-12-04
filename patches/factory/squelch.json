@@ -2,7 +2,7 @@
   "slot": 4,
   "name": "Squelch",
   "tags": ["Bass", "Lead", "Dirty", "Punchy"],
-  "status": "voiced",
+  "status": "approved",
   "hint": "mono lines with slides; velocity bites; the wheel opens and fattens the squelch",
   "showcases": "saw and pulse into a driven resonant ladder whose envelope loops, its depth drifting slowly",
   "origin": "Bank batch 3: Squelch",

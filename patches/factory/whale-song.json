@@ -2,7 +2,7 @@
   "slot": 50,
   "name": "Whale Song",
   "tags": ["Voice", "FX", "Airy", "Slow"],
-  "status": "voiced",
+  "status": "approved",
   "hint": "slow mono phrases with big leaps; the wheel makes it drift further, pressure opens the mouth",
   "showcases": "a mono additive formant voice gliding slowly, rising into each note and closing as it is held, drifting, in an ocean of reverb",
   "origin": "Bank batch 2: Whale Song",

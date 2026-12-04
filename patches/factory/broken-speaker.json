@@ -2,7 +2,7 @@
   "slot": 25,
   "name": "Broken Speaker",
   "tags": ["Keys", "Perc", "Dirty", "Metallic"],
-  "status": "voiced",
+  "status": "approved",
   "hint": "stabs and short chords, velocity = how hard it breaks; the wheel detunes the damage",
   "showcases": "LFO 1 at audio rate as FM, its depth from a velocity envelope; band-pass and drive",
   "origin": "AI wild: Broken Speaker",

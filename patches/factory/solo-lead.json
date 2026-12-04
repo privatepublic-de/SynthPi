@@ -2,7 +2,7 @@
   "slot": 7,
   "name": "Solo Lead",
   "tags": ["Lead", "Bright", "Expressive"],
-  "status": "voiced",
+  "status": "approved",
   "hint": "mono melodies; pressure adds vibrato, the wheel growls into sync",
   "showcases": "glide lead; OSC 2 synced at unison, so it only growls when the wheel lifts it",
   "origin": "Bank batch 1: Solo Lead",

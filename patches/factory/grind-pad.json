@@ -2,7 +2,7 @@
   "slot": 16,
   "name": "Grind Pad",
   "tags": ["Pad", "Dirty", "Slow"],
-  "status": "voiced",
+  "status": "approved",
   "hint": "slow chords; the wheel grinds it harder and brighter",
   "showcases": "two odd-heavy additive oscillators with combs drifting at different rates, into the overdrive",
   "origin": "Bank batch 4: Grind Pad",

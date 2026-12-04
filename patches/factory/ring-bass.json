@@ -2,7 +2,7 @@
   "slot": 3,
   "name": "Ring Bass",
   "tags": ["Bass", "Dirty", "Metallic"],
-  "status": "voiced",
+  "status": "approved",
   "hint": "mono bass lines; hit hard for the ring; the wheel moves up the FM frames and opens it",
   "showcases": "a low frame of the FM set, ring-modulated by velocity, a driven ladder",
   "origin": "Bank batch 3: Ring Bass",

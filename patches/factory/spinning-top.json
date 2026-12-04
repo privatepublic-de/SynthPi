@@ -2,7 +2,7 @@
   "slot": 58,
   "name": "Spinning Top",
   "tags": ["FX", "Metallic", "Evolving"],
-  "status": "voiced",
+  "status": "approved",
   "hint": "single notes, held: each spins up and slows down; the wheel whips it faster",
   "showcases": "the metal set's position under a fast LFO that slows over seconds like a top, its rate wobbling",
   "origin": "Bank batch 4: Spinning Top",

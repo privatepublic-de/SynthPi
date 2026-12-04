@@ -2,7 +2,7 @@
   "slot": 38,
   "name": "Glass Lung",
   "tags": ["Bell", "FX", "Metallic", "Airy"],
-  "status": "voiced",
+  "status": "approved",
   "hint": "slow single notes; it breathes while held; the wheel brightens the glass",
   "showcases": "stretched and compressed partials, a looping envelope breathing through the comb",
   "origin": "AI wild: Glass Lung",

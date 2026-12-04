@@ -2,7 +2,7 @@
   "slot": 20,
   "name": "Two-Note Box",
   "tags": ["Synth", "Pluck", "Evolving"],
-  "status": "voiced",
+  "status": "approved",
   "hint": "hold single keys and chords: each key plays its own little riff; the wheel speeds it up and brightens it",
   "showcases": "a looping pluck envelope while OSC 2 jumps a fifth on a square LFO whose rate drifts",
   "origin": "Bank batch 4: Two-Note Box",
