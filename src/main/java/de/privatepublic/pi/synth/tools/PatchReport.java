@@ -39,7 +39,9 @@ import de.privatepublic.pi.synth.modules.mod.LFO;
  * notes, a low C held, a six-note chord held 2.6 s, a fast high run, then
  * the release tail until silence (at most 15 s). Per patch it reports the
  * engine, wave sets, automatic tags, output peak (before the soft clip),
- * RMS of the whole phrase and of the chord, tail length, render load (render
+ * RMS of the whole phrase and of the chord, the short-term loudness (the
+	 * loudest 400 ms of the phrase, RMS: what a player hears when switching
+	 * patches, fair to plucks, whose phrase RMS counts the decays), tail length, render load (render
  * time / audio time, phrase only, JIT warm) and which mod wheel, velocity
  * and pressure routings differ from the defaults, plus the patch's list
  * index and its {@code id} field if it has one (that also names the WAV,
@@ -51,7 +53,18 @@ public final class PatchReport {
 	private static final int[][] LINE = { {40}, {45}, {52}, {57}, {64}, {69}, {76} };
 	private static final int[] CHORD = { 48, 55, 60, 64, 67, 72 };
 	private static final int[] HIGH = { 84, 88, 91, 96 };
-	private static final double TAIL_MAX_S = 15, SILENCE_DB = -60;
+	private static final double TAIL_MAX_S = 15, SILENCE_DB = -60, SHORT_TERM_MS = 400;
+
+	/** Mean square of the loudest window of {@code win} consecutive buffers. */
+	private static double shortTermMax(List<Double> bufSq, int n, int win) {
+		double sum = 0, max = 0;
+		for (int i = 0; i < bufSq.size(); i++) {
+			sum += bufSq.get(i);
+			if (i >= win) sum -= bufSq.get(i - win);
+			if (i >= win - 1) max = Math.max(max, sum / ((double) win * n)); // full windows only
+		}
+		return max;
+	}
 
 	public static void main(String[] args) throws Exception {
 		File wavDir = null;
@@ -125,6 +138,7 @@ public final class PatchReport {
 		if (pcm != null) writeWavHeader(pcm, 0); // sizes patched below
 		long frames = 0, renderNs = 0;
 		double peak = 0, sq = 0, chordSq = 0; long cnt = 0, chordCnt = 0, over = 0;
+		final List<Double> bufSq = new ArrayList<>(); // per buffer of the phrase, for the short-term loudness
 		final double silence = Math.pow(10, SILENCE_DB / 20);
 		double quietMs = 0, tailMs = 0;
 		int k = 0;
@@ -142,18 +156,19 @@ public final class PatchReport {
 			P.interpolate();
 			s.process(bufs, n);
 			if (ms < phraseEnd) renderNs += System.nanoTime() - t0;
-			double bufPeak = 0;
+			double bufPeak = 0, bufSum = 0;
 			for (int i = 0; i < n; i++) {
 				final double l = L.get(i), r = R.get(i);
 				final double a = Math.max(Math.abs(l), Math.abs(r));
 				bufPeak = Math.max(bufPeak, a);
 				if (a > 1) over++;
 				if (ms < phraseEnd) {
-					sq += (l * l + r * r) / 2; cnt++;
+					sq += (l * l + r * r) / 2; cnt++; bufSum += (l * l + r * r) / 2;
 					if (ms >= chordStart && ms < chordEnd) { chordSq += (l * l + r * r) / 2; chordCnt++; }
 				}
 				if (pcm != null) { writeSample(pcm, l); writeSample(pcm, r); }
 			}
+			if (ms < phraseEnd) bufSq.add(bufSum);
 			peak = Math.max(peak, AnalogSynth.STAGE_PEAK[AnalogSynth.STAGE_PEAK.length - 1]);
 			Arrays.fill(AnalogSynth.STAGE_PEAK, 0);
 			peak = Math.max(peak, bufPeak);
@@ -177,6 +192,7 @@ public final class PatchReport {
 		r.put("clippedSamples", over);
 		r.put("rmsDb", round(db(sq / Math.max(1, cnt)), 1));
 		r.put("chordRmsDb", round(db(chordSq / Math.max(1, chordCnt)), 1));
+		r.put("loudDb", round(db(shortTermMax(bufSq, n, Math.max(1, (int) Math.round(SHORT_TERM_MS / bufMs)))), 1));
 		r.put("tailS", round((tailMs - quietMs) / 1000, 1));
 		r.put("tailCapped", tailMs >= TAIL_MAX_S * 1000);
 		r.put("loadPct", round(100.0 * renderNs / (phraseEnd * 1e6), 1));

@@ -64,6 +64,7 @@ SLOTS = 64            # program change 0-63
 NAME_MAX = 16
 ENGINE_MIN = 8
 LEVEL_WINDOW_DB = 2.0
+PEAK_LIMITED = 0.8  # below the level window with a peak within 2 dB of full scale: a note, not a warning
 TAIL_MAX_S = 8.0
 LOAD_MAX_PCT = 65.0   # offline render, 6 voices, on the Pi
 META_KEYS = ["slot", "name", "tags", "status", "hint", "showcases", "origin", "version", "date"]
@@ -396,18 +397,26 @@ def cmd_report(a):
 def cmd_check(a):
     bank = load_bank()
     errors, warnings = static_problems(bank, release=False)
+    notes = []
     if a.render and not errors:
         build(DRAFT_FILE)
         rows = run_report(DRAFT_FILE, a.pi)
         vocab = vocabulary()
         target = a.target if a.target is not None else statistics.median(r["rmsDb"] for r in rows)
+        loud_median = statistics.median(r.get("loudDb", 0) for r in rows)
         print(f"Level target {target:.1f} dB RMS (+-{LEVEL_WINDOW_DB:.0f}): "
               f"{'given' if a.target is not None else 'bank median'}")
         engines = {}
         for r in rows:
             n = f'"{r["name"]}"'
             engines[r["engine"]] = engines.get(r["engine"], 0) + 1
-            if abs(r["rmsDb"] - target) > LEVEL_WINDOW_DB:
+            if r["rmsDb"] < target - LEVEL_WINDOW_DB and r["peak"] >= PEAK_LIMITED:
+                # a pluck or hit: its attacks are at the peak limit, so it can't get louder
+                # without being limited; its phrase RMS counts the decays, while the loudest
+                # 400 ms (loudDb) shows it doesn't sound quiet
+                loud = f", loudest 400 ms {r['loudDb'] - loud_median:+.1f} dB" if "loudDb" in r else ""
+                notes.append(f"{n}: level {r['rmsDb']:.1f} dB, peak-limited (peak {r['peak']:.2f}{loud})")
+            elif abs(r["rmsDb"] - target) > LEVEL_WINDOW_DB:
                 warnings.append(f"{n}: level {r['rmsDb']:.1f} dB, target {target:.1f}")
             if r["peak"] > 1.0 or r["clippedSamples"]:
                 warnings.append(f"{n}: peak {r['peak']:.2f} (soft clip)")
@@ -429,6 +438,8 @@ def cmd_check(a):
                 types[p["tags"][0]] = types.get(p["tags"][0], 0) + 1
         print("Engines: " + ", ".join(f"{k} {v}" for k, v in sorted(engines.items())))
         print("Main types: " + ", ".join(f"{t} {types[t]}" for t in vocab["type"] if t in types))
+    for x in notes:
+        print("note:", x)
     for w in warnings:
         print("warning:", w)
     for e in errors:
