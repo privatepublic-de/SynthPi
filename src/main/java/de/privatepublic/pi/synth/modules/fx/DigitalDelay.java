@@ -4,7 +4,8 @@ import de.privatepublic.pi.synth.P;
 import de.privatepublic.pi.synth.modules.mod.LFO;
 
 /**
- * Clean stereo digital delay with independent left/right tap times.
+ * Clean stereo digital delay with independent left/right tap times
+ * (feedback scaled per side so both decay at the same rate).
  * Sonically contrasted with {@link TapeDelay}: self-feedback per channel
  * (no ping-pong cross-fed loop), and {@code DELAY_RATE} drives the left
  * tap while {@code DELAY_RATE_RIGHT} drives the right tap, giving wide
@@ -48,6 +49,13 @@ public class DigitalDelay extends DelayBase {
 		final float baseR  = delayLineSizeUnder*(.001f+.999f*P.VALX[P.DELAY_RATE_RIGHT]);
 		final float rateL  = Math.max(1f, Math.min(delayLineSizeUnder, baseL + baseL*0.5f*(lfoAdd + pressAdd + wheelAdd)));
 		final float rateR  = Math.max(1f, Math.min(delayLineSizeUnder, baseR + baseR*0.5f*(lfoAdd + pressAdd + wheelAdd)));
+		// Same feedback per repeat on both sides made the longer side fade
+		// slower in time: with Right at 1.5× Left the tail ended 7-17 dB
+		// right-heavy. Each side's feedback is scaled to its own time so both
+		// lose the same dB per second; the knob holds for the mean time.
+		final float refRate = (rateL + rateR) * .5f;
+		final float feedbackL = (float) Math.pow(feedback, rateL / refRate);
+		final float feedbackR = (float) Math.pow(feedback, rateR / refRate);
 		final float deltaL = (rateL - lastrateL) / bufferLen;
 		final float deltaR = (rateR - lastrateR) / bufferLen;
 		final float wet = P.VAL[P.DELAY_WET];
@@ -80,8 +88,8 @@ public class DigitalDelay extends DelayBase {
 			final float tappedR = valR0 + (valR1-valR0)*indexFractR;
 			// self-feedback (per-channel), input mixed in mono-sum to feed both lines
 			final float inSum = in1 + in2;
-			delayLineL[writeIndex] = bound(inSum + tappedL*feedback) + DC_OFFSET;
-			delayLineR[writeIndex] = bound(inSum + tappedR*feedback) + DC_OFFSET;
+			delayLineL[writeIndex] = bound(inSum + tappedL*feedbackL) + DC_OFFSET;
+			delayLineR[writeIndex] = bound(inSum + tappedR*feedbackR) + DC_OFFSET;
 			outL = tappedL*wet;
 			outR = tappedR*wet;
 			bufL[i] = in1*wetInv+outL;
