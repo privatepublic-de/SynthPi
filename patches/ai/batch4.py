@@ -136,18 +136,17 @@ PATCHES = [
       amp(2, 800, -2, 150),
       fx(drive=0.3, bass=0.15)),
 
-    P("Morse Choir", ["Voice", "Airy", "Evolving"],
+    P("Morse Choir A", ["Voice", "Airy", "Evolving"],
       "hold chords and let the voices signal; the wheel makes them chatter faster and brighter",
-      "a shimmering additive source through two fixed formant band-passes (an 'ah'); S&H per voice pushes F1 and F2 apart and together, so the vowel and level jump; the S&H rate drifts", "add",
+      "a shimmering additive source through two fixed formant band-passes (an 'ah'); S&H per voice pushes F1 and F2 apart and together, so the vowel jumps (no S&H on the level: unsmoothed steps click); the S&H rate drifts", "add",
       add(1, bright=0.62),
       {"/osc/mix": 0.0, "/osc/add/shimmer": 0.5, "/osc/noiselevel": x(0.004),
        "/filter/parallel": routing("parallel"), "/filter/parallelmix": 0.45},
-      lfo1(3.5, "sh", amount=0.7), {"/mod/1/depth/filter/1": xc(0.35), "/mod/1/depth/filter/2": xc(-0.3),
-                                    "/mod/1/depth/vol": xc(0.3)},
+      lfo1(3.5, "sh", amount=0.7), {"/mod/1/depth/filter/1": xc(0.28), "/mod/1/depth/filter/2": xc(-0.24)},
       lfo2(0.07, "sine"), {"/mod/2/depth/lforate": plus_hz(2), "/mod/2/depth/pitch": vib(0.08)},
       {"/mod/wheel/depth/lforate": plus_hz(7), "/mod/wheel/depth/lfoamt": xc(0.5),
        "/mod/wheel/depth/wave/1": xc(0.3), "/mod/wheel/depth/vol": xc(0.6)},
-      filter1("bp", 700, 0.6, key=0.0), filter2("bp", 1150, 0.6, key=0.0),
+      filter1("bp", 700, 0.45, key=0.0), filter2("bp", 1150, 0.45, key=0.0),
       amp(250, 3000, -3, 2500, vel=False),
       fx(chorus=0.5, reverb=0.6, delay=0.2, feedback=0.4, time=450, time_r=675, digital=True)),
 
@@ -176,4 +175,20 @@ PATCHES = [
       filter1("lp12", 2500, 0.1),
       amp(900, 3000, -2, 3000, vel=False),
       fx(drive=0.3, chorus=0.35, reverb=0.6, delay=0.15, feedback=0.4, time=550)),
+
+    # Morse Choir take B (review 2: the S&H steps click): appended to keep the ids
+    P("Morse Choir B", ["Voice", "Airy", "Evolving"],
+      "hold chords and let the voices sing vowels; the wheel makes them chatter faster and brighter",
+      "a shimmering additive source through two fixed formant band-passes (an 'ah'); a triangle per voice pushes F1 and F2 apart and together, so the vowel glides (no steps, no clicks); its rate drifts", "add",
+      add(1, bright=0.62),
+      {"/osc/mix": 0.0, "/osc/add/shimmer": 0.5, "/osc/noiselevel": x(0.004),
+       "/filter/parallel": routing("parallel"), "/filter/parallelmix": 0.45},
+      lfo1(2.6, "tri", amount=0.7), {"/mod/1/depth/filter/1": xc(0.35), "/mod/1/depth/filter/2": xc(-0.3)},
+      lfo2(0.07, "sine"), {"/mod/2/depth/lforate": plus_hz(2), "/mod/2/depth/pitch": vib(0.08)},
+      {"/mod/wheel/depth/lforate": plus_hz(7), "/mod/wheel/depth/lfoamt": xc(0.5),
+       "/mod/wheel/depth/wave/1": xc(0.3), "/mod/wheel/depth/vol": xc(0.6)},
+      filter1("bp", 700, 0.45, key=0.0), filter2("bp", 1150, 0.45, key=0.0),
+      amp(250, 3000, -3, 2500, vel=False),
+      fx(chorus=0.5, reverb=0.6, delay=0.2, feedback=0.4, time=450, time_r=675, digital=True)),
+
 ]

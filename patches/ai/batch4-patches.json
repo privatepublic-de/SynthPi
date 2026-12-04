@@ -7378,8 +7378,8 @@
  {
   "date": 0,
   "hint": "hold chords and let the voices signal; the wheel makes them chatter faster and brighter",
-  "name": "Morse Choir",
-  "showcases": "a shimmering additive source through two fixed formant band-passes (an 'ah'); S&H per voice pushes F1 and F2 apart and together, so the vowel and level jump; the S&H rate drifts",
+  "name": "Morse Choir A",
+  "showcases": "a shimmering additive source through two fixed formant band-passes (an 'ah'); S&H per voice pushes F1 and F2 apart and together, so the vowel jumps (no S&H on the level: unsmoothed steps click); the S&H rate drifts",
   "params": [
    {
     "val": 0,
@@ -7406,7 +7406,7 @@
     "index": 6
    },
    {
-    "val": 0.6,
+    "val": 0.45,
     "index": 7
    },
    {
@@ -7454,7 +7454,7 @@
     "index": 18
    },
    {
-    "val": 0.88458025,
+    "val": 0.86371356,
     "index": 20
    },
    {
@@ -7462,7 +7462,7 @@
     "index": 22
    },
    {
-    "val": 0.640291,
+    "val": 0.66854,
     "index": 23
    },
    {
@@ -7506,7 +7506,7 @@
     "index": 33
    },
    {
-    "val": 0.6,
+    "val": 0.45,
     "index": 34
    },
    {
@@ -7518,7 +7518,7 @@
     "index": 36
    },
    {
-    "val": 0.1299586,
+    "val": 0.15003645,
     "index": 37
    },
    {
@@ -7670,7 +7670,7 @@
     "index": 77
    },
    {
-    "val": 0.87004143,
+    "val": 0.5,
     "index": 78
    },
    {
@@ -10139,6 +10139,928 @@
    "Strings",
    "Pad",
    "Slow"
+  ]
+ },
+ {
+  "date": 0,
+  "hint": "hold chords and let the voices sing vowels; the wheel makes them chatter faster and brighter",
+  "name": "Morse Choir B",
+  "showcases": "a shimmering additive source through two fixed formant band-passes (an 'ah'); a triangle per voice pushes F1 and F2 apart and together, so the vowel glides (no steps, no clicks); its rate drifts",
+  "params": [
+   {
+    "val": 0,
+    "index": 1
+   },
+   {
+    "val": 0.62,
+    "index": 2
+   },
+   {
+    "val": 0.5,
+    "index": 3
+   },
+   {
+    "val": 0.5,
+    "index": 4
+   },
+   {
+    "val": 0.2514867,
+    "index": 5
+   },
+   {
+    "val": 0.4242883,
+    "index": 6
+   },
+   {
+    "val": 0.45,
+    "index": 7
+   },
+   {
+    "val": 0.5,
+    "index": 8
+   },
+   {
+    "val": 0.4,
+    "index": 9
+   },
+   {
+    "val": 0.10573713,
+    "index": 10
+   },
+   {
+    "val": 0.3700414,
+    "index": 11
+   },
+   {
+    "val": 0,
+    "index": 12
+   },
+   {
+    "val": 0.3700414,
+    "index": 13
+   },
+   {
+    "val": 0.35355338,
+    "index": 14
+   },
+   {
+    "val": 0.658037,
+    "index": 15
+   },
+   {
+    "val": 0.9172759,
+    "index": 16
+   },
+   {
+    "val": 0.6287167,
+    "index": 17
+   },
+   {
+    "val": 0,
+    "index": 18
+   },
+   {
+    "val": 0.88458025,
+    "index": 20
+   },
+   {
+    "val": 0.45900556,
+    "index": 22
+   },
+   {
+    "val": 0.66854,
+    "index": 23
+   },
+   {
+    "val": 0,
+    "index": 24
+   },
+   {
+    "val": 0,
+    "index": 25
+   },
+   {
+    "val": 0,
+    "index": 26
+   },
+   {
+    "val": 0,
+    "index": 27
+   },
+   {
+    "val": 0,
+    "index": 28
+   },
+   {
+    "val": 0,
+    "index": 29
+   },
+   {
+    "val": 0.5,
+    "index": 30
+   },
+   {
+    "val": 0,
+    "index": 31
+   },
+   {
+    "val": 0,
+    "index": 32
+   },
+   {
+    "val": 0.48035356,
+    "index": 33
+   },
+   {
+    "val": 0.45,
+    "index": 34
+   },
+   {
+    "val": 0.5,
+    "index": 35
+   },
+   {
+    "val": 0.4,
+    "index": 36
+   },
+   {
+    "val": 0.1299586,
+    "index": 37
+   },
+   {
+    "val": 1,
+    "index": 38
+   },
+   {
+    "val": 0,
+    "index": 39
+   },
+   {
+    "val": 0.10573713,
+    "index": 40
+   },
+   {
+    "val": 0.3700414,
+    "index": 41
+   },
+   {
+    "val": 0,
+    "index": 42
+   },
+   {
+    "val": 0.3700414,
+    "index": 43
+   },
+   {
+    "val": 0,
+    "index": 44
+   },
+   {
+    "val": 0.5,
+    "index": 45
+   },
+   {
+    "val": 0.5,
+    "index": 46
+   },
+   {
+    "val": 0.5,
+    "index": 47
+   },
+   {
+    "val": 0,
+    "index": 48
+   },
+   {
+    "val": 0,
+    "index": 49
+   },
+   {
+    "val": 1,
+    "index": 50
+   },
+   {
+    "val": 0.5,
+    "index": 51
+   },
+   {
+    "val": 0.45,
+    "index": 52
+   },
+   {
+    "val": 0,
+    "index": 53
+   },
+   {
+    "val": 0,
+    "index": 54
+   },
+   {
+    "val": 0,
+    "index": 55
+   },
+   {
+    "val": 0,
+    "index": 56
+   },
+   {
+    "val": 0.5,
+    "index": 57
+   },
+   {
+    "val": 0.5,
+    "index": 58
+   },
+   {
+    "val": 0.5,
+    "index": 59
+   },
+   {
+    "val": 0.5,
+    "index": 60
+   },
+   {
+    "val": 0.3,
+    "index": 61
+   },
+   {
+    "val": 0,
+    "index": 62
+   },
+   {
+    "val": 0.5,
+    "index": 65
+   },
+   {
+    "val": 0.7,
+    "index": 66
+   },
+   {
+    "val": 0,
+    "index": 67
+   },
+   {
+    "val": 0,
+    "index": 68
+   },
+   {
+    "val": 0,
+    "index": 69
+   },
+   {
+    "val": 0,
+    "index": 70
+   },
+   {
+    "val": 0.2,
+    "index": 71
+   },
+   {
+    "val": 0.6666667,
+    "index": 72
+   },
+   {
+    "val": 0.8,
+    "index": 73
+   },
+   {
+    "val": 0.6,
+    "index": 75
+   },
+   {
+    "val": 0,
+    "index": 76
+   },
+   {
+    "val": 0.5,
+    "index": 77
+   },
+   {
+    "val": 0.5,
+    "index": 78
+   },
+   {
+    "val": 0.5,
+    "index": 79
+   },
+   {
+    "val": 0.6881302,
+    "index": 80
+   },
+   {
+    "val": 0.4,
+    "index": 81
+   },
+   {
+    "val": 0,
+    "index": 82
+   },
+   {
+    "val": 0,
+    "index": 83
+   },
+   {
+    "val": 1,
+    "index": 84
+   },
+   {
+    "val": 0.7618244,
+    "index": 85
+   },
+   {
+    "val": 0.5,
+    "index": 86
+   },
+   {
+    "val": 0,
+    "index": 87
+   },
+   {
+    "val": 0,
+    "index": 88
+   },
+   {
+    "val": 1,
+    "index": 89
+   },
+   {
+    "val": 0,
+    "index": 90
+   },
+   {
+    "val": 0,
+    "index": 91
+   },
+   {
+    "val": 0.5,
+    "index": 92
+   },
+   {
+    "val": 0.5,
+    "index": 93
+   },
+   {
+    "val": 0.5,
+    "index": 94
+   },
+   {
+    "val": 0.5,
+    "index": 95
+   },
+   {
+    "val": 0.5,
+    "index": 96
+   },
+   {
+    "val": 0.5,
+    "index": 97
+   },
+   {
+    "val": 0.5,
+    "index": 98
+   },
+   {
+    "val": 0.5,
+    "index": 99
+   },
+   {
+    "val": 0.5,
+    "index": 100
+   },
+   {
+    "val": 0.5,
+    "index": 101
+   },
+   {
+    "val": 0.5,
+    "index": 102
+   },
+   {
+    "val": 0.5,
+    "index": 103
+   },
+   {
+    "val": 0,
+    "index": 104
+   },
+   {
+    "val": 0,
+    "index": 105
+   },
+   {
+    "val": 0,
+    "index": 106
+   },
+   {
+    "val": 0.5,
+    "index": 107
+   },
+   {
+    "val": 0.5,
+    "index": 108
+   },
+   {
+    "val": 0.5,
+    "index": 109
+   },
+   {
+    "val": 0.5,
+    "index": 110
+   },
+   {
+    "val": 0.5,
+    "index": 111
+   },
+   {
+    "val": 0.5,
+    "index": 112
+   },
+   {
+    "val": 1,
+    "index": 113
+   },
+   {
+    "val": 0,
+    "index": 114
+   },
+   {
+    "val": 0,
+    "index": 115
+   },
+   {
+    "val": 0.5,
+    "index": 116
+   },
+   {
+    "val": 0.5,
+    "index": 117
+   },
+   {
+    "val": 0.5,
+    "index": 118
+   },
+   {
+    "val": 0.5,
+    "index": 119
+   },
+   {
+    "val": 0.5,
+    "index": 120
+   },
+   {
+    "val": 0.5,
+    "index": 121
+   },
+   {
+    "val": 0.5,
+    "index": 122
+   },
+   {
+    "val": 0.5,
+    "index": 123
+   },
+   {
+    "val": 0.5,
+    "index": 124
+   },
+   {
+    "val": 0.5,
+    "index": 125
+   },
+   {
+    "val": 0.5,
+    "index": 126
+   },
+   {
+    "val": 0.5,
+    "index": 127
+   },
+   {
+    "val": 0.5,
+    "index": 128
+   },
+   {
+    "val": 0.5,
+    "index": 129
+   },
+   {
+    "val": 0.5,
+    "index": 130
+   },
+   {
+    "val": 0.5,
+    "index": 131
+   },
+   {
+    "val": 0.5,
+    "index": 132
+   },
+   {
+    "val": 0.5,
+    "index": 133
+   },
+   {
+    "val": 0.5,
+    "index": 134
+   },
+   {
+    "val": 0.5,
+    "index": 135
+   },
+   {
+    "val": 0.5,
+    "index": 136
+   },
+   {
+    "val": 0.5,
+    "index": 137
+   },
+   {
+    "val": 0.5,
+    "index": 138
+   },
+   {
+    "val": 0.5,
+    "index": 139
+   },
+   {
+    "val": 0.5,
+    "index": 140
+   },
+   {
+    "val": 0.5,
+    "index": 141
+   },
+   {
+    "val": 0.5,
+    "index": 142
+   },
+   {
+    "val": 0.5,
+    "index": 143
+   },
+   {
+    "val": 0.5,
+    "index": 144
+   },
+   {
+    "val": 0.5,
+    "index": 145
+   },
+   {
+    "val": 0.5,
+    "index": 146
+   },
+   {
+    "val": 0.5,
+    "index": 147
+   },
+   {
+    "val": 0.5,
+    "index": 148
+   },
+   {
+    "val": 0.5,
+    "index": 149
+   },
+   {
+    "val": 0.5,
+    "index": 150
+   },
+   {
+    "val": 0.5,
+    "index": 151
+   },
+   {
+    "val": 0.5,
+    "index": 152
+   },
+   {
+    "val": 0.5,
+    "index": 153
+   },
+   {
+    "val": 0.5,
+    "index": 154
+   },
+   {
+    "val": 0.5,
+    "index": 155
+   },
+   {
+    "val": 0.5,
+    "index": 156
+   },
+   {
+    "val": 0.5,
+    "index": 157
+   },
+   {
+    "val": 0.5,
+    "index": 158
+   },
+   {
+    "val": 0.5,
+    "index": 160
+   },
+   {
+    "val": 0.5,
+    "index": 161
+   },
+   {
+    "val": 0.5,
+    "index": 162
+   },
+   {
+    "val": 0.5,
+    "index": 163
+   },
+   {
+    "val": 0.87004143,
+    "index": 164
+   },
+   {
+    "val": 0.5,
+    "index": 165
+   },
+   {
+    "val": 0.5,
+    "index": 166
+   },
+   {
+    "val": 0.5,
+    "index": 167
+   },
+   {
+    "val": 0.94005585,
+    "index": 168
+   },
+   {
+    "val": 0.5,
+    "index": 169
+   },
+   {
+    "val": 0.5,
+    "index": 170
+   },
+   {
+    "val": 0.5,
+    "index": 171
+   },
+   {
+    "val": 0.67198956,
+    "index": 172
+   },
+   {
+    "val": 0.5,
+    "index": 173
+   },
+   {
+    "val": 0.5,
+    "index": 174
+   },
+   {
+    "val": 0.5,
+    "index": 175
+   },
+   {
+    "val": 0.5,
+    "index": 176
+   },
+   {
+    "val": 0.9204482,
+    "index": 177
+   },
+   {
+    "val": 0.5,
+    "index": 178
+   },
+   {
+    "val": 0.5,
+    "index": 179
+   },
+   {
+    "val": 0,
+    "index": 180
+   },
+   {
+    "val": 0.5,
+    "index": 181
+   },
+   {
+    "val": 0.5,
+    "index": 182
+   },
+   {
+    "val": 0,
+    "index": 183
+   },
+   {
+    "val": 0,
+    "index": 184
+   },
+   {
+    "val": 0.5,
+    "index": 185
+   },
+   {
+    "val": 0.5,
+    "index": 186
+   },
+   {
+    "val": 0,
+    "index": 187
+   },
+   {
+    "val": 0,
+    "index": 188
+   },
+   {
+    "val": 0,
+    "index": 189
+   },
+   {
+    "val": 0,
+    "index": 190
+   },
+   {
+    "val": 0.2,
+    "index": 191
+   },
+   {
+    "val": 0.2,
+    "index": 192
+   },
+   {
+    "val": 0,
+    "index": 193
+   },
+   {
+    "val": 0.5,
+    "index": 194
+   },
+   {
+    "val": 0.3333334,
+    "index": 195
+   },
+   {
+    "val": 0.5,
+    "index": 196
+   },
+   {
+    "val": 1,
+    "index": 197
+   },
+   {
+    "val": 1,
+    "index": 198
+   },
+   {
+    "val": 0,
+    "index": 199
+   },
+   {
+    "val": 0,
+    "index": 200
+   },
+   {
+    "val": 0.0871601,
+    "index": 201
+   },
+   {
+    "val": 0.1,
+    "index": 202
+   },
+   {
+    "val": 0,
+    "index": 203
+   },
+   {
+    "val": 1,
+    "index": 204
+   },
+   {
+    "val": 0.6304381,
+    "index": 205
+   },
+   {
+    "val": 0.5,
+    "index": 206
+   },
+   {
+    "val": 0.5,
+    "index": 207
+   },
+   {
+    "val": 0.5,
+    "index": 208
+   },
+   {
+    "val": 0.5,
+    "index": 209
+   },
+   {
+    "val": 0.5,
+    "index": 210
+   },
+   {
+    "val": 0.5,
+    "index": 211
+   },
+   {
+    "val": 0.5,
+    "index": 212
+   },
+   {
+    "val": 0.5,
+    "index": 213
+   },
+   {
+    "val": 0.5,
+    "index": 214
+   },
+   {
+    "val": 0.5,
+    "index": 215
+   },
+   {
+    "val": 0.5,
+    "index": 216
+   },
+   {
+    "val": 0.6257433,
+    "index": 217
+   },
+   {
+    "val": 0.5,
+    "index": 218
+   },
+   {
+    "val": 0.5,
+    "index": 219
+   },
+   {
+    "val": 0.5,
+    "index": 220
+   },
+   {
+    "val": 0.5,
+    "index": 221
+   },
+   {
+    "val": 0.5,
+    "index": 222
+   },
+   {
+    "val": 0.5,
+    "index": 223
+   },
+   {
+    "val": 0.5,
+    "index": 224
+   },
+   {
+    "val": 0.5,
+    "index": 225
+   },
+   {
+    "val": 0.5,
+    "index": 226
+   },
+   {
+    "val": 0.5,
+    "index": 227
+   },
+   {
+    "val": 0.5,
+    "index": 228
+   },
+   {
+    "val": 0.5,
+    "index": 229
+   },
+   {
+    "val": 0.5,
+    "index": 230
+   },
+   {
+    "val": 0.5,
+    "index": 231
+   },
+   {
+    "val": 0.5,
+    "index": 232
+   },
+   {
+    "val": 0.5,
+    "index": 233
+   }
+  ],
+  "version": 4,
+  "tags": [
+   "Voice",
+   "Airy",
+   "Evolving"
   ]
  }
 ]
