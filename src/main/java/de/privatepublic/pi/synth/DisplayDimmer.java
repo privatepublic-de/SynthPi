@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,6 +44,8 @@ public final class DisplayDimmer {
 	/** Default when unset: 59 % = 150 of 255, the boot level set by the udev rule. */
 	public static final int DEFAULT_BRIGHTNESS_PERCENT = 59;
 	private static ScheduledExecutorService executor;
+	/** Told on the dimmer thread when the display dims (true) or wakes (false). */
+	private static volatile Consumer<Boolean> idleListener;
 
 	private DisplayDimmer() {}
 
@@ -95,6 +98,30 @@ public final class DisplayDimmer {
 		}
 		log.info("Display dimming after {}s idle ({} → {} on {}){}", timeoutSeconds, brightLevel, dimLevel, brightnessFile,
 				waitingForReady ? ", backlight off until the UI is ready" : "");
+	}
+
+	/**
+	 * Listener for dim / wake (the kiosk page shows its idle logo while the
+	 * display is dimmed). Called on the dimmer thread, never the audio thread.
+	 */
+	public static void setIdleListener(Consumer<Boolean> listener) {
+		idleListener = listener;
+	}
+
+	/** True while the display is dimmed after the idle timeout. */
+	public static boolean isIdle() {
+		return enabled && dimmed && !waitingForReady;
+	}
+
+	private static void notifyIdle(boolean idle) {
+		Consumer<Boolean> l = idleListener;
+		if (l != null) {
+			try {
+				l.accept(idle);
+			} catch (RuntimeException e) {
+				log.warn("Idle listener failed: {}", e.getMessage());
+			}
+		}
 	}
 
 	/** True when a backlight is being controlled (Pi touchscreen). */
@@ -184,6 +211,7 @@ public final class DisplayDimmer {
 		if (!dimmed && System.currentTimeMillis() - lastActivity > timeoutMillis) {
 			dimmed = true;
 			write(dimLevel);
+			notifyIdle(true);
 		}
 	}
 
@@ -191,6 +219,7 @@ public final class DisplayDimmer {
 		if (dimmed) {
 			dimmed = false;
 			write(brightLevel);
+			notifyIdle(false);
 		}
 	}
 

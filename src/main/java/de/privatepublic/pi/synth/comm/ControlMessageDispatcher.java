@@ -13,6 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import de.privatepublic.pi.synth.FancyParam;
+import de.privatepublic.pi.synth.DisplayDimmer;
 import de.privatepublic.pi.synth.P;
 import de.privatepublic.pi.synth.PresetHandler;
 import de.privatepublic.pi.synth.Randomizer;
@@ -253,6 +254,7 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 		final boolean modified = P.isPatchModified();
 		modifiedSent = modified;
 		completeMsg.append("/patch/modified="+(modified?1:0)+"\n");
+		completeMsg.append("/display/idle="+(DisplayDimmer.isIdle()?1:0)+"\n");
 		completeMsg.append("/patch/name="+P.LAST_LOADED_PATCH_NAME);
 		String completeMessage = completeMsg.toString();
 		synchronized (SynthSocket.ACTIVE_SESSIONS) {

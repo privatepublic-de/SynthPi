@@ -24,6 +24,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import de.privatepublic.pi.synth.comm.ControlMessageDispatcher;
 import de.privatepublic.pi.synth.comm.MidiHandler;
 import de.privatepublic.pi.synth.modules.AnalogSynth;
 import de.privatepublic.pi.synth.comm.web.JettyWebServerInterface;
@@ -360,6 +361,8 @@ public class SynthPi {
 			Integer dimSeconds = getOptionInt(commandline, ARG_DIM_DISPLAY, 1, 86400);
 			if (dimSeconds!=null) {
 				DisplayDimmer.init(dimSeconds, commandline.getOptionValue(ARG_BACKLIGHT));
+				// the kiosk page shows its idle logo while the display is dimmed
+				DisplayDimmer.setIdleListener(idle -> ControlMessageDispatcher.INSTANCE.sendToAll("/display/idle=" + (idle ? 1 : 0) + "\n"));
 			}
 			
 			String midifile = commandline.getOptionValue(ARG_MIDI_FILENAME);

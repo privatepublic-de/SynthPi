@@ -2134,3 +2134,70 @@ body.fui.warming:not(.connecting)::after {
 body.notestrip-open {
   --env-max-h: 90px;
 }
+
+/* ---- idle screen (kiosk.js initIdleScreen) -------------------------------
+   Shown over the page while the backlight is dimmed. The mark's waveform runs
+   from edge to edge, the page stays faintly visible behind the scrim. Seen at
+   10 % backlight: big, high-contrast shapes only. No transitions, filters or
+   backdrop blur (repaints on the Pi starve the audio thread). */
+#idle-screen {
+  --idle-scrim: rgba(20, 18, 16, 0.86);
+  position: fixed;
+  inset: 0;
+  z-index: 450; /* above dialogs, below the shutdown notice (500) */
+  background: var(--idle-scrim);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#idle-screen[hidden],
+body.connecting #idle-screen {
+  display: none;
+}
+#idle-screen .idle-mark {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+#idle-screen .idle-wave {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+#idle-screen .idle-text {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% + 74px);
+  text-align: center;
+  font-family: var(--font-cond);
+}
+#idle-screen .idle-name {
+  font-size: 46px;
+  font-weight: bold;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+}
+#idle-screen .idle-patch {
+  margin-top: 4px;
+  font-size: 22px;
+  line-height: 1.3;
+  color: var(--ink-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 40px;
+}
+#idle-screen .idle-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 22px;
+  text-align: center;
+  font-family: var(--font-cond);
+  font-size: 18px;
+  color: var(--ink-off);
+}
