@@ -139,18 +139,21 @@
         <button class="modal-close" type="button">×</button>
       </div>
       <div class="save-main">
-        <label class="save-name">Name <input type="text" id="savename" autocomplete="off" /></label>
-        <button class="save-tagline" type="button">
+        <div class="save-form">
+          <label for="savename">Name</label>
+          <input type="text" id="savename" autocomplete="off" />
           <span class="save-tagline-label">Tags</span>
-          <span class="save-tagsummary"></span>
-          <span class="save-tagline-edit">Change</span>
-        </button>
-        <div class="save-actions">
-          <button id="saveupdate" class="save-primary" type="button">Save</button>
-          <button id="savebutton" type="button">Save as new</button>
+          <button class="save-tagline" type="button">
+            <span class="save-tagsummary"></span>
+            <span class="save-tagline-edit">Edit</span>
+          </button>
+          <p class="save-note"></p>
         </div>
-        <p class="save-note"></p>
-        <button class="save-replace-open" type="button">Save over another patch …</button>
+        <div class="save-foot">
+          <button class="save-replace-open" type="button">Save over another patch …</button>
+          <button id="savebutton" type="button">Save as new</button>
+          <button id="saveupdate" class="save-primary" type="button">Save</button>
+        </div>
       </div>
       <div class="save-tags"></div>
       <div class="save-replace">

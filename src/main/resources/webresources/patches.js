@@ -230,7 +230,7 @@ class Patches {
 					const head = document.createElement("div");
 					head.className = "cat-head";
 					head.style.setProperty("--cat", typeColor(item.type));
-					head.textContent = item.type || "Untagged";
+					head.innerHTML = `${escapeHtml(item.type || "Untagged")}<span class="n"></span>`;
 					list.appendChild(head);
 					this.heads.push({ el: head, source, group });
 					lastGroup = group;
@@ -240,14 +240,21 @@ class Patches {
 				list.appendChild(item.el);
 				this.items.push(item);
 			}
-			const empty = document.createElement("div");
-			empty.className = "empty";
-			empty.innerHTML = "<em>(none)</em>";
-			list.appendChild(empty);
-			this.heads.push({ el: empty, source, group: "empty" });
+			if (source === "user") {
+				// shown while User is picked and there are none
+				const empty = document.createElement("div");
+				empty.className = "empty";
+				empty.textContent = "No patches of yours yet. Save a sound with the save button in the top bar.";
+				list.appendChild(empty);
+				this.heads.push({ el: empty, source, group: "empty" });
+			}
 		};
 		section("user", "Your patches", data.user);
 		section("factory", "Factory patches", data.factory);
+		this.noMatch = document.createElement("div");
+		this.noMatch.className = "empty";
+		this.noMatch.textContent = "No patch has all of these tags. Tap a lit tag to drop it, or Clear.";
+		list.appendChild(this.noMatch);
 		// (Init is a button in the dialog header, #patch-init)
 		this._renderFilter();
 		this._applyFilter();
@@ -315,61 +322,57 @@ class Patches {
 		return true;
 	}
 
-	/** Builds the source buttons and the chip rows (once per list). */
+	/** Builds the facet tabs, the chip bands and the source buttons (once per
+	 * list). One band shows at a time, always two chip rows high, so the list
+	 * below never moves when a tab or a chip is tapped. */
 	_renderFilter() {
 		const box = this.loadWindow.querySelector(".patch-filter");
 		if (!box || !this.vocab) return;
 		box.textContent = "";
 		this.chips = [];
-		const row = (facet, label) => {
-			const r = document.createElement("div");
-			r.className = `tag-row tag-row-${facet}`;
-			if (label) {
-				const l = document.createElement("span");
-				l.className = "tag-label";
-				l.textContent = label;
-				r.appendChild(l);
-			}
-			for (const tag of this.vocab[facet] || []) {
-				const b = document.createElement("button");
-				b.type = "button";
-				b.className = "tag";
-				if (facet === "type") b.style.setProperty("--cat", typeColor(tag));
-				b.innerHTML = `${escapeHtml(tag)}<span class="n"></span>`;
-				b.addEventListener("click", () => this._toggleFilter(facet, tag));
-				r.appendChild(b);
-				this.chips.push({ el: b, facet, tag });
-			}
-			box.appendChild(r);
-			return r;
-		};
-		const typeRow = row("type", "");
-		const more = document.createElement("button");
-		more.type = "button";
-		more.className = "tag tag-tool tag-more";
-		more.textContent = "More";
-		more.addEventListener("click", () => {
-			this.filter.more = !this.filter.more;
-			this._applyFilter();
-		});
+		this.tabs = [];
+		this.bands = {};
+		const tabs = document.createElement("div");
+		tabs.className = "facet-tabs";
+		tabs.setAttribute("role", "tablist");
+		for (const t of FILTER_TABS) {
+			const b = document.createElement("button");
+			b.type = "button";
+			b.setAttribute("role", "tab");
+			b.title = t.title;
+			b.innerHTML = `${t.label}<span class="n"></span>`;
+			b.addEventListener("click", () => {
+				this.filter.tab = t.key;
+				this._applyFilter();
+			});
+			tabs.appendChild(b);
+			this.tabs.push({ el: b, ...t });
+		}
 		const clear = document.createElement("button");
 		clear.type = "button";
-		clear.className = "tag tag-tool tag-clear";
+		clear.className = "tag-clear";
 		clear.title = "Clear the tag filter";
 		clear.textContent = "Clear";
 		clear.addEventListener("click", () => {
 			for (const facet of FACETS) this.filter[facet] = [];
 			this._applyFilter();
 		});
-		typeRow.append(more);
-		// Clear sits in the header after the source buttons: a fixed spot, so
-		// it never wraps the chip rows (the list would jump)
-		const source = this.loadWindow.querySelector(".patch-source");
-		this.loadWindow.querySelector(".tag-clear")?.remove();
-		source.after(clear);
-		this.moreRows = [row("character", "Sound"), row("behaviour", "Plays"), row("auto", "Engine")];
-		this.moreBtn = more;
+		tabs.appendChild(clear);
 		this.clearBtn = clear;
+		box.appendChild(tabs);
+		for (const t of FILTER_TABS) {
+			const band = tagBand(this.vocab, t.key, (facet, tag) => {
+				const b = document.createElement("button");
+				b.type = "button";
+				b.innerHTML = `<span class="t">${escapeHtml(tag)}</span><span class="n"></span>`;
+				b.addEventListener("click", () => this._toggleFilter(facet, tag));
+				this.chips.push({ el: b, facet, tag });
+				return b;
+			});
+			band.setAttribute("role", "tabpanel");
+			box.appendChild(band);
+			this.bands[t.key] = band;
+		}
 		// source: the segmented buttons in the dialog header
 		this.loadWindow.querySelectorAll(".patch-source button").forEach((b) => {
 			b.onclick = () => {
@@ -391,47 +394,55 @@ class Patches {
 	_applyFilter() {
 		const f = this.filter;
 		saveFilter(f);
-		const visibleGroups = new Set();
+		const groupCount = new Map();
 		this.order = [];
 		for (const item of this.items) {
 			const show = this._matches(item, null);
 			item.el.hidden = !show;
 			if (show) {
-				visibleGroups.add(item.group);
-				visibleGroups.add(item.source);
+				groupCount.set(item.group, (groupCount.get(item.group) || 0) + 1);
+				groupCount.set(item.source, (groupCount.get(item.source) || 0) + 1);
 				this.order.push(item);
 			}
 		}
+		// section titles only while both sources are listed and both have
+		// patches; the source buttons say it otherwise
+		const both = f.source === "all" && this.items.some((i) => i.source === "user");
 		for (const h of this.heads || []) {
-			const sourceShown = f.source === "all" || f.source === h.source;
-			if (h.group === null) h.el.hidden = !sourceShown;
-			else if (h.group === "empty") h.el.hidden = !sourceShown || visibleGroups.has(h.source);
-			else h.el.hidden = !visibleGroups.has(h.group);
+			if (h.group === null) h.el.hidden = !both;
+			else if (h.group === "empty") h.el.hidden = f.source !== h.source || this.items.some((i) => i.source === h.source);
+			else {
+				const n = groupCount.get(h.group) || 0;
+				h.el.hidden = n === 0;
+				h.el.querySelector(".n").textContent = n;
+			}
 		}
+		// nothing passes the tags (but the source has patches)
+		const anyInSource = this.items.some((i) => f.source === "all" || i.source === f.source);
+		if (this.noMatch) this.noMatch.hidden = this.order.length > 0 || !anyInSource;
 		// chips: count of patches the chip adds within the other facets'
-		// selection; hidden if no patch of the source has the tag at all
+		// selection. Chips never hide (the grid would get holes): a chip no
+		// patch would pass dims.
 		for (const c of this.chips || []) {
-			let n = 0, any = 0;
+			let n = 0;
 			for (const item of this.items) {
 				if (f.source !== "all" && item.source !== f.source) continue;
 				if (!this._facetTags(item, c.facet).includes(c.tag)) continue;
-				any++;
 				if (this._matches(item, c.facet)) n++;
 			}
 			const on = f[c.facet].includes(c.tag);
 			c.el.classList.toggle("on", on);
 			c.el.classList.toggle("zero", n === 0 && !on);
-			c.el.hidden = any === 0 && !on;
 			c.el.querySelector(".n").textContent = n;
 		}
-		const moreActive = ["character", "behaviour", "auto"].some((k) => f[k].length > 0);
-		// rows of the "More" part: hidden while closed or without any chip
-		for (const r of this.moreRows || []) {
-			r.hidden = !f.more || !r.querySelector(".tag:not([hidden])");
-		}
-		if (this.moreBtn) {
-			this.moreBtn.classList.toggle("on", f.more);
-			this.moreBtn.classList.toggle("active", moreActive && !f.more);
+		if (!FILTER_TABS.some((t) => t.key === f.tab)) f.tab = FILTER_TABS[0].key;
+		for (const t of this.tabs || []) {
+			const on = t.key === f.tab;
+			const picked = t.facets.reduce((sum, k) => sum + f[k].length, 0);
+			t.el.classList.toggle("on", on);
+			t.el.setAttribute("aria-selected", on ? "true" : "false");
+			t.el.querySelector(".n").textContent = picked || "";
+			this.bands[t.key].hidden = !on;
 		}
 		if (this.clearBtn) this.clearBtn.classList.toggle("zero", !FACETS.some((k) => f[k].length > 0));
 		this.loadWindow.querySelectorAll(".patch-source button").forEach((b) => {
@@ -533,7 +544,8 @@ class Patches {
 		note.textContent = text;
 	}
 
-	/** One line on the main view: the picked tags, then the automatic ones. */
+	/** The Tags row of the main view: the picked tags as chips (types first,
+	 * the leading one marked), then the automatic ones as text. */
 	_renderSaveSummary() {
 		const box = this.saveWindow.querySelector(".save-tagsummary");
 		if (!box) return;
@@ -541,85 +553,91 @@ class Patches {
 		const types = this._saveTypes();
 		if (types.length === 0) {
 			const s = document.createElement("span");
-			s.className = "save-needtype";
-			s.textContent = "A type is needed to save";
+			s.className = "tag need";
+			s.textContent = "Add a type";
 			box.appendChild(s);
 		}
-		// the row's action says what a tap does
 		const edit = this.saveWindow.querySelector(".save-tagline-edit");
-		if (edit) edit.textContent = types.length === 0 ? "Pick a type" : "Change";
+		if (edit) edit.hidden = types.length === 0; // the chip says it then
 		for (const tag of [...types, ...this.saveTags.filter((t) => !types.includes(t))]) {
 			const s = document.createElement("span");
 			s.className = "tag on";
 			if (types.includes(tag)) s.style.setProperty("--cat", typeColor(tag));
-			else s.classList.add("plain");
+			if (types.length > 1 && tag === types[0]) s.classList.add("lead");
 			s.textContent = tag;
 			box.appendChild(s);
 		}
-		for (const tag of this.saveAuto || []) {
+		if ((this.saveAuto || []).length) {
 			const s = document.createElement("span");
-			s.className = "tag fixed";
-			s.textContent = tag;
+			s.className = "save-auto";
+			s.textContent = this.saveAuto.join(" ");
+			s.title = "Set by the sound";
 			box.appendChild(s);
 		}
 	}
 
-	/** The tag picker view; the automatic tags are only shown on the main view. */
+	/** The tag picker view, on the same grid as the list filter: Type, then
+	 * Sound and Plays side by side. The automatic tags are only shown on the
+	 * main view. */
 	_renderSaveTags() {
 		const box = this.saveWindow.querySelector(".save-tags");
 		if (!box || !this.vocab) return;
 		box.textContent = "";
 		const maxTypes = this.vocab.maxtypes || 2;
 		const types = this._saveTypes();
-		const row = (facet, label) => {
-			const r = document.createElement("div");
-			r.className = `tag-row tag-row-${facet}`;
-			const l = document.createElement("span");
-			l.className = "tag-label";
-			l.textContent = label;
-			r.appendChild(l);
-			for (const tag of this.vocab[facet] || []) {
-				const b = document.createElement("button");
-				b.type = "button";
-				b.className = "tag";
-				if (facet === "type") b.style.setProperty("--cat", typeColor(tag));
-				b.textContent = tag;
-				const on = this.saveTags.includes(tag);
-				b.classList.toggle("on", on);
-				if (facet === "type" && on && types.length > 1 && types[0] === tag) {
-					b.insertAdjacentHTML("beforeend", '<span class="n">main</span>');
-				}
-				b.addEventListener("click", () => {
-					this._tagsTouched = true;
-					const i = this.saveTags.indexOf(tag);
-					if (i >= 0) {
-						this.saveTags.splice(i, 1);
-					} else if (facet === "type") {
-						const typesNow = this._saveTypes();
-						if (typesNow.length >= maxTypes) {
-							// full: the new one replaces the second, the main type stays
-							this.saveTags.splice(this.saveTags.indexOf(typesNow[typesNow.length - 1]), 1);
-						}
-						this.saveTags.push(tag);
-					} else {
-						this.saveTags.push(tag);
+		const make = (facet, tag) => {
+			const b = document.createElement("button");
+			b.type = "button";
+			b.textContent = tag;
+			const on = this.saveTags.includes(tag);
+			b.classList.toggle("on", on);
+			if (facet === "type" && on && types.length > 1 && types[0] === tag) b.classList.add("lead");
+			b.addEventListener("click", () => {
+				this._tagsTouched = true;
+				const i = this.saveTags.indexOf(tag);
+				if (i >= 0) {
+					this.saveTags.splice(i, 1);
+				} else if (facet === "type") {
+					const typesNow = this._saveTypes();
+					if (typesNow.length >= maxTypes) {
+						// full: the new one replaces the second, the leading type stays
+						this.saveTags.splice(this.saveTags.indexOf(typesNow[typesNow.length - 1]), 1);
 					}
-					this._renderSaveTags();
-				});
-				r.appendChild(b);
-			}
+					this.saveTags.push(tag);
+				} else {
+					this.saveTags.push(tag);
+				}
+				this._renderSaveTags();
+			});
+			return b;
+		};
+		// group titles on the grid too: Plays stands over its chips
+		const labels = (items) => {
+			const r = document.createElement("div");
+			r.className = "tag-band-labels";
+			items.forEach(([text, col], i) => {
+				const l = document.createElement("span");
+				l.textContent = text;
+				const end = i + 1 < items.length ? items[i + 1][1] : GRID_COLUMNS + 1;
+				l.style.gridColumn = `${col} / ${end}`;
+				r.appendChild(l);
+			});
 			box.appendChild(r);
 		};
-		row("type", "Type");
-		row("character", "Sound");
-		row("behaviour", "Plays");
+		labels([[`Type: up to ${maxTypes}, the first one picked leads`, 1]]);
+		box.appendChild(tagBand(this.vocab, "type", make));
+		const plays = (this.vocab.behaviour || []).length;
+		labels([["Sound", 1], ["Plays", GRID_COLUMNS - Math.ceil(plays / 2) + 1]]);
+		box.appendChild(tagBand(this.vocab, "sound", make));
 		const foot = document.createElement("div");
-		foot.className = "save-tags-foot";
+		foot.className = "save-foot";
 		const hint = document.createElement("span");
 		hint.className = "save-note" + (types.length === 0 ? " need" : "");
 		hint.textContent = types.length === 0
 			? "Pick a type to save."
-			: `Up to ${maxTypes} types; the first one picked is the main type (colour and group in the list).`;
+			: types.length > 1
+				? `${types[0]} leads: its colour and group in the patch list.`
+				: "";
 		const done = document.createElement("button");
 		done.type = "button";
 		done.className = "save-primary";
@@ -721,6 +739,67 @@ class Patches {
 
 const FACETS = ["type", "character", "behaviour", "auto"];
 
+// The filter shows one band of chips at a time, chosen by these tabs.
+const FILTER_TABS = [
+	{ key: "type", label: "Type", title: "What kind of sound", facets: ["type"] },
+	{ key: "sound", label: "Sound", title: "How it sounds and how it plays", facets: ["character", "behaviour"] },
+	{ key: "engine", label: "Engine", title: "Oscillator mode, Mono and Glide (set by the sound)", facets: ["auto"] },
+];
+
+// Chips sit on one grid of GRID_COLUMNS columns and two rows, the same in
+// the list filter and the save dialog, so a tag is always in the same spot.
+// Type fills it row by row (7 + 7); the other facets stand in pairs, one
+// above the other: opposites where there are some (Bright over Dark).
+const GRID_COLUMNS = 7;
+const PAIR_ORDER = {
+	character: ["Bright", "Dark", "Clean", "Dirty", "Warm", "Metallic", "Airy", "Hollow"],
+	behaviour: ["Punchy", "Slow", "Evolving", "Expressive"],
+	auto: ["VA", "Table", "Additive", "Exciter", "Mono", "Glide"],
+};
+
+/** The vocabulary of a facet in display order (unknown tags at the end). */
+function displayOrder(vocab, facet) {
+	const tags = vocab[facet] || [];
+	const pref = PAIR_ORDER[facet];
+	if (!pref) return tags;
+	return [...pref.filter((t) => tags.includes(t)), ...tags.filter((t) => !pref.includes(t))];
+}
+
+/** One band of chips for a filter tab ("type", "sound", "engine"), placed on
+ * the shared grid. `make(facet, tag)` returns the chip element. Sound puts
+ * Plays at the right edge; Engine puts Mono and Glide there. */
+function tagBand(vocab, key, make) {
+	const band = document.createElement("div");
+	band.className = `tag-band tag-band-${key}`;
+	const chip = (facet, tag, col, row) => {
+		const el = make(facet, tag);
+		el.classList.add("tag");
+		if (facet === "type") el.style.setProperty("--cat", typeColor(tag));
+		el.style.gridColumn = String(col);
+		el.style.gridRow = String(row);
+		band.appendChild(el);
+	};
+	const pairs = (facet, tags, firstCol) => {
+		tags.forEach((tag, i) => chip(facet, tag, firstCol + Math.floor(i / 2), 1 + (i % 2)));
+	};
+	const right = (n) => GRID_COLUMNS - Math.ceil(n / 2) + 1; // first column of a right-hand group
+	if (key === "type") {
+		displayOrder(vocab, "type").forEach((tag, i) =>
+			chip("type", tag, 1 + (i % GRID_COLUMNS), 1 + Math.floor(i / GRID_COLUMNS)));
+	} else if (key === "sound") {
+		pairs("character", displayOrder(vocab, "character"), 1);
+		const plays = displayOrder(vocab, "behaviour");
+		pairs("behaviour", plays, right(plays.length));
+	} else if (key === "engine") {
+		const tags = displayOrder(vocab, "auto");
+		const engines = tags.filter((t) => t !== "Mono" && t !== "Glide");
+		pairs("auto", engines, 1);
+		const voice = tags.filter((t) => t === "Mono" || t === "Glide");
+		pairs("auto", voice, right(voice.length));
+	}
+	return band;
+}
+
 // engine tags before they were named as on the OSC page's Mode buttons:
 // a filter saved by an older version still finds its patches
 const OLD_ENGINE_TAGS = { BLEP: "VA", Wavetable: "Table" };
@@ -729,12 +808,12 @@ const FILTER_KEY = "synthpi.patchfilter";
 
 /** The list filter of this browser (a view setting, not synth state). */
 function loadFilter() {
-	const f = { source: "all", more: false, type: [], character: [], behaviour: [], auto: [] };
+	const f = { source: "all", tab: "type", type: [], character: [], behaviour: [], auto: [] };
 	try {
 		const s = JSON.parse(localStorage.getItem(FILTER_KEY));
 		if (s && typeof s === "object") {
 			if (["all", "user", "factory"].includes(s.source)) f.source = s.source;
-			f.more = !!s.more;
+			if (FILTER_TABS.some((t) => t.key === s.tab)) f.tab = s.tab;
 			for (const k of FACETS) if (Array.isArray(s[k])) f[k] = s[k].filter((t) => typeof t === "string").map((t) => OLD_ENGINE_TAGS[t] || t);
 		}
 	} catch (_e) {

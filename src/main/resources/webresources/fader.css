@@ -11,6 +11,7 @@
   --page-bg: #141210;
   --surface: #2b2724;
   --surface-hi: #3a3530;
+  --card: #2f2a26; /* patch rows in the dialogs: between the dialog and a chip */
   --track: #47413b;
   --line: #615953;
   --well: #1a1816;
@@ -798,7 +799,7 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
    headers: WPE WebKit (the Pi's cog) collapsed those text-only divs to zero
    height and never painted them. */
 .fui .modal .patch-row,
-.fui .modal .listcontent > div:not(.headline):not(.cat-head) {
+.fui .modal .listcontent > div:not(.headline):not(.cat-head):not(.empty) {
   content-visibility: auto;
   contain-intrinsic-size: auto 46px;
 }
@@ -836,6 +837,8 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
   flex-direction: column;
   overflow: hidden;
 }
+/* the list reaches into the dialog's right padding by the width of its own
+   scrollbar (fixed at 6 px here), so the cards end where the chips end */
 .fui #patchlistwindow .listcontent {
   flex: 1 1 auto;
   min-height: 0;
@@ -843,16 +846,53 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
   align-content: start;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px 6px;
+  gap: 5px;
+  overflow-y: scroll; /* always the same width, filtered short or not */
+  margin: 10px -12px 0 0;
+  padding-right: 6px;
+}
+.fui #patchlistwindow .listcontent::-webkit-scrollbar {
+  width: 6px;
+}
+.fui #patchlistwindow .listcontent::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 3px;
 }
 .fui #patchlistwindow .listcontent > .headline,
 .fui #patchlistwindow .listcontent > .cat-head,
 .fui #patchlistwindow .listcontent > .empty {
   grid-column: 1 / -1;
 }
-.fui #patchlistwindow .listcontent > .cat-head {
-  margin: 10px 0 0;
+/* one heading style: the type in its colour and how many show. Section
+   titles (Your patches / Factory patches) only while both are listed. */
+.fui #patchlistwindow .listcontent > .cat-head,
+.fui #patchlistwindow .listcontent > .headline {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 10px 0 1px;
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.fui #patchlistwindow .listcontent > .headline {
+  margin-top: 14px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--surface-hi);
+  font-size: 15px;
+  color: var(--ink-dim);
+}
+.fui #patchlistwindow .listcontent > .headline + .cat-head {
+  margin-top: 6px;
+}
+.fui #patchlistwindow .cat-head .n {
   font-size: 12px;
+  color: var(--ink-off);
+}
+.fui #patchlistwindow .listcontent > .empty {
+  padding: 18px 2px;
+  font-size: 15px;
+  color: var(--ink-dim);
 }
 .fui .modal .patch-row {
   margin: 0;
@@ -863,6 +903,14 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
   min-width: 0;
   font-size: 16px;
   padding: 4px 10px 4px 14px;
+  background: var(--card);
+}
+.fui .modal .patch-entry:hover {
+  background: var(--surface-hi);
+}
+.fui .modal .patch-entry .meta {
+  font-size: 11px;
+  color: var(--ink-off);
 }
 /* the loaded patch: filled like a selected option (the select sheets) */
 .fui #patchlistwindow .patch-entry.current,
@@ -877,149 +925,342 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
 .fui #patchlistwindow .patch-entry.current .meta {
   color: #1a1715;
 }
-/* tag chips and source buttons: touch-sized */
-.fui .patch-source button,
+/* ---- tag chips: list filter and save dialog (patches.js) -----------------
+   Both dialogs are 660 px wide inside and put the chips on one grid of 7
+   columns and 2 rows (GRID_COLUMNS, tagBand): Type fills it, Sound stands in
+   opposite pairs with Plays at the right edge, Engine likewise with Mono and
+   Glide. Chips never hide (holes in the grid); one no patch passes dims. */
+.fui .patch-source {
+  display: flex;
+}
+.fui .patch-source button {
+  height: 40px;
+  padding: 0 16px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--surface-hi);
+  border: 1px solid var(--line);
+  border-radius: 0;
+  cursor: pointer;
+}
+.fui .patch-source button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.fui .patch-source button:last-child {
+  border-radius: 0 6px 6px 0;
+}
+.fui .patch-source button + button {
+  border-left: 0;
+}
+.fui .patch-source button.on {
+  background: var(--tint-4);
+  border-color: var(--tint-4);
+  color: #1a1715;
+}
+.fui .patch-filter {
+  flex: 0 0 auto;
+}
+/* the facet tabs' underline is the only rule under the header */
+.fui #patchlistwindow .modal-header {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+/* facet tabs: text with an underline, so they read as navigation, not as
+   one more row of chips; the badge counts the tags picked under each */
+.fui .facet-tabs {
+  display: flex;
+  align-items: stretch;
+  height: 40px;
+  margin-top: 6px;
+  border-bottom: 1px solid var(--surface-hi);
+}
+.fui .facet-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  font-family: inherit;
+  font-size: 15px;
+  color: var(--ink-off);
+  cursor: pointer;
+}
+.fui .facet-tabs button:first-child {
+  padding-left: 2px;
+}
+.fui .facet-tabs button.on {
+  color: var(--ink);
+  border-bottom-color: var(--tint-4);
+}
+.fui .facet-tabs .n {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--tint-4);
+  color: #1a1715;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+.fui .facet-tabs .n:empty {
+  display: none;
+}
+.fui .facet-tabs .tag-clear {
+  margin-left: auto;
+  padding-right: 2px;
+  color: var(--ink-dim);
+}
+.fui .facet-tabs .tag-clear.zero {
+  opacity: 0.35;
+}
+/* the grid */
+.fui .tag-band,
+.fui .tag-band-labels {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  column-gap: 5px;
+}
+.fui .tag-band {
+  grid-auto-rows: 36px;
+  row-gap: 5px;
+  margin-top: 8px;
+}
 .fui .tag {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
   height: 36px;
-  padding: 0 12px;
+  padding: 0 9px;
+  font-family: inherit;
   font-size: 14px;
+  white-space: nowrap;
   color: var(--ink);
   background: var(--surface-hi);
   border: 1px solid var(--line);
   border-radius: 6px;
+  box-shadow: inset 0 -3px 0 var(--cat, transparent);
+  cursor: pointer;
 }
-.fui .patch-source button {
-  padding: 0 14px;
-  font-size: 15px;
-}
-.fui .patch-source button.on,
-.fui .tag.on {
-  background: var(--cat, var(--tint-4));
-  border-color: var(--cat, var(--tint-4));
-  color: #1a1715;
+.fui .tag .t {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .fui .tag .n {
   font-size: 11px;
   color: var(--ink-off);
 }
+/* picked: a type in its colour, every other tag in one neutral light (not
+   teal: that is the loaded patch and the source buttons) */
+.fui .tag.on {
+  background: var(--cat, var(--ink-dim));
+  border-color: var(--cat, var(--ink-dim));
+  color: #1a1715;
+}
 .fui .tag.on .n {
   color: inherit;
 }
-.fui .tag-tool {
-  color: var(--ink-dim);
+.fui .tag.zero {
+  opacity: 0.38;
 }
-.fui .tag-label {
+/* the leading type of two */
+.fui .tag.lead::after {
+  content: "1";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  background: #1a1715;
+  color: var(--cat, var(--ink));
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+}
+.fui .tag-band-labels {
+  margin: 14px 0 0;
+  font-size: 13px;
   color: var(--ink-off);
-  font-size: 11px;
 }
-.fui .patch-filter {
-  flex: 0 0 auto;
+.fui .tag-band-labels:first-child {
+  margin-top: 2px;
 }
-/* save dialog: touch sizes; fixed width so the views don't jump */
+.fui .tag-band-labels + .tag-band {
+  margin-top: 6px;
+}
+
+/* ---- save dialog (patches.js): main / tags / replace views -------------- */
+/* as wide as the patch list, so the tag grid is the same in both */
 .fui #savepatchwindow {
-  width: 600px;
+  width: 660px;
   min-width: 0;
+}
+#savepatchwindow .save-main,
+#savepatchwindow .save-tags,
+#savepatchwindow .save-replace,
+#savepatchwindow .save-back {
+  display: none;
+}
+#savepatchwindow[data-view="main"] .save-main,
+#savepatchwindow[data-view="tags"] .save-tags,
+#savepatchwindow[data-view="replace"] .save-replace {
+  display: block;
+}
+#savepatchwindow:not([data-view="main"]) .save-back {
+  display: inline-block;
+}
+#savepatchwindow .save-title {
+  flex: 1;
 }
 .fui .save-back {
   height: 44px;
   margin: -10px 10px -10px -8px;
   padding: 0 10px;
+  background: none;
+  border: 0;
+  font-family: inherit;
   font-size: 16px;
   color: var(--ink);
+  cursor: pointer;
 }
-.fui .save-name {
+/* one label column for every row */
+.fui .save-form {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 12px;
+  align-items: center;
+  margin-top: 4px;
+}
+.fui .save-form > label,
+.fui .save-tagline-label {
   font-size: 14px;
   color: var(--ink-off);
 }
-.fui .save-name input {
+.fui .save-form input {
   height: 44px;
+  min-width: 0;
   padding: 0 12px;
+  font-family: inherit;
   font-size: 18px;
   color: var(--ink);
   background: var(--well);
   border: 1px solid var(--line);
   border-radius: 6px;
 }
+/* the tag row: the whole row opens the picker */
 .fui .save-tagline {
-  min-height: 48px;
-  margin: 8px 0 12px;
-  padding: 0 0 0 0;
-  border-bottom: 1px solid var(--line);
-  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
-.fui .save-tagline-label {
-  font-size: 14px;
-  color: var(--ink-off);
-  width: 3.2em;
+.fui .save-tagsummary {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
 }
 .fui .save-tagsummary .tag {
-  height: 30px;
-  padding: 0 10px;
-  font-size: 14px;
+  flex: none;
+  padding: 0 12px;
+  cursor: inherit;
 }
-.fui .save-tagsummary .tag.plain {
-  background: transparent;
-  border-color: var(--line);
-  color: var(--ink);
+.fui .save-tagsummary .tag.need {
+  background: none;
+  border: 1.5px dashed #e9a23b;
+  color: #e9a23b;
+}
+.fui .save-auto {
+  flex: none;
+  margin-left: 6px;
+  font-size: 13px;
+  color: var(--ink-off);
+  white-space: nowrap;
 }
 .fui .save-tagline-edit {
-  padding: 0 4px 0 8px;
+  flex: none;
   font-size: 15px;
+  color: var(--tint-4);
 }
-.fui .save-actions button,
-.fui .save-tags-foot button {
+.fui #savepatchwindow .save-note {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink-dim);
+}
+.fui #savepatchwindow .save-note.need {
+  color: #e9a23b;
+}
+.fui .save-form .save-note {
+  grid-column: 2;
+}
+.fui .save-form .save-note:empty {
+  display: none;
+}
+/* the buttons of every view: bottom right, the main one last */
+.fui .save-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--surface-hi);
+}
+.fui .save-foot button {
   height: 48px;
   padding: 0 22px;
+  font-family: inherit;
   font-size: 16px;
   color: var(--ink);
   background: var(--surface-hi);
   border: 1px solid var(--line);
   border-radius: 6px;
   white-space: nowrap;
+  cursor: pointer;
 }
 .fui #savepatchwindow .save-primary {
   min-width: 140px;
+  font-weight: bold;
   color: #1a1715;
   background: var(--tint-4);
   border-color: var(--tint-4);
 }
-.fui #savepatchwindow .save-note {
-  font-size: 14px;
-  color: var(--ink-dim);
+#savepatchwindow button:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
-.fui .save-replace-open {
-  min-height: 48px;
-  margin-top: 12px;
-  padding: 0;
-  border-top-color: var(--line);
-  color: var(--ink);
+.fui .save-foot .save-note {
+  flex: 1;
+}
+/* the save buttons stay right, with or without the link before them */
+.fui .save-foot #savebutton {
+  margin-left: auto;
+}
+.fui .save-foot .save-replace-open {
+  padding: 0 4px 0 0;
+  background: none;
+  border: 0;
   font-size: 15px;
+  color: var(--tint-4);
 }
-.fui .save-tags {
-  gap: 8px;
-}
-.fui .save-tags .tag-label {
-  width: 44px;
-  min-width: 44px;
-}
-.fui .save-tags .tag-row {
-  gap: 5px;
-}
-/* wrapped chips line up under the first one, not under the label */
-.fui .save-tags .tag-row {
-  padding-left: 49px;
-}
-.fui .save-tags .tag-label {
-  margin-left: -49px;
-}
-.fui .save-tags .tag .n {
-  color: inherit;
-  opacity: 0.7;
-}
-.fui .save-tags-foot {
-  margin-top: 8px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
+.fui .save-replace .save-note {
+  margin: 0 0 8px !important;
 }
 /* save over another: only the list scrolls, two columns like the browser */
 .fui #savepatchwindow[data-view="replace"].shown {
@@ -1041,7 +1282,7 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
   display: grid;
   grid-template-columns: 1fr 1fr;
   align-content: start;
-  gap: 4px 6px;
+  gap: 5px;
 }
 .fui #savepatchwindow .existing-patches > .empty,
 .fui #savepatchwindow .existing-patches > .loading {
@@ -1050,17 +1291,9 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
 .fui #savepatchwindow .existing-patches .patch-delete {
   padding: 0 12px;
 }
-/* engine tags are automatic: plain text, not chips */
-.save-tagsummary .tag.fixed,
-.fui .save-tagsummary .tag.fixed {
-  padding: 0 2px;
-  background: none;
-  border: 0;
-  box-shadow: none;
-  color: var(--ink-off, var(--color-darkened));
-}
 /* save dialog above the keyboard: name and buttons only */
 body.osk-open #savepatchwindow .save-tagline,
+body.osk-open #savepatchwindow .save-tagline-label,
 body.osk-open #savepatchwindow .save-replace-open {
   display: none;
 }
