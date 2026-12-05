@@ -561,6 +561,9 @@ body.fui {
 .fui .col .toggle.foot {
   margin-top: 6px;
 }
+.fui .col .toggle.chip.foot {
+  align-self: center;
+}
 
 /* ---- the fader ------------------------------------------------------------ */
 .tf {

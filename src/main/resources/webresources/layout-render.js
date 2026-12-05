@@ -79,7 +79,7 @@ function control(ctl, n) {
 				["data-osc", fill(ctl.path, n)],
 				["data-list", ctl.options.join(",")],
 				["data-step-floor", !!ctl.stepFloor],
-			])}>${ctl.foot ? `<div class="toggle foot" data-osc="${esc(fill(ctl.foot.path, n))}">${esc(ctl.foot.label)}</div>` : ""}</div>`;
+			])}>${ctl.foot ? `<div class="toggle${ctl.foot.lamp ? " chip" : ""} foot" data-osc="${esc(fill(ctl.foot.path, n))}">${esc(ctl.foot.label)}</div>` : ""}</div>`;
 		case "stack":
 			return `<div${attrs([...common(ctl, "col stack", n), ["style", gridCol(ctl.col)], ["data-label", ctl.label]])}>${ctl.items
 				.map((it) => `<div class="toggle${it.lamp ? " chip" : ""}" data-osc="${esc(fill(it.path, n))}">${esc(it.label)}</div>`)

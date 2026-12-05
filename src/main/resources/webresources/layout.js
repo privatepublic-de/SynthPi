@@ -45,7 +45,8 @@
 //             missing = all
 //   labels    per mode, e.g. { add: "Timbre", exc: "Excite" }
 //   col       fader-UI column inside the module (1-based), or "2 / span 3"
-//   foot      select only: { path, label } a toggle under its options
+//   foot      select only: { path, label, lamp } a toggle under its options
+//             (lamp: a lamp chip like Mono, not a filled button)
 //             (the LFO's Sync under Shape)
 //   stack     items: [{ path, label, lamp }]: toggles in a column; lamp =
 //             drawn as a header lamp chip (on/off) instead of a big button
@@ -387,7 +388,7 @@ export const PAGES = [
 				controls: [
 					{
 						kind: "select", path: "/mod/{n}/type", label: "Shape", options: ["Sine", "Tri", "Down", "Up", "Square", "S&H"], col: 1,
-						foot: { path: "/mod/{n}/sync", label: "Sync" },
+						foot: { path: "/mod/{n}/sync", label: "Sync", lamp: true },
 					},
 					{ kind: "fader", path: "/mod/{n}/rate", label: "Rate", col: 2 },
 					{ kind: "fader", path: "/mod/{n}/amount", label: "Amount", col: 3 },
