@@ -108,6 +108,16 @@ class Settings {
 		const content = this.modalEl.querySelector(".settings-content");
 		content.innerHTML = `
 			<div class="settings-form">
+				<!-- first: once the synth is set up, shutting down is why this opens -->
+				${s.systemcontrol ? `
+				<div class="settings-section-label">System</div>
+				<div class="setting-row system-row">
+					<span>Power <small>shut down before unplugging, so the SD card stays intact</small></span>
+					<span class="system-buttons">
+						<button type="button" class="system-reboot">Restart</button>
+						<button type="button" class="system-poweroff">Shut Down</button>
+					</span>
+				</div>` : ""}
 				<div class="settings-section-label">Synth</div>
 				<label class="setting-row"><span>Polyphony</span> <select name="polyphonyvoices">${polyOptions}</select></label>
 				<label class="setting-row"><span>Pitch Bend Range</span> <select name="pitchbendrange">${bendOptions}</select></label>
@@ -123,15 +133,6 @@ class Settings {
 					<span class="displaybrightness-value">${s.displaybrightness}%</span></span></label>` : ""}
 				<div class="settings-section-label">MIDI Inputs</div>
 				${portsSection}
-				${s.systemcontrol ? `
-				<div class="settings-section-label">System</div>
-				<div class="setting-row system-row">
-					<span>Power <small>shut down before unplugging, so the SD card stays intact</small></span>
-					<span class="system-buttons">
-						<button type="button" class="system-reboot">Restart</button>
-						<button type="button" class="system-poweroff">Shut Down</button>
-					</span>
-				</div>` : ""}
 				<div class="settings-footer">
 					<button class="settings-save" type="button">Save Settings</button>
 				</div>
