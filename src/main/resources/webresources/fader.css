@@ -1598,9 +1598,10 @@ body.osk-open #savepatchwindow .save-replace-open {
   box-shadow: inset 0 0 0 1.5px var(--ink-off);
   cursor: pointer;
 }
+/* lit green, like the connection light: Settings has no page colour */
 .fui .settings-form input[type="checkbox"]:checked {
-  background: var(--hi);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--hi) 30%, transparent);
+  background: #4fb84f;
+  box-shadow: 0 0 0 2px rgba(79, 184, 79, 0.3);
 }
 /* a setting's switch reads like the On chips: lamp, then "On" */
 .fui .settings-form .setting-row input[type="checkbox"] {
@@ -2406,9 +2407,11 @@ body.fui.warming:not(.connecting)::after {
   color: #1a1715;
   box-shadow: none;
 }
-/* Hold is a switch: the lamp, no frame (as .toggle.chip) */
+/* Hold is a switch, the lamp as on .toggle.chip; a faint frame since it
+   is a pedal you stand on, not a setting (the desktop Pedal too) */
 #notestrip .ns-hold,
 #notestrip .ns-hold.on {
+  border: 1px solid var(--line);
   flex: 0 0 60px;
   display: flex;
   align-items: center;
@@ -2417,7 +2420,6 @@ body.fui.warming:not(.connecting)::after {
   font-size: 14px;
   color: var(--ink-dim);
   background: transparent;
-  border-color: transparent;
 }
 #notestrip .ns-hold::before {
   content: "";

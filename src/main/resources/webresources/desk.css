@@ -233,10 +233,13 @@ body.desk.learnmode #topbar {
   opacity: 0.35;
 }
 
-/* the keyboard's Pedal: a switch like the others (.toggle.chip lamp) */
-.desk #keyboard .toggle.chip {
+/* the keyboard's Pedal: the switches' lamp (.toggle.chip) */
+.desk #keyboard .toggle.chip,
+.desk #keyboard .toggle.chip.selected {
   --color: var(--hi);
   align-self: center;
   height: 30px;
   margin: 0 8px;
+  padding: 0 8px 0 6px;
+  border-color: var(--line); /* a pedal: a faint frame, as the note strip's Hold */
 }
