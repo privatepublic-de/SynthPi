@@ -11,6 +11,10 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.IOUtils;
@@ -23,6 +27,7 @@ import org.slf4j.LoggerFactory;
 
 import de.privatepublic.pi.synth.comm.ControlMessageDispatcher;
 import de.privatepublic.pi.synth.comm.MidiHandler;
+import de.privatepublic.pi.synth.sync.ClockInput;
 
 
 public class PresetHandler {
@@ -730,8 +735,42 @@ public class PresetHandler {
 		}
 	}
 	
-	public static void saveSettings() {
+
+	private static final ScheduledExecutorService SAVE_LATER = Executors.newSingleThreadScheduledExecutor(r -> {
+		final Thread t = new Thread(r, "settings-save");
+		t.setDaemon(true);
+		return t;
+	});
+	private static ScheduledFuture<?> pendingSave = null;
+
+	/** Saves the settings quietly a moment after the last call (the tempo, while it is dragged). */
+	public static synchronized void saveSettingsSoon() {
+		if (pendingSave != null) {
+			pendingSave.cancel(false);
+		}
+		pendingSave = SAVE_LATER.schedule(PresetHandler::saveTempo, 2, TimeUnit.SECONDS);
+	}
+
+	/** Writes only the tempo into settings.json: the live values may hold
+	 * command line overrides that must not end up in the file. */
+	private static synchronized void saveTempo() {
+		try {
+			final File f = userSettingsFile();
+			final JSONObject settings = f.exists()
+					? new JSONObject(FileUtils.readFileToString(f, "utf-8"))
+					: new JSONObject();
+			settings.put(K.PREF_TEMPO.key(), P.TEMPO_BPM);
+			FileUtils.write(f, settings.toString(2), "utf-8");
+		} catch (IOException | JSONException e) {
+			log.warn("Error saving the tempo to {}: {}", userSettingsFile(), e.toString());
+		}
+	}
+
+	public static synchronized void saveSettings() {
 		JSONObject settings = settingsJSONObject();
+		// not in settingsJSONObject: the settings dialog sends back what it
+		// was given, which would undo a tempo changed meanwhile
+		settings.put(K.PREF_TEMPO.key(), P.TEMPO_BPM);
 		settings.put(K.PREF_MIDI_CC_MAPPING_LIST.key(), Arrays.asList(ArrayUtils.toObject(MidiHandler.getMidiMappings())));
 		settings.put(K.PREF_MIDI_CC_SELECT.key(), MidiHandler.CC_PARAM_SELECT);
 		settings.put(K.PREF_MIDI_CC_VALUE.key(), MidiHandler.CC_PARAM_VALUE);
@@ -803,6 +842,9 @@ public class PresetHandler {
 		}
 		if (settings.has(K.PREF_DISPLAY_BRIGHTNESS.key())) {
 			DisplayDimmer.setBrightnessPercent(settings.getInt(K.PREF_DISPLAY_BRIGHTNESS.key()));
+		}
+		if (settings.has(K.PREF_TEMPO.key())) {
+			P.TEMPO_BPM = ClockInput.clampTempo(settings.getDouble(K.PREF_TEMPO.key()));
 		}
 		if (settings.has(K.PREF_MIDI_CC_SELECT.key())) {
 			MidiHandler.CC_PARAM_SELECT = settings.getInt(K.PREF_MIDI_CC_SELECT.key());
@@ -916,6 +958,7 @@ public class PresetHandler {
 		PREF_MIDI_CC_VALUE("midi_cc_value"),
 		PREF_MIDI_PORT_CONFIGS("midiports"),
 		PREF_AUDIO_DEVICE_NAME("audiodevicename"),
+		PREF_TEMPO("tempo"),
 
 		UI_EXISTINGPATCHES("existingPatches"), 
 		UI_TAG_VOCABULARY("tagvocabulary"),

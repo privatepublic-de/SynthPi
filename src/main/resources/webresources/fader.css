@@ -142,7 +142,7 @@ body.fui {
   display: grid;
   place-items: center;
 }
-/* a word, not an icon: Panic (an icon for it read as a warning sign) */
+/* words: MIDI Learn on the desktop; the tempo button's number */
 #topbar .textbtn {
   flex: none;
   padding: 0 10px;
@@ -156,6 +156,15 @@ body.fui {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+/* Panic: a crossed-out note in a stop sign (no triangle or "!": that read
+   as a warning) */
+#topbar .panicbtn svg {
+  stroke-width: 1.8;
+}
+#topbar .panicbtn svg .fill {
+  fill: currentColor;
+  stroke: none;
 }
 /* page tabs on the left, the patch group (and settings) on the right */
 #tabs,
@@ -1097,6 +1106,123 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
   margin-top: 6px;
 }
 
+/* the second header button (Save) sits right of Randomize */
+.fui .modal-header .modal-action + .modal-action {
+  margin-left: 0;
+}
+
+/* ---- tempo dialog (tempo.js) ---------------------------------------------- */
+/* small enough never to scroll: not a scroll container, so a drag on the
+   number keeps going past the dialog's edge */
+.fui #tempowindow {
+  width: 420px;
+  min-width: 0;
+  overflow: visible;
+  touch-action: none;
+}
+#tempowindow .tempo-status {
+  color: var(--ink-dim);
+  font-size: 15px;
+  margin-bottom: 12px;
+}
+#tempowindow .tempo-body {
+  display: flex;
+  gap: 12px;
+}
+/* drag up or down; touch-action none so the drag doesn't scroll */
+#tempowindow .tempo-value {
+  flex: 1;
+  height: 120px;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  padding-top: 14px;
+  box-sizing: border-box;
+  background: var(--well);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+#tempowindow .tempo-value .n {
+  font-size: 64px;
+  line-height: 1;
+}
+#tempowindow .tempo-value small {
+  font-size: 15px;
+  color: var(--ink-dim);
+}
+#tempowindow .tempo-value.active,
+#tempowindow .tempo-value:focus-visible {
+  border-color: var(--tint-fx);
+  outline: none;
+}
+/* under the number while it can be changed (not while a clock is followed) */
+#tempowindow .tempo-value {
+  position: relative;
+}
+#tempowindow .tempo-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ink-off);
+}
+#tempowindow .tempo-hint::before {
+  content: "Drag to change";
+}
+body.desk #tempowindow .tempo-hint::before {
+  content: "Drag or scroll to change";
+}
+#tempowindow .tempo-value.locked .tempo-hint {
+  display: none;
+}
+#tempowindow .tempo-value.locked {
+  cursor: default;
+  color: var(--ink-dim);
+}
+#tempowindow .tempo-tap {
+  flex: 0 0 120px;
+  height: 120px;
+  font-size: 20px;
+  color: var(--ink);
+  background: var(--surface-hi);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  touch-action: none;
+  user-select: none;
+}
+#tempowindow .tempo-tap:active {
+  background: var(--tint-fx);
+  color: #1a1715;
+}
+#tempowindow .tempo-tap:disabled {
+  color: var(--ink-off);
+  background: var(--surface);
+}
+/* always takes its room, only shown while a lost clock's tempo is held:
+   the dialog keeps its size and place when it appears */
+#tempowindow .tempo-use {
+  display: block;
+  visibility: hidden;
+  width: 100%;
+  height: 44px;
+  margin-top: 12px;
+  font-size: 15px;
+  color: var(--ink);
+  background: var(--surface-hi);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+#tempowindow[data-state="2"] .tempo-use {
+  visibility: visible;
+}
+
 /* ---- save dialog (patches.js): main / tags / replace views -------------- */
 /* as wide as the patch list, so the tag grid is the same in both */
 .fui #savepatchwindow {
@@ -1657,6 +1783,46 @@ body.desk #limiter > i {
 }
 #limiter.active {
   color: var(--ink);
+}
+/* tempo (tempo.js), under the limiter: a button (outlined, unlike the
+   recessed LIM display) opening the Tempo dialog. A quarter note for "BPM",
+   as in a score's tempo mark (♩ = 120); the number in tabular figures so it
+   doesn't jitter; a lamp like the Sync chips: lit while a MIDI clock is
+   followed, a ring while its last tempo is held, none for the internal tempo */
+#outstrip .tempobtn {
+  margin: 0 6px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+#outstrip .tempobtn .n {
+  font-size: 15px;
+}
+#outstrip .tempobtn svg.note {
+  width: 7px;
+  height: 14px;
+  fill: currentColor;
+}
+#outstrip .tempobtn.ext::before,
+#outstrip .tempobtn.held::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin-right: 1px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--tint-fx);
+}
+#outstrip .tempobtn.ext::before {
+  background: var(--tint-fx);
 }
 
 /* ---- waveform / harmonics display in the OSC modules (fader-scope.js) ---- */

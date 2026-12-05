@@ -153,6 +153,7 @@ public class JettyWebServerInterface {
 			"addmods.js",
 			"patches.js",
 			"settings.js",
+			"tempo.js",
 			"learn.js",
 			"matrix.js",
 			"keyboard.js",

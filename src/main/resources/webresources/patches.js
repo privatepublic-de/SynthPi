@@ -87,9 +87,13 @@ class Patches {
 		};
 		onClick("btn-load", () => this.openPatchList());
 		onClick("patch-btn", () => this.openPatchList()); // fader.html
-		onClick("btn-save", () => this.openSave());
+		// Save sits in the patch list's header, beside Randomize
+		onClick("btn-patch-save", () => {
+			modal.closeAll();
+			this.openSave();
+		});
 		this._wireSaveDialog();
-		// Randomize sits in the patch list's fixed header. No Init button: the
+		// Randomize sits in the patch list's fixed header too. No Init button: the
 		// Template patches (Init VA, Init Table, …) are the starting points.
 		onClick("patch-prev", () => this.step(-1));
 		onClick("patch-next", () => this.step(1));

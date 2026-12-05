@@ -11,6 +11,7 @@ import { socket, formatLabel } from "./socket.js";
 import { Toggle, Select } from "./controls.js";
 import { initPatches } from "./patches.js";
 import { initSettings } from "./settings.js";
+import { initTempo } from "./tempo.js";
 import { PATHS } from "./matrix.js";
 import { MATRIX, ADD_DESTS, ADD_MTX_COLUMNS, MTX_MODE_NAMES } from "./layout.js";
 import { buildFaderPages, buildDeskPanes } from "./layout-render.js";
@@ -798,6 +799,7 @@ document.addEventListener("DOMContentLoaded", () => {
 	const tabs = initTabs(isDesk);
 	initPatches();
 	initSettings();
+	initTempo();
 	// Panic: All Sound Off + Reset All Controllers in the engine
 	document.getElementById("btn-panic").addEventListener("click", () => socket.send("/command/panic", 1));
 	initSelectSheets();

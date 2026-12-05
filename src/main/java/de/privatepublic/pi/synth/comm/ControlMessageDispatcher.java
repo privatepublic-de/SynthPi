@@ -58,6 +58,7 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 		SYSTEM_POWEROFF("/command/system/poweroff"),
 		SYSTEM_REBOOT("/command/system/reboot"),
 		PANIC("/command/panic"),
+		TEMPO("/command/tempo"),
 		PARAMETER_MESSAGE("\\uNkNoWn");
 		
 		private String path;
@@ -81,7 +82,7 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 	private ControlMessageDispatcher() {
 		MidiHandler.registerReceiver((IPitchBendReceiver)this);
 		MidiHandler.registerReceiver((IMidiNoteReceiver)this);
-		ClockInput.setBpmListener(this::sendToAll); // MIDI clock tempo readout
+		ClockInput.setBpmListener(this::sendToAll); // tempo source and readout
 		log.info("Initialized control message dispatcher");
 	}
 	
@@ -197,6 +198,16 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 				break;
 			case PANIC:
 				MidiHandler.INSTANCE.sendPanic();
+				break;
+			case TEMPO: // internal tempo (whole BPM); a running MIDI clock still wins
+				if (parts.length == 2) {
+					try {
+						ClockInput.setTempo(Double.parseDouble(parts[1]));
+						PresetHandler.saveSettingsSoon();
+					} catch (NumberFormatException e) {
+						log.warn("Bad tempo: {}", msg);
+					}
+				}
 				break;
 			case SYSTEM_POWEROFF:
 			case SYSTEM_REBOOT:

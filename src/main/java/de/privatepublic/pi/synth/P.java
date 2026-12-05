@@ -86,6 +86,11 @@ public class P {
 	// matters.
 	public static boolean HTTP_SEND_PERFORMACE_DATA = true;
 	public static boolean LIMITER_ENABLED = true;
+	/** Internal tempo in BPM (settings.json "tempo"): synced LFOs, loops and
+	 * delay run at it while no MIDI clock is followed ({@link
+	 * de.privatepublic.pi.synth.sync.ClockInput}). Offline renders keep the
+	 * default, as the tools never load settings. */
+	public static volatile double TEMPO_BPM = 120;
 	/** -allowshutdown: the UI may power off / reboot the machine (Pi kiosk). */
 	public static boolean ALLOW_SHUTDOWN = false;
 	/** Additive oscillator: sine partials per oscillator (-additivepartials,

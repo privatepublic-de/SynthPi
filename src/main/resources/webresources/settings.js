@@ -8,6 +8,7 @@
 // so it doesn't get silently flipped off.
 
 import { socket } from "./socket.js";
+import { onTempo } from "./tempo.js";
 import * as modal from "./modal.js";
 
 class Settings {
@@ -24,11 +25,12 @@ class Settings {
 		this.modalEl.addEventListener("input", () => (this._dirty = true));
 		this.modalEl.addEventListener("change", () => (this._dirty = true));
 
-		// tempo of the incoming MIDI clock (sync.ClockInput): static text in
-		// the MIDI section, on the Pi and the desktop alike
+		// tempo of the incoming MIDI clock (sync.ClockInput, via tempo.js):
+		// static text in the MIDI section, on the Pi and the desktop alike
 		this._bpm = "";
-		socket.onCommand("/clock/bpm", (_p, value) => {
-			this._bpm = `${parseFloat(value).toFixed(1)} BPM`;
+		onTempo((t) => {
+			if (t.clock === null) return;
+			this._bpm = `${t.clock.toFixed(1)} BPM` + (t.state === 2 ? ", held" : "");
 			const row = this.modalEl.querySelector(".clock-bpm");
 			if (row) row.textContent = this._bpm;
 		});
@@ -140,7 +142,7 @@ class Settings {
 					<span class="range-wrap"><input type="range" name="displaybrightness" min="10" max="100" step="5" value="${s.displaybrightness}">
 					<span class="displaybrightness-value">${s.displaybrightness}%</span></span></label>` : ""}
 				<div class="settings-section-label">MIDI Inputs</div>
-				<div class="setting-row"><span>MIDI Clock <small>synced LFOs, loops and delay follow it; 120 BPM until one arrives</small></span>
+				<div class="setting-row"><span>MIDI Clock <small>synced LFOs, loops and delay follow it; else the tempo in the top bar</small></span>
 					<span class="clock-bpm">${this._bpm || "None received"}</span></div>
 				${portsSection}
 				<div class="settings-footer">

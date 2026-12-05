@@ -8,8 +8,9 @@ import de.privatepublic.pi.synth.P;
  * towards the incoming clock's position once per audio buffer, so a late
  * tick or an uneven audio callback doesn't jolt it; it jumps only on
  * Start / Continue / Song Position or when it is far off. Without a clock
- * (offline renders, nothing plugged in) it runs on at 120 BPM or the last
- * tempo heard.
+ * it runs at the internal tempo ({@code P.TEMPO_BPM}, 120 in offline
+ * renders); when a clock is gone, at its last tempo until the user sets the
+ * internal one again.
  *
  * Allocation-free and lock-free: one volatile read of the
  * {@link ClockInput.Anchor} per buffer.
@@ -41,6 +42,10 @@ public final class TempoClock {
 	/** Start of an audio buffer: follow the clock. */
 	public static void beginBuffer() {
 		if (forced) return;
+		if (ClockInput.internal()) { // no clock, or the user set the tempo since
+			setBpm(P.TEMPO_BPM);
+			return;
+		}
 		final ClockInput.Anchor a = ClockInput.anchor();
 		if (a == null) return;
 		beatsPerSample = beatsPerSample(a.trackBpm());

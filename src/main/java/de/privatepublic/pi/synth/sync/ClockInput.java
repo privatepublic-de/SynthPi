@@ -1,10 +1,14 @@
 package de.privatepublic.pi.synth.sync;
 
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import de.privatepublic.pi.synth.P;
 
 /**
  * Incoming MIDI clock and transport (MIDI threads). Follows one source: the
@@ -20,6 +24,10 @@ import org.slf4j.LoggerFactory;
  * of these is a new epoch, where the audio side jumps instead of gliding.
  * Stop changes nothing that sounds: synced LFOs and loops run on at the
  * last tempo.
+ *
+ * Tempo source: the internal tempo ({@code P.TEMPO_BPM}) until a clock
+ * arrives; a clock always wins. When it stops or gets lost its last tempo
+ * stays until the user sets the internal tempo again ({@link #setTempo}).
  */
 public final class ClockInput {
 
@@ -54,6 +62,19 @@ public final class ClockInput {
 	private static boolean pendingOrigin = false;
 	private static long pendingPosition = 0;
 
+	/** Internal tempo range, whole BPM. */
+	public static final double MIN_TEMPO = 20, MAX_TEMPO = 300;
+	/** UI states ({@code /clock/state}): internal tempo, following a clock,
+	 * clock gone (its last tempo held). */
+	public static final int INTERNAL = 0, FOLLOWING = 1, HELD = 2;
+	/** No tick for this long: the clock counts as gone (the UI says so). */
+	private static final long LOST_NANOS = 1_000_000_000L;
+	/** The internal tempo runs (audio thread reads it): no clock yet, or the
+	 * user set it after one was gone. The first tick of a clock clears it. */
+	private static volatile boolean internal = true;
+	private static long lastTickNanos = 0;
+	private static int stateSent = INTERNAL;
+
 	/** Receives the tempo readout ({@link #bpmMessage}) when it changes. */
 	private static Consumer<String> bpmListener = msg -> { };
 	private static double bpmSent = 0;
@@ -64,9 +85,62 @@ public final class ClockInput {
 		return ANCHOR.get();
 	}
 
-	/** Who hears about tempo changes (the web UI). */
+	/** Who hears about tempo changes (the web UI). Starts the watch that
+	 * tells it when a clock is gone. */
 	public static synchronized void setBpmListener(final Consumer<String> listener) {
 		bpmListener = listener;
+		Executors.newSingleThreadScheduledExecutor(r -> {
+			final Thread t = new Thread(r, "clock-watch");
+			t.setDaemon(true);
+			return t;
+		}).scheduleWithFixedDelay(ClockInput::watch, 250, 250, TimeUnit.MILLISECONDS);
+	}
+
+	/** True while the internal tempo runs. Audio thread: one volatile read. */
+	public static boolean internal() {
+		return internal;
+	}
+
+	/** {@link #INTERNAL}, {@link #FOLLOWING} or {@link #HELD}. */
+	public static synchronized int state() {
+		if (internal) return INTERNAL;
+		return System.nanoTime() - lastTickNanos < LOST_NANOS ? FOLLOWING : HELD;
+	}
+
+	private static synchronized void watch() {
+		try {
+			watchOnce();
+		} catch (RuntimeException e) { // a failing send must not end the watch
+			log.warn("Clock watch: {}", e.toString());
+		}
+	}
+
+	private static void watchOnce() {
+		final int s = state();
+		if (s != stateSent) {
+			if (s == HELD) {
+				log.info("MIDI clock gone, holding {} BPM", rounded(estimator.stableBpm));
+			}
+			stateSent = s;
+			bpmListener.accept(bpmMessage());
+		}
+	}
+
+	/** Whole BPM in the internal tempo range. */
+	public static double clampTempo(final double bpm) {
+		if (!(bpm >= MIN_TEMPO)) return bpm > MIN_TEMPO ? MAX_TEMPO : MIN_TEMPO; // NaN, too low
+		return Math.min(MAX_TEMPO, Math.round(bpm));
+	}
+
+	/** The user sets the internal tempo, which then runs, unless a clock is
+	 * followed right now (that wins; the value is still kept). */
+	public static synchronized void setTempo(final double bpm) {
+		P.TEMPO_BPM = clampTempo(bpm);
+		if (state() != FOLLOWING) {
+			internal = true;
+		}
+		stateSent = state();
+		bpmListener.accept(bpmMessage());
 	}
 
 	/** A system real-time message (0xF8 clock, 0xFA start, 0xFB continue,
@@ -146,6 +220,10 @@ public final class ClockInput {
 			epoch++;
 		}
 		final double beats = (t - originTick) / 24.0;
+		lastTickNanos = nanos;
+		if (estimator.locked || (newOrigin && estimator.seen)) {
+			internal = false; // a clock wins
+		}
 		if (estimator.locked) {
 			ANCHOR.set(new Anchor(estimator.fittedNanos(t), beats, estimator.trackBpm, estimator.stableBpm, epoch));
 		} else if (newOrigin && estimator.seen) {
@@ -170,8 +248,10 @@ public final class ClockInput {
 		return Math.round(bpm * 10) / 10.0;
 	}
 
-	/** The tempo readout for the UI, empty until a clock was seen. */
+	/** The tempo readout for the UI: source state, internal tempo and, once
+	 * a clock was seen, its (last) tempo. */
 	public static synchronized String bpmMessage() {
-		return estimator.seen ? "/clock/bpm=" + rounded(estimator.stableBpm) + "\n" : "";
+		return "/clock/state=" + state() + "\n/clock/internal=" + (int)P.TEMPO_BPM + "\n"
+				+ (estimator.seen ? "/clock/bpm=" + rounded(estimator.stableBpm) + "\n" : "");
 	}
 }
