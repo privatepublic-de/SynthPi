@@ -75,7 +75,7 @@ export const ADD_DESTS = ["Bright", "Odd/Even", "Formant", "Focus", "Stretch", "
 export const MTX_MODE_NAMES = {
 	blep: { 2: "Shape 1", 3: "Shape 2", 4: "—", 5: "—" },
 	wt: { 2: "—", 3: "—" },
-	exc: { 4: "Excite 1", 5: "Excite 2", 2: "—", 3: "—", 1: "String 2", 13: "String mix" },
+	exc: { 4: "Excite 1", 5: "Excite 2", 2: "—", 3: "—", 1: "String 2", 13: "String Mix" },
 };
 /** matrix column (matrix.js TARGETS index) → [its destination pick, oscillator, default] */
 export const ADD_MTX_COLUMNS = {
@@ -94,7 +94,7 @@ export const ADD_MTX_COLUMNS = {
 function addOsc(n) {
 	return {
 		id: `add${n}`, title: `OSC ${n}`, span: 3, scope: n, core: true,
-		view: { id: "addspectrum", kind: "pad", title: "Spectrum pad / faders" },
+		view: { id: "addspectrum", kind: "pad", title: "Spectrum Pad / Faders" },
 		// what the oscillator's two matrix columns modulate (addmods.js)
 		header: [{ kind: "view" }, { kind: "modbtn", osc: n }],
 		controls: [
@@ -126,7 +126,7 @@ const ENGINE = {
 	],
 };
 const OSC2_TUNE = {
-	id: "osc2tune", title: "OSC 2 tune", titles: { exc: "String 2 tune" }, span: 2,
+	id: "osc2tune", title: "OSC 2 Tune", titles: { exc: "String 2 Tune" }, span: 2,
 	controls: [
 		{ kind: "fader", path: "/osc/2/tuning", label: "Semi", bipolar: true, serverLabel: true, col: 1 },
 		{ kind: "fader", path: "/osc/2/tuning/fine", label: "Fine", bipolar: true, serverLabel: true, col: 2 },
@@ -279,7 +279,7 @@ export const PAGES = [
 		modules: [
 			{
 				id: "filter", title: "Filter", span: 5, instances: [1, 2], switch: "flt", off: "/filter/{n}/enable",
-				view: { id: "filter", kind: "pad", title: "Pad / faders" },
+				view: { id: "filter", kind: "pad", title: "Pad / Faders" },
 				header: [
 					{ kind: "switch", onPath: "/filter/{n}/enable", left: true },
 					{ kind: "toggle", path: "/filter/{n}/enable", label: "On", left: true },
@@ -300,7 +300,7 @@ export const PAGES = [
 				],
 			},
 			{
-				id: "fltenv", title: "Filter {n} env", span: 5, instances: [1, 2], switch: "flt", off: "/filter/{n}/enable",
+				id: "fltenv", title: "Filter {n} Env", span: 5, instances: [1, 2], switch: "flt", off: "/filter/{n}/enable",
 				header: [
 					{ kind: "toggle", path: "/filter/{n}/env/loop", label: "Loop" },
 					{ kind: "toggle", path: "/filter/{n}/velocity", label: "Velocity" },
@@ -325,7 +325,7 @@ export const PAGES = [
 				],
 			},
 			{
-				id: "ampenv", title: "Amp env", span: 4,
+				id: "ampenv", title: "Amp Env", span: 4,
 				header: [
 					{ kind: "toggle", path: "/amp/env/loop", label: "Loop" },
 					{ kind: "toggle", path: "/amp/velocity", label: "Velocity" },
@@ -412,7 +412,7 @@ export const MATRIX = {
 		// per oscillator: Wave n, PW n (additive: the two targets picked in OSC n, same order)
 		["Shape", [[4, "Wave 1"], [2, "PW 1"], [5, "Wave 2"], [3, "PW 2"]], { add: "Spectrum", exc: "Strings" }],
 		["Filter", [[6, "Filter 1"], [7, "Filter 2"]]],
-		["Level", [[8, "Noise"], [9, "Ring"], [13, "OSC mix"], [14, "Volume"]]],
-		["Mod", [[10, "Delay"], [11, "LFO 1 amt"], [12, "LFO 1 rate"], [15, "LFO 2 amt"], [16, "LFO 2 rate"]]],
+		["Level", [[8, "Noise"], [9, "Ring"], [13, "OSC Mix"], [14, "Volume"]]],
+		["Mod", [[10, "Delay"], [11, "LFO 1 Amt"], [12, "LFO 1 Rate"], [15, "LFO 2 Amt"], [16, "LFO 2 Rate"]]],
 	],
 };

@@ -676,7 +676,7 @@ function wireMatrixTargets(faders) {
 
 /**
  * MTX: an LFO's routings only move anything while its Amount (MOD page) is
- * up, or something modulates that Amount (the matrix "LFO n amt" column).
+ * up, or something modulates that Amount (the matrix "LFO n Amt" column).
  * Otherwise its source tab, its faders and its overview row are dimmed.
  */
 function wireLfoMute(page, tabs, map) {

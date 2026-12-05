@@ -88,7 +88,7 @@ class Settings {
 		const moreCount = enabledCount > 0 ? ports.length - enabledCount : 0;
 		const portsSection = ports.length > 0
 			? `<div class="midi-port-list">${ports.map(portRow).join("")}</div>
-			   ${moreCount > 0 ? `<button type="button" class="ports-more">More ports (${moreCount})</button>` : ""}`
+			   ${moreCount > 0 ? `<button type="button" class="ports-more">More Ports (${moreCount})</button>` : ""}`
 			: `<div class="midi-port-list-empty">No MIDI input devices detected.</div>`;
 
 		const polyOptions = range(2, 9).map((n) =>
@@ -100,7 +100,7 @@ class Settings {
 
 		const devices = s.audiodevices || [];
 		const deviceOptions = [
-			`<option value="" ${!s.audiodevicename ? "selected" : ""}>System default</option>`,
+			`<option value="" ${!s.audiodevicename ? "selected" : ""}>System Default</option>`,
 			...devices.map((d) =>
 				`<option value="${escHtml(d)}" ${s.audiodevicename === d ? "selected" : ""}>${escHtml(d)}</option>`),
 		].join("");
@@ -110,18 +110,18 @@ class Settings {
 			<div class="settings-form">
 				<div class="settings-section-label">Synth</div>
 				<label class="setting-row"><span>Polyphony</span> <select name="polyphonyvoices">${polyOptions}</select></label>
-				<label class="setting-row"><span>Pitch bend range</span> <select name="pitchbendrange">${bendOptions}</select></label>
-				<label class="setting-row"><span>Pitch bend: macOS mode <small>on for macOS; switch it if bends jump or go the wrong way</small></span> <input type="checkbox" name="pitchbendfix" ${s.pitchbendfix ? "checked" : ""}></label>
+				<label class="setting-row"><span>Pitch Bend Range</span> <select name="pitchbendrange">${bendOptions}</select></label>
+				<label class="setting-row"><span>Pitch Bend: macOS Mode <small>on for macOS; switch it if bends jump or go the wrong way</small></span> <input type="checkbox" name="pitchbendfix" ${s.pitchbendfix ? "checked" : ""}></label>
 				<div class="settings-section-label">Audio</div>
-				<label class="setting-row"><span>Buffer size <small>needs restart</small></span> <select name="audiobuffersize">${bufferOptions}</select></label>
-				<label class="setting-row"><span>Output device <small>needs restart</small></span> <select name="audiodevicename">${deviceOptions}</select></label>
-				<label class="setting-row"><span>Output limiter</span> <input type="checkbox" name="limiterenabled" ${s.limiterenabled ? "checked" : ""}></label>
+				<label class="setting-row"><span>Buffer Size <small>needs restart</small></span> <select name="audiobuffersize">${bufferOptions}</select></label>
+				<label class="setting-row"><span>Output Device <small>needs restart</small></span> <select name="audiodevicename">${deviceOptions}</select></label>
+				<label class="setting-row"><span>Output Limiter</span> <input type="checkbox" name="limiterenabled" ${s.limiterenabled ? "checked" : ""}></label>
 				${s.displaybacklight ? `
 				<div class="settings-section-label">Display</div>
 				<label class="setting-row"><span>Brightness <small>lower = less power draw</small></span>
 					<span class="range-wrap"><input type="range" name="displaybrightness" min="10" max="100" step="5" value="${s.displaybrightness}">
 					<span class="displaybrightness-value">${s.displaybrightness}%</span></span></label>` : ""}
-				<div class="settings-section-label">MIDI inputs</div>
+				<div class="settings-section-label">MIDI Inputs</div>
 				${portsSection}
 				${s.systemcontrol ? `
 				<div class="settings-section-label">System</div>
@@ -129,11 +129,11 @@ class Settings {
 					<span>Power <small>shut down before unplugging, so the SD card stays intact</small></span>
 					<span class="system-buttons">
 						<button type="button" class="system-reboot">Restart</button>
-						<button type="button" class="system-poweroff">Shut down</button>
+						<button type="button" class="system-poweroff">Shut Down</button>
 					</span>
 				</div>` : ""}
 				<div class="settings-footer">
-					<button class="settings-save" type="button">Save settings</button>
+					<button class="settings-save" type="button">Save Settings</button>
 				</div>
 			</div>
 		`;
@@ -141,7 +141,7 @@ class Settings {
 		const poweroff = content.querySelector(".system-poweroff");
 		if (poweroff) {
 			poweroff.addEventListener("click", async () => {
-				if (await modal.ask("Shut down the SynthPi?\nUnsaved patch changes are kept as the current sound.", "Shut down")) {
+				if (await modal.ask("Shut down the SynthPi?\nUnsaved patch changes are kept as the current sound.", "Shut Down")) {
 					socket.send("/command/system/poweroff", 1);
 				}
 			});
@@ -208,7 +208,7 @@ function showShutdownScreen(reboot) {
 		el.innerHTML = '<div class="shutdown-title"></div><div class="shutdown-text"></div>';
 		document.body.appendChild(el);
 	}
-	el.querySelector(".shutdown-title").textContent = reboot ? "Restarting …" : "Shutting down …";
+	el.querySelector(".shutdown-title").textContent = reboot ? "Restarting …" : "Shutting Down …";
 	el.querySelector(".shutdown-text").textContent = reboot
 		? "The SynthPi will be back in about a minute."
 		: "Unplug the power once the green light on the Pi has stopped flashing (about 15 seconds).";

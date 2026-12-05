@@ -113,9 +113,7 @@ body.restarting.connecting .row {
 }
 .modal .headline {
   color: var(--color-darkened);
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  font-size: 13px;
   margin: 12px 0 6px;
 }
 .modal .headline:first-child {
@@ -276,9 +274,7 @@ body.restarting.connecting .row {
 }
 
 .settings-section-label {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 13px;
   color: var(--color-darkened);
   margin-top: 8px;
   padding-bottom: 4px;

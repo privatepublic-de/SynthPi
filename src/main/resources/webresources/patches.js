@@ -89,18 +89,10 @@ class Patches {
 		onClick("patch-btn", () => this.openPatchList()); // fader.html
 		onClick("btn-save", () => this.openSave());
 		this._wireSaveDialog();
-		// both pages: Init and Randomize sit in the patch list's fixed header
-		onClick("patch-init", () => {
-			socket.send("/command/initpatch", 1);
-			this.closeAll();
-		});
+		// Randomize sits in the patch list's fixed header. No Init button: the
+		// Template patches (Init VA, Init Table, …) are the starting points.
 		onClick("patch-prev", () => this.step(-1));
 		onClick("patch-next", () => this.step(1));
-		onClick("btn-init", async () => {
-			if (await modal.ask("Start a new patch from scratch?", "Init patch")) {
-				socket.send("/command/initpatch", 1);
-			}
-		});
 		onClick("btn-random", async () => {
 			if (this.warnRandomize) {
 				if (!(await modal.ask("Randomize all parameters of the current patch?", "Randomize"))) return;
@@ -249,13 +241,12 @@ class Patches {
 				this.heads.push({ el: empty, source, group: "empty" });
 			}
 		};
-		section("user", "Your patches", data.user);
-		section("factory", "Factory patches", data.factory);
+		section("user", "Your Patches", data.user);
+		section("factory", "Factory Patches", data.factory);
 		this.noMatch = document.createElement("div");
 		this.noMatch.className = "empty";
 		this.noMatch.textContent = "No patch has all of these tags. Tap a lit tag to drop it, or Clear.";
 		list.appendChild(this.noMatch);
-		// (Init is a button in the dialog header, #patch-init)
 		this._renderFilter();
 		this._applyFilter();
 		this._scrollToCurrent(); // list arrived or changed while open
@@ -487,7 +478,7 @@ class Patches {
 		const w = this.saveWindow;
 		w.dataset.view = view;
 		w.querySelector(".save-title").textContent =
-			view === "tags" ? "Tags" : view === "replace" ? "Save over another patch" : "Save patch";
+			view === "tags" ? "Tags" : view === "replace" ? "Save Over Another Patch" : "Save Patch";
 		w.scrollTop = 0;
 		if (view === "main") this._renderSaveSummary();
 	}
@@ -554,7 +545,7 @@ class Patches {
 		if (types.length === 0) {
 			const s = document.createElement("span");
 			s.className = "tag need";
-			s.textContent = "Add a type";
+			s.textContent = "Add a Type";
 			box.appendChild(s);
 		}
 		const edit = this.saveWindow.querySelector(".save-tagline-edit");
