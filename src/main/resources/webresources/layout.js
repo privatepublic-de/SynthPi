@@ -391,7 +391,7 @@ export const PAGES = [
 						foot: { path: "/mod/{n}/sync", label: "Sync", lamp: true },
 					},
 					{ kind: "fader", path: "/mod/{n}/rate", label: "Rate", col: 2 },
-					{ kind: "fader", path: "/mod/{n}/amount", label: "Amount", col: 3 },
+					{ kind: "fader", path: "/mod/{n}/amount", label: "Depth", col: 3 },
 				],
 			},
 			{
@@ -430,6 +430,6 @@ export const MATRIX = {
 		["Shape", [[4, "Wave 1"], [2, "PW 1"], [5, "Wave 2"], [3, "PW 2"]], { add: "Spectrum", exc: "Strings" }],
 		["Filter", [[6, "Filter 1"], [7, "Filter 2"]]],
 		["Level", [[8, "Noise"], [9, "Ring"], [13, "OSC Mix"], [14, "Volume"]]],
-		["Mod", [[10, "Delay"], [11, "LFO 1 Amt"], [12, "LFO 1 Rate"], [15, "LFO 2 Amt"], [16, "LFO 2 Rate"]]],
+		["Mod", [[10, "Delay"], [11, "LFO 1 Depth"], [12, "LFO 1 Rate"], [15, "LFO 2 Depth"], [16, "LFO 2 Rate"]]],
 	],
 };

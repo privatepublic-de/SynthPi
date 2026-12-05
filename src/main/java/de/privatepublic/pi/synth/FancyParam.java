@@ -69,7 +69,7 @@ public class FancyParam {
 		
 		// modulation
 		NAME[P.MOD_RATE] = "LFO Frq";
-		NAME[P.MOD_AMOUNT_BASE] = "LFO Amount";
+		NAME[P.MOD_AMOUNT_BASE] = "LFO Depth";
 		NAME[P.MOD_LFO_TYPE] = "LFO Type";
 		NAME[P.MOD_LFO_RESET] = "Reset LFO on Key";
 		NAME[P.MOD_FILTER1_AMOUNT] = "LFO > Filter1";
@@ -79,7 +79,7 @@ public class FancyParam {
 		NAME[P.MOD_WAVE1_AMOUNT] = "LFO > Waveform 1";
 		NAME[P.MOD_WAVE2_AMOUNT] = "LFO > Waveform 2";
 		NAME[P.LFO2_RATE] = "LFO 2 Frq";
-		NAME[P.LFO2_AMOUNT_BASE] = "LFO 2 Amount";
+		NAME[P.LFO2_AMOUNT_BASE] = "LFO 2 Depth";
 		NAME[P.LFO2_TYPE] = "LFO 2 Type";
 		NAME[P.LFO2_RESET] = "Reset LFO 2 on Key";
 		NAME[P.LFO1_SYNC] = "LFO 1 Sync";

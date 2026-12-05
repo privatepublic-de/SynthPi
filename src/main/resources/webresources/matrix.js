@@ -7,14 +7,14 @@ export const SOURCES = ["LFO 1", "LFO 2", "Mod Env 1", "Mod Env 2", "Mod Wheel",
 export const TARGETS = [
 	"Pitch All", "Pitch 2", "PW 1", "PW 2", "Wave 1", "Wave 2",
 	"Filter 1", "Filter 2", "Noise", "Ring", "Delay Time",
-	"LFO Amt", "LFO Rate", "OSC Mix", "Vol",
-	"LFO 2 Amt", "LFO 2 Rate",
+	"LFO Depth", "LFO Rate", "OSC Mix", "Vol",
+	"LFO 2 Depth", "LFO 2 Rate",
 ];
 
 // 8×17 path table; null = source has no routing to that target.
 // Columns 0-7: Pitch All, Pitch 2, PW 1, PW 2, Wave 1, Wave 2, Filter 1, Filter 2
-// Columns 8-14: Noise, Ring, Delay Time, LFO Amt, LFO Rate, OSC Mix, Vol
-// (LFO Amt / Rate = LFO 1's), columns 15-16: LFO 2 Amt, LFO 2 Rate
+// Columns 8-14: Noise, Ring, Delay Time, LFO Depth, LFO Rate, OSC Mix, Vol
+// (LFO Depth / Rate = LFO 1's), columns 15-16: LFO 2 Depth, LFO 2 Rate
 export const PATHS = [
 	// LFO 1
 	[

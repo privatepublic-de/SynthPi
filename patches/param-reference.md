@@ -8,7 +8,7 @@ Paths relative to `src/main/java/de/privatepublic/pi/synth/`. `v` = raw 0..1 val
 ## 0. Gotchas, and defaults that aren't neutral
 
 - **`"version": 4` is required in the patch JSON.** A missing version reads as 1. Then `migrate()` remaps `/osc/mode` (v1→v2→v3) and overwrites `EXC2_EXCITE`/`EXC2_DAMPING` with OSC1/OSC2 wave. In Exciter mode it also copies Wave1-LFO depth into Wave2 (PresetHandler.java:80-98, 194-196, 378-389). The patch values are laid over `P.defaultValues()`, not over the current state.
-- **LFO 1 defaults turn on when `/mod/1/amount` > 0.** The defaults are `/mod/1/depth/pitch` = .8335 (VALXC .198, so ±20 % frequency) and `/mod/1/depth/filter/1` = .875 (VALXC .316, so ×0.68..1.32 cutoff), at the default rate .6667 = **19.6 Hz**. Set both depths to 0.5 unless you want them (P.java:1008-1013).
+- **LFO Depth (`/mod/1/amount`, `/mod/2/amount`, "Depth" in the UI) defaults to 1.** Every LFO matrix cell defaults to neutral 0.5, so a cell works as soon as it is set. A patch that wants a source (e.g. the wheel) to bring the LFO in sets Depth to 0. Patches written before 2026-12-05 store their Depth, so they are unchanged.
 - **Ring-mod switch.** If any ring depth is ≠ exactly 0.5, OSC2 goes into ring mode, also when `/osc/2/am` = 0. The ring depths are LFO1/2, env2, pressure, key, velocity, wheel, and `/mod/env/depth/am` (VALC). In ring mode OSC2's frequency = target·4·amount. With amount 0 that is **0 Hz**, and OSC2's own output is replaced by OSC1·OSC2 (§4.4). Write neutral depths as exactly 0.5.
 - **Filters 1 and 2 are both off by default.** `/filter/n/enable` = 0. The filter env ADSR is all 0 (2 ms blip), and mod env 1 is all 0 with S = 0.
 - **Other non-neutral defaults:**
@@ -44,9 +44,9 @@ All `*/depth/*` matrix cells default to **0.5 (neutral)** except the two LFO 1 d
 | /filter/n/env/amount | .5 | none |
 | /filter/n/kbdtracking | .5 | 50 % |
 | /filter/parallelmix | .5 | equal |
-| /mod/1/rate · /mod/1/amount | .6667 · 0 | 19.6 Hz, off |
-| /mod/1/depth/pitch · /filter/1 | .8335 · .875 | **live once amount > 0** |
-| /mod/2/rate · /mod/2/amount | .5 · 0 | 3.87 Hz, off |
+| /mod/1/rate · /mod/1/amount | .6667 · 1 | 19.6 Hz, full depth |
+| /mod/1/depth/* | .5 | none |
+| /mod/2/rate · /mod/2/amount | .5 · 1 | 3.87 Hz, full depth |
 | /mod/env/2/3 (env2 S) | 1 | |
 | /fx/delay/rate · /rateright | .66 · .66 | 381 ms |
 | /osc/n/add/formant, /stretch | .5 | neutral |
@@ -70,7 +70,7 @@ Sources (AnalogSynthVoice.java:99-100,116-117; OscillatorBase.java:54-56):
 | Velocity | 0..1 | linear vel/127 (global curve setting) |
 | Key | `keyNorm` = log2(f/440)/4, clamped ±1 | 0 at A4, ±1 at ±4 octaves |
 
-**LFO amount** (AnalogSynthVoice.java:533-552):
+**LFO amount** ("Depth" in the UI; AnalogSynthVoice.java:533-552):
 
 ```
 amt1 = clamp01( VAL[/mod/1/amount] + env1·VALXC + env2·VALXC + press·VALXC + wheel·VALXC + key·VALXC + vel·VALXC
@@ -382,7 +382,7 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 16 | `/amp/env/3` | AMP_ENV_S | 1 |
 | 17 | `/amp/env/4` | AMP_ENV_R | 0 |
 | 18 | `/osc/mix` | OSC_1_2_MIX | 0.5 |
-| 20 | `/mod/1/depth/filter/1` | MOD_FILTER1_AMOUNT | 0.875 |
+| 20 | `/mod/1/depth/filter/1` | MOD_FILTER1_AMOUNT | 0.5 |
 | 22 | `/mod/1/rate` | MOD_RATE | 0.66667 |
 | 23 | `/amp/volume` | VOLUME | 0.79 |
 | 24 | `/amp/velocity` | AMP_ENV_VELOCITY_SENS | 0 |
@@ -391,7 +391,7 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 27 | `/osc/2/am` | OSC2_AM | 0 |
 | 28 | `/filter/1/kbdtracking` | FILTER1_TRACK_KEYBOARD | 0.5 |
 | 29 | `/fx/overdrive` | OVERDRIVE | 0 |
-| 30 | `/mod/1/depth/pitch` | MOD_PITCH_AMOUNT | 0.8335 |
+| 30 | `/mod/1/depth/pitch` | MOD_PITCH_AMOUNT | 0.5 |
 | 31 | `/osc/gliderate` | OSC_GLIDE_RATE | 0 |
 | 32 | `/osc/mono` | OSC_MONO | 0 |
 | 33 | `/filter/2/freq` | FILTER2_FREQ | 0.5 |
@@ -425,7 +425,7 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 61 | `/mod/1/type` | MOD_LFO_TYPE | 0 |
 | 62 | `/mod/1/reset` | MOD_LFO_RESET | 0 |
 | 65 | `/fx/chorus/drywet` | CHORUS_DEPTH | 0 |
-| 66 | `/mod/1/amount` | MOD_AMOUNT_BASE | 0 |
+| 66 | `/mod/1/amount` | MOD_AMOUNT_BASE | 1 |
 | 67 | `/mod/env/loop` | MOD_ENV1_LOOP | 0 |
 | 68 | `/filter/1/env/loop` | FILTER1_ENV_LOOP | 0 |
 | 69 | `/filter/2/env/loop` | FILTER2_ENV_LOOP | 0 |
@@ -561,7 +561,7 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 201 | `/mod/2/rate` | LFO2_RATE | 0.5 |
 | 202 | `/mod/2/type` | LFO2_TYPE | 0 |
 | 203 | `/mod/2/reset` | LFO2_RESET | 0 |
-| 204 | `/mod/2/amount` | LFO2_AMOUNT_BASE | 0 |
+| 204 | `/mod/2/amount` | LFO2_AMOUNT_BASE | 1 |
 | 205 | `/mod/2/depth/pitch` | MOD_LFO2_PITCH_AMOUNT | 0.5 |
 | 206 | `/mod/2/depth/pitch/2` | MOD_LFO2_PITCH2_AMOUNT | 0.5 |
 | 207 | `/mod/2/depth/pw/1` | MOD_LFO2_PW1_AMOUNT | 0.5 |

@@ -195,8 +195,11 @@ public class Randomizer {
 		}
 
 		// ── LFO ────────────────────────────────────────────────────────────────
-		// Reset all LFO target amounts to neutral so enabling MOD_AMOUNT_BASE
-		// doesn't inadvertently activate the non-center defaults from setToDefaults
+		// Depth defaults to 1 (P); the generator brings each LFO in from 0
+		P.setDirectly(P.MOD_AMOUNT_BASE, 0);
+		P.setDirectly(P.LFO2_AMOUNT_BASE, 0);
+		// LFO 1 target amounts to neutral (the defaults are neutral too; kept
+		// so the generator never depends on them)
 		P.setDirectly(P.MOD_FILTER1_AMOUNT, .5f);
 		P.setDirectly(P.MOD_FILTER2_AMOUNT, .5f);
 		P.setDirectly(P.MOD_PITCH_AMOUNT, .5f);

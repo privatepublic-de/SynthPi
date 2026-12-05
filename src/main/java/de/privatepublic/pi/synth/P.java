@@ -1065,11 +1065,11 @@ public class P {
 			d[AMP_ENV_S] = 1;
 			d[OSC_1_2_MIX] = .5f;
 			d[MOD_RATE] = .666667f;
-			d[MOD_FILTER1_AMOUNT] = .875f;
+			d[MOD_FILTER1_AMOUNT] = .5f;
 			d[MOD_FILTER2_AMOUNT] = .5f;
 			d[MOD_WAVE1_AMOUNT] = .5f;
 			d[MOD_WAVE2_AMOUNT] = .5f;
-			d[MOD_PITCH_AMOUNT] = .8335f;
+			d[MOD_PITCH_AMOUNT] = .5f;
 			d[MOD_PITCH2_AMOUNT] = .5f;
 			d[FILTER1_ENV_VELOCITY_SENS] = 0;
 			d[OSC2_TUNING] = .5f;
@@ -1163,7 +1163,10 @@ public class P {
 			d[MOD_VEL_RING_AMOUNT] = .5f;
 			d[MOD_VEL_NOISE_AMOUNT] = .5f;
 
-			d[MOD_AMOUNT_BASE] = 0.0f;
+			// LFO Depth: full by default, so a matrix cell works as soon as it is
+			// set; turn it down for a source (e.g. the wheel) to bring the LFO in
+			d[MOD_AMOUNT_BASE] = 1f;
+			d[LFO2_AMOUNT_BASE] = 1f;
 			d[MOD_ENV1_LFOAMT_AMOUNT] = .5f;
 			d[MOD_ENV2_LFOAMT_AMOUNT] = .5f;
 			d[MOD_PRESS_LFOAMT_AMOUNT] = .5f;

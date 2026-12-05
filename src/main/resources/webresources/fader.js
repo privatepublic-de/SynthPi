@@ -676,12 +676,12 @@ function wireMatrixTargets(faders) {
 }
 
 /**
- * MTX: an LFO's routings only move anything while its Amount (MOD page) is
- * up, or something modulates that Amount (the matrix "LFO n Amt" column).
+ * MTX: an LFO's routings only move anything while its Depth (MOD page) is
+ * up, or something modulates that Depth (the matrix "LFO n Depth" column).
  * Otherwise its source tab, its faders and its overview row are dimmed.
  */
 function wireLfoMute(page, tabs, map) {
-	const AMT_COL = [11, 15]; // matrix.js columns: LFO 1 amt, LFO 2 amt
+	const AMT_COL = [11, 15]; // matrix.js columns: LFO 1 Depth, LFO 2 Depth
 	AMT_COL.forEach((col, r) => {
 		const amtPath = `/mod/${r + 1}/amount`;
 		let base = 0;
@@ -690,7 +690,7 @@ function wireLfoMute(page, tabs, map) {
 			const muted = base <= 0 && ![...depths.values()].some((d) => Math.abs(d - 0.5) > 1e-4);
 			const tab = tabs[r];
 			tab.classList.toggle("muted", muted);
-			tab.title = muted ? `${MTX_SOURCES[r]} Amount is 0 (MOD page): its routings do nothing` : "";
+			tab.title = muted ? `${MTX_SOURCES[r]} Depth is 0 (MOD page): its routings do nothing` : "";
 			page.classList.toggle(`mute-${r}`, muted);
 			map?.el.classList.toggle(`mute-${r}`, muted);
 		};
