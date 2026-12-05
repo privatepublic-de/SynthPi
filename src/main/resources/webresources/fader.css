@@ -270,18 +270,34 @@ body.fui {
   align-self: center;
 }
 
-/* the engine's main modules (layout.js core: OSC 1 / 2, String 1 / 2):
-   raised off the page, a tinted body and a stronger header, so they read
-   first on every OSC page. The body stays well below the fader tracks'
-   grey (--track) so the tracks keep their contrast on the Pi panel. */
+/* a page's main module(s) (layout.js core: the oscillators, the filter, the
+   amp envelope, the LFO), lit like a backlit panel so it reads first: a
+   frame in the page colour with a faint glow, a coloured header bar with its
+   title in full ink. The rest of the page steps back (.has-core) rather
+   than this one lighting up its body: the body stays well below the fader
+   tracks' grey (--track) so they keep their contrast on the Pi panel.
+   Static on purpose: no transitions (Pi repaints cost audio). */
 .mod.core {
-  background: color-mix(in srgb, var(--color) 9%, var(--surface));
-  outline: 1.5px solid color-mix(in srgb, var(--color) 45%, transparent);
-  outline-offset: -1.5px; /* drawn over the header too */
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+  background: color-mix(in srgb, var(--color) 10%, var(--surface));
+  outline: 2px solid color-mix(in srgb, var(--color) 85%, transparent);
+  outline-offset: -2px; /* drawn over the header too */
+  box-shadow:
+    0 0 14px color-mix(in srgb, var(--color) 24%, transparent),
+    0 4px 12px rgba(0, 0, 0, 0.5);
 }
 .mod.core > header {
-  background: color-mix(in srgb, var(--color) 26%, var(--surface));
+  background: color-mix(in srgb, var(--color) 34%, var(--surface));
+}
+.mod.core > header .t {
+  color: var(--ink);
+  font-weight: 600;
+}
+/* the other modules beside it: a quieter header, the title dimmed towards grey */
+.page.has-core .mod:not(.core) > header {
+  background: color-mix(in srgb, var(--color) 7%, var(--surface));
+}
+.page.has-core .mod:not(.core) > header .t {
+  color: color-mix(in srgb, var(--color) 65%, var(--ink-off));
 }
 
 /* small switches inside header strips */

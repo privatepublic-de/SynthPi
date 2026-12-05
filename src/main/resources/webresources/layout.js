@@ -23,7 +23,9 @@
 //             routing is mono: no filter mix, no spread) / the delay is digital;
 //             an inactive fader says why in its track (layout-render GHOST_WHY)
 //   scope     oscillator number: waveform display for that oscillator
-//   core      the engine's main modules (OSC 1 / 2, String 1 / 2): set apart
+//   core      the page's main module(s), set apart so they read first: the
+//             two oscillators / strings, the filter, the amp envelope, the LFO
+//             (one per page at most, or one pair; FX and MTX have none)
 //   inner     Pi: the module's slot is wider than its control columns; its
 //             own grid of this many columns instead of the page's (oscPage)
 //   view      { id, title, kind: "pad" }: the module can show its XY pad
@@ -285,7 +287,7 @@ export const PAGES = [
 		id: "flt", tab: "FLT", tint: "cat1", cols: 10,
 		modules: [
 			{
-				id: "filter", title: "Filter", span: 5, instances: [1, 2], switch: "flt", off: "/filter/{n}/enable",
+				id: "filter", title: "Filter", span: 5, core: true, instances: [1, 2], switch: "flt", off: "/filter/{n}/enable",
 				view: { id: "filter", kind: "pad", title: "Pad / Faders" },
 				header: [
 					{ kind: "switch", onPath: "/filter/{n}/enable", left: true },
@@ -333,7 +335,7 @@ export const PAGES = [
 				],
 			},
 			{
-				id: "ampenv", title: "Amp Env", span: 4,
+				id: "ampenv", title: "Amp Env", span: 4, core: true,
 				header: [
 					{ kind: "toggle", path: "/amp/env/loop", label: "Loop" },
 					{ kind: "toggle", path: "/amp/env/sync", label: "Sync", idleOn: "/amp/env/loop", tip: SYNC_LOOP_TIP },
@@ -380,7 +382,7 @@ export const PAGES = [
 		id: "mod", tab: "MOD", tint: "cat2", cols: 11,
 		modules: [
 			{
-				id: "lfo", title: "LFO", span: 3, instances: [1, 2], switch: "lfo",
+				id: "lfo", title: "LFO", span: 3, core: true, instances: [1, 2], switch: "lfo",
 				header: [
 					{ kind: "switch", onPath: "/mod/{n}/amount", left: true },
 					{ kind: "toggle", path: "/mod/{n}/reset", label: "Retrig", tip: "Restart the LFO on each note" },

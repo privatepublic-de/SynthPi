@@ -228,7 +228,8 @@ function page(p) {
 	else if (p.rows) style += `; grid-template-rows: repeat(${p.rows}, minmax(0, 1fr))`;
 	const body = p.matrix ? '<div class="sources seg" data-group="mtx"></div>' : p.modules.map((m) => module(m)).join("");
 	return `<section${attrs([
-		["class", `page ${p.tint}${p.matrix ? " mtx" : ""}${p.rows ? " rows" : ""}`],
+		// has-core: the page's other modules step back (fader.css .mod.core)
+		["class", `page ${p.tint}${p.matrix ? " mtx" : ""}${p.rows ? " rows" : ""}${p.modules.some((m) => m.core) ? " has-core" : ""}`],
 		["data-page", p.id],
 		["data-modes", p.modes ? p.modes.join(" ") : undefined],
 		["style", style],
