@@ -1324,6 +1324,16 @@ body.osk-open #savepatchwindow .save-replace-open {
 .fui #settingswindow {
   width: 560px;
 }
+/* the dialog scrolls as a whole: title and × stay on top, like Save
+   Settings at the bottom (styles.css .settings-footer) */
+.fui #settingswindow .modal-header {
+  position: sticky;
+  top: -16px; /* .modal top padding */
+  z-index: 2;
+  margin: -16px -20px 12px;
+  padding: 16px 20px 8px;
+  background: var(--color-body);
+}
 .fui .settings-form {
   font-size: 14px;
   gap: 6px;
