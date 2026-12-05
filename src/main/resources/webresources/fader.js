@@ -679,6 +679,8 @@ function wireMatrixTargets(faders) {
  * MTX: an LFO's routings only move anything while its Depth (MOD page) is
  * up, or something modulates that Depth (the matrix "LFO n Depth" column).
  * Otherwise its source tab, its faders and its overview row are dimmed.
+ * The LFO n tabs on the MOD page light their dot while the LFO moves
+ * something: its matrix row routes somewhere and it isn't muted.
  */
 function wireLfoMute(page, tabs, map) {
 	const AMT_COL = [11, 15]; // matrix.js columns: LFO 1 Depth, LFO 2 Depth
@@ -686,8 +688,12 @@ function wireLfoMute(page, tabs, map) {
 		const amtPath = `/mod/${r + 1}/amount`;
 		let base = 0;
 		const depths = new Map();
+		const routes = new Map();
+		const modTabs = document.querySelectorAll(`.seg button[data-on="${amtPath}"]`);
 		const update = () => {
 			const muted = base <= 0 && ![...depths.values()].some((d) => Math.abs(d - 0.5) > 1e-4);
+			const routed = [...routes.values()].some((d) => Math.abs(d - 0.5) > 0.004);
+			modTabs.forEach((b) => b.classList.toggle("routed", routed && !muted));
 			const tab = tabs[r];
 			tab.classList.toggle("muted", muted);
 			tab.title = muted ? `${MTX_SOURCES[r]} Depth is 0 (MOD page): its routings do nothing` : "";
@@ -702,6 +708,13 @@ function wireLfoMute(page, tabs, map) {
 			if (!row[col]) return;
 			socket.onParam(row[col], (v) => {
 				depths.set(row[col], v);
+				update();
+			});
+		});
+		PATHS[r].forEach((path) => {
+			if (!path) return;
+			socket.onParam(path, (v) => {
+				routes.set(path, v);
 				update();
 			});
 		});
@@ -792,8 +805,9 @@ document.addEventListener("DOMContentLoaded", () => {
 	document.querySelectorAll(".pick").forEach((el) => new PickChip(el));
 	// instance switches (Filter 1 / 2, LFO 1 / 2), one per module group of a page
 	document.querySelectorAll(".mod .seg[data-group]").forEach((g) => initSegment(g, g.closest(".page")));
-	// segment buttons show whether their filter is on / their LFO has an amount
+	// segment buttons show whether their filter is on (the LFO tabs: wireLfoMute)
 	document.querySelectorAll(".seg button[data-on]").forEach((b) => {
+		if (/^\/mod\/\d\/amount$/.test(b.dataset.on)) return;
 		socket.onParam(b.dataset.on, (v) => b.classList.toggle("routed", v > 0));
 	});
 	const tabs = initTabs(isDesk);
