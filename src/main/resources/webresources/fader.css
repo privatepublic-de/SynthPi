@@ -329,13 +329,18 @@ body.fui {
   border-color: var(--color);
   color: #1a1715;
 }
-/* on/off chips in headers (On, Loop, Velocity, Retrig, Sync…): a lamp, not
-   a fill, so they don't read as the selected tab or option next to them.
-   Off: a dark ring, dim label. On: the lamp lit in the page colour, a
-   faint wash and the label at full ink. */
-.fui .toggle.chip {
-  padding-left: 7px;
+/* on/off switches (On, Loop, Velocity, Retrig, Sync, Mono…): the lamp
+   alone says it's a switch, no frame and no fill, so they don't read as
+   the selected tab or option next to them and a row of them doesn't crowd
+   a header. Off: a dark ring, dim label. On: the lamp lit in the page
+   colour, the label at full ink. The same lamp in Settings, the note
+   strip's Hold and the desktop keyboard's Pedal. */
+.fui .toggle.chip,
+.fui .toggle.chip.selected {
+  padding: 0 6px 0 4px;
   color: var(--ink-dim);
+  background: transparent;
+  border-color: transparent;
 }
 .fui .toggle.chip::before {
   content: "";
@@ -347,21 +352,10 @@ body.fui {
 }
 .fui .toggle.chip.selected {
   color: var(--ink);
-  background: color-mix(in srgb, var(--color) 16%, transparent);
-  border-color: var(--color);
 }
 .fui .toggle.chip.selected::before {
   background: var(--color);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--color) 30%, transparent);
-}
-/* in headers the lamp alone says it's a switch: no frame, no wash, so a
-   row of them doesn't crowd the title and tabs (the hit area still spans
-   the header height, see below) */
-.fui .mod > header .toggle.chip,
-.fui .mod > header .toggle.chip.selected {
-  border-color: transparent;
-  background: transparent;
-  padding: 0 4px;
 }
 .fui .seg,
 .fui .seg-select {
@@ -636,7 +630,7 @@ body.fui {
      fonts) */
   .fui .mod > header .toggle.chip {
     flex-shrink: 0;
-    padding: 0 4px 0 5px;
+    padding: 0 5px 0 3px;
     gap: 3px;
     font-size: 13px;
   }
@@ -1589,23 +1583,35 @@ body.osk-open #savepatchwindow .save-replace-open {
 .fui .settings-form .ports-more {
   height: 34px;
 }
-/* on/off settings drawn like the header lamp chips: a dark ring when off,
-   the lamp lit when on */
+/* on/off settings: the switches' lamp (.toggle.chip), no frame; the whole
+   row is the tap target (a label around the box) */
 .fui .settings-form input[type="checkbox"] {
   -webkit-appearance: none;
   appearance: none;
   flex: none;
-  width: 44px;
-  height: 30px;
-  margin: 0;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface) radial-gradient(circle, transparent 3px, var(--ink-off) 3.5px, var(--ink-off) 5px, transparent 5.5px) no-repeat center;
+  width: 8px;
+  height: 8px;
+  margin: 0 6px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--ink-off);
   cursor: pointer;
 }
 .fui .settings-form input[type="checkbox"]:checked {
-  border-color: var(--hi);
-  background: color-mix(in srgb, var(--hi) 16%, transparent) radial-gradient(circle, var(--hi) 5px, transparent 5.5px) no-repeat center;
+  background: var(--hi);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--hi) 30%, transparent);
+}
+/* a setting's switch reads like the On chips: lamp, then "On" */
+.fui .settings-form .setting-row input[type="checkbox"] {
+  margin: 0 0 0 auto;
+}
+.fui .settings-form .setting-row .sw-on {
+  margin: 0 4px 0 -10px; /* the row's gap is 16 px */
+  color: var(--ink-dim);
+}
+.fui .settings-form input[type="checkbox"]:checked + .sw-on {
+  color: var(--ink);
 }
 .fui .settings-form input[type="checkbox"]:focus-visible {
   outline: 2px solid var(--hi);
@@ -2400,9 +2406,33 @@ body.fui.warming:not(.connecting)::after {
   color: #1a1715;
   box-shadow: none;
 }
-#notestrip .ns-hold {
-  flex: 0 0 52px;
+/* Hold is a switch: the lamp, no frame (as .toggle.chip) */
+#notestrip .ns-hold,
+#notestrip .ns-hold.on {
+  flex: 0 0 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   font-size: 14px;
+  color: var(--ink-dim);
+  background: transparent;
+  border-color: transparent;
+}
+#notestrip .ns-hold::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--ink-off);
+}
+#notestrip .ns-hold.on {
+  color: var(--ink);
+}
+#notestrip .ns-hold.on::before {
+  background: var(--hi);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--hi) 30%, transparent);
 }
 .ns-bend {
   flex: 0 0 48px;

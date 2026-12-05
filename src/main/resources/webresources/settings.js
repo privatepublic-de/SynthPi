@@ -121,18 +121,18 @@ class Settings {
 				<div class="settings-section-label">Synth</div>
 				<label class="setting-row"><span>Polyphony</span> <select name="polyphonyvoices">${polyOptions}</select></label>
 				<label class="setting-row"><span>Pitch Bend Range</span> <select name="pitchbendrange">${bendOptions}</select></label>
-				<label class="setting-row"><span>Pitch Bend: macOS Mode <small>on for macOS; switch it if bends jump or go the wrong way</small></span> <input type="checkbox" name="pitchbendfix" ${s.pitchbendfix ? "checked" : ""}></label>
+				<label class="setting-row"><span>Pitch Bend: macOS Mode <small>on for macOS; switch it if bends jump or go the wrong way</small></span> <input type="checkbox" name="pitchbendfix" ${s.pitchbendfix ? "checked" : ""}><span class="sw-on">On</span></label>
 				<div class="settings-section-label">Audio</div>
 				<label class="setting-row"><span>Buffer Size <small>needs restart</small></span> <select name="audiobuffersize">${bufferOptions}</select></label>
 				<label class="setting-row"><span>Output Device <small>needs restart</small></span> <select name="audiodevicename">${deviceOptions}</select></label>
-				<label class="setting-row"><span>Output Limiter</span> <input type="checkbox" name="limiterenabled" ${s.limiterenabled ? "checked" : ""}></label>
+				<label class="setting-row"><span>Output Limiter</span> <input type="checkbox" name="limiterenabled" ${s.limiterenabled ? "checked" : ""}><span class="sw-on">On</span></label>
 				${s.displaybacklight ? `
 				<div class="settings-section-label">Display</div>
 				<label class="setting-row"><span>Brightness <small>lower = less power draw</small></span>
 					<span class="range-wrap"><input type="range" name="displaybrightness" min="10" max="100" step="5" value="${s.displaybrightness}">
 					<span class="displaybrightness-value">${s.displaybrightness}%</span></span></label>` : ""}
 				<div class="settings-section-label">MIDI Inputs</div>
-				<label class="setting-row"><span>Follow MIDI Clock <small>synced LFOs, loops and delay follow an incoming clock; off: always the tempo under Out</small></span> <input type="checkbox" name="midiclock" ${s.midiclock !== false ? "checked" : ""}></label>
+				<label class="setting-row"><span>Follow MIDI Clock <small>synced LFOs, loops and delay follow an incoming clock; off: always the tempo under Out</small></span> <input type="checkbox" name="midiclock" ${s.midiclock !== false ? "checked" : ""}><span class="sw-on">On</span></label>
 				${portsSection}
 				<div class="settings-footer">
 					<button class="settings-save" type="button">Save Settings</button>

@@ -232,3 +232,11 @@ body.desk.learnmode #topbar {
 .mtx-map.mute-1 > [data-r="1"] {
   opacity: 0.35;
 }
+
+/* the keyboard's Pedal: a switch like the others (.toggle.chip lamp) */
+.desk #keyboard .toggle.chip {
+  --color: var(--hi);
+  align-self: center;
+  height: 30px;
+  margin: 0 8px;
+}
