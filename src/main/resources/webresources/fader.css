@@ -354,6 +354,15 @@ body.fui {
   background: var(--color);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--color) 30%, transparent);
 }
+/* in headers the lamp alone says it's a switch: no frame, no wash, so a
+   row of them doesn't crowd the title and tabs (the hit area still spans
+   the header height, see below) */
+.fui .mod > header .toggle.chip,
+.fui .mod > header .toggle.chip.selected {
+  border-color: transparent;
+  background: transparent;
+  padding: 0 4px;
+}
 .fui .seg,
 .fui .seg-select {
   display: inline-flex;
