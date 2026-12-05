@@ -698,6 +698,7 @@ public class PresetHandler {
 		settings.put(K.PREF_AUDIO_BUFFER_SIZE.key(), P.SAMPLE_BUFFER_SIZE);
 		settings.put(K.PREF_TRANSFER_PERFORMANCE_DATA.key(), P.HTTP_SEND_PERFORMACE_DATA);
 		settings.put(K.PREF_LIMITER_ENABLED.key(), P.LIMITER_ENABLED);
+		settings.put(K.PREF_MIDI_CLOCK_FOLLOW.key(), P.MIDI_CLOCK_FOLLOW);
 		settings.put(K.PREF_AUDIO_DEVICE_NAME.key(), P.AUDIO_DEVICE_NAME);
 		settings.put(K.PREF_DISPLAY_BRIGHTNESS.key(), DisplayDimmer.getBrightnessPercent());
 		// UI shows the brightness control only when a backlight is controlled
@@ -843,6 +844,9 @@ public class PresetHandler {
 		if (settings.has(K.PREF_DISPLAY_BRIGHTNESS.key())) {
 			DisplayDimmer.setBrightnessPercent(settings.getInt(K.PREF_DISPLAY_BRIGHTNESS.key()));
 		}
+		if (settings.has(K.PREF_MIDI_CLOCK_FOLLOW.key())) {
+			ClockInput.setFollow(settings.getBoolean(K.PREF_MIDI_CLOCK_FOLLOW.key()));
+		}
 		if (settings.has(K.PREF_TEMPO.key())) {
 			P.TEMPO_BPM = ClockInput.clampTempo(settings.getDouble(K.PREF_TEMPO.key()));
 		}
@@ -959,6 +963,7 @@ public class PresetHandler {
 		PREF_MIDI_PORT_CONFIGS("midiports"),
 		PREF_AUDIO_DEVICE_NAME("audiodevicename"),
 		PREF_TEMPO("tempo"),
+		PREF_MIDI_CLOCK_FOLLOW("midiclock"),
 
 		UI_EXISTINGPATCHES("existingPatches"), 
 		UI_TAG_VOCABULARY("tagvocabulary"),

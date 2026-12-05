@@ -26,7 +26,8 @@ import de.privatepublic.pi.synth.P;
  * last tempo.
  *
  * Tempo source: the internal tempo ({@code P.TEMPO_BPM}) until a clock
- * arrives; a clock always wins. When it stops or gets lost its last tempo
+ * arrives; a clock always wins, unless following it is switched off in the
+ * settings ({@code P.MIDI_CLOCK_FOLLOW}: then all clock messages are ignored). When it stops or gets lost its last tempo
  * stays until the user sets the internal tempo again ({@link #setTempo}).
  */
 public final class ClockInput {
@@ -126,6 +127,24 @@ public final class ClockInput {
 		}
 	}
 
+	/** Settings: follow an incoming clock or not. Switched off, the internal
+	 * tempo runs at once and the clock is forgotten (switched on again, the
+	 * next clock starts afresh). */
+	public static synchronized void setFollow(final boolean on) {
+		if (on == P.MIDI_CLOCK_FOLLOW) return;
+		P.MIDI_CLOCK_FOLLOW = on;
+		if (!on) {
+			internal = true;
+			source = -1;
+			running = false;
+			songPosition = -1;
+			estimator.clear();
+			log.info("MIDI clock: not followed");
+		}
+		stateSent = state();
+		bpmListener.accept(bpmMessage());
+	}
+
 	/** Whole BPM in the internal tempo range. */
 	public static double clampTempo(final double bpm) {
 		if (!(bpm >= MIN_TEMPO)) return bpm > MIN_TEMPO ? MAX_TEMPO : MIN_TEMPO; // NaN, too low
@@ -146,7 +165,7 @@ public final class ClockInput {
 	/** A system real-time message (0xF8 clock, 0xFA start, 0xFB continue,
 	 * 0xFC stop) from port {@code src}, arrived at {@code nanos}. */
 	public static synchronized void onRealtime(final int src, final int status, final long nanos) {
-		if (!follow(src, nanos)) return;
+		if (!P.MIDI_CLOCK_FOLLOW || !follow(src, nanos)) return;
 		switch (status) {
 		case 0xF8 -> tick(nanos);
 		case 0xFA -> { // Start
@@ -174,7 +193,7 @@ public final class ClockInput {
 
 	/** Song Position Pointer (0xF2) from port {@code src}: position in 16th notes. */
 	public static synchronized void onSongPosition(final int src, final int lsb, final int msb, final long nanos) {
-		if (!follow(src, nanos)) return;
+		if (!P.MIDI_CLOCK_FOLLOW || !follow(src, nanos)) return;
 		final long ticks = 6L * ((msb << 7) | lsb);
 		if (running) {
 			pendingOrigin = true;

@@ -91,6 +91,9 @@ public class P {
 	 * de.privatepublic.pi.synth.sync.ClockInput}). Offline renders keep the
 	 * default, as the tools never load settings. */
 	public static volatile double TEMPO_BPM = 120;
+	/** Follow an incoming MIDI clock (settings.json "midiclock"); off: the
+	 * internal tempo always runs and clock / transport messages are ignored. */
+	public static volatile boolean MIDI_CLOCK_FOLLOW = true;
 	/** -allowshutdown: the UI may power off / reboot the machine (Pi kiosk). */
 	public static boolean ALLOW_SHUTDOWN = false;
 	/** Additive oscillator: sine partials per oscillator (-additivepartials,

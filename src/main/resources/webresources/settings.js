@@ -8,7 +8,6 @@
 // so it doesn't get silently flipped off.
 
 import { socket } from "./socket.js";
-import { onTempo } from "./tempo.js";
 import * as modal from "./modal.js";
 
 class Settings {
@@ -25,15 +24,6 @@ class Settings {
 		this.modalEl.addEventListener("input", () => (this._dirty = true));
 		this.modalEl.addEventListener("change", () => (this._dirty = true));
 
-		// tempo of the incoming MIDI clock (sync.ClockInput, via tempo.js):
-		// static text in the MIDI section, on the Pi and the desktop alike
-		this._bpm = "";
-		onTempo((t) => {
-			if (t.clock === null) return;
-			this._bpm = `${t.clock.toFixed(1)} BPM` + (t.state === 2 ? ", held" : "");
-			const row = this.modalEl.querySelector(".clock-bpm");
-			if (row) row.textContent = this._bpm;
-		});
 		socket.onCommand("/settings", (path, value) => {
 			if (value === this._settingsJSON) return;
 			if (this._dirty && this.modalEl.classList.contains("shown")) return;
@@ -142,8 +132,7 @@ class Settings {
 					<span class="range-wrap"><input type="range" name="displaybrightness" min="10" max="100" step="5" value="${s.displaybrightness}">
 					<span class="displaybrightness-value">${s.displaybrightness}%</span></span></label>` : ""}
 				<div class="settings-section-label">MIDI Inputs</div>
-				<div class="setting-row"><span>MIDI Clock <small>synced LFOs, loops and delay follow it; else the tempo in the top bar</small></span>
-					<span class="clock-bpm">${this._bpm || "None received"}</span></div>
+				<label class="setting-row"><span>Follow MIDI Clock <small>synced LFOs, loops and delay follow an incoming clock; off: always the tempo under Out</small></span> <input type="checkbox" name="midiclock" ${s.midiclock !== false ? "checked" : ""}></label>
 				${portsSection}
 				<div class="settings-footer">
 					<button class="settings-save" type="button">Save Settings</button>
@@ -202,6 +191,7 @@ class Settings {
 			audiobuffersize: parseInt(get("audiobuffersize").value),
 			audiodevicename: newDevice,
 			limiterenabled: get("limiterenabled").checked,
+			midiclock: get("midiclock").checked,
 		};
 		if (get("displaybrightness")) {
 			data.displaybrightness = parseInt(get("displaybrightness").value);

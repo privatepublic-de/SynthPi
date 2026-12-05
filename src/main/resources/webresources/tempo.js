@@ -6,7 +6,8 @@
 //   /clock/internal  the internal tempo, whole BPM
 //   /clock/bpm       the clock's (last) tempo, once one was seen
 // /command/tempo=<bpm> sets the internal tempo and makes it run, unless a
-// clock is followed right now (a clock always wins).
+// clock is followed right now (a clock always wins, unless Follow MIDI
+// Clock is switched off in the settings).
 
 import { socket } from "./socket.js";
 import * as modal from "./modal.js";
@@ -19,13 +20,8 @@ const TAP_RESET_MS = 2000;
 /** Tap intervals averaged. */
 const TAP_KEEP = 4;
 
-/** The current readout; other modules (settings.js) listen through onTempo. */
-export const tempo = { state: 0, internal: 120, clock: null };
-const listeners = [];
-export function onTempo(cb) {
-	listeners.push(cb);
-	cb(tempo);
-}
+/** The current readout. */
+const tempo = { state: 0, internal: 120, clock: null };
 
 const clamp = (v) => Math.max(MIN, Math.min(MAX, Math.round(v)));
 
@@ -50,7 +46,6 @@ class Tempo {
 		const update = (key, parse) => (_p, value) => {
 			tempo[key] = parse(value);
 			this.render();
-			for (const cb of listeners) cb(tempo);
 		};
 		socket.onCommand("/clock/state", update("state", (v) => parseInt(v, 10) || 0));
 		socket.onCommand("/clock/internal", update("internal", (v) => clamp(parseFloat(v))));
