@@ -822,7 +822,7 @@ function saveFilter(f) {
 }
 
 // Type tags get fixed colours, muted against the dark rows; none is the teal
-// of the loaded patch's fill (--tint-4). Untagged patches stay grey.
+// of the AMP page and the Out strip (--tint-4). Untagged patches stay grey.
 const TYPE_COLORS = {
 	Bass: "#8fbf5a",
 	Lead: "#e76f51",

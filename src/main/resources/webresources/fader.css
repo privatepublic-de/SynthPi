@@ -129,7 +129,7 @@ body.fui {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--tint-4);
+  background: var(--ink);
 }
 .caret {
   color: var(--ink);
@@ -911,7 +911,7 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
 /* the loaded patch: filled like a selected option (the select sheets) */
 .fui #patchlistwindow .patch-entry.current,
 .fui #patchlistwindow .patch-entry.current .category {
-  background: var(--tint-4);
+  background: var(--hi);
   color: #1a1715;
 }
 .fui .modal .patch-entry .category {
@@ -951,8 +951,8 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
   border-left: 0;
 }
 .fui .patch-source button.on {
-  background: var(--tint-4);
-  border-color: var(--tint-4);
+  background: var(--hi);
+  border-color: var(--hi);
   color: #1a1715;
 }
 .fui .patch-filter {
@@ -991,14 +991,14 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
 }
 .fui .facet-tabs button.on {
   color: var(--ink);
-  border-bottom-color: var(--tint-4);
+  border-bottom-color: var(--hi);
 }
 .fui .facet-tabs .n {
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
   border-radius: 9px;
-  background: var(--tint-4);
+  background: var(--hi);
   color: #1a1715;
   font-size: 11px;
   line-height: 18px;
@@ -1053,11 +1053,10 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
   font-size: 11px;
   color: var(--ink-off);
 }
-/* picked: a type in its colour, every other tag in one neutral light (not
-   teal: that is the loaded patch and the source buttons) */
+/* picked: a type in its colour, every other tag in the selection grey */
 .fui .tag.on {
-  background: var(--cat, var(--ink-dim));
-  border-color: var(--cat, var(--ink-dim));
+  background: var(--cat, var(--hi));
+  border-color: var(--cat, var(--hi));
   color: #1a1715;
 }
 .fui .tag.on .n {
@@ -1192,7 +1191,10 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
 .fui .save-tagline-edit {
   flex: none;
   font-size: 15px;
-  color: var(--tint-4);
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--ink-off);
 }
 .fui #savepatchwindow .save-note {
   margin: 0;
@@ -1233,9 +1235,9 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
 .fui #savepatchwindow .save-primary {
   min-width: 140px;
   font-weight: bold;
-  color: #1a1715;
-  background: var(--tint-4);
-  border-color: var(--tint-4);
+  color: var(--hi-ink);
+  background: var(--hi);
+  border-color: var(--hi);
 }
 #savepatchwindow button:disabled {
   opacity: 0.45;
@@ -1253,7 +1255,10 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
   background: none;
   border: 0;
   font-size: 15px;
-  color: var(--tint-4);
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--ink-off);
 }
 .fui .save-replace .save-note {
   margin: 0 0 8px !important;
@@ -1346,11 +1351,11 @@ body.osk-open #savepatchwindow .save-replace-open {
   cursor: pointer;
 }
 .fui .settings-form input[type="checkbox"]:checked {
-  border-color: var(--tint-4);
-  background: color-mix(in srgb, var(--tint-4) 16%, transparent) radial-gradient(circle, var(--tint-4) 5px, transparent 5.5px) no-repeat center;
+  border-color: var(--hi);
+  background: color-mix(in srgb, var(--hi) 16%, transparent) radial-gradient(circle, var(--hi) 5px, transparent 5.5px) no-repeat center;
 }
 .fui .settings-form input[type="checkbox"]:focus-visible {
-  outline: 2px solid var(--tint-4);
+  outline: 2px solid var(--hi);
   outline-offset: 2px;
 }
 .fui .settings-form input[type="range"] {
@@ -1416,7 +1421,7 @@ body.osk-open #savepatchwindow .save-replace-open {
   white-space: nowrap;
 }
 .select-sheet-list button.on {
-  background: var(--tint-4);
+  background: var(--hi);
   color: #1a1715;
 }
 .fui .ask-box {
@@ -1487,7 +1492,7 @@ body.osk-open #osk {
   color: var(--ink);
 }
 .osk-shift.on {
-  background: var(--tint-4);
+  background: var(--hi);
   color: #1a1715;
 }
 .osk-space {
@@ -1499,7 +1504,7 @@ body.osk-open #osk {
   font-size: 15px;
 }
 .osk-done {
-  background: var(--tint-4);
+  background: var(--hi);
   color: #1a1715;
 }
 /* save dialog moves above the keyboard and shows only the form */
@@ -2038,7 +2043,7 @@ body.fui.warming:not(.connecting)::after {
 }
 #notestrip button.on {
   color: #1a1715;
-  background: var(--tint-4);
+  background: var(--hi);
   border-color: transparent;
 }
 #notestrip svg {
@@ -2095,10 +2100,10 @@ body.fui.warming:not(.connecting)::after {
   box-shadow: inset 0 0 0 1px var(--track);
 }
 .ns-key.c {
-  box-shadow: inset 0 -3px 0 var(--tint-4);
+  box-shadow: inset 0 -3px 0 var(--ink-off);
 }
 .ns-key.on {
-  background: var(--tint-4);
+  background: var(--hi);
   color: #1a1715;
   box-shadow: none;
 }
@@ -2112,7 +2117,7 @@ body.fui.warming:not(.connecting)::after {
 }
 #topbar #btn-keys.on {
   color: #1a1715;
-  background: var(--tint-4);
+  background: var(--hi);
   border-color: transparent;
 }
 /* with the strip open the envelope graphs give up height, not their faders */

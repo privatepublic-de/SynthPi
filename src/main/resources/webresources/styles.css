@@ -9,6 +9,10 @@
   --tint-3-d: #846f3c;
   --tint-4: #2a9d8f;
   --tint-4-d: #154e47;
+  /* selection and main actions: a light warm grey, read by brightness, not
+     hue. Teal (--tint-4) is the AMP page and the Out strip only. */
+  --hi: #d2cac2;
+  --hi-ink: #1a1715;
   --tint-violet: #b491ff;
   --color-darkened: #808088;
   --color-dark: #404048;
@@ -203,7 +207,7 @@ body.restarting.connecting .row {
   flex-direction: column;
   gap: 8px;
   font-size: 13px;
-  accent-color: var(--tint-4);
+  accent-color: var(--hi);
 }
 .settings-form label {
   display: flex;
@@ -260,9 +264,9 @@ body.restarting.connecting .row {
   border-top: 1px solid var(--color-dark);
 }
 .settings-form .settings-save {
-  background: var(--tint-4);
+  background: var(--hi);
   border: none;
-  color: #000;
+  color: var(--hi-ink);
   padding: 5px 14px;
   border-radius: var(--border-radius);
   cursor: pointer;
@@ -338,13 +342,13 @@ body.learnmode [data-osc]:hover {
   outline-offset: 2px;
 }
 .paramselected {
-  outline: 3px solid var(--tint-4) !important;
+  outline: 3px solid var(--hi) !important;
   outline-offset: 2px;
   animation: paramflash 0.4s ease-in-out 4 alternate;
 }
 @keyframes paramflash {
   from {
-    outline-color: var(--tint-4);
+    outline-color: var(--hi);
   }
   to {
     outline-color: var(--tint-3);
@@ -547,9 +551,9 @@ body.learnmode [data-osc]:hover {
   color: #ddd;
 }
 .ask-ok {
-  background: var(--tint-4);
-  border: 1px solid var(--tint-4);
-  color: #000;
+  background: var(--hi);
+  border: 1px solid var(--hi);
+  color: var(--hi-ink);
   font-weight: bold;
 }
 
