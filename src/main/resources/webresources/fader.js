@@ -24,6 +24,7 @@ import { initFaderScopes } from "./fader-scope.js";
 import { initEnvGraphs } from "./envgraph.js";
 import { initPads } from "./fader-pads.js";
 import { initAddMods } from "./addmods.js";
+import { initModSources, watchSource } from "./modsources.js";
 import { initNoteStrip } from "./notestrip.js";
 
 const OSC_MODE_NAMES = ["blep", "wt", "add", "exc"];
@@ -514,17 +515,17 @@ function initOutStrip() {
 function buildMatrix(isDesk) {
 	const page = document.querySelector('.page[data-page="mtx"]');
 	const seg = page.querySelector(".sources");
-	const active = MTX_SOURCES.map(() => new Map());
-	const dots = [];
+	const srcTabs = [];
 	MTX_SOURCES.forEach((name, r) => {
 		const b = document.createElement("button");
 		b.dataset.sub = String(r);
-		b.innerHTML = `${name}<span class="dot"></span>`;
-		dots.push(b);
+		b.dataset.modSrc = name; // the wave while it routes somewhere (modsources.js)
+		b.innerHTML = `${name}<span class="wv"></span>`;
+		srcTabs.push(b);
 		seg.appendChild(b);
 	});
 	const map = isDesk ? matrixMap(page, seg) : null;
-	wireLfoMute(page, dots, map);
+	wireLfoMute(page, srcTabs, map);
 	for (const [title, targets, titles] of MTX_GROUPS) {
 		const mod = document.createElement("div");
 		mod.className = "mod";
@@ -543,11 +544,6 @@ function buildMatrix(isDesk) {
 					el.dataset.label = label;
 					el.dataset.mtxCol = String(c);
 					el.dataset.bipolar = "";
-					// mark sources that modulate something
-					socket.onParam(path, (v) => {
-						active[r].set(path, Math.abs(v - 0.5) > 0.004);
-						dots[r].classList.toggle("routed", [...active[r].values()].some(Boolean));
-					});
 				} else {
 					el.innerHTML = `<span>${label}</span>`;
 				}
@@ -678,47 +674,19 @@ function wireMatrixTargets(faders) {
 /**
  * MTX: an LFO's routings only move anything while its Depth (MOD page) is
  * up, or something modulates that Depth (the matrix "LFO n Depth" column).
- * Otherwise its source tab, its faders and its overview row are dimmed.
- * The LFO n tabs on the MOD page light their dot while the LFO moves
- * something: its matrix row routes somewhere and it isn't muted.
+ * Otherwise its source tab, its faders and its overview row are dimmed
+ * (modsources.js works out the state and dims the wave marks).
  */
 function wireLfoMute(page, tabs, map) {
-	const AMT_COL = [11, 15]; // matrix.js columns: LFO 1 Depth, LFO 2 Depth
-	AMT_COL.forEach((col, r) => {
-		const amtPath = `/mod/${r + 1}/amount`;
-		let base = 0;
-		const depths = new Map();
-		const routes = new Map();
-		const modTabs = document.querySelectorAll(`.seg button[data-on="${amtPath}"]`);
-		const update = () => {
-			const muted = base <= 0 && ![...depths.values()].some((d) => Math.abs(d - 0.5) > 1e-4);
-			const routed = [...routes.values()].some((d) => Math.abs(d - 0.5) > 0.004);
-			modTabs.forEach((b) => b.classList.toggle("routed", routed && !muted));
+	[0, 1].forEach((r) =>
+		watchSource(r, ({ muted }) => {
 			const tab = tabs[r];
 			tab.classList.toggle("muted", muted);
 			tab.title = muted ? `${MTX_SOURCES[r]} Depth is 0 (MOD page): its routings do nothing` : "";
 			page.classList.toggle(`mute-${r}`, muted);
 			map?.el.classList.toggle(`mute-${r}`, muted);
-		};
-		socket.onParam(amtPath, (v) => {
-			base = v;
-			update();
-		});
-		PATHS.forEach((row) => {
-			if (!row[col]) return;
-			socket.onParam(row[col], (v) => {
-				depths.set(row[col], v);
-				update();
-			});
-		});
-		PATHS[r].forEach((path) => {
-			if (!path) return;
-			socket.onParam(path, (v) => {
-				routes.set(path, v);
-				update();
-			});
-		});
-	});
+		}),
+	);
 }
 
 /**
@@ -805,10 +773,9 @@ document.addEventListener("DOMContentLoaded", () => {
 	document.querySelectorAll(".pick").forEach((el) => new PickChip(el));
 	// instance switches (Filter 1 / 2, LFO 1 / 2), one per module group of a page
 	document.querySelectorAll(".mod .seg[data-group]").forEach((g) => initSegment(g, g.closest(".page")));
-	// segment buttons show whether their filter is on (the LFO tabs: wireLfoMute)
+	// instance tabs with a lamp: lit while their filter is on
 	document.querySelectorAll(".seg button[data-on]").forEach((b) => {
-		if (/^\/mod\/\d\/amount$/.test(b.dataset.on)) return;
-		socket.onParam(b.dataset.on, (v) => b.classList.toggle("routed", v > 0));
+		socket.onParam(b.dataset.on, (v) => b.classList.toggle("lit", v > 0));
 	});
 	const tabs = initTabs(isDesk);
 	initPatches();
@@ -822,6 +789,7 @@ document.addEventListener("DOMContentLoaded", () => {
 	initFaderScopes();
 	initEnvGraphs();
 	initAddMods();
+	initModSources(tabs);
 	wireModes(faders, tabs);
 	wireMatrixTargets(faders);
 	wireInactive();

@@ -141,10 +141,15 @@ function headerItem(item, mod, n) {
 			return `<div class="chip envview" title="${esc(mod.view.title)}">${VIEW_ICON[mod.view.kind]}</div>`;
 		case "switch":
 			// tabs that stand in for the module's title: "Filter 1",
-			// "Filter 2", drawn like the MTX source tabs; the dot lights while
-			// that instance is on
+			// "Filter 2", drawn like the MTX source tabs. After the name a
+			// lamp (lit while that instance is on) or, for a matrix source
+			// (LFO), the modulation wave (modsources.js)
 			return `<div class="seg itabs" role="tablist" data-group="${esc(mod.switch)}">${mod.instances
-				.map((i) => `<button role="tab" data-sub="${i}" data-on="${esc(fill(item.onPath, i))}">${esc(mod.title)} ${i}<span class="dot"></span></button>`)
+				.map((i) =>
+					item.mod
+						? `<button role="tab" data-sub="${i}" data-mod-src="${esc(fill(item.mod, i))}">${esc(mod.title)} ${i}<span class="wv"></span></button>`
+						: `<button role="tab" data-sub="${i}" data-on="${esc(fill(item.onPath, i))}">${esc(mod.title)} ${i}<span class="lamp"></span></button>`,
+				)
 				.join("")}</div>`;
 		default:
 			console.error(`layout-render: header item kind "${item.kind}" not placed`, item);
@@ -177,6 +182,8 @@ function titles(mod) {
 		}
 		return html;
 	}
+	// a matrix source (Env 1 / 2): the title takes the wave and lists the targets on a tap
+	if (mod.modSource) return `<button type="button" class="t modsrc" data-mod-src="${esc(mod.modSource)}">${esc(mod.title)}<span class="wv"></span></button>`;
 	return `<span class="t">${esc(mod.title)}</span>`;
 }
 

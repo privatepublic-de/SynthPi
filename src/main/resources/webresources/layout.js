@@ -61,7 +61,11 @@
 //   modes as for controls; left: true = next to the title (otherwise
 //   pushed to the right edge);
 //   switch = the instance switch, drawn as tabs "<title> 1" / "<title> 2"
-//   in place of the title (onPath lights each tab's dot), view = the view toggle
+//   in place of the title: onPath = each tab's lamp shows that instance is
+//   on (filters); mod = its matrix source name ("LFO {n}"), each tab
+//   gets the modulation wave instead (modsources.js), view = the view toggle
+// modSource: a module that is a matrix source (Env 1 / 2): its title gets
+//   the modulation wave and a tap on it lists the targets (modsources.js)
 
 export const OSC_MODES = ["blep", "wt", "add", "exc"];
 
@@ -384,7 +388,7 @@ export const PAGES = [
 			{
 				id: "lfo", title: "LFO", span: 3, core: true, instances: [1, 2], switch: "lfo",
 				header: [
-					{ kind: "switch", onPath: "/mod/{n}/amount", left: true },
+					{ kind: "switch", mod: "LFO {n}", left: true },
 					{ kind: "toggle", path: "/mod/{n}/reset", label: "Retrig", tip: "Restart the LFO on each note" },
 				],
 				controls: [
@@ -397,7 +401,7 @@ export const PAGES = [
 				],
 			},
 			{
-				id: "modenv1", title: "Env 1", span: 4,
+				id: "modenv1", title: "Env 1", span: 4, modSource: "Env 1",
 				header: [
 					{ kind: "toggle", path: "/mod/env/loop", label: "Loop" },
 					{ kind: "toggle", path: "/mod/env/sync", label: "Sync", idleOn: "/mod/env/loop", tip: SYNC_LOOP_TIP },
@@ -406,7 +410,7 @@ export const PAGES = [
 				controls: [envelope("/mod/env", 1)],
 			},
 			{
-				id: "modenv2", title: "Env 2", span: 4,
+				id: "modenv2", title: "Env 2", span: 4, modSource: "Env 2",
 				header: [
 					{ kind: "toggle", path: "/mod/env/2/loop", label: "Loop" },
 					{ kind: "toggle", path: "/mod/env/2/sync", label: "Sync", idleOn: "/mod/env/2/loop", tip: SYNC_LOOP_TIP },

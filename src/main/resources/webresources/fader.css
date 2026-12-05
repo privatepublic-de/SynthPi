@@ -375,21 +375,110 @@ body.fui {
   padding: 0 5px;
   gap: 3px;
 }
-/* additive: modulation targets (addmods.js) — a ring after the label of a
-   spectrum control a matrix column is assigned to, filled while a source
-   drives that column */
+/* modulation marks: a small wave after a name. On a source (modsources.js:
+   MTX source tabs, LFO tabs, Env titles) it modulates something; on a
+   control's label (additive spectrum, addmods.js) something modulates it.
+   Full: moving something now. Dim: wired, but silent (an LFO at Depth 0,
+   an assigned matrix column nothing drives). No wave: not involved. The
+   round lamp only ever means on/off. The space stays reserved so names
+   don't shift. */
+.wv,
 .modtarget > label::after {
-  content: "";
+  flex: 0 0 auto;
   display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-left: 5px;
-  vertical-align: 1px;
-  border: 1.5px solid var(--color);
-  border-radius: 50%;
+  width: 12px;
+  height: 8px;
+  background: transparent;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 4c1.5-4 3.5-4 5 0s3.5 4 5 0' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 4c1.5-4 3.5-4 5 0s3.5 4 5 0' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
 }
+.mod-live > .wv,
 .modactive > label::after {
   background: var(--color);
+}
+.mod-dim > .wv,
+.modtarget:not(.modactive) > label::after {
+  background: color-mix(in srgb, var(--color) 40%, transparent);
+}
+/* inside a filled (shown) tab: dark ink */
+.on.mod-live > .wv {
+  background: #1a1715;
+}
+.on.mod-dim > .wv {
+  background: rgba(26, 23, 21, 0.4);
+}
+.modtarget > label::after {
+  content: "";
+  margin-left: 4px;
+}
+/* a source's title (Env 1 / 2): a button listing its targets */
+.mod > header .t.modsrc {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  margin: 0;
+  padding: 0 4px 0 0;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+/* what a source modulates (modsources.js): below the tapped tab or title.
+   Static, no transitions (Pi repaints cost audio) */
+.modpop {
+  display: none;
+  position: fixed;
+  z-index: 40;
+  max-width: 340px;
+  padding: 10px 12px;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--surface-hi);
+  border: 1px solid color-mix(in srgb, var(--color) 70%, transparent);
+  border-radius: 6px;
+}
+.modpop.shown {
+  display: flex;
+}
+.modpop-head {
+  color: var(--color);
+  font-size: 15px;
+}
+.modpop-row {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 8px;
+}
+.modpop-g {
+  color: var(--ink-dim);
+}
+.modpop-t {
+  display: inline-block;
+  margin-right: 12px;
+  white-space: nowrap;
+}
+.modpop-t b {
+  font-weight: 400;
+  color: var(--color);
+}
+.modpop-note {
+  color: var(--ink-dim);
+  font-size: 13px;
+}
+.modpop-go {
+  align-self: flex-start;
+  height: 40px;
+  margin-top: 4px;
+  padding: 0 12px;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--color);
+  border-radius: 4px;
+  cursor: pointer;
 }
 .addmods {
   width: 560px;
@@ -479,8 +568,9 @@ body.fui {
 
 /* instance tabs (Filter 1 / 2, LFO 1 / 2): they stand in for the module's
    title and look like the MTX page's source tabs (.mtx .sources): grey
-   pills, the shown one filled in the page colour, the dot the instance's
-   on light */
+   pills, the shown one filled in the page colour. After the name the
+   filter's on lamp (.lamp, as on the On chips) or an LFO's modulation
+   wave (.wv, see "modulation marks") */
 .fui .mod > header.tabbed {
   padding-left: 6px;
   container-type: inline-size;
@@ -503,17 +593,23 @@ body.fui {
   border-color: var(--color);
   color: #1a1715;
 }
-.fui .seg.itabs .dot {
+.fui .seg.itabs .lamp {
   flex: 0 0 auto;
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--ink-off);
 }
-.fui .seg.itabs button.routed .dot {
+.fui .seg.itabs button.lit .lamp {
   background: var(--color);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color) 30%, transparent);
 }
-.fui .seg.itabs button.on.routed .dot {
+.fui .seg.itabs button.on .lamp {
+  box-shadow: inset 0 0 0 1.5px rgba(26, 23, 21, 0.45);
+}
+.fui .seg.itabs button.on.lit .lamp {
   background: #1a1715;
+  box-shadow: none;
 }
 /* a narrow header (LFO: three columns on the Pi, fewer pixels on the
    desktop): tighter pills and chips */
@@ -734,18 +830,7 @@ body.fui {
   background: var(--surface-hi);
   margin-left: 0;
 }
-.mtx .sources .dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: transparent;
-}
-.mtx .sources button.routed .dot {
-  background: var(--color);
-}
-.mtx .sources button.on.routed .dot {
-  background: #1a1715;
-}
+
 
 /* ---- mode-conditional controls (body data-* set by fader.js) ------------- */
 /* data-modes (layout.js): shown only in the listed oscillator modes;
