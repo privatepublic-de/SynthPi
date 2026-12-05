@@ -51,7 +51,7 @@ User data lives in `~/synthpi/`: `user-patches.json`, `settings.json`, `recent.j
 
 ### `P.java` is the global parameter store
 
-[P.java](src/main/java/de/privatepublic/pi/synth/P.java) is the single source of truth for synth state. Parameters are addressed by integer index constants (e.g. `P.FILTER1_FREQ`, `P.OSC1_WAVE`); `PARAM_STORE_SIZE = 181` sizes every parameter array. For each parameter index, `P` precomputes several derived representations so the audio thread doesn't have to:
+[P.java](src/main/java/de/privatepublic/pi/synth/P.java) is the single source of truth for synth state. Parameters are addressed by integer index constants (e.g. `P.FILTER1_FREQ`, `P.OSC1_WAVE`); `PARAM_STORE_SIZE` (242) sizes every parameter array. For each parameter index, `P` precomputes several derived representations so the audio thread doesn't have to:
 
 - `VAL[i]` — raw 0–1
 - `VALC[i]` — centered −1..1 (`(VAL-0.5)*2`)
@@ -81,6 +81,7 @@ Three input sources feed the same parameter store:
 
 1. **MIDI** ([MidiHandler](src/main/java/de/privatepublic/pi/synth/comm/MidiHandler.java)) — auto-discovers transmitters, routes notes/CC/pitchbend to receivers via `IMidiNoteReceiver` / `IPitchBendReceiver`. Supports MIDI learn mode for binding CCs to parameter indices; mappings persist in `settings.json`.
 2. **WebSocket OSC-style messages** ([SynthSocket](src/main/java/de/privatepublic/pi/synth/comm/web/SynthSocket.java) + [ControlMessageDispatcher](src/main/java/de/privatepublic/pi/synth/comm/ControlMessageDispatcher.java)) — text frames of the form `/path/to/param=floatvalue` on `ws://host:31415/oscsocket`. The dispatcher parses commands (`/command/...` for randomize/load/save/sequence/learn) vs. parameter updates (matched against `P.OSC_PATH[]`).
+   MIDI clock (0xF8 / Start / Continue / Stop / Song Position) is taken in `MidiHandler.PortReceiver` (it knows the port; system messages skip the channel filter) and goes to [ClockInput](src/main/java/de/privatepublic/pi/synth/sync/ClockInput.java): it follows one port, fits the tempo with `ClockEstimator` (median slopes over two beats, tolerant of late, bunched and lost ticks; a dead-banded stable tempo for loops and delay) and publishes an anchor that [TempoClock](src/main/java/de/privatepublic/pi/synth/sync/TempoClock.java) follows on the audio thread (beat position, pulled gently towards the clock, jumps on Start). The Sync switches (params 234-241, off by default) make LFO Rate, the envelopes' loop length (Decay, with Loop on) and the delay times step through `NoteValues`. No clock: 120 BPM or the last tempo; offline renders run at 120. `tools.ClockSim` feeds the estimator made-up wobbly clocks.
 3. **MIDI file playback** ([MidiPlayback](src/main/java/de/privatepublic/pi/synth/comm/MidiPlayback.java)) — for testing without a controller; bundled sequences in `src/main/resources/midiseq/`.
 
 All three converge on `P.set()` (or the voice-level note callbacks). Parameter changes propagate back to all connected websocket clients via `ControlMessageDispatcher.update()` so multiple browser tabs stay in sync.

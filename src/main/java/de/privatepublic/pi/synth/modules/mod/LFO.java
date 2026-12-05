@@ -6,6 +6,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import de.privatepublic.pi.synth.P;
+import de.privatepublic.pi.synth.sync.NoteValues;
+import de.privatepublic.pi.synth.sync.TempoClock;
 import de.privatepublic.pi.synth.util.FastCalc;
 
 
@@ -16,6 +18,8 @@ public class LFO {
 	public final static int WAVE_COUNT = 6;
 	public final static int WAVE_COUNT_CALC = WAVE_COUNT-1;
 	public final static String[] WAVE_NAMES = new String[] {"SIN","TRG","RUP","RDN", "SQR", "SH"};
+	/** Index of the sample & hold wave in {@link #TABLES}. */
+	private final static int WAVE_SH = 5;
 	public static int WAVE_LENGHT = (int)P.SAMPLE_RATE_HZ;
 	public final static float LOW_FREQ = 0.03f;
 	public final static float HI_FREQ = 500;
@@ -68,14 +72,14 @@ public class LFO {
 			}
 
 			// sample & hold
-			TABLES[5] = new float[WAVE_LENGHT];
+			TABLES[WAVE_SH] = new float[WAVE_LENGHT];
 			Random rand = new Random(1234567);
 			float a = 0.075f;
 			float b = 1-a;
 			float z = 0;
 			for (int i=0;i<WAVE_LENGHT;++i) {
 				z = (2*rand.nextFloat()-1) * b + (z * a); // simple lowpass
-				TABLES[5][i] = z;
+				TABLES[WAVE_SH][i] = z;
 			}
 
 			log.debug("Created LFO waves with {} samples", (int)P.SAMPLE_RATE_HZ);
@@ -92,6 +96,16 @@ public class LFO {
 	private final int slot;
 	// rate modulation depths: own output, the other LFO, pressure, wheel, env 1, env 2, key
 	private final int depthSelf, depthOther, depthPress, depthWheel, depthEnv1, depthEnv2, depthKey;
+	/** MIDI clock sync and key trig (Retrig) switches, -1 = none (chorus). */
+	private final int paraIndexSync, paraIndexReset;
+	/** Beat position of phase 0 while synced: 0 (the bar, shared by all voices)
+	 * or the note-on with Retrig. Audio thread only. */
+	private double syncOrigin = 0;
+	/** {@link #reset} was called (note-on, any thread): synced, the audio
+	 * thread moves {@link #syncOrigin} to the current beat. */
+	private volatile boolean resetPending = false;
+	/** {@link TempoClock#jumped} when {@link #syncOrigin} was last placed. */
+	private double jumpedSeen = 0;
 	/** The other LFO of the pair (LFO 1 ↔ LFO 2), for cross rate modulation. */
 	private LFO other = this;
 	/**
@@ -126,6 +140,9 @@ public class LFO {
 	 * via {@link #bufferedValueAt(int)} instead of recomputing per call.
 	 */
 	public void renderBuffer(final int nframes) {
+		if (paraIndexSync >= 0 && P.IS[paraIndexSync]) {
+			locateSynced();
+		}
 		float[] buf = bufferValues;
 		if (buf.length < nframes) {
 			buf = new float[nframes];
@@ -199,6 +216,8 @@ public class LFO {
 			depthEnv1 = P.MOD_ENV1_LFO2RATE_AMOUNT;
 			depthEnv2 = P.MOD_ENV2_LFO2RATE_AMOUNT;
 			depthKey = P.MOD_KEY_LFO2RATE_AMOUNT;
+			paraIndexSync = P.LFO2_SYNC;
+			paraIndexReset = P.LFO2_RESET;
 		} else {
 			paraIndexLfoRate = P.MOD_RATE;
 			paraIndexLfoType = P.MOD_LFO_TYPE;
@@ -209,6 +228,8 @@ public class LFO {
 			depthEnv1 = P.MOD_ENV1_LFORATE_AMOUNT;
 			depthEnv2 = P.MOD_ENV2_LFORATE_AMOUNT;
 			depthKey = P.MOD_KEY_LFORATE_AMOUNT;
+			paraIndexSync = P.LFO1_SYNC;
+			paraIndexReset = P.MOD_LFO_RESET;
 		}
 		currentWave = TABLES[(int)(P.VAL[paraIndexLfoType]*WAVE_COUNT_CALC)];
 	}
@@ -220,11 +241,15 @@ public class LFO {
 		this.paraIndexLfoRate = paraIndexLfoRate;
 		this.paraIndexLfoType = paraIndexLfoType;
 		depthSelf = depthOther = depthPress = depthWheel = depthEnv1 = depthEnv2 = depthKey = 0;
+		paraIndexSync = paraIndexReset = -1;
 		currentWave = TABLES[(int)(P.VAL[paraIndexLfoType]*WAVE_COUNT_CALC)];
 	}
 	
 	public void nextBufferSlice(final int nframes) {
 		currentWave = TABLES[(int)(P.VAL[paraIndexLfoType]*WAVE_COUNT_CALC)];
+		if (paraIndexSync >= 0 && P.IS[paraIndexSync]) {
+			return; // the phase comes from the beat at the next renderBuffer
+		}
 		tableIndexIncrement = LOW_FREQ * (float) Math.pow(HI_FREQ / LOW_FREQ, P.VAL[paraIndexLfoRate]);
 		if (slot != 0) {
 			// amounts of this LFO and the other one (the voice's, see AnalogSynthVoice)
@@ -241,7 +266,7 @@ public class LFO {
 					+ other.bufferValues[0] * otherAmount * P.VALXC[depthOther] * FREQ_RANGE,
 				LOW_FREQ, LOW_FREQ + FREQ_RANGE);
 		}
-		if (currentWave==TABLES[5]) {
+		if (currentWave==TABLES[WAVE_SH]) {
 			tableIndexIncrement /= P.SAMPLE_RATE_HZ;
 		}
 		indexOffset = (indexOffset + nframes*tableIndexIncrement) % WAVE_LENGHT;
@@ -256,6 +281,39 @@ public class LFO {
 	
 	public void reset() {
 		indexOffset = 0;
+		resetPending = true;
+	}
+
+	/**
+	 * Synced to the MIDI clock: the phase follows from the beat position, so
+	 * every voice and the global LFO agree (a resting voice too, when it
+	 * starts), and Start brings it back to the bar. One cycle lasts the note
+	 * value of the Rate fader. With Retrig the cycle starts at the note-on
+	 * instead (and stays in step with it when the beat jumps). The matrix rate modulation is left out (it adds Hz, which has
+	 * no place on the grid). S&H: one new value per cycle.
+	 */
+	private void locateSynced() {
+		currentWave = TABLES[(int)(P.VAL[paraIndexLfoType]*WAVE_COUNT_CALC)]; // a resting voice skips nextBufferSlice
+		if (resetPending) {
+			resetPending = false;
+			syncOrigin = TempoClock.beatPhase;
+		} else if (!P.IS[paraIndexReset]) {
+			syncOrigin = 0;
+		} else {
+			// Retrig: when the beat jumped (Start, Song Position), the note-on moves along
+			syncOrigin += TempoClock.jumped - jumpedSeen;
+		}
+		jumpedSeen = TempoClock.jumped;
+		final float beats = NoteValues.BEATS[NoteValues.lfoIndex(P.VAL[paraIndexLfoRate])];
+		final double cycles = (TempoClock.beatPhase - syncOrigin) / beats;
+		final double whole = Math.floor(cycles);
+		if (currentWave == TABLES[WAVE_SH]) {
+			indexOffset = (float) (((long) whole % WAVE_LENGHT + WAVE_LENGHT) % WAVE_LENGHT);
+			tableIndexIncrement = 0;
+		} else {
+			indexOffset = (float) ((cycles - whole) * WAVE_LENGHT);
+			tableIndexIncrement = (float) (WAVE_LENGHT * TempoClock.beatsPerSample / beats);
+		}
 	}
 	
 }

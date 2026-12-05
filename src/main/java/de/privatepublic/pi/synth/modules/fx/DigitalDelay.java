@@ -18,8 +18,12 @@ import de.privatepublic.pi.synth.modules.mod.LFO;
 public class DigitalDelay extends DelayBase {
 
 	private static final float DC_OFFSET = 1.0E-25f;
-	private final int delayLineSize = (int)(P.SAMPLE_RATE_HZ*2);
+	private final int delayLineSize = (int)(P.SAMPLE_RATE_HZ*LINE_SECONDS);
 	private final int delayLineSizeUnder = delayLineSize-1;
+	/** Free (unsynced) the line wraps at its old 2 s, so free delays compute
+	 * exactly as before it grew (read positions round alike). */
+	private final int freeSize = (int)(P.SAMPLE_RATE_HZ*FREE_SECONDS);
+	private final int freeUnder = freeSize-1;
 	private final float[] delayLineL = new float[delayLineSize];
 	private final float[] delayLineR = new float[delayLineSize];
 	private int writeIndex = 0;
@@ -40,15 +44,19 @@ public class DigitalDelay extends DelayBase {
 
 	@Override
 	public void process(final int bufferLen, final float[][] buffers) {
+		final int size = P.IS[P.DELAY_SYNC] ? delayLineSize : freeSize;
+		final int under = size-1;
+		if (writeIndex >= size) writeIndex = 0;
 		final float feedback = P.VAL[P.DELAY_FEEDBACK];
 		final float lfoAdd = LFO.lfoAmountAdd(0, P.VALXC[P.MOD_DELAY_TIME_AMOUNT])
 				+ LFO.lfo2AmountAdd(0, P.VALXC[P.MOD_LFO2_DELAY_AMOUNT]);
 		final float pressAdd = P.CHANNEL_PRESSURE * P.VALXC[P.MOD_PRESS_DELAY_AMOUNT];
 		final float wheelAdd = P.VAL[P.MOD_WHEEL] * P.VALXC[P.MOD_WHEEL_DELAY_AMOUNT];
-		final float baseL  = delayLineSizeUnder*(.001f+.999f*P.VALX[P.DELAY_RATE]);
-		final float baseR  = delayLineSizeUnder*(.001f+.999f*P.VALX[P.DELAY_RATE_RIGHT]);
-		final float rateL  = Math.max(1f, Math.min(delayLineSizeUnder, baseL + baseL*0.5f*(lfoAdd + pressAdd + wheelAdd)));
-		final float rateR  = Math.max(1f, Math.min(delayLineSizeUnder, baseR + baseR*0.5f*(lfoAdd + pressAdd + wheelAdd)));
+		final int limit = rateLimit(freeUnder, under);
+		final float baseL  = baseRate(P.DELAY_RATE, freeUnder, under);
+		final float baseR  = baseRate(P.DELAY_RATE_RIGHT, freeUnder, under);
+		final float rateL  = Math.max(1f, Math.min(limit, baseL + baseL*0.5f*(lfoAdd + pressAdd + wheelAdd)));
+		final float rateR  = Math.max(1f, Math.min(limit, baseR + baseR*0.5f*(lfoAdd + pressAdd + wheelAdd)));
 		// Same feedback per repeat on both sides made the longer side fade
 		// slower in time: with Right at 1.5× Left the tail ended 7-17 dB
 		// right-heavy. Each side's feedback is scaled to its own time so both
@@ -68,18 +76,18 @@ public class DigitalDelay extends DelayBase {
 		for (int i=0;i<bufferLen;i++) {
 			in1 = bufL[i];
 			in2 = bufR[i];
-			if (++writeIndex==delayLineSize) writeIndex=0;
+			if (++writeIndex==size) writeIndex=0;
 			readindexL = (writeIndex - lastrateL);
-			if (readindexL<0) readindexL += delayLineSize;
+			if (readindexL<0) readindexL += size;
 			readindexR = (writeIndex - lastrateR);
-			if (readindexR<0) readindexR += delayLineSize;
-			// clamp: a hair below 0 plus the line length rounds to delayLineSize (as in TapeDelay)
-			indexBaseL = Math.min((int)readindexL, delayLineSize - 1);
+			if (readindexR<0) readindexR += size;
+			// clamp: a hair below 0 plus the line length rounds to the line length (as in TapeDelay)
+			indexBaseL = Math.min((int)readindexL, under);
 			indexFractL = readindexL - indexBaseL;
-			indexBaseR = Math.min((int)readindexR, delayLineSize - 1);
+			indexBaseR = Math.min((int)readindexR, under);
 			indexFractR = readindexR - indexBaseR;
-			final int indexBase1L = indexBaseL+1 < delayLineSize ? indexBaseL+1 : 0;
-			final int indexBase1R = indexBaseR+1 < delayLineSize ? indexBaseR+1 : 0;
+			final int indexBase1L = indexBaseL+1 < size ? indexBaseL+1 : 0;
+			final int indexBase1R = indexBaseR+1 < size ? indexBaseR+1 : 0;
 			valL0 = delayLineL[indexBaseL];
 			valL1 = delayLineL[indexBase1L];
 			valR0 = delayLineR[indexBaseR];

@@ -79,7 +79,7 @@ function control(ctl, n) {
 				["data-osc", fill(ctl.path, n)],
 				["data-list", ctl.options.join(",")],
 				["data-step-floor", !!ctl.stepFloor],
-			])}></div>`;
+			])}>${ctl.foot ? `<div class="toggle foot" data-osc="${esc(fill(ctl.foot.path, n))}">${esc(ctl.foot.label)}</div>` : ""}</div>`;
 		case "stack":
 			return `<div${attrs([...common(ctl, "col stack", n), ["style", gridCol(ctl.col)], ["data-label", ctl.label]])}>${ctl.items
 				.map((it) => `<div class="toggle${it.lamp ? " chip" : ""}" data-osc="${esc(fill(it.path, n))}">${esc(it.label)}</div>`)
@@ -129,6 +129,7 @@ function headerItem(item, mod, n) {
 				["data-osc", fill(item.path, n)],
 				["title", item.tip],
 				["data-modes", item.modes ? item.modes.join(" ") : undefined],
+				["data-idle-on", item.idleOn ? fill(item.idleOn, n) : undefined],
 			])}>${esc(item.label)}</div>`;
 		case "pick":
 			return `<div${attrs([["class", "pick chip"], ["data-osc", item.path], ["data-list", item.options.join(",")], ["title", item.tip]])}></div>`;

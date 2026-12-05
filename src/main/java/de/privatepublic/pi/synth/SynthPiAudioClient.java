@@ -26,6 +26,7 @@ import org.slf4j.LoggerFactory;
 import de.privatepublic.pi.synth.comm.ControlMessageDispatcher;
 import de.privatepublic.pi.synth.comm.MidiPlayback;
 import de.privatepublic.pi.synth.modules.AnalogSynth;
+import de.privatepublic.pi.synth.sync.TempoClock;
 import de.privatepublic.pi.synth.modules.ISynth;
 import de.privatepublic.pi.synth.modules.mod.LFO;
 import de.privatepublic.pi.synth.modules.osc.WaveTables;
@@ -231,6 +232,7 @@ public class SynthPiAudioClient implements AudioClient {
 		warmupWavetable(warm, buffers, wL, wR, chord);
 		warmupExciter(warm, buffers, wL, wR, chord);
 		warmupLfo2(warm, buffers, wL, wR, chord);
+		warmupSync(warm, buffers, wL, wR, chord);
 		// Then every factory and user patch, switched while the chord is held,
 		// as when playing. Random patches alone left real patches' code paths
 		// out: switching patches with held notes then threw away compiled
@@ -503,6 +505,50 @@ public class SynthPiAudioClient implements AudioClient {
 		}
 	}
 
+	/**
+	 * MIDI clock sync: synced LFOs (S&H, Retrig), synced envelope loops of
+	 * all five envelopes, synced delay times (tape and digital), at two tempi,
+	 * on and off again. Off by default in every patch, so the first synced
+	 * one would otherwise meet code C2 never saw ({@link #warmupAdditive}).
+	 * Leaves the tempo clock as it found it.
+	 */
+	private static void warmupSync(AnalogSynth warm, List<FloatBuffer> buffers, FloatBuffer wL, FloatBuffer wR, int[] chord) {
+		final float[][] steps = {
+			{P.LFO1_SYNC, 1f, P.LFO2_SYNC, 1f, P.MOD_AMOUNT_BASE, .5f, P.MOD_FILTER1_AMOUNT, .8f, P.LFO2_AMOUNT_BASE, .5f, P.MOD_LFO2_PITCH_AMOUNT, .6f},
+			{P.MOD_LFO_TYPE, 1f, P.LFO2_TYPE, 1f, P.MOD_LFO_RESET, 1f, P.LFO2_RESET, 1f},
+			{P.MOD_ENV1_LOOP, 1f, P.MOD_ENV1_SYNC, 1f, P.MOD_ENV2_LOOP, 1f, P.MOD_ENV2_SYNC, 1f, P.MOD_ENV1_PITCH_AMOUNT, .6f,
+				P.FILTER1_ENV_LOOP, 1f, P.FILTER1_ENV_SYNC, 1f, P.FILTER2_ENV_LOOP, 1f, P.FILTER2_ENV_SYNC, 1f,
+				P.AMP_ENV_LOOP, 1f, P.AMP_ENV_SYNC, 1f, P.AMP_ENV_D, .2f, P.MOD_ENV1_D, .1f},
+			{P.DELAY_SYNC, 1f, P.DELAY_WET, .4f, P.DELAY_RATE, .9f, P.DELAY_RATE_RIGHT, .4f},
+			{P.DELAY_TYPE, 1f},
+		};
+		final float[] d = P.defaultValues();
+		for (int mode = 0; mode < 2; mode++) {
+			P.setToDefaults();
+			P.setDirectly(P.OSC_MODE, mode / 3f);
+			P.setDirectly(P.AMP_ENV_S, 1f);
+			P.setDirectly(P.FILTER1_ON, 1f);
+			P.setDirectly(P.FILTER2_ON, 1f);
+			TempoClock.forceBpm(mode == 0 ? 90 : 170);
+			noteAll(warm, chord, ShortMessage.NOTE_ON);
+			renderBuffers(warm, buffers, wL, wR, 16);
+			for (final float[] step : steps) {
+				for (int i = 0; i < step.length; i += 2) P.set((int) step[i], step[i + 1]);
+				renderBuffers(warm, buffers, wL, wR, 40);
+				noteAll(warm, chord, ShortMessage.NOTE_OFF);
+				noteAll(warm, chord, ShortMessage.NOTE_ON);
+				renderBuffers(warm, buffers, wL, wR, 24);
+			}
+			for (int s = steps.length - 1; s >= 0; s--) {
+				for (int i = 0; i < steps[s].length; i += 2) P.set((int) steps[s][i], d[(int) steps[s][i]]);
+				renderBuffers(warm, buffers, wL, wR, 12);
+			}
+			noteAll(warm, chord, ShortMessage.NOTE_OFF);
+			renderBuffers(warm, buffers, wL, wR, 20);
+		}
+		TempoClock.reset();
+	}
+
 	private static void warmupChord(AnalogSynth warm, List<FloatBuffer> buffers, FloatBuffer wL, FloatBuffer wR,
 			int[] chord, int heldBuffers, int releasedBuffers) {
 		// one block first, as in real use (notes never precede audio)
@@ -536,7 +582,7 @@ public class SynthPiAudioClient implements AudioClient {
 	 * the progress shown while warming up: update the first from the
 	 * "JIT warmup complete" log line when the warm-up changes.
 	 */
-	private static final int WARMUP_FIXED_BUFFERS = 5128;
+	private static final int WARMUP_FIXED_BUFFERS = 5960;
 	private static final int WARMUP_BUFFERS_PER_PATCH = 32;
 	private static volatile int warmupBuffers = 0;
 	private static int warmupExpected = 1;

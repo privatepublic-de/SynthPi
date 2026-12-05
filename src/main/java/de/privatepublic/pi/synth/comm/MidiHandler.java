@@ -31,6 +31,7 @@ import de.privatepublic.pi.synth.SynthPiAudioClient;
 import de.privatepublic.pi.synth.PresetHandler;
 import de.privatepublic.pi.synth.DisplayDimmer;
 import de.privatepublic.pi.synth.SynthPi;
+import de.privatepublic.pi.synth.sync.ClockInput;
 
 public class MidiHandler {
 
@@ -105,6 +106,7 @@ public class MidiHandler {
 	private volatile int detectedDeviceCount = 0;
 	private final Map<String, MidiDevice> openedDevices = new LinkedHashMap<>();
 	private final Map<String, Transmitter> openedTransmitters = new LinkedHashMap<>();
+	private final Map<String, PortReceiver> openedReceivers = new LinkedHashMap<>();
 	private final Map<String, PortConfig> portConfigs = new LinkedHashMap<>();
 
 	private boolean isLearnMode = false;
@@ -167,8 +169,10 @@ public class MidiHandler {
 			int channel = portConfigs.containsKey(key) ? portConfigs.get(key).channel : 0;
 			device.open();
 			Transmitter trans = device.getTransmitter();
-			trans.setReceiver(new PortReceiver(channel));
+			final PortReceiver receiver = new PortReceiver(channel);
+			trans.setReceiver(receiver);
 			openedDevices.put(key, device);
+			openedReceivers.put(key, receiver);
 			openedTransmitters.put(key, trans);
 			log.info("Opened MIDI device: {}", device.getDeviceInfo());
 			SynthPi.uiMessage("MIDI device opened: " + device.getDeviceInfo());
@@ -182,6 +186,10 @@ public class MidiHandler {
 		Transmitter trans = openedTransmitters.remove(key);
 		if (trans != null) {
 			try { trans.close(); } catch (Exception e) { /* ignore */ }
+		}
+		final PortReceiver receiver = openedReceivers.remove(key);
+		if (receiver != null) {
+			ClockInput.releaseSource(receiver.id);
 		}
 		MidiDevice device = openedDevices.remove(key);
 		if (device != null) {
@@ -357,8 +365,12 @@ public class MidiHandler {
 	// -------------------------------------------------------------------------
 	// Per-port channel filter — sits between a device's Transmitter and MidiInputFilter
 
+	private static int nextPortId = 0;
+
 	private class PortReceiver implements Receiver {
 		private final int portChannel; // 0 = all, 1–16
+		/** This port, as a clock source ({@link ClockInput}). */
+		final int id = nextPortId++;
 
 		PortReceiver(int portChannel) {
 			this.portChannel = portChannel;
@@ -366,10 +378,25 @@ public class MidiHandler {
 
 		@Override
 		public void send(MidiMessage msg, long timeStamp) {
-			if (portChannel == 0 || !(msg instanceof ShortMessage)
-					|| ((ShortMessage) msg).getChannel() == portChannel - 1) {
-				s_receiver.send(msg, timeStamp);
+			final long nanos = System.nanoTime();
+			if (msg instanceof ShortMessage) {
+				final ShortMessage sm = (ShortMessage) msg;
+				final int status = sm.getStatus();
+				if (status >= 0xF0) {
+					// system messages carry no channel: getChannel() would read
+					// the status' low nibble and drop them on filtered ports
+					switch (status) {
+					case 0xF8, 0xFA, 0xFB, 0xFC -> ClockInput.onRealtime(id, status, nanos);
+					case 0xF2 -> ClockInput.onSongPosition(id, sm.getData1(), sm.getData2(), nanos);
+					default -> { }
+					}
+					return;
+				}
+				if (portChannel != 0 && sm.getChannel() != portChannel - 1) {
+					return;
+				}
 			}
+			s_receiver.send(msg, timeStamp);
 		}
 
 		@Override

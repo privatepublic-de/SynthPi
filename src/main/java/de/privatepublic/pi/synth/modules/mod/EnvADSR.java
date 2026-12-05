@@ -4,6 +4,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import de.privatepublic.pi.synth.P;
+import de.privatepublic.pi.synth.sync.NoteValues;
+import de.privatepublic.pi.synth.sync.TempoClock;
 import de.privatepublic.pi.synth.util.IOUtils;
 
 public class EnvADSR {
@@ -28,6 +30,13 @@ public class EnvADSR {
 	private float timeDecay;
 	private float slope;
 	private float curve;
+	/** Loop synced to the MIDI clock (taken at each loop start): it restarts
+	 * after {@link #loopLength} samples instead of when the decay has faded. */
+	private boolean loopSynced = false;
+	private int loopLength = 0;
+	private int loopCount = 0;
+	/** Fraction of a sample left over from the last loop, so loops don't drift off the beat. */
+	private double loopCarry = 0;
 	
 	@SuppressWarnings("incomplete-switch")
 	public float nextValue() {
@@ -35,10 +44,16 @@ public class EnvADSR {
 		case ATTACK: 
 			value += slope;
 		    slope += curve;
+			loopCount++;
 			if (value>velocityFactor) {
 				value = velocityFactor;
 				if (conf.loopMode()) {
 					state = State.DECAY_LOOP;
+					if (loopSynced) {
+						// fade to zero in what is left of the loop
+						final int left = Math.max(16, loopLength - loopCount);
+						decayCoeff = (float) (Math.exp(Math.log(ZERO_THRESHOLD / Math.max(value, ZERO_THRESHOLD)) / left) - 1);
+					}
 				}
 				else {
 					state = State.DECAY;
@@ -53,6 +68,14 @@ public class EnvADSR {
 			}
 			break;
 		case DECAY_LOOP:
+			if (loopSynced) {
+				if (++loopCount >= loopLength) {
+					noteOn(velocityFactor);
+				} else if (value > ZERO_THRESHOLD) {
+					value += decayCoeff * value;
+				}
+				break;
+			}
 			value += decayCoeff * value;
 			if (value<ZERO_THRESHOLD) {
 				noteOn(velocityFactor);
@@ -97,6 +120,16 @@ public class EnvADSR {
 		slope = 4.0f * attackOvershoot * (rdur - rdur2);
 		curve = -8.0f * attackOvershoot * rdur2;
 		value = ZERO_THRESHOLD;
+		final boolean wasSynced = loopSynced && state == State.DECAY_LOOP;
+		loopSynced = conf.loopSynced();
+		if (loopSynced) {
+			// one loop = the Decay fader's note value at the stable tempo
+			final double exact = NoteValues.BEATS[NoteValues.loopIndex(P.VAL[conf.indexD])] * TempoClock.samplesPerBeat
+				+ (wasSynced ? loopCarry : 0);
+			loopLength = Math.max(32, (int) exact);
+			loopCarry = exact - loopLength;
+			loopCount = 0;
+		}
 //		attackCoeff = initStep(ZERO_THRESHOLD, velocityFactor, timeAttack);
 		sustainValue = conf.loopMode()?0:conf.sustain()*velocityFactor;
 		decayCoeff = initStep(velocityFactor, sustainValue, timeDecay);
@@ -177,14 +210,16 @@ public class EnvADSR {
 		public final int indexR;
 		public final int indexVelSensitive;
 		public final int indexLoop;
+		public final int indexSync;
 		
-		public EnvelopeParamConfig(int paramIndexA, int paramIndexD, int paramIndexS, int paramIndexR, int paramIndexVelSensitive, int paramIndexLoop) {
+		public EnvelopeParamConfig(int paramIndexA, int paramIndexD, int paramIndexS, int paramIndexR, int paramIndexVelSensitive, int paramIndexLoop, int paramIndexSync) {
 			indexA = paramIndexA;
 			indexD = paramIndexD;
 			indexS = paramIndexS;
 			indexR = paramIndexR;
 			indexVelSensitive = paramIndexVelSensitive;
 			indexLoop = paramIndexLoop;
+			indexSync = paramIndexSync;
 		}
 		
 		public float attack() {
@@ -204,6 +239,10 @@ public class EnvADSR {
 		}
 		public boolean loopMode() {
 			return P.IS[indexLoop];
+		}
+		/** Loop on and synced: one loop lasts the note value of the Decay fader. */
+		public boolean loopSynced() {
+			return P.IS[indexLoop] && P.IS[indexSync];
 		}
 	}
 	

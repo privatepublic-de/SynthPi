@@ -39,11 +39,12 @@ export class Select {
 		this.stepFloor = element.dataset.stepFloor !== undefined;
 		const options = element.dataset.list.split(",");
 		this.optionCount = options.length;
+		// a foot (a toggle under the options, layout.js) stays last
+		const foot = element.querySelector(":scope > .foot");
 		options.forEach((opt, i) => {
-			element.insertAdjacentHTML(
-				"beforeend",
-				`<div class="option" data-value="${i}">${opt}</div>`
-			);
+			const html = `<div class="option" data-value="${i}">${opt}</div>`;
+			if (foot) foot.insertAdjacentHTML("beforebegin", html);
+			else element.insertAdjacentHTML("beforeend", html);
 		});
 		this.optionElements = element.querySelectorAll(".option");
 		this.optionElements.forEach((optEl) => {

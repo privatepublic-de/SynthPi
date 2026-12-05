@@ -143,7 +143,7 @@ public class P {
 	}
 
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 234;
+	public static final int PARAM_STORE_SIZE = 242;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -636,6 +636,16 @@ public class P {
 	public static final int MOD_WHEEL_LFO2RATE_AMOUNT = 231;
 	public static final int MOD_PRESS_LFO2RATE_AMOUNT = 232;
 	public static final int MOD_KEY_LFO2RATE_AMOUNT = 233;
+	// MIDI clock sync switches (sync.TempoClock), all off by default: the
+	// rate / loop length / delay time faders step through note values
+	public static final int LFO1_SYNC = 234;
+	public static final int LFO2_SYNC = 235;
+	public static final int MOD_ENV1_SYNC = 236;
+	public static final int MOD_ENV2_SYNC = 237;
+	public static final int FILTER1_ENV_SYNC = 238;
+	public static final int FILTER2_ENV_SYNC = 239;
+	public static final int AMP_ENV_SYNC = 240;
+	public static final int DELAY_SYNC = 241;
 
 	// Mod wheel as independent matrix source (indices 160-173).
 	// Wheel signal = VAL[MOD_WHEEL] (0..1). Depth knobs are bipolar (0.5 = no mod).
@@ -692,11 +702,11 @@ public class P {
 		for (int p : SET_INTERPOLATED) IS_INTERPOLATED[p] = true;
 	}
 	
-	public static final EnvelopeParamConfig ENV_CONF_AMP = new EnvelopeParamConfig(AMP_ENV_A, AMP_ENV_D, AMP_ENV_S, AMP_ENV_R, AMP_ENV_VELOCITY_SENS, AMP_ENV_LOOP);
-	public static final EnvelopeParamConfig ENV_CONF_FILTER1 = new EnvelopeParamConfig(FILTER1_ENV_A, FILTER1_ENV_D, FILTER1_ENV_S, FILTER1_ENV_R, FILTER1_ENV_VELOCITY_SENS, FILTER1_ENV_LOOP);
-	public static final EnvelopeParamConfig ENV_CONF_FILTER2 = new EnvelopeParamConfig(FILTER2_ENV_A, FILTER2_ENV_D, FILTER2_ENV_S, FILTER2_ENV_R, FILTER2_ENV_VELOCITY_SENS, FILTER2_ENV_LOOP);
-	public static final EnvelopeParamConfig ENV_CONF_MOD_ENV = new EnvelopeParamConfig(MOD_ENV1_A, MOD_ENV1_D, MOD_ENV1_S, MOD_ENV1_R, MOD_ENV1_VEL_SENS, MOD_ENV1_LOOP);
-	public static final EnvelopeParamConfig ENV_CONF_MOD_ENV2 = new EnvelopeParamConfig(MOD_ENV2_A, MOD_ENV2_D, MOD_ENV2_S, MOD_ENV2_R, MOD_ENV2_VEL_SENS, MOD_ENV2_LOOP);
+	public static final EnvelopeParamConfig ENV_CONF_AMP = new EnvelopeParamConfig(AMP_ENV_A, AMP_ENV_D, AMP_ENV_S, AMP_ENV_R, AMP_ENV_VELOCITY_SENS, AMP_ENV_LOOP, AMP_ENV_SYNC);
+	public static final EnvelopeParamConfig ENV_CONF_FILTER1 = new EnvelopeParamConfig(FILTER1_ENV_A, FILTER1_ENV_D, FILTER1_ENV_S, FILTER1_ENV_R, FILTER1_ENV_VELOCITY_SENS, FILTER1_ENV_LOOP, FILTER1_ENV_SYNC);
+	public static final EnvelopeParamConfig ENV_CONF_FILTER2 = new EnvelopeParamConfig(FILTER2_ENV_A, FILTER2_ENV_D, FILTER2_ENV_S, FILTER2_ENV_R, FILTER2_ENV_VELOCITY_SENS, FILTER2_ENV_LOOP, FILTER2_ENV_SYNC);
+	public static final EnvelopeParamConfig ENV_CONF_MOD_ENV = new EnvelopeParamConfig(MOD_ENV1_A, MOD_ENV1_D, MOD_ENV1_S, MOD_ENV1_R, MOD_ENV1_VEL_SENS, MOD_ENV1_LOOP, MOD_ENV1_SYNC);
+	public static final EnvelopeParamConfig ENV_CONF_MOD_ENV2 = new EnvelopeParamConfig(MOD_ENV2_A, MOD_ENV2_D, MOD_ENV2_S, MOD_ENV2_R, MOD_ENV2_VEL_SENS, MOD_ENV2_LOOP, MOD_ENV2_SYNC);
 	public static final String VERSION_STRING = "0.9";
 	
 	public static Freeverb reverbObject = null; // TODO more generic with interface and receiver handler!?
@@ -977,6 +987,14 @@ public class P {
 		OSC_PATH[MOD_WHEEL_LFO2RATE_AMOUNT] = "/mod/wheel/depth/lfo2rate";
 		OSC_PATH[MOD_PRESS_LFO2RATE_AMOUNT] = "/mod/press/depth/lfo2rate";
 		OSC_PATH[MOD_KEY_LFO2RATE_AMOUNT] = "/mod/key/depth/lfo2rate";
+		OSC_PATH[LFO1_SYNC] = "/mod/1/sync";
+		OSC_PATH[LFO2_SYNC] = "/mod/2/sync";
+		OSC_PATH[MOD_ENV1_SYNC] = "/mod/env/sync";
+		OSC_PATH[MOD_ENV2_SYNC] = "/mod/env/2/sync";
+		OSC_PATH[FILTER1_ENV_SYNC] = "/filter/1/env/sync";
+		OSC_PATH[FILTER2_ENV_SYNC] = "/filter/2/env/sync";
+		OSC_PATH[AMP_ENV_SYNC] = "/amp/env/sync";
+		OSC_PATH[DELAY_SYNC] = "/fx/delay/sync";
 
 		// defaults!
 		setToDefaults();
@@ -1203,6 +1221,7 @@ public class P {
 			d[MOD_WHEEL_LFO2RATE_AMOUNT] = .5f;
 			d[MOD_PRESS_LFO2RATE_AMOUNT] = .5f;
 			d[MOD_KEY_LFO2RATE_AMOUNT] = .5f;
+			// LFO1_SYNC .. DELAY_SYNC: 0 (off), so older patches sound the same
 			DEFAULT_VALUES = d;
 		}
 		return DEFAULT_VALUES;

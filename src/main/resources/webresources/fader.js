@@ -810,7 +810,7 @@ document.addEventListener("DOMContentLoaded", () => {
 	wireMatrixTargets(faders);
 	wireInactive();
 	// faders that do nothing while another parameter is 0 (Formant at Focus 0): dimmed, still usable
-	document.querySelectorAll(".tf[data-idle-on]").forEach((el) => {
+	document.querySelectorAll(".tf[data-idle-on], .toggle[data-idle-on]").forEach((el) => {
 		socket.onParam(el.dataset.idleOn, (v) => el.classList.toggle("idle", v <= 0));
 	});
 	if (isDesk) {

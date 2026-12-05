@@ -170,6 +170,9 @@ LFO 2 works the same way with `/mod/2/amount` and the `*/lfo2amt` cells.
 - **Sustain = v⁴** (:196-198): −3 dB .917, −6 dB .841, −9 dB .772, −12 dB .708, −18 dB .596, −24 dB .5.
 - **Velocity** `/amp/velocity` > 0: peak = vel and sustain = S·vel (linear, so vel 64 = −6 dB). Off: peak 1.
 - **Loop** (`/amp/env/loop`, `/filter/n/env/loop`, `/mod/env/loop`, `/mod/env/2/loop`) > 0: sustain is ignored. Attack → decay to −80 dB over tD → retrigger, repeating while the key is held. Period ≈ 0.78·tA + (audible part of tD). Release as normal (:38-58, 101).
+- **Sync** (MIDI clock, `/…/env/sync` 234-241, off by default): with Loop on, one loop lasts the Decay fader's note value (`sync.NoteValues`: 24 steps from 1/32T up to 4 bars D, Decay 0 = 1/32T, 1 = 4 bars D) at the stable clock tempo, exactly (sample count, fraction carried); the attack keeps its time, the decay fades to −80 dB in what is left. Without Loop, Sync does nothing.
+- **LFO Sync** (`/mod/n/sync`): one cycle = the Rate fader's note value (top = 1/32T, bottom = 4 bars D); the phase comes from the clock's beat position, so all voices agree and Start returns to the bar; Retrig starts the cycle at the note-on instead. Matrix rate modulation is ignored while synced. S&H: one new value per cycle.
+- **Delay Sync** (`/fx/delay/sync`): Time / Time R in note values from 1/32T to 1 bar (0 → 1/32T, 1 → 1 bar), halved until they fit the 2.5 s line (a bar below 96 BPM; free times still scale to 2 s). Without a clock: 120 BPM, or the last tempo heard.
 
 ### 4.2 Gain staging (AnalogSynthVoice.java:565-570; AnalogSynth.java:172-181)
 
@@ -588,3 +591,11 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 231 | `/mod/wheel/depth/lfo2rate` | MOD_WHEEL_LFO2RATE_AMOUNT | 0.5 |
 | 232 | `/mod/press/depth/lfo2rate` | MOD_PRESS_LFO2RATE_AMOUNT | 0.5 |
 | 233 | `/mod/key/depth/lfo2rate` | MOD_KEY_LFO2RATE_AMOUNT | 0.5 |
+| 234 | `/mod/1/sync` | LFO1_SYNC | 0 |
+| 235 | `/mod/2/sync` | LFO2_SYNC | 0 |
+| 236 | `/mod/env/sync` | MOD_ENV1_SYNC | 0 |
+| 237 | `/mod/env/2/sync` | MOD_ENV2_SYNC | 0 |
+| 238 | `/filter/1/env/sync` | FILTER1_ENV_SYNC | 0 |
+| 239 | `/filter/2/env/sync` | FILTER2_ENV_SYNC | 0 |
+| 240 | `/amp/env/sync` | AMP_ENV_SYNC | 0 |
+| 241 | `/fx/delay/sync` | DELAY_SYNC | 0 |

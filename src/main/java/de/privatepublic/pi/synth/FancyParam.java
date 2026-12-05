@@ -8,6 +8,7 @@ import de.privatepublic.pi.synth.modules.mod.LFO;
 import de.privatepublic.pi.synth.modules.osc.AdditiveOscillator;
 import de.privatepublic.pi.synth.modules.osc.ExciterOscillator;
 import de.privatepublic.pi.synth.modules.osc.WaveTables;
+import de.privatepublic.pi.synth.sync.NoteValues;
 
 public class FancyParam {
 
@@ -81,6 +82,14 @@ public class FancyParam {
 		NAME[P.LFO2_AMOUNT_BASE] = "LFO 2 Amount";
 		NAME[P.LFO2_TYPE] = "LFO 2 Type";
 		NAME[P.LFO2_RESET] = "Reset LFO 2 on Key";
+		NAME[P.LFO1_SYNC] = "LFO 1 Sync";
+		NAME[P.LFO2_SYNC] = "LFO 2 Sync";
+		NAME[P.MOD_ENV1_SYNC] = "Env 1 Sync";
+		NAME[P.MOD_ENV2_SYNC] = "Env 2 Sync";
+		NAME[P.FILTER1_ENV_SYNC] = "Filter 1 Env. Sync";
+		NAME[P.FILTER2_ENV_SYNC] = "Filter 2 Env. Sync";
+		NAME[P.AMP_ENV_SYNC] = "Amp Env. Sync";
+		NAME[P.DELAY_SYNC] = "Delay Sync";
 		NAME[P.MOD_LFO2_FILTER1_AMOUNT] = "LFO 2 > Filter1";
 		NAME[P.MOD_LFO2_FILTER2_AMOUNT] = "LFO 2 > Filter2";
 		NAME[P.MOD_LFO2_PITCH_AMOUNT] = "LFO 2 > Pitch";
@@ -148,6 +157,34 @@ public class FancyParam {
 	public static final DecimalFormat FORMAT_FLOAT2 = new DecimalFormat("0.00");
 	public static final DecimalFormat FORMAT_INT = new DecimalFormat("0");
 	
+	private static final EnvADSR.EnvelopeParamConfig[] ENV_CONFS = {
+		P.ENV_CONF_AMP, P.ENV_CONF_FILTER1, P.ENV_CONF_FILTER2, P.ENV_CONF_MOD_ENV, P.ENV_CONF_MOD_ENV2 };
+
+	/** The envelope whose Decay fader this is, while its loop is synced (the
+	 * fader then picks the loop's note value); else null. */
+	private static EnvADSR.EnvelopeParamConfig syncedLoopOf(final int paramindex) {
+		for (final EnvADSR.EnvelopeParamConfig c : ENV_CONFS) {
+			if (c.indexD == paramindex) return c.loopSynced() ? c : null;
+		}
+		return null;
+	}
+
+	/** Faders whose value text depends on {@code paramindex} (a sync or loop
+	 * switch): their labels are sent again when it changes. */
+	public static int[] labelPeers(final int paramindex) {
+		switch (paramindex) {
+		case P.LFO1_SYNC: return new int[] { P.MOD_RATE };
+		case P.LFO2_SYNC: return new int[] { P.LFO2_RATE };
+		case P.DELAY_SYNC: return new int[] { P.DELAY_RATE, P.DELAY_RATE_RIGHT };
+		default:
+			for (final EnvADSR.EnvelopeParamConfig c : ENV_CONFS) {
+				if (c.indexSync == paramindex || c.indexLoop == paramindex) return new int[] { c.indexD };
+			}
+			return NO_PEERS;
+		}
+	}
+	private static final int[] NO_PEERS = {};
+
 	public static String valueOf(int paramindex) {
 		final float value = P.TARGET_VAL[paramindex];
 		float calculatedVal;
@@ -158,6 +195,10 @@ public class FancyParam {
 			break;
 		case P.MOD_RATE:
 		case P.LFO2_RATE:
+			if (P.IS[paramindex == P.MOD_RATE ? P.LFO1_SYNC : P.LFO2_SYNC]) {
+				result = NoteValues.LABEL[NoteValues.lfoIndex(value)];
+				break;
+			}
 			calculatedVal = LFO.LOW_FREQ * (float)Math.pow(LFO.HI_FREQ / LFO.LOW_FREQ, P.VAL[paramindex]);
 			if (calculatedVal < 10) {
 				result = FORMAT_FLOAT2.format(calculatedVal) + " Hz";
@@ -200,6 +241,11 @@ public class FancyParam {
 		case P.MOD_ENV2_A:
 		case P.MOD_ENV2_D:
 		case P.MOD_ENV2_R:
+			final EnvADSR.EnvelopeParamConfig loopConf = syncedLoopOf(paramindex);
+			if (loopConf != null) {
+				result = NoteValues.LABEL[NoteValues.loopIndex(value)];
+				break;
+			}
 			long millis = Math.round(EnvADSR.MIN_TIME_MILLIS+(EnvADSR.MAX_TIME_MILLIS-EnvADSR.MIN_TIME_MILLIS)*(value*value*value*value));
 			float seconds;
 			if (millis<100) {
@@ -248,6 +294,14 @@ public class FancyParam {
 		case P.AMP_ENV_VELOCITY_SENS:
 		case P.OSC_MONO:
 		case P.MOD_LFO_RESET:
+		case P.LFO1_SYNC:
+		case P.LFO2_SYNC:
+		case P.MOD_ENV1_SYNC:
+		case P.MOD_ENV2_SYNC:
+		case P.FILTER1_ENV_SYNC:
+		case P.FILTER2_ENV_SYNC:
+		case P.AMP_ENV_SYNC:
+		case P.DELAY_SYNC:
 			result = value>0?"ON":"OFF";
 			break;
 		case P.FILTER_PARALLEL:
@@ -295,6 +349,10 @@ public class FancyParam {
 			break;
 		case P.DELAY_RATE:
 		case P.DELAY_RATE_RIGHT: {
+			if (P.IS[P.DELAY_SYNC]) {
+				result = NoteValues.LABEL[NoteValues.delayIndex(value)];
+				break;
+			}
 			float freq = 2000.0f*(.001f+.999f*P.VALX[paramindex]);
 			millis = Math.round(freq);
 			if (millis<10) {

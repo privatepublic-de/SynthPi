@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory;
 import de.privatepublic.pi.synth.FancyParam;
 import de.privatepublic.pi.synth.DisplayDimmer;
 import de.privatepublic.pi.synth.P;
+import de.privatepublic.pi.synth.sync.ClockInput;
 import de.privatepublic.pi.synth.PresetHandler;
 import de.privatepublic.pi.synth.Randomizer;
 import de.privatepublic.pi.synth.SynthPi;
@@ -80,6 +81,7 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 	private ControlMessageDispatcher() {
 		MidiHandler.registerReceiver((IPitchBendReceiver)this);
 		MidiHandler.registerReceiver((IMidiNoteReceiver)this);
+		ClockInput.setBpmListener(this::sendToAll); // MIDI clock tempo readout
 		log.info("Initialized control message dispatcher");
 	}
 	
@@ -255,6 +257,7 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 		modifiedSent = modified;
 		completeMsg.append("/patch/modified="+(modified?1:0)+"\n");
 		completeMsg.append("/display/idle="+(DisplayDimmer.isIdle()?1:0)+"\n");
+		completeMsg.append(ClockInput.bpmMessage());
 		completeMsg.append("/patch/name="+P.LAST_LOADED_PATCH_NAME);
 		String completeMessage = completeMsg.toString();
 		synchronized (SynthSocket.ACTIVE_SESSIONS) {
@@ -341,6 +344,10 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 			msgLabel.append('=');
 			msgLabel.append(FancyParam.valueOf(paramIndex));
 			msgLabel.append('\n');
+			for (final int peer : FancyParam.labelPeers(paramIndex)) {
+				// a sync / loop switch changes how these faders read (note values)
+				msgLabel.append("/label").append(P.OSC_PATH[peer]).append('=').append(FancyParam.valueOf(peer)).append('\n');
+			}
 			// special case for enums
 			if (paramIndex==P.FILTER1_TYPE || paramIndex==P.FILTER2_TYPE || paramIndex==P.FILTER_PARALLEL || paramIndex==P.MOD_LFO_TYPE || paramIndex==P.OSC_MODE) {
 				msgLabel.append("/option");

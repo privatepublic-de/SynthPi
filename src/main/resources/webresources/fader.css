@@ -557,6 +557,10 @@ body.fui {
   background: var(--color);
   color: #1a1715;
 }
+/* a toggle under a select's options (LFO Sync under Shape): set apart */
+.fui .col .toggle.foot {
+  margin-top: 6px;
+}
 
 /* ---- the fader ------------------------------------------------------------ */
 .tf {

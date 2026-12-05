@@ -45,11 +45,15 @@
 //             missing = all
 //   labels    per mode, e.g. { add: "Timbre", exc: "Excite" }
 //   col       fader-UI column inside the module (1-based), or "2 / span 3"
+//   foot      select only: { path, label } a toggle under its options
+//             (the LFO's Sync under Shape)
 //   stack     items: [{ path, label, lamp }]: toggles in a column; lamp =
 //             drawn as a header lamp chip (on/off) instead of a big button
 //   bipolar   centred value; mix: a two-way balance; serverLabel: show the
 //             synth's own value text (units like "st", "¢", "Hz")
 // Header items: { kind: toggle | pick | segselect | view | switch, ... }
+//   toggle: idleOn path = drawn dimmed while that parameter is 0 (Sync
+//   without Loop); tip = hover text
 //   pick: options, tip; modbtn: { osc } the additive "Mod" button
 //   modes as for controls; left: true = next to the title (otherwise
 //   pushed to the right edge);
@@ -141,6 +145,8 @@ const GLIDE = {
 		{ kind: "fader", path: "/osc/gliderate", label: "Glide", col: 1 },
 	],
 };
+
+const SYNC_LOOP_TIP = "With Loop on: one loop lasts the Decay fader's note value of the MIDI clock";
 
 /** ADSR envelope control: paths base/1..4 */
 function envelope(base, col) {
@@ -303,6 +309,7 @@ export const PAGES = [
 				id: "fltenv", title: "Filter {n} Env", span: 5, instances: [1, 2], switch: "flt", off: "/filter/{n}/enable",
 				header: [
 					{ kind: "toggle", path: "/filter/{n}/env/loop", label: "Loop" },
+					{ kind: "toggle", path: "/filter/{n}/env/sync", label: "Sync", idleOn: "/filter/{n}/env/loop", tip: SYNC_LOOP_TIP },
 					{ kind: "toggle", path: "/filter/{n}/velocity", label: "Velocity" },
 				],
 				controls: [
@@ -328,6 +335,7 @@ export const PAGES = [
 				id: "ampenv", title: "Amp Env", span: 4,
 				header: [
 					{ kind: "toggle", path: "/amp/env/loop", label: "Loop" },
+					{ kind: "toggle", path: "/amp/env/sync", label: "Sync", idleOn: "/amp/env/loop", tip: SYNC_LOOP_TIP },
 					{ kind: "toggle", path: "/amp/velocity", label: "Velocity" },
 				],
 				controls: [envelope("/amp/env", 1)],
@@ -354,7 +362,10 @@ export const PAGES = [
 			},
 			{
 				id: "delay", title: "Delay", span: 4,
-				header: [{ kind: "segselect", path: "/fx/delay/type", options: ["Tape", "Digital"] }],
+				header: [
+					{ kind: "toggle", path: "/fx/delay/sync", label: "Sync", tip: "Time and Time R in note values of the MIDI clock" },
+					{ kind: "segselect", path: "/fx/delay/type", options: ["Tape", "Digital"] },
+				],
 				controls: [
 					{ kind: "fader", path: "/fx/delay/wet", label: "Amount", col: 1 },
 					{ kind: "fader", path: "/fx/delay/rate", label: "Time", col: 2 },
@@ -374,7 +385,10 @@ export const PAGES = [
 					{ kind: "toggle", path: "/mod/{n}/reset", label: "Retrig", tip: "Restart the LFO on each note" },
 				],
 				controls: [
-					{ kind: "select", path: "/mod/{n}/type", label: "Shape", options: ["Sine", "Tri", "Down", "Up", "Square", "S&H"], col: 1 },
+					{
+						kind: "select", path: "/mod/{n}/type", label: "Shape", options: ["Sine", "Tri", "Down", "Up", "Square", "S&H"], col: 1,
+						foot: { path: "/mod/{n}/sync", label: "Sync" },
+					},
 					{ kind: "fader", path: "/mod/{n}/rate", label: "Rate", col: 2 },
 					{ kind: "fader", path: "/mod/{n}/amount", label: "Amount", col: 3 },
 				],
@@ -383,6 +397,7 @@ export const PAGES = [
 				id: "modenv1", title: "Env 1", span: 4,
 				header: [
 					{ kind: "toggle", path: "/mod/env/loop", label: "Loop" },
+					{ kind: "toggle", path: "/mod/env/sync", label: "Sync", idleOn: "/mod/env/loop", tip: SYNC_LOOP_TIP },
 					{ kind: "toggle", path: "/mod/env/velsens", label: "Velocity" },
 				],
 				controls: [envelope("/mod/env", 1)],
@@ -391,6 +406,7 @@ export const PAGES = [
 				id: "modenv2", title: "Env 2", span: 4,
 				header: [
 					{ kind: "toggle", path: "/mod/env/2/loop", label: "Loop" },
+					{ kind: "toggle", path: "/mod/env/2/sync", label: "Sync", idleOn: "/mod/env/2/loop", tip: SYNC_LOOP_TIP },
 					{ kind: "toggle", path: "/mod/env/2/velsens", label: "Velocity" },
 				],
 				controls: [envelope("/mod/env/2", 1)],

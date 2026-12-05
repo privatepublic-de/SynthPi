@@ -21,6 +21,7 @@ import de.privatepublic.pi.synth.modules.fx.Freeverb;
 import de.privatepublic.pi.synth.modules.fx.IProcessor;
 import de.privatepublic.pi.synth.modules.fx.Limiter;
 import de.privatepublic.pi.synth.modules.mod.LFO;
+import de.privatepublic.pi.synth.sync.TempoClock;
 
 public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 
@@ -101,6 +102,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		for (int i=0;i<P.POLYPHONY_MAX;++i) {
 			voices[i] = new AnalogSynthVoice();
 		}
+		TempoClock.reset(); // the sample rate is known now
 		if (receiveMidi) {
 			MidiHandler.registerReceiver(this);
 		}
@@ -139,6 +141,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		// per-buffer rate (~375 Hz) — without changing the FX chain, which still runs
 		// once per audio buffer on the assembled stereo output.
 		final int chunkLen = P.CONTROL_BUFFER_SIZE;
+		TempoClock.beginBuffer(); // MIDI clock: beat position for synced LFOs, loops, delay
 		for (int chunkStart = 0; chunkStart < nframes; chunkStart += chunkLen) {
 			// Clamp the last chunk if nframes isn't a multiple of CONTROL_BUFFER_SIZE
 			// (defaults are: 128 / 16 = 8 even chunks). Without this, a user-set
@@ -152,6 +155,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 			// both rendered before either advances (cross rate modulation)
 			LFO.GLOBAL.nextBufferSlice(thisChunkLen);
 			LFO.GLOBAL2.nextBufferSlice(thisChunkLen);
+			TempoClock.advance(thisChunkLen);
 		}
 		stagePeak(0, outputL, outputR, nframes);
 		distort.process(nframes, outputs);

@@ -14,8 +14,12 @@ import de.privatepublic.pi.synth.modules.mod.LFO;
 public class TapeDelay extends DelayBase {
 
 	private static final float DC_OFFSET = 1.0E-25f;
-	private final int delayLineSize = (int)(P.SAMPLE_RATE_HZ*2);
+	private final int delayLineSize = (int)(P.SAMPLE_RATE_HZ*LINE_SECONDS);
 	private final int delayLineSizeUnder = delayLineSize-1;
+	/** Free (unsynced) the line wraps at its old 2 s, so free delays compute
+	 * exactly as before it grew (read positions round alike). */
+	private final int freeSize = (int)(P.SAMPLE_RATE_HZ*FREE_SECONDS);
+	private final int freeUnder = freeSize-1;
 	private final float[] delayLineL = new float[delayLineSize];
 	private final float[] delayLineR = new float[delayLineSize];
 	private int writeIndex = 0;
@@ -40,9 +44,12 @@ public class TapeDelay extends DelayBase {
 
 	@Override
 	public void process(final int bufferLen, final float[][] buffers) {
+		final int size = P.IS[P.DELAY_SYNC] ? delayLineSize : freeSize;
+		final int under = size-1;
+		if (writeIndex >= size) writeIndex = 0;
 		final float feedback = P.VAL[P.DELAY_FEEDBACK];
-		final float baseRate = delayLineSizeUnder*(.001f+.999f*P.VALX[P.DELAY_RATE]);
-		final float targetRate = Math.max(1f, Math.min(delayLineSizeUnder,
+		final float baseRate = baseRate(P.DELAY_RATE, freeUnder, under);
+		final float targetRate = Math.max(1f, Math.min(rateLimit(freeUnder, under),
 				baseRate + baseRate*0.5f*(LFO.lfoAmountAdd(0, P.VALXC[P.MOD_DELAY_TIME_AMOUNT])
 					+ LFO.lfo2AmountAdd(0, P.VALXC[P.MOD_LFO2_DELAY_AMOUNT]))
 				+ baseRate*0.5f*P.CHANNEL_PRESSURE*P.VALXC[P.MOD_PRESS_DELAY_AMOUNT]
@@ -56,14 +63,14 @@ public class TapeDelay extends DelayBase {
 		for (int i=0;i<bufferLen;i++) {
 			in1 = bufL[i];
 			in2 = bufR[i];
-			if (++writeIndex==delayLineSize) writeIndex=0;
+			if (++writeIndex==size) writeIndex=0;
 			readindex = (writeIndex - lastrate);
-			if (readindex<0) readindex += delayLineSize;
+			if (readindex<0) readindex += size;
 			// a read position a hair below 0 plus the line length rounds to
-			// exactly delayLineSize in float: clamp (crashed the audio thread)
-			indexBase = Math.min((int)readindex, delayLineSizeUnder);
+			// exactly the line length in float: clamp (crashed the audio thread)
+			indexBase = Math.min((int)readindex, under);
 			indexFract = readindex-indexBase;
-			final int indexBase1 = indexBase+1 < delayLineSize ? indexBase+1 : 0;
+			final int indexBase1 = indexBase+1 < size ? indexBase+1 : 0;
 			valL0 = delayLineL[indexBase];
 			valL1 = delayLineL[indexBase1];
 			valR0 = delayLineR[indexBase];
