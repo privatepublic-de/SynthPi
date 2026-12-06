@@ -578,6 +578,23 @@ body.fui {
   padding-left: 6px;
   container-type: inline-size;
 }
+/* a narrow header (Env 1 / 2 on the Pi's MOD page: about 250 px for the
+   title and three lamp chips): tighter chips, so "Velocity" keeps its
+   distance from the panel edge in the Pi's wide DejaVu */
+.fui .mod > header {
+  container-type: inline-size;
+}
+@container (max-width: 280px) {
+  .fui .mod > header > .toggle.chip {
+    padding: 0 3px 0 2px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .fui .mod > header > .toggle.chip::before {
+    width: 7px;
+    height: 7px;
+  }
+}
 .fui .seg.itabs {
   gap: 4px;
 }
@@ -620,9 +637,12 @@ body.fui {
   .fui .mod > header.tabbed {
     gap: 3px;
   }
-  .fui .mod > header .seg.itabs button {
-    padding: 0 4px;
+  .fui .mod > header .seg.itabs {
     gap: 3px;
+  }
+  .fui .mod > header .seg.itabs button {
+    padding: 0 3px;
+    gap: 2px;
     font-size: 13px;
   }
   /* the lamp chip next to them (Retrig): tighter too, and it never
