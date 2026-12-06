@@ -57,9 +57,9 @@ function initIdleScreen() {
 	el.hidden = true;
 	el.innerHTML = `
 		<svg class="idle-mark" viewBox="0 0 800 480" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-			<circle cx="400" cy="188" r="112" fill="#ff9300" stroke="#000" stroke-width="8"/>
-			<path class="idle-wave" d="M-2000 210 H366 V128 L456 210 H2800" stroke="#000" stroke-width="32"/>
-			<path class="idle-wave" d="M-2000 210 H366 V128 L456 210 H2800" stroke="#fff" stroke-width="15"/>
+			<circle class="idle-disc" cx="400" cy="188" r="112" stroke-width="8"/>
+			<path class="idle-wave idle-wave-edge" d="M-2000 210 H366 V128 L456 210 H2800" stroke-width="32"/>
+			<path class="idle-wave idle-wave-line" d="M-2000 210 H366 V128 L456 210 H2800" stroke-width="15"/>
 		</svg>
 		<div class="idle-text">
 			<div class="idle-name">SynthPi</div>

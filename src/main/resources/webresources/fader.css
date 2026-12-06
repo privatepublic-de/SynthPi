@@ -2556,7 +2556,14 @@ body.notestrip-open .mod[data-mod="engine"] .col[data-label]::before {
    10 % backlight: big, high-contrast shapes only. No transitions, filters or
    backdrop blur (repaints on the Pi starve the audio thread). */
 #idle-screen {
-  --idle-scrim: rgba(20, 18, 16, 0.86);
+  --idle-scrim: rgba(20, 18, 16, 0.93);
+  /* the mark and text at about 55 % of their full colours: a quiet screen
+     even at full backlight (the app icon is #ff9300 and white) */
+  --idle-orange: #8c5100;
+  --idle-white: #8a8784;
+  --idle-ink: #86827d;
+  --idle-ink-dim: #69645f;
+  --idle-ink-off: #55504b;
   position: fixed;
   inset: 0;
   z-index: 450; /* above dialogs, below the shutdown notice (500) */
@@ -2576,6 +2583,16 @@ body.connecting #idle-screen {
   height: 100%;
   overflow: visible;
 }
+#idle-screen .idle-disc {
+  fill: var(--idle-orange);
+  stroke: #000;
+}
+#idle-screen .idle-wave-edge {
+  stroke: #000;
+}
+#idle-screen .idle-wave-line {
+  stroke: var(--idle-white);
+}
 #idle-screen .idle-wave {
   fill: none;
   stroke-linejoin: round;
@@ -2594,13 +2611,13 @@ body.connecting #idle-screen {
   font-weight: bold;
   line-height: 1.1;
   letter-spacing: 0.01em;
-  color: var(--ink);
+  color: var(--idle-ink);
 }
 #idle-screen .idle-patch {
   margin-top: 4px;
   font-size: 22px;
   line-height: 1.3;
-  color: var(--ink-dim);
+  color: var(--idle-ink-dim);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2614,5 +2631,5 @@ body.connecting #idle-screen {
   text-align: center;
   font-family: var(--font-cond);
   font-size: 18px;
-  color: var(--ink-off);
+  color: var(--idle-ink-off);
 }
