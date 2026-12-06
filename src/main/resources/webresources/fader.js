@@ -108,6 +108,7 @@ class TouchFader {
 		}
 		this.labelEl = el.querySelector("label");
 		this.labelEl.textContent = el.dataset.label || "";
+		if (el.dataset.label) el.setAttribute("aria-label", el.dataset.label);
 		this._set(this.bipolar ? 0.5 : 0);
 
 		el.addEventListener("pointerdown", (e) => this._down(e));
@@ -117,6 +118,17 @@ class TouchFader {
 		el.addEventListener("lostpointercapture", () => this._release());
 		this.wheel = 0;
 		el.addEventListener("wheel", (e) => this._wheel(e), { passive: false });
+		// keyboard (desktop): a slider; arrows one 0..127 step, Page ten,
+		// Home / End the ends. Taps on the Pi never focus it (pointerdown
+		// prevents that).
+		if (!this.pushReturn) {
+			el.tabIndex = 0;
+			el.setAttribute("role", "slider");
+			el.setAttribute("aria-valuemin", "0");
+			el.setAttribute("aria-valuemax", "127");
+			if (this.horiz) el.setAttribute("aria-orientation", "horizontal");
+			el.addEventListener("keydown", (e) => this._key(e));
+		}
 
 		if (this.path) {
 			socket.onParam(this.path, (v) => {
@@ -126,6 +138,7 @@ class TouchFader {
 				socket.onLabel(this.path, (value) => {
 					this.serverLabel = true;
 					this.cap.textContent = formatLabel(value);
+					this._valueText();
 				});
 			}
 		}
@@ -133,6 +146,21 @@ class TouchFader {
 
 	setLabel(text) {
 		this.labelEl.textContent = text;
+		this.el.setAttribute("aria-label", text);
+	}
+
+	_key(e) {
+		const steps = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key];
+		let v;
+		if (e.key === "Home") v = 0;
+		else if (e.key === "End") v = 1;
+		else if (steps) {
+			const dir = this.mix && (e.key === "ArrowUp" || e.key === "ArrowDown") ? -1 : 1; // mix: up = first source
+			v = clamp01(Math.round((this.value + (dir * steps) / 127) * 127) / 127);
+			if (this.bipolar && (this.value - 0.5) * (v - 0.5) < 0) v = 0.5; // the centre stops a crossing
+		} else return;
+		e.preventDefault();
+		if (v !== this.value) this._user(v);
 	}
 
 	_down(e) {
@@ -150,9 +178,10 @@ class TouchFader {
 		this.el.setPointerCapture(e.pointerId);
 		this.active = true;
 		this.last = this._coord(e);
-		this.travel = this.horiz
+		// in screen px: the finger moves in those (a zoomed desktop pane)
+		this.travel = zoomOf(this.track) * (this.horiz
 			? Math.max(40, this.track.clientWidth - this.cap.offsetWidth)
-			: Math.max(40, this.track.clientHeight - this.cap.offsetHeight);
+			: Math.max(40, this.track.clientHeight - this.cap.offsetHeight));
 		this.mid = this.bipolar ? 2 * MID_DETENT : 0;
 		this.span = this.travel + 2 * END_DETENT + this.mid; // finger range, detents included
 		this.pos = this._posOf(this.value);
@@ -254,7 +283,8 @@ class TouchFader {
 			this.fill.style[start] = "0";
 			this.fill.style[size] = `${v * 100}%`;
 		}
-		if (this.serverLabel) return;
+		this.el.setAttribute("aria-valuenow", String(Math.round(127 * v)));
+		if (this.serverLabel) return this._valueText();
 		if (this.mix) {
 			const p = Math.round(v * 100);
 			this.cap.textContent = `${100 - p}:${p}`;
@@ -264,6 +294,11 @@ class TouchFader {
 		} else {
 			this.cap.textContent = Math.round(127 * v);
 		}
+		this._valueText();
+	}
+
+	_valueText() {
+		this.el.setAttribute("aria-valuetext", this.cap.textContent);
 	}
 }
 
@@ -381,6 +416,38 @@ function deskGrid() {
 	return { cols, rows };
 }
 
+/** Desktop: a pane larger than the Pi's page (about 720 × 440 px) draws its
+ * page larger by the factor both sides allow (desk.css zoom: --pz), at most
+ * 1.5×, in steps of 0.05; never smaller. On a big screen the type and the
+ * controls grow with the faders instead of 13 px labels over half-metre
+ * tracks. Faders, envelopes and pick menus convert pointer moves by the
+ * zoom they find (zoomOf). */
+const PI_PAGE_W = 720, PI_PAGE_H = 440, PANE_ZOOM_MAX = 1.5;
+function wirePaneZoom() {
+	// only where CSS zoom draws larger and rects report it (pointer code
+	// converts by that ratio); elsewhere the panes stay at 1×
+	const probe = document.createElement("div");
+	probe.style.cssText = "position:absolute;visibility:hidden;width:10px;height:1px;zoom:2";
+	document.body.appendChild(probe);
+	const ok = Math.abs(probe.getBoundingClientRect().width - 20) < 1 && probe.offsetWidth === 10;
+	probe.remove();
+	if (!ok) return;
+	const ro = new ResizeObserver((entries) => {
+		for (const { target, contentRect: r } of entries) {
+			const z = Math.max(1, Math.min(r.width / PI_PAGE_W, r.height / PI_PAGE_H, PANE_ZOOM_MAX));
+			target.style.setProperty("--pz", String(Math.floor(z * 20) / 20));
+		}
+	});
+	document.querySelectorAll(".pane-body").forEach((b) => ro.observe(b));
+}
+
+/** How much larger than its layout size an element is drawn (CSS zoom on
+ * a desktop pane): screen px per layout px, 1 on the Pi. */
+function zoomOf(el) {
+	const w = el.offsetWidth;
+	return w ? el.getBoundingClientRect().width / w || 1 : 1;
+}
+
 /** Segment buttons switching which .sub[data-sub] controls of a page show. */
 function initSegment(segEl, page) {
 	const buttons = segEl.querySelectorAll("button");
@@ -390,6 +457,8 @@ function initSegment(segEl, page) {
 			if (b.role === "tab") b.ariaSelected = String(b.dataset.sub === sub);
 		});
 		page.querySelectorAll(".sub").forEach((el) => el.classList.toggle("hidden", el.dataset.sub !== sub));
+		// the instance shown, for its module's off look (.off-<n>)
+		segEl.closest(".mod")?.setAttribute("data-shown", sub);
 	};
 	buttons.forEach((b) => b.addEventListener("click", () => show(b.dataset.sub)));
 	show(buttons[0].dataset.sub);
@@ -442,7 +511,7 @@ class PickChip {
 			this.menu.style.transform = "";
 			const r = this.menu.getBoundingClientRect();
 			const over = Math.min(r.bottom - (window.innerHeight - 4), r.top - 4);
-			if (over > 0) this.menu.style.transform = `translateY(${-over}px)`;
+			if (over > 0) this.menu.style.transform = `translateY(${-over / zoomOf(this.menu)}px)`;
 		}
 	}
 	_close() {
@@ -592,6 +661,8 @@ function matrixMap(page, seg) {
 			if (!path) return;
 			cell.type = "button";
 			cell.innerHTML = "<i></i>";
+			const colLabel = MTX_GROUPS.flatMap(([, t]) => t).find(([tc]) => tc === c)?.[1] ?? "";
+			cell.setAttribute("aria-label", `${name} to ${colLabel}`);
 			const fill = cell.firstChild;
 			let value = 0.5;
 			socket.onParam(path, (v) => {
@@ -605,6 +676,10 @@ function matrixMap(page, seg) {
 			const fader = () => page.querySelector(`.tf[data-osc="${path}"]`);
 			// the column's fader of the shown source (same label in every row)
 			const column = () => page.querySelector(`.tf[data-mtx-col="${c}"]:not(.hidden)`);
+			cell.addEventListener("focus", () => {
+				const p = Math.round((value - 0.5) * 200);
+				cell.setAttribute("aria-label", `${name} to ${fader()?.querySelector("label").textContent} ${p > 0 ? "+" : ""}${p}`);
+			});
 			cell.addEventListener("pointerenter", () => {
 				const p = Math.round((value - 0.5) * 200);
 				cell.title = `${name} → ${fader()?.querySelector("label").textContent} ${p > 0 ? "+" : ""}${p}`;
@@ -646,18 +721,28 @@ function wireMatrixTargets(faders) {
 		const mode = document.body.dataset.oscMode;
 		const add = mode === "add";
 		const cols = new Set([...Object.keys(ADD_MTX_COLUMNS), ...Object.values(MTX_MODE_NAMES).flatMap(Object.keys)]);
+		const deadCols = new Set();
 		for (const col of cols) {
 			const addCol = add && ADD_MTX_COLUMNS[col];
 			// may break after "/" ("Odd/" + "Even 1"): matrix columns are narrow
 			const name = addCol ? `${ADD_DESTS[dest[addCol[0]] ?? addCol[2]].replace("/", "/\u200b")} ${addCol[1]}`
 				: MTX_MODE_NAMES[mode]?.[col] ?? null;
 			const dead = name === "—";
+			if (dead) deadCols.add(col);
 			for (const f of faders) {
 				if (f.el.dataset.mtxCol !== col) continue;
 				f.setLabel(name ?? f.el.dataset.label);
 				f.el.classList.toggle("dead", dead);
 			}
 			document.querySelectorAll(`.mtx-cell[data-c="${col}"]`).forEach((c) => c.classList.toggle("dead", dead));
+		}
+		// dead columns at half width: their room goes to the live ones (the
+		// modules and the overview are subgrids of these columns)
+		const page = document.querySelector('.page[data-page="mtx"]');
+		if (page) {
+			page.style.gridTemplateColumns = MTX_GROUPS.flatMap(([, targets]) => targets)
+				.map(([c]) => (deadCols.has(String(c)) ? "minmax(0, 0.5fr)" : "minmax(0, 1fr)"))
+				.join(" ");
 		}
 		const key = `title${mode ? mode[0].toUpperCase() + mode.slice(1) : ""}`;
 		document.querySelectorAll("[data-title-add], [data-title-exc]").forEach((el) => (el.textContent = el.dataset[key] ?? el.dataset.title));
@@ -778,6 +863,7 @@ document.addEventListener("DOMContentLoaded", () => {
 		socket.onParam(b.dataset.on, (v) => b.classList.toggle("lit", v > 0));
 	});
 	const tabs = initTabs(isDesk);
+	if (isDesk) wirePaneZoom();
 	initPatches();
 	initSettings();
 	initTempo();

@@ -147,8 +147,10 @@ class XYPad {
 		const at = (e) => {
 			// the point travels inside an inset of half its size
 			const r = this.field.getBoundingClientRect();
-			const x = clamp01((e.clientX - r.left - INSET) / (r.width - 2 * INSET));
-			const y = clamp01(1 - (e.clientY - r.top - INSET) / (r.height - 2 * INSET));
+			// INSET is in layout px; the rect in screen px (a zoomed desktop pane)
+			const ins = INSET * (r.width / this.field.clientWidth || 1);
+			const x = clamp01((e.clientX - r.left - ins) / (r.width - 2 * ins));
+			const y = clamp01(1 - (e.clientY - r.top - ins) / (r.height - 2 * ins));
 			if (Math.abs(x - this.v[0]) > 0.0005) socket.send(this.px, x);
 			if (Math.abs(y - this.v[1]) > 0.0005) socket.send(this.py, y);
 			this.set(x, y);

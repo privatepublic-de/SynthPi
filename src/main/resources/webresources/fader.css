@@ -687,6 +687,21 @@ body.fui {
 }
 .fui .col .toggle.chip.foot {
   align-self: center;
+  flex: 0 0 30px; /* the options above shrink first (note strip open) */
+}
+
+/* keyboard focus (desktop; Pi taps never show it): the page highlight,
+   not the browser's blue */
+.fui :focus-visible {
+  outline: 2px solid var(--hi);
+  outline-offset: 2px;
+}
+.fui .tf:focus-visible {
+  outline: none;
+}
+.fui .tf:focus-visible .tf-track {
+  outline: 2px solid var(--hi);
+  outline-offset: 2px;
 }
 
 /* ---- the fader ------------------------------------------------------------ */
@@ -894,6 +909,19 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
 .mod.off-2 > .sub[data-sub="2"] {
   opacity: 0.4;
 }
+/* the shown filter is off: its panel stops looking lit (a dashed frame, no
+   glow, the quiet header), so the dimmed controls read as "switched off",
+   not as a faint screen */
+.mod.core.off-1[data-shown="1"],
+.mod.core.off-2[data-shown="2"] {
+  outline: 2px dashed color-mix(in srgb, var(--color) 55%, transparent);
+  box-shadow: none;
+  background: var(--surface);
+}
+.mod.core.off-1[data-shown="1"] > header,
+.mod.core.off-2[data-shown="2"] > header {
+  background: color-mix(in srgb, var(--color) 10%, var(--surface));
+}
 /* Sync while OSC 2 ring-modulates: the engine skips it */
 .fui .toggle.chip.idle {
   opacity: 0.4;
@@ -914,6 +942,18 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
   max-height: 90vh;
   overflow-y: auto;
   box-shadow: none; /* large blurred shadows are slow to paint on the Pi 3B */
+}
+/* dialogs that scroll (Settings): the patch list's slim dark scrollbar, not
+   the system's light one */
+.fui .modal::-webkit-scrollbar {
+  width: 6px;
+}
+.fui .modal::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 3px;
+}
+.fui .modal::-webkit-scrollbar-track {
+  background: transparent;
 }
 /* only paint the patch rows that are visible in the scrolling list. Not the
    headers: WPE WebKit (the Pi's cog) collapsed those text-only divs to zero
@@ -1000,10 +1040,6 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
 }
 .fui #patchlistwindow .listcontent > .headline + .cat-head {
   margin-top: 6px;
-}
-.fui #patchlistwindow .cat-head .n {
-  font-size: 12px;
-  color: var(--ink-off);
 }
 .fui #patchlistwindow .listcontent > .empty {
   padding: 18px 2px;
@@ -1289,6 +1325,30 @@ body.desk #tempowindow .tempo-hint::before {
 #tempowindow .tempo-value.locked {
   cursor: default;
   color: var(--ink-dim);
+}
+/* −/+ between the number and Tap: one BPM a tap */
+#tempowindow .tempo-steps {
+  flex: 0 0 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#tempowindow .tempo-step {
+  flex: 1;
+  font-size: 24px;
+  color: var(--ink);
+  background: var(--surface-hi);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  user-select: none;
+}
+#tempowindow .tempo-step:active {
+  background: var(--tint-fx);
+  color: #1a1715;
+}
+#tempowindow .tempo-step:disabled {
+  color: var(--ink-off);
+  background: var(--surface);
 }
 #tempowindow .tempo-tap {
   flex: 0 0 120px;
@@ -2163,6 +2223,7 @@ body.desk #limiter > i {
 .xy-values {
   display: flex;
   justify-content: space-between;
+  padding: 0 4px; /* off the core module's frame ("Reso 20", "Focus 0") */
   font-size: 13px;
   line-height: 15px;
   color: var(--ink);
@@ -2448,6 +2509,25 @@ body.fui.warming:not(.connecting)::after {
 /* with the strip open the envelope graphs give up height, not their faders */
 body.notestrip-open {
   --env-max-h: 90px;
+}
+/* with the strip open the Engine column is a quarter of the page high: its
+   four buttons keep a touchable height by dropping the title and the "Mode"
+   line (the buttons name the engines), as Glide below has no header either */
+body.notestrip-open .mod[data-mod="engine"] {
+  grid-template-rows: minmax(0, 1fr);
+  padding-top: 6px;
+}
+body.notestrip-open .mod[data-mod="engine"] > header {
+  display: none;
+}
+body.notestrip-open .mod[data-mod="engine"] > :not(header) {
+  grid-row: 1;
+}
+body.notestrip-open .mod[data-mod="engine"] .col {
+  gap: 4px;
+}
+body.notestrip-open .mod[data-mod="engine"] .col[data-label]::before {
+  display: none;
 }
 
 /* ---- idle screen (kiosk.js initIdleScreen) -------------------------------

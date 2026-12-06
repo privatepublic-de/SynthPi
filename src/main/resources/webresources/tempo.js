@@ -42,6 +42,11 @@ class Tempo {
 		this.useBtn.addEventListener("click", () => this.set(tempo.internal));
 		this._wireDrag();
 		this._wireTap();
+		// one BPM a tap: the drag is too coarse to land on 121
+		this.stepBtns = [...this.win.querySelectorAll(".tempo-step")];
+		this.stepBtns.forEach((b) => b.addEventListener("click", () => {
+			if (!this.locked) this.set(tempo.internal + Number(b.dataset.step));
+		}));
 
 		const update = (key, parse) => (_p, value) => {
 			tempo[key] = parse(value);
@@ -80,6 +85,7 @@ class Tempo {
 		this.win.dataset.state = s;
 		this.valueEl.classList.toggle("locked", s === 1);
 		this.tapBtn.disabled = s === 1;
+		this.stepBtns?.forEach((b) => (b.disabled = s === 1));
 		if (!this.dragging) {
 			this.numEl.textContent = s === 1 ? clock.toFixed(1) : tempo.internal;
 		}

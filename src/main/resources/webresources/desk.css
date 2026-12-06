@@ -8,12 +8,15 @@ body.fui.desk {
   --tabs-h: 40px;
 }
 
-/* top bar: patch group on the right, as on the Pi */
+/* top bar: the patch first, at the left edge where reading starts (the
+   desktop has no top-bar tabs to its left, unlike the Pi); the tools on the
+   right */
 .desk #topbar .topsp {
   flex: 1;
 }
 .desk #topbar .patchnav {
-  flex: 0 1 340px;
+  order: -1;
+  flex: 0 1 460px;
 }
 #topbar .textbtn {
   padding: 0 12px;
@@ -57,9 +60,13 @@ body.fui.desk {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  container-type: inline-size; /* narrow panes squeeze the MTX labels */
 }
 .desk .pane-body > .page {
   flex: 1;
+  /* a pane bigger than the Pi's page draws it larger, type included, up to
+     1.5× (fader.js paneZoom); controls convert pointer moves by it */
+  zoom: var(--pz, 1);
 }
 .desk #outstrip {
   grid-column: -2;
@@ -139,6 +146,34 @@ body.fui.desk {
 .mtx-map-src.hint {
   color: var(--color);
 }
+/* a narrow pane (two columns on a ~1200 px window): 17 columns get about
+   28 px each, too few for "Volume" at 13 px. Smaller labels on up to three
+   lines, a slimmer source margin and gaps. */
+@container (max-width: 680px) {
+  .desk .page.mtx {
+    padding-left: 48px;
+    column-gap: 4px;
+  }
+  .desk .page.mtx > .sources {
+    margin-left: -42px;
+  }
+  .desk .mtx-map-src {
+    width: 44px;
+    font-size: 11px;
+  }
+  .desk .mtx .tf label,
+  .desk .mtx .na > span {
+    height: 36px;
+    font-size: 11px;
+    line-height: 12px;
+  }
+  /* FLT's header (two filter tabs, On, the view toggle, routing) needs a
+     few pixels more than the Pi gives it */
+  .desk .mod > header {
+    gap: 2px;
+    padding: 0 3px 0 5px;
+  }
+}
 /* a hovered cell names itself: its source on the left, its fader's label
    below */
 .desk .mtx .tf.hint > label {
@@ -208,6 +243,22 @@ body.fui.desk {
   background: var(--page-bg);
   box-shadow: none;
   border-top: 1px solid var(--line);
+}
+
+/* the keys narrow with the window (33 white keys beside the wheels and the
+   Pedal) instead of scrolling sideways and cutting off the Pedal */
+.desk #keyboard {
+  --wk: clamp(16px, calc((100vw - 240px) / 33), 29px);
+}
+.desk #keyboard .wk {
+  width: var(--wk);
+}
+.desk #keyboard .bk {
+  width: calc(var(--wk) * 0.76);
+  margin-left: calc(var(--wk) * -0.38);
+}
+.desk #keyboard .bk + .wk {
+  margin-left: calc(var(--wk) * -0.45);
 }
 
 /* pitch and mod wheels: short spring-back faders left of the keys */

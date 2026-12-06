@@ -226,7 +226,10 @@ class Patches {
 					const head = document.createElement("div");
 					head.className = "cat-head";
 					head.style.setProperty("--cat", typeColor(item.type));
-					head.innerHTML = `${escapeHtml(item.type || "Untagged")}<span class="n"></span>`;
+					// no count: the Type chips count every patch with that tag (also as
+					// second type), the heading only those it leads; two numbers that
+					// disagree read as an error
+					head.textContent = item.type || "Untagged";
 					list.appendChild(head);
 					this.heads.push({ el: head, source, group });
 					lastGroup = group;
@@ -409,7 +412,6 @@ class Patches {
 			else {
 				const n = groupCount.get(h.group) || 0;
 				h.el.hidden = n === 0;
-				h.el.querySelector(".n").textContent = n;
 			}
 		}
 		// nothing passes the tags (but the source has patches)

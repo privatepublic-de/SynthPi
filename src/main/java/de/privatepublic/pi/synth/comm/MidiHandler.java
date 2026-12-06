@@ -253,6 +253,9 @@ public class MidiHandler {
 					false, 0);
 			cfg.available = true;
 			result.add(cfg);
+			// a port's output twin has the same name and vendor (same key):
+			// list it once, or the twin's unticked row overrides the tick on save
+			savedKeys.add(key);
 		}
 		return result;
 	}

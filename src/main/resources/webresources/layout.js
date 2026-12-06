@@ -238,6 +238,9 @@ const OSC_SLOTS = {
 	osc1: ["1 / span 2", "2 / span 3"],
 	osc2: ["1 / span 2", "5 / span 3"],
 	tune: ["1", "8 / span 2"],
+	// engines without an extra (Table, Exciter): the tune faders take its
+	// row too, longer for finer Fine steps, instead of leaving a hole
+	tuneTall: ["1 / span 2", "8 / span 2"],
 	extra: ["2", "8 / span 2"],
 	mix: ["1 / span 2", "10 / span 2"],
 };
@@ -265,13 +268,13 @@ export const PAGES = [
 	// Table: no extra
 	oscPage("oscx", ["wt"], [
 		["engine", ENGINE], ["glide", GLIDE], ["osc1", OSC1_STD], ["osc2", OSC2_STD],
-		["tune", OSC2_TUNE], ["mix", OSC_MIX],
+		["tuneTall", OSC2_TUNE], ["mix", OSC_MIX],
 	]),
 	// Exciter: each string a column of its own (display, Excite, Damping
 	// over Decay, Position)
 	oscPage("oscexc", ["exc"], [
 		["engine", ENGINE], ["glide", GLIDE], ["osc1", excString(1)], ["osc2", excString(2)],
-		["tune", OSC2_TUNE], ["mix", OSC_MIX],
+		["tuneTall", OSC2_TUNE], ["mix", OSC_MIX],
 	]),
 	// Additive: every spectrum control of both oscillators at once, and the
 	// partials' decay and shimmer as the extra

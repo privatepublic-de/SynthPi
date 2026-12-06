@@ -131,7 +131,9 @@ class EnvGraph {
 
 	down(e) {
 		const rect = this.svg.getBoundingClientRect();
-		const px = e.clientX - rect.left, py = e.clientY - rect.top;
+		// screen px per layout px: a zoomed desktop pane (desk.css --pz)
+		const z = rect.width / this.svg.clientWidth || 1;
+		const px = (e.clientX - rect.left) / z, py = (e.clientY - rect.top) / z;
 		const g = this.geometry();
 		let best = 0, bestD = Infinity;
 		g.pts.forEach(([x, y], i) => {
@@ -143,7 +145,7 @@ class EnvGraph {
 				best = i;
 			}
 		});
-		this.drag = { point: best, x: e.clientX, y: e.clientY, start: this.values.slice(), seg: g.seg, h: g.h };
+		this.drag = { point: best, x: e.clientX, y: e.clientY, start: this.values.slice(), seg: g.seg * z, h: g.h * z };
 		this.dots[best].classList.add("active");
 		this.svg.setPointerCapture(e.pointerId);
 		e.preventDefault();

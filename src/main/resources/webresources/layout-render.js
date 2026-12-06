@@ -224,6 +224,7 @@ function module(mod) {
 	return `<div${attrs([
 		["class", cls.join(" ")],
 		["style", `--span: ${mod.span}${gridPlace(mod)}` + (mod.inner ? `; grid-template-columns: repeat(${mod.inner}, minmax(0, 1fr))` : "")],
+		["data-mod", mod.id],
 		["data-envmod", mod.view?.id],
 		["data-off", mod.off],
 	])}>${head}${scope}${body}</div>`;

@@ -3,11 +3,23 @@
 
 import { socket } from "./socket.js";
 
+/** Keyboard use for a div control: focusable, Enter / Space click it. */
+export function pressable(el, role) {
+	el.tabIndex = 0;
+	if (role) el.setAttribute("role", role);
+	el.addEventListener("keydown", (e) => {
+		if (e.key !== "Enter" && e.key !== " ") return;
+		e.preventDefault();
+		el.click();
+	});
+}
+
 export class Toggle {
 	constructor(element) {
 		this.element = element;
 		this.path = element.dataset.osc || null;
 		this.value = false;
+		if (element.tagName !== "BUTTON") pressable(element, "switch");
 		this._setValue(false);
 		element.addEventListener("click", () => {
 			this._userSetValue(!this.value);
@@ -25,6 +37,7 @@ export class Toggle {
 	_setValue(v) {
 		this.value = v;
 		this.element.classList.toggle("selected", v);
+		if (this.element.getAttribute("role") === "switch") this.element.setAttribute("aria-checked", String(v));
 	}
 }
 
@@ -47,7 +60,10 @@ export class Select {
 			else element.insertAdjacentHTML("beforeend", html);
 		});
 		this.optionElements = element.querySelectorAll(".option");
+		element.setAttribute("role", "radiogroup");
+		if (element.dataset.label) element.setAttribute("aria-label", element.dataset.label);
 		this.optionElements.forEach((optEl) => {
+			pressable(optEl, "radio");
 			optEl.addEventListener("click", (ev) => {
 				this._userSetValue(parseInt(ev.target.dataset.value));
 			});
@@ -76,7 +92,9 @@ export class Select {
 	_setSelected(idx) {
 		this.selectedIndex = idx;
 		this.optionElements.forEach((optEl) => {
-			optEl.classList.toggle("selected", parseInt(optEl.dataset.value) === idx);
+			const on = parseInt(optEl.dataset.value) === idx;
+			optEl.classList.toggle("selected", on);
+			optEl.setAttribute("aria-checked", String(on));
 		});
 	}
 }
