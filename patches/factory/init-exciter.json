@@ -206,7 +206,7 @@
     {"index": 201, "val": 0.236863, "path": "/mod/2/rate"},
     {"index": 202, "val": 0.0, "path": "/mod/2/type"},
     {"index": 203, "val": 0.0, "path": "/mod/2/reset"},
-    {"index": 204, "val": 0.0, "path": "/mod/2/amount"},
+    {"index": 204, "val": 1.0, "path": "/mod/2/amount"},
     {"index": 205, "val": 0.5, "path": "/mod/2/depth/pitch"},
     {"index": 206, "val": 0.5, "path": "/mod/2/depth/pitch/2"},
     {"index": 207, "val": 0.5, "path": "/mod/2/depth/pw/1"},
