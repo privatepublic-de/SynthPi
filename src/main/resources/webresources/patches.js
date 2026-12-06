@@ -491,9 +491,18 @@ class Patches {
 
 	_renderSaveInfo(info) {
 		if (info.tagvocabulary) this.vocab = info.tagvocabulary;
-		if (!this._tagsTouched) this.saveTags = [...(info.selectedtags || [])];
 		this.saveAuto = info.auto || [];
 		this.saveLoaded = info.loaded || null;
+		// A sound started from a template (Init VA, …) is not a template
+		// itself: Template is not handed on, and the name starts empty, so
+		// you have to choose both. Only your own templates keep the tag, and
+		// it can always be ticked by hand.
+		const selected = info.selectedtags || [];
+		const fromTemplate = selected.includes("Template")
+			&& !(this.saveLoaded && this.saveLoaded.source === "user");
+		if (!this._tagsTouched) {
+			this.saveTags = fromTemplate ? selected.filter((t) => t !== "Template") : [...selected];
+		}
 		this._renderSaveTags();
 		this._renderSaveSummary();
 
@@ -501,7 +510,7 @@ class Patches {
 		const nameInput = document.getElementById("savename");
 		// A late /saveinfo reply must not overwrite a name being typed.
 		if (!this._nameTouched) {
-			nameInput.value = this.patchNameDisplay ? this.patchNameDisplay.textContent : "";
+			nameInput.value = fromTemplate || !this.patchNameDisplay ? "" : this.patchNameDisplay.textContent;
 		}
 		this._renderSaveActions();
 		this._renderReplaceList(info.existingPatches || []);
