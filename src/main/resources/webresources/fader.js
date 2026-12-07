@@ -626,42 +626,75 @@ function buildMatrix(isDesk) {
 }
 
 /**
- * Desktop MTX page: every source × target at once, under the source tabs.
- * One row per source (named on the left), cells in the columns of the
- * faders below; a cell draws its amount like a tiny bipolar fader (up from
- * the middle for positive, down for negative). The row of the shown source
- * is marked; a click on a cell shows its source and points at its fader.
+ * Desktop MTX page: every source × target at once, read as a table. The
+ * target groups and names head the columns, one row per source below
+ * (its name on the left picks it: the source tabs are hidden), the faders of
+ * the picked source under the table in the same columns. A cell draws its
+ * amount like a tiny bipolar fader (up from the middle for positive, down
+ * for negative); a click on a cell picks its source and points at its fader.
  */
 function matrixMap(page, seg) {
 	const map = document.createElement("div");
 	map.className = "mtx-map";
-	const cols = MTX_GROUPS.flatMap(([, targets]) => targets.map(([c]) => c));
+	const cols = MTX_GROUPS.flatMap(([, targets]) => targets.map(([c, label]) => ({ c, label })));
 	const tab = (r) => seg.querySelector(`button[data-sub="${r}"]`);
+	const ROW0 = 3; // rows 1-2: group titles, target names
+	// column heads: group titles over their columns, then the target names
+	// (wireMatrixTargets renames them per oscillator mode, as the faders)
+	const heads = {};
+	let k0 = 1;
+	for (const [title, targets, titles] of MTX_GROUPS) {
+		const g = document.createElement("div");
+		g.className = "mtx-group";
+		g.dataset.title = title;
+		for (const [m, t] of Object.entries(titles ?? {})) g.dataset[`title${m[0].toUpperCase()}${m.slice(1)}`] = t;
+		g.textContent = title;
+		g.style.gridArea = `1 / ${k0} / 2 / span ${targets.length}`;
+		map.appendChild(g);
+		targets.forEach(([c, label], i) => {
+			const h = document.createElement("div");
+			h.className = "mtx-col";
+			h.dataset.c = String(c);
+			h.dataset.label = label;
+			h.textContent = label;
+			h.style.gridArea = `2 / ${k0 + i}`;
+			map.appendChild(h);
+			heads[c] = h;
+		});
+		k0 += targets.length;
+	}
 	const rows = [];
 	MTX_SOURCES.forEach((name, r) => {
 		const row = [];
+		// the picked row's band, under its name and cells
+		const band = document.createElement("span");
+		band.className = "mtx-band";
+		band.dataset.r = String(r);
+		band.style.gridArea = `${r + ROW0} / 1 / ${r + ROW0 + 1} / -1`;
+		map.appendChild(band);
+		row.push(band);
 		const src = document.createElement("button");
 		src.type = "button";
 		src.className = "mtx-map-src";
 		src.dataset.r = String(r);
-		src.textContent = name;
-		src.style.gridRow = String(r + 1);
+		src.dataset.modSrc = name; // the wave while it routes somewhere (modsources.js)
+		src.innerHTML = `${name}<span class="wv"></span>`;
+		src.style.gridArea = `${r + ROW0} / 1`;
 		src.addEventListener("click", () => tab(r).click());
 		map.appendChild(src);
 		row.push(src);
-		cols.forEach((c, k) => {
+		cols.forEach(({ c, label: colLabel }, k) => {
 			const path = PATHS[r][c];
 			const cell = document.createElement(path ? "button" : "span");
 			cell.className = path ? "mtx-cell" : "mtx-cell off";
 			cell.dataset.r = String(r);
 			cell.dataset.c = String(c);
-			cell.style.gridArea = `${r + 1} / ${k + 1}`;
+			cell.style.gridArea = `${r + ROW0} / ${k + 1}`;
 			row.push(cell);
 			map.appendChild(cell);
 			if (!path) return;
 			cell.type = "button";
 			cell.innerHTML = "<i></i>";
-			const colLabel = MTX_GROUPS.flatMap(([, t]) => t).find(([tc]) => tc === c)?.[1] ?? "";
 			cell.setAttribute("aria-label", `${name} to ${colLabel}`);
 			const fill = cell.firstChild;
 			let value = 0.5;
@@ -674,24 +707,21 @@ function matrixMap(page, seg) {
 			});
 			// the fader's label: what the column modulates in the current mode
 			const fader = () => page.querySelector(`.tf[data-osc="${path}"]`);
-			// the column's fader of the shown source (same label in every row)
-			const column = () => page.querySelector(`.tf[data-mtx-col="${c}"]:not(.hidden)`);
-			cell.addEventListener("focus", () => {
+			const amount = () => {
 				const p = Math.round((value - 0.5) * 200);
-				cell.setAttribute("aria-label", `${name} to ${fader()?.querySelector("label").textContent} ${p > 0 ? "+" : ""}${p}`);
-			});
+				return `${p > 0 ? "+" : ""}${p}`;
+			};
+			cell.addEventListener("focus", () => cell.setAttribute("aria-label", `${name} to ${fader()?.ariaLabel} ${amount()}`));
 			cell.addEventListener("pointerenter", () => {
-				const p = Math.round((value - 0.5) * 200);
-				cell.title = `${name} → ${fader()?.querySelector("label").textContent} ${p > 0 ? "+" : ""}${p}`;
-				column()?.classList.add("hint");
+				cell.title = `${name} → ${fader()?.ariaLabel} ${amount()}`;
+				heads[c].classList.add("hint");
 				src.classList.add("hint");
 			});
 			cell.addEventListener("pointerleave", () => {
-				column()?.classList.remove("hint");
+				heads[c].classList.remove("hint");
 				src.classList.remove("hint");
 			});
 			cell.addEventListener("click", () => {
-				column()?.classList.remove("hint");
 				tab(r).click();
 				const f = fader();
 				f.classList.remove("pointed");
@@ -702,7 +732,15 @@ function matrixMap(page, seg) {
 		rows.push(row);
 	});
 	seg.after(map);
-	const select = (sub) => rows.forEach((row, r) => row.forEach((el) => el.classList.toggle("cur", String(r) === sub)));
+	// beside the faders: whose they are
+	const who = document.createElement("div");
+	who.className = "mtx-who";
+	page.appendChild(who);
+	const select = (sub) => {
+		rows.forEach((row, r) => row.forEach((el) => el.classList.toggle("cur", String(r) === sub)));
+		who.textContent = `${MTX_SOURCES[Number(sub)]} to`;
+		who.dataset.r = sub;
+	};
 	seg.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => select(b.dataset.sub)));
 	return { select, el: map };
 }
@@ -734,6 +772,10 @@ function wireMatrixTargets(faders) {
 				f.setLabel(name ?? f.el.dataset.label);
 				f.el.classList.toggle("dead", dead);
 			}
+			document.querySelectorAll(`.mtx-col[data-c="${col}"]`).forEach((h) => {
+				h.textContent = name ?? h.dataset.label;
+				h.classList.toggle("dead", dead);
+			});
 			document.querySelectorAll(`.mtx-cell[data-c="${col}"]`).forEach((c) => c.classList.toggle("dead", dead));
 		}
 		// dead columns at half width: their room goes to the live ones (the

@@ -104,23 +104,28 @@ body.fui.desk {
 }
 
 
-/* ---- MTX page: the overview between the source tabs and the faders ------ */
-/* Its cells sit in the faders' columns (subgrid); the source names hang in
-   the page's left margin. */
+/* ---- MTX page: a table of every source × target, its faders below ------ */
+/* The target groups and names head the columns; one row per source, its
+   name in the page's left margin (the name picks it: the source tabs are
+   hidden); the picked source's faders under the table, in the same columns
+   (the table is a subgrid of the faders' columns), so the heads name them
+   too and the modules drop their headers and labels. */
 .desk .page.mtx {
-  grid-template-rows: 36px auto minmax(0, 1fr);
+  position: relative; /* .mtx-who sits in the faders' grid row */
+  grid-template-rows: auto minmax(0, 1fr);
   padding-left: 64px;
 }
 .desk .page.mtx > .sources {
-  margin-left: -58px;
+  display: none;
 }
 .mtx-map {
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: subgrid;
+  grid-template-rows: auto auto;
   grid-auto-rows: 15px;
   row-gap: 3px;
-  padding: 4px 0 6px;
+  padding: 2px 0 10px;
 }
 .mtx-map > * {
   margin: 0;
@@ -128,12 +133,54 @@ body.fui.desk {
   border: 0;
   font: inherit;
 }
+/* group titles: a rule over their columns */
+.mtx-map > .mtx-group {
+  align-self: end;
+  padding: 0 2px 3px;
+  border-bottom: 2px solid color-mix(in srgb, var(--color) 55%, transparent);
+  color: var(--color);
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* target names: two-line slot, one-line names sit on the lower line */
+.mtx-map > .mtx-col {
+  align-self: end;
+  min-height: 30px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 3px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 14px;
+  color: var(--ink);
+  overflow-wrap: normal;
+}
+.mtx-map > .mtx-col.hint {
+  color: var(--color);
+}
+.mtx-map > .mtx-col.dead {
+  opacity: 0.35;
+}
+/* the picked row: a band from its name across every cell */
+.mtx-map > .mtx-band {
+  margin: -2px -1px -2px -62px;
+  border-radius: 4px;
+  pointer-events: none;
+}
+.mtx-map > .mtx-band.cur {
+  background: color-mix(in srgb, var(--color) 16%, transparent);
+}
 .mtx-map-src {
-  grid-column: 1;
   justify-self: end;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
   width: 58px;
-  margin-right: calc(100% + 6px) !important;
-  text-align: right;
+  margin-right: calc(100% + 4px) !important;
   white-space: nowrap;
   font-size: 12px;
   line-height: 15px;
@@ -141,29 +188,66 @@ body.fui.desk {
   background: none;
   cursor: pointer;
 }
+.mtx-map-src > .wv {
+  width: 10px;
+  height: 7px;
+}
 .mtx-map-src:hover,
-.mtx-map-src.cur,
 .mtx-map-src.hint {
   color: var(--color);
 }
+.mtx-map-src.cur {
+  color: var(--ink);
+}
+/* the faders: no module headers or labels (the table heads name them) */
+.desk .mtx .mod {
+  grid-template-rows: minmax(0, 1fr);
+  padding-top: 8px;
+}
+.desk .mtx .mod > header {
+  display: none;
+}
+.desk .mtx .mod > :not(header) {
+  grid-row: 1;
+}
+.desk .mtx .tf > label,
+.desk .mtx .na > span {
+  display: none;
+}
+/* whose faders: in the left margin beside them */
+.mtx-who {
+  position: absolute;
+  grid-area: 2 / 1;
+  top: 50%;
+  right: calc(100% + 6px);
+  width: 58px;
+  transform: translateY(-50%);
+  text-align: right;
+  font-size: 12px;
+  line-height: 15px;
+  color: var(--ink);
+}
 /* a narrow pane (two columns on a ~1200 px window): 17 columns get about
-   28 px each, too few for "Volume" at 13 px. Smaller labels on up to three
+   28 px each, too few for "Volume" at 12 px. Smaller names on up to three
    lines, a slimmer source margin and gaps. */
 @container (max-width: 680px) {
   .desk .page.mtx {
     padding-left: 48px;
     column-gap: 4px;
   }
-  .desk .page.mtx > .sources {
-    margin-left: -42px;
-  }
-  .desk .mtx-map-src {
+  .desk .mtx-map-src,
+  .mtx-who {
     width: 44px;
     font-size: 11px;
   }
-  .desk .mtx .tf label,
-  .desk .mtx .na > span {
-    height: 36px;
+  .mtx-map > .mtx-band {
+    margin-left: -46px;
+  }
+  .mtx-map > .mtx-group {
+    font-size: 12px;
+  }
+  .mtx-map > .mtx-col {
+    min-height: 36px;
     font-size: 11px;
     line-height: 12px;
   }
@@ -173,11 +257,6 @@ body.fui.desk {
     gap: 2px;
     padding: 0 3px 0 5px;
   }
-}
-/* a hovered cell names itself: its source on the left, its fader's label
-   below */
-.desk .mtx .tf.hint > label {
-  color: var(--color);
 }
 .mtx-cell {
   position: relative;
@@ -279,8 +358,10 @@ body.desk.learnmode #topbar {
 
 /* overview: columns the engine doesn't read, rows of an LFO whose Amount is 0 */
 .mtx-cell.dead,
-.mtx-map.mute-0 > [data-r="0"],
-.mtx-map.mute-1 > [data-r="1"] {
+.mtx-map.mute-0 > [data-r="0"]:not(.mtx-band),
+.mtx-map.mute-1 > [data-r="1"]:not(.mtx-band),
+.page.mtx.mute-0 > .mtx-who[data-r="0"],
+.page.mtx.mute-1 > .mtx-who[data-r="1"] {
   opacity: 0.35;
 }
 
