@@ -37,8 +37,8 @@
 // Control   { kind, path, label, col, ... }
 //   kind      fader | select | toggle | stack (toggles in one column)
 //             | envelope (ADSR: graph, with its four faders below on the
-//             Pi; chips: [{ path, label, idleOn, tip }] its switches (Loop,
-//             Sync, Velocity), drawn as chips in the graph's top right
+//             Pi; chips: [{ path, label, idleOn, tip }] its switches (Velocity,
+//             Loop, Sync), drawn as chips in the graph's top right
 //             corner, where no point of the curve can be) | pad (XY with the filter's response curve and a row of
 //             horizontal faders below; x, y, type, faders[].path: paths;
 //             vertical: the faders below are short vertical ones;
@@ -165,9 +165,9 @@ const SYNC_LOOP_TIP = "With Loop on: one loop lasts the Decay fader's note value
 /** ADSR envelope control: paths base/1..4, its switches as chips in the graph */
 function envelope(base, col, velocity) {
 	const chips = [
+		{ path: velocity, label: "Velocity" },
 		{ path: `${base}/loop`, label: "Loop" },
 		{ path: `${base}/sync`, label: "Sync", idleOn: `${base}/loop`, tip: SYNC_LOOP_TIP },
-		{ path: velocity, label: "Velocity" },
 	];
 	return { kind: "envelope", paths: [1, 2, 3, 4].map((i) => `${base}/${i}`), labels: ADSR, col, chips };
 }
