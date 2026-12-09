@@ -23,7 +23,6 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 	private final int wavesetparamindex;
 	private final LFO lfo;
 	private final LFO lfo2;
-	private boolean ampmod;
 
 	// per-sample fallback (AnalogSynthVoice.USE_BUFFER_PATH = false)
 	private final float[] modEnvScratch = new float[P.SAMPLE_BUFFER_SIZE];
@@ -208,7 +207,6 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 		final float pitch2WheelDepth = P.VALXC[P.MOD_WHEEL_PITCH2_AMOUNT];
 		final float wfWheelDepth     = P.VALXC[P.MOD_WHEEL_WAVE2_AMOUNT];
 		final float osc2AmBase = P.VAL[P.OSC2_AM];
-		final boolean osc2AmIs = P.IS[P.OSC2_AM];
 		final boolean osc2SyncIs = P.IS[P.OSC2_SYNC];
 		final int set = WaveTables.setIndex(P.VAL[wavesetparamindex]);
 		final float[][][] frames = WaveTables.TABLES[set];
@@ -221,17 +219,14 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 
 		float effFreq = effectiveFrequency;
 		float ph = phase;
-		boolean ampmodLocal = ampmod;
 		final float targetFreq = targetFrequency;
 		final float glide = glideStepSize;
 
 		for (int sampleNo=from; sampleNo<to; sampleNo++) {
-			if (ampmodLocal && !osc2AmIs) {
-				effFreq = targetFreq;
-			}
 			final float modEnvVal = modEnvBuf[sampleNo];
 			final float lfoVal = lfo.bufferedValueAt(sampleNo);
-			final float ampamount = FastCalc.ensureRange(osc2AmBase
+			// ring mod depth: 0 plain OSC 2, 1 OSC 1 × OSC 2, AM between
+			final float ring = FastCalc.ensureRange(osc2AmBase
 					+ lfoVal*modAmount*lfoRingAmt
 					+ modEnvVal*ampModAmount
 					+ env2v*env2RingAmt
@@ -240,18 +235,10 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 					+ nv*velRingAmt
 					+ wh*wheelRingAmt
 					+ ringLfo2, 0, 1);
-			ampmodLocal = ampamount > 0 || ampModAmount != 0 || lfoRingAmt != 0
-					|| env2RingAmt != 0 || pressRingAmt != 0 || keyRingAmt != 0
-					|| velRingAmt != 0 || wheelRingAmt != 0 || lfo2RingDepth != 0 || P.VALXC[P.MOD_TURING_RING_AMOUNT] != 0;
-			if (ampmodLocal) {
-				effFreq = targetFreq * (ampamount * 4);
-			}
-			else {
-				if (effFreq != targetFreq) {
-					if (effFreq < targetFreq) effFreq += glide;
-					else if (effFreq > targetFreq) effFreq -= glide;
-					if (Math.abs(effFreq - targetFreq) < glide) effFreq = targetFreq;
-				}
+			if (effFreq != targetFreq) {
+				if (effFreq < targetFreq) effFreq += glide;
+				else if (effFreq > targetFreq) effFreq -= glide;
+				if (Math.abs(effFreq - targetFreq) < glide) effFreq = targetFreq;
 			}
 			final float pitchLfo = (1 - lfoVal*modAmount*pitchDepth)
 					+ modEnvVal*pitchModEnvDepth + env2v*pitchModEnv2Depth
@@ -283,7 +270,7 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 			float val = (v1 + (v2 - v1) * wf) * gain;
 			// Sync: val is the "before" value. Take the value at phase 0, set up
 			// a correction so the output stays continuous, then reset the phase.
-			if (!ampmodLocal && osc2SyncIs && syncOnFrameBuffer[sampleNo]) {
+			if (osc2SyncIs && syncOnFrameBuffer[sampleNo]) {
 				final float afterVal = (t1[0] + (t2[0] - t1[0]) * wf) * gain;
 				syncCorrection += val - afterVal;
 				syncFadeRemaining = SYNC_FADE_SAMPLES;
@@ -295,12 +282,11 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 			if (ph >= 1) {
 				ph -= 1;
 			}
-			outBuf[sampleNo] = ampmodLocal ? am_buffer[sampleNo]*val*vol : (val + applySyncCorrection())*vol;
+			outBuf[sampleNo] = (val + applySyncCorrection()) * (1 + ring*(am_buffer[sampleNo] - 1)) * vol;
 		}
 
 		effectiveFrequency = effFreq;
 		phase = ph;
-		ampmod = ampmodLocal;
 	}
 
 	@SuppressWarnings("unused")

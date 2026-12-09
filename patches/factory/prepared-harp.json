@@ -6,7 +6,7 @@
   "hint": "arpeggios and rhythms; every note comes out a little different; the wheel brings in the bright buzz",
   "showcases": "a muted string plucked at the very end against an open one in the middle a semitone off, random excitation",
   "origin": "Bank batch 2: Prepared Harp",
-  "version": 6,
+  "version": 7,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

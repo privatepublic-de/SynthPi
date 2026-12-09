@@ -6,7 +6,7 @@
   "hint": "the gap-saw set at its middle frame; the wheel is a gentle vibrato",
   "showcases": "one wavetable oscillator, an open filter, no effects",
   "origin": "Bank inits: Init Table",
-  "version": 6,
+  "version": 7,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

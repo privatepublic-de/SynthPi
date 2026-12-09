@@ -7,9 +7,9 @@ Paths relative to `src/main/java/de/privatepublic/pi/synth/`. `v` = raw 0..1 val
 
 ## 0. Gotchas, and defaults that aren't neutral
 
-- **`"version": 4` is required in the patch JSON.** A missing version reads as 1. Then `migrate()` remaps `/osc/mode` (v1→v2→v3) and overwrites `EXC2_EXCITE`/`EXC2_DAMPING` with OSC1/OSC2 wave. In Exciter mode it also copies Wave1-LFO depth into Wave2 (PresetHandler.java:80-98, 194-196, 378-389). The patch values are laid over `P.defaultValues()`, not over the current state.
+- **`"version": 7` (the current format) is required in the patch JSON.** A missing version reads as 1. Then `migrate()` remaps `/osc/mode` (v1→v2→v3) and overwrites `EXC2_EXCITE`/`EXC2_DAMPING` with OSC1/OSC2 wave. In Exciter mode it also copies Wave1-LFO depth into Wave2 (PresetHandler.java:80-98, 194-196, 378-389). The patch values are laid over `P.defaultValues()`, not over the current state.
 - **LFO Depth (`/mod/1/amount`, `/mod/2/amount`, "Depth" in the UI) defaults to 1.** Every LFO matrix cell defaults to neutral 0.5, so a cell works as soon as it is set. A patch that wants a source (e.g. the wheel) to bring the LFO in sets Depth to 0. Patches written before 2026-12-05 store their Depth, so they are unchanged.
-- **Ring-mod switch.** If any ring depth is ≠ exactly 0.5, OSC2 goes into ring mode, also when `/osc/2/am` = 0. The ring depths are LFO1/2, env2, pressure, key, velocity, wheel, and `/mod/env/depth/am` (VALC). In ring mode OSC2's frequency = target·4·amount. With amount 0 that is **0 Hz**, and OSC2's own output is replaced by OSC1·OSC2 (§4.4). Write neutral depths as exactly 0.5.
+- **Ring is a depth (since patch format v7).** `/osc/2/am` crossfades OSC2 from itself (0) into OSC1·OSC2 (1); the ratio comes from OSC2's Tune. Before v7 it set OSC2's frequency to target·4·amount and switched to the full product; `migrate()` converts (§4.4).
 - **Filters 1 and 2 are both off by default.** `/filter/n/enable` = 0. The filter env ADSR is all 0 (2 ms blip), and mod env 1 is all 0 with S = 0.
 - **Other non-neutral defaults:**
   - `/osc/2/tuning/fine` = .6667, which is +1.23 cents.
@@ -98,7 +98,7 @@ LFO 2 works the same way with `/mod/2/amount` and the `*/lfo2amt` cells.
 | Wave n (WT position; additive wavedest; exciter Excite) | `wave + Σ src·d`, clamped 0..1 | ±1 of the full travel | WaveTableOscillator.java:130-133 |
 | Filter n | `MAXF·(VALX(freq) + fenv·VALXC(envamt) + Σ src·d)` · keytrack · `(1 − lfo1·amt1·d − lfo2·amt2·d)`, clamped 20..21600 | env, key, vel, wheel, press: **+21600 Hz linear** at full. LFOs: **×0..×2 (multiplicative, inverted)** | MultiModeFilter.java:104-118 |
 | Noise | `max(0, VALX(noise) + Σ src·d)` | +1.0 level (= noise fader at 1) | AnalogSynthVoice.java:675-684 |
-| Ring | `clamp01(VAL(/osc/2/am) + Σ src·d)`; any d ≠ 0 enables ring | ±1 amount (OSC2 frequency ×0..4) | WaveTableOscillator.java:232-245 |
+| Ring | `clamp01(VAL(/osc/2/am) + Σ src·d)` | ±1 depth (0 plain OSC2 … 1 OSC1·OSC2) | WaveTableOscillator.java render2nd |
 | Delay time | `base·(1 + 0.5·(lfo1·amt1·d + lfo2·amt2·d + press·d + wheel·d))` | ±50 % of time. **Global** LFO, not per voice | TapeDelay.java:44-49 |
 | LFO Amt | additive to amount, see above | ±1 | AnalogSynthVoice.java:533-552 |
 | LFO Rate | `rateHz + Σ src·d·499.97`, clamped .03..500 Hz | **+500 Hz linear**: tiny values only | LFO.java:228-242 |
@@ -202,26 +202,22 @@ Raw oscillator RMS:
 - `/osc/sub/volume`: linear VAL, added to OSC1 before osc1Vol (1 = as loud as OSC1).
 - `/osc/sub/low`: > 0 = −2 oct, else −1 oct.
 - `/osc/sub/square`: > 0 = PolyBLEP square ±1, else naive triangle ±1.
-- It follows OSC1's modulated pitch, and it is part of the ring-mod carrier (BlepOscillator.java:225-233,375-421).
+- It follows OSC1's modulated pitch, and it is part of the ring-mod carrier (BlepOscillator.java processBuffer1st).
 
 ### 4.4 Ring (`/osc/2/am`)
 
-Applies to BlepOscillator.java:484-532, WaveTableOscillator.java:226-296 and AdditiveOscillator.java:373-379,604-605.
+Applies to every engine's OSC2 / string 2 (BlepOscillator, WaveTableOscillator, AdditiveOscillator, ExciterOscillator).
 
-- **It is a frequency setting plus a product, not a depth.** In ring mode OSC2's frequency = targetFreq(incl. tuning)·**4·amount**:
-  - .125 → ×½
-  - .25 → ×1
-  - .375 → ×1.5
-  - .5 → ×2
-  - .75 → ×3
-  - 1 → ×4
-- Output of the OSC2 slot = **raw OSC1 (+sub) × raw OSC2 × osc2Vol**. OSC1 is still output separately at osc1Vol.
-- In ring mode OSC2 has no glide and no sync.
-- Exciter: string 2's frequency = target·4·VAL(am). Only the base knob counts (ExciterOscillator.java:102-105,286-294).
+- **A depth:** OSC2 slot output = `(OSC2 + sync fade)·(1 − d + d·OSC1raw)·osc2Vol`, d = `clamp01(VAL(am) + Σ src·depth)`. 0 = plain OSC2, 1 = OSC1 (+sub) × OSC2, AM between. OSC1 is still output separately at osc1Vol.
+- **The ratio is OSC2's pitch:** Tune / Fine (±24 st), `/osc/2/keytrack` 0 for a fixed carrier (BLEP), Pitch 2 matrix for sweeps. Unison = ×1, −12 st = ×½, +7 st ≈ ×1.5, +12 = ×2, +19 ≈ ×3, +24 = ×4.
+- Glide and sync work as without ring (sync is applied before the product).
+- Additive: the depth is control rate (one value per 32-sample block). Exciter: only the base knob counts.
+- The full product is quieter than plain OSC2 (two saws: about 5 dB).
+- **Before patch format v7** it was a frequency setting: any value > 0 (or any ring matrix depth ≠ 0.5) switched to the full product, OSC2's frequency = target·4·amount, no glide, no sync. `PresetHandler.ringFromV6` converts: depth 1, the ratio into Tune / Fine, Sync off, matrix Ring depths moved to Pitch 2 (÷ the old amount) where that cell is free; Velocity (no Pitch 2) stays on Ring.
 
 ### 4.5 Sync, keytracking, tuning, glide, mono
 
-- **Sync** `/osc/2/sync` > 0: OSC2 phase is reset at OSC1's cycle start, with an 8-sample anti-click fade. It is off while ring is active. To hear it, tune OSC2 above OSC1 or sweep pitch 2. Exciter: tap jump (string keeps ringing).
+- **Sync** `/osc/2/sync` > 0: OSC2 phase is reset at OSC1's cycle start, with an 8-sample anti-click fade. It also works with ring (since v7). To hear it, tune OSC2 above OSC1 or sweep pitch 2. Exciter: tap jump (string keeps ringing).
 - **`/osc/2/keytrack`** = 0: OSC2 is fixed at C4 = 261.6 Hz (plus tuning). **BLEP only** (BlepOscillator.java:109-117).
 - **`/osc/2/tuning`** `round(c·24)` st, plus fine VALXC·100 ct. Applies to OSC2 / string 2 in all modes (P.java:1384-1386; OscillatorBase.java:68-79).
 - **Glide** `/osc/gliderate` > 0: linear in Hz, from the last triggered note (global, also in poly) (OscillatorBase.java:57-79).

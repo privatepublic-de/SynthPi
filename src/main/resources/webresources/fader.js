@@ -823,9 +823,7 @@ function wireLfoMute(page, tabs, map) {
 /**
  * Controls the engine is ignoring right now, drawn as such:
  *  - modules with an on/off path (layout.js `off`, the filters): each
- *    instance's controls dim while it is switched off (.off-<n>);
- *  - Sync: OSC 2 can't sync while it ring-modulates (Ringmod above 0, or,
- *    except on the Exciter, any matrix routing to Ring), in every engine.
+ *    instance's controls dim while it is switched off (.off-<n>).
  */
 function wireInactive() {
 	document.querySelectorAll(".mod[data-off]").forEach((mod) => {
@@ -834,30 +832,6 @@ function wireInactive() {
 			socket.onParam(mod.dataset.off.replace(/\{n\}/g, n), (v) => mod.classList.toggle(`off-${n}`, v <= 0));
 		}
 	});
-	const RING_COL = 9; // matrix.js column: Ring
-	const sync = document.querySelectorAll('.toggle[data-osc="/osc/2/sync"]');
-	let am = 0;
-	const depths = new Map();
-	const update = () => {
-		const routed = document.body.dataset.oscMode !== "exc" && [...depths.values()].some((d) => Math.abs(d - 0.5) > 1e-4);
-		const idle = am > 0 || routed;
-		sync.forEach((el) => {
-			el.classList.toggle("idle", idle);
-			el.title = idle ? "No sync while Ringmod is on" : "";
-		});
-	};
-	socket.onParam("/osc/2/am", (v) => {
-		am = v;
-		update();
-	});
-	PATHS.forEach((row) => {
-		if (!row[RING_COL]) return;
-		socket.onParam(row[RING_COL], (v) => {
-			depths.set(row[RING_COL], v);
-			update();
-		});
-	});
-	socket.onParam("/osc/mode", update);
 }
 
 function wireModes(faders, tabs) {

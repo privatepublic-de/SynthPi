@@ -133,7 +133,10 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 	private float fundInc = 0;
 	private float lastF0 = -1, lastStretch = -1, lastShimmer = -1, lastDecayRate = -1, lastDecayVal = -1;
 	private float noteTime = 0;      // seconds since the note started (Decay)
-	private boolean ampmod;
+	/** OSC 2: ring mod depth of the current control block (0 plain, 1 OSC 1 × OSC 2) */
+	private float ring;
+	/** OSC 2: ring mod depth per sample (held per control block) */
+	private final float[] ringBuf = new float[P.SAMPLE_BUFFER_SIZE];
 
 	public AdditiveOscillator(boolean primaryOrSecondary, LFO lfo, LFO lfo2) {
 		super(primaryOrSecondary);
@@ -260,9 +263,9 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 	private float shimmer, decayRate;
 	private float modAmount, env2v, pressure, wheel;
 	private float amBase, amEnv1, amLfo, amEnv2, amPress, amKey, amVel, amWheel;
-	private boolean amIs, syncIs;
-	// LFO 2: its amount times each depth (amLfo2Depth unscaled, for the ring-mod switch)
-	private float pitchLfo2, pitch2Lfo2Half, wfLfo2, pwLfo2, amLfo2, amLfo2Depth;
+	private boolean syncIs;
+	// LFO 2: its amount times each depth
+	private float pitchLfo2, pitch2Lfo2Half, wfLfo2, pwLfo2, amLfo2;
 
 	private void hoist() {
 		sr = P.SAMPLE_RATE_HZ;
@@ -347,7 +350,6 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 			pwVel = P.VALXC[P.MOD_VEL_PW2_AMOUNT];
 			pwWheel = P.VALXC[P.MOD_WHEEL_PW2_AMOUNT];
 			amBase = P.VAL[P.OSC2_AM];
-			amIs = P.IS[P.OSC2_AM];
 			amEnv1 = P.VALC[P.MOD_ENV1_AM_AMOUNT];
 			amLfo = P.VALXC[P.MOD_LFO_RING_AMOUNT];
 			amEnv2 = P.VALXC[P.MOD_ENV2_RING_AMOUNT];
@@ -358,8 +360,7 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 			pitch2Lfo2Half = mod2Amount * 0.5f * P.VALXC[P.MOD_LFO2_PITCH2_AMOUNT] * (lfo2Val + 1) + 0.5f * P.VALXC[P.MOD_TURING_PITCH2_AMOUNT] * (tmv + 1);
 			wfLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_WAVE2_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_WAVE2_AMOUNT];
 			pwLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PW2_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_PW2_AMOUNT];
-			amLfo2Depth = P.VALXC[P.MOD_LFO2_RING_AMOUNT];
-			amLfo2 = mod2Amount * amLfo2Depth * lfo2Val + tmv * P.VALXC[P.MOD_TURING_RING_AMOUNT];
+			amLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_RING_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_RING_AMOUNT];
 			syncIs = P.IS[P.OSC2_SYNC];
 		}
 	}
@@ -390,14 +391,10 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 			pitch = effectiveFrequency * pitchLfo * pitchBend;
 		}
 		else {
-			if (ampmod && !amIs) effectiveFrequency = targetFrequency;
-			final float ampamt = clamp01(amBase + lfoMod * amLfo + modEnvVal * amEnv1
+			ring = clamp01(amBase + lfoMod * amLfo + modEnvVal * amEnv1
 					+ env2v * amEnv2 + pressure * amPress + kn * amKey + nv * amVel + wheel * amWheel
 					+ amLfo2);
-			ampmod = ampamt > 0 || amEnv1 != 0 || amLfo != 0 || amEnv2 != 0 || amPress != 0
-					|| amKey != 0 || amVel != 0 || amWheel != 0 || amLfo2Depth != 0 || P.VALXC[P.MOD_TURING_RING_AMOUNT] != 0;
-			if (ampmod) effectiveFrequency = targetFrequency * (ampamt * 4);
-			else glide();
+			glide();
 			final float pitch2 = ((lfoVal + 1) * modAmount * 0.5f * pitch2Depth) + 1
 					+ modEnvVal * pitch2Env1 + env2v * pitch2Env2
 					+ pressure * pitch2Press + kn * pitch2Key + wheel * pitch2Wheel
@@ -593,7 +590,7 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 			}
 			int end = Math.min(to, s + blockLeft);
 			if (isSecond) {
-				syncNow = syncIs && !ampmod;
+				syncNow = syncIs;
 				if (syncNow) {
 					if (sync[s]) {
 						syncJump[s] = currentValue();
@@ -605,6 +602,10 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 				}
 			}
 			kernel(s, end, acc);
+			if (isSecond) {
+				final float r = ring;
+				for (int k = s; k < end; k++) ringBuf[k] = r;
+			}
 			if (isBase) {
 				float p = fundPhase;
 				final float inc = fundInc;
@@ -621,9 +622,6 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 		if (isBase) {
 			for (int k = from; k < to; k++) outBuf[k] = acc[k] * volume;
 		}
-		else if (ampmod) {
-			for (int k = from; k < to; k++) outBuf[k] = am_buffer[k] * acc[k] * volume;
-		}
 		else {
 			for (int k = from; k < to; k++) {
 				if (syncNow && sync[k]) {
@@ -632,7 +630,8 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 					syncFadeRemaining = SYNC_FADE_SAMPLES;
 					syncCorrectionStep = syncCorrection / SYNC_FADE_SAMPLES;
 				}
-				outBuf[k] = (acc[k] + applySyncCorrection()) * volume;
+				// ring mod depth: 0 plain OSC 2, 1 OSC 1 × OSC 2, AM between
+				outBuf[k] = (acc[k] + applySyncCorrection()) * (1 + ringBuf[k] * (am_buffer[k] - 1)) * volume;
 			}
 		}
 	}

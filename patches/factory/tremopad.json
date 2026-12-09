@@ -6,7 +6,7 @@
   "hint": "slow chords; the wheel deepens the tremolo",
   "showcases": "a ring-modulated triangle under deep chorus, envelope-swept filter",
   "origin": "Bank batch 1: Tremopad",
-  "version": 6,
+  "version": 7,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -33,7 +33,7 @@
     {"index": 24, "val": 0.0, "path": "/amp/velocity"},
     {"index": 25, "val": 0.0, "path": "/filter/1/velocity"},
     {"index": 26, "val": 0.0, "path": "/osc/2/sync"},
-    {"index": 27, "val": 0.25, "path": "/osc/2/am"},
+    {"index": 27, "val": 1.0, "path": "/osc/2/am"},
     {"index": 28, "val": 0.5, "path": "/filter/1/kbdtracking"},
     {"index": 29, "val": 0.0, "path": "/fx/overdrive"},
     {"index": 30, "val": 0.5, "path": "/mod/1/depth/pitch"},

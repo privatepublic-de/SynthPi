@@ -54,8 +54,6 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 	// starts anywhere in its range and keeps wandering across notes, as a real oscillator's would
 	private float driftValue = (float) ((driftRng.nextDouble() - 0.5) * 2 * DRIFT_RMS);
 
-	// OSC2 ring-mod active flag; matches WaveTableOscillator.ampmod pattern
-	private boolean ampmod;
 
 	// Cached parameter indices, primary-vs-secondary specific
 	private final int paramOscWave;
@@ -102,13 +100,12 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		super.trigger(frequency, velocity);
 		phase = 0f;
 		subPhase = 0f;
-		ampmod = false;
 	}
 
 	@Override
 	protected void setTargetFrequency(final float frequency) {
 		// OSC2 keytracking switch: when disabled, OSC2 sits at fixed C4 frequency
-		// regardless of the played key — useful for ring-modulation experiments.
+		// regardless of the played key — a fixed ring mod carrier.
 		if (isSecond && !P.IS[P.OSC2_KEYTRACKING]) {
 			super.setTargetFrequency(P.MIDI_NOTE_FREQUENCY_HZ[60]);
 		} else {
@@ -126,7 +123,7 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 	/**
 	 * Phase increment kept to 0..Nyquist: pitch modulation can push the
 	 * frequency past Nyquist or below zero (key tracking at full depth on
-	 * note 127, ring mod's ×4, a negative sum of pitch mods), and the phase
+	 * note 127, a negative sum of pitch mods), and the phase
 	 * wraps only once per sample, so it ran away (output in the thousands,
 	 * then infinity and NaN in the filters). Negative or NaN: the oscillator
 	 * stands still, as the Table one does.
@@ -388,22 +385,13 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 	@Override
 	public float processSample2nd(final int sampleNo, final float volume,
 			final boolean[] syncOnFrameBuffer, final float[] am_buffer, final EnvADSR modEnvelope) {
-		// AM / ring-mod handling — matches WaveTableOscillator
-		if (ampmod && !P.IS[P.OSC2_AM]) {
-			effectiveFrequency = targetFrequency;
-		}
-		final float ampModAmount = P.VALC[P.MOD_ENV1_AM_AMOUNT];
-		final float ampamount = FastCalc.ensureRange(P.VAL[P.OSC2_AM] + modEnvelope.outValue*ampModAmount, 0, 1);
-		ampmod = ampamount > 0 || ampModAmount != 0;
-		if (ampmod) {
-			effectiveFrequency = targetFrequency * (ampamount * 4);
-		} else {
-			if (effectiveFrequency != targetFrequency) {
-				if (effectiveFrequency < targetFrequency) effectiveFrequency += glideStepSize;
-				else effectiveFrequency -= glideStepSize;
-				if (Math.abs(effectiveFrequency - targetFrequency) < glideStepSize) {
-					effectiveFrequency = targetFrequency;
-				}
+		// ring mod depth: OSC 2 crossfades into OSC 1 × OSC 2 (see processBuffer2nd)
+		final float ring = FastCalc.ensureRange(P.VAL[P.OSC2_AM] + modEnvelope.outValue*P.VALC[P.MOD_ENV1_AM_AMOUNT], 0, 1);
+		if (effectiveFrequency != targetFrequency) {
+			if (effectiveFrequency < targetFrequency) effectiveFrequency += glideStepSize;
+			else effectiveFrequency -= glideStepSize;
+			if (Math.abs(effectiveFrequency - targetFrequency) < glideStepSize) {
+				effectiveFrequency = targetFrequency;
 			}
 		}
 		final float lfoVal = lfo.bufferedValueAt(sampleNo);
@@ -424,7 +412,7 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		final float pw = FastCalc.ensureRange(pwBase + pwMod, 0.05f, 0.95f);
 		final float waveSel = P.VAL[paramOscWave];
 		float val = generateSample(waveSel, phase, dt, pw);
-		if (!ampmod && P.IS[P.OSC2_SYNC] && syncOnFrameBuffer[sampleNo]) {
+		if (P.IS[P.OSC2_SYNC] && syncOnFrameBuffer[sampleNo]) {
 			final float afterVal = generateSample(waveSel, 0f, dt, pw);
 			syncCorrection += val - afterVal;
 			syncFadeRemaining = SYNC_FADE_SAMPLES;
@@ -434,7 +422,7 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		}
 		phase += dt;
 		if (phase >= 1f) phase -= 1f;
-		return ampmod ? am_buffer[sampleNo]*val*volume : (val + applySyncCorrection())*volume;
+		return (val + applySyncCorrection()) * (1 + ring*(am_buffer[sampleNo] - 1)) * volume;
 	}
 
 	// --- IOscillator: buffer-rate variants (used by USE_BUFFER_PATH=true, the default) ---
@@ -560,7 +548,6 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		final float wheelRingAmt = P.VALXC[P.MOD_WHEEL_RING_AMOUNT];
 		final float pwModWheelDepth = P.VALXC[P.MOD_WHEEL_PW2_AMOUNT];
 		final float osc2AmBase = P.VAL[P.OSC2_AM];
-		final boolean osc2AmIs = P.IS[P.OSC2_AM];
 		final boolean osc2SyncIs = P.IS[P.OSC2_SYNC];
 		final float pwBase = P.VAL[paramOscPW];
 		final float pwLfoDepth = P.VALXC[paramModPW];
@@ -576,18 +563,15 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 
 		float effFreq = effectiveFrequency;
 		float p = phase;
-		boolean ampmodLocal = ampmod;
 		final float targetFreq = targetFrequency;
 		final float glide = glideStepSize;
 		final float invSampleRate = 1f / P.SAMPLE_RATE_HZ;
 
 		for (int sampleNo=0; sampleNo<nframes; sampleNo++) {
-			if (ampmodLocal && !osc2AmIs) {
-				effFreq = targetFreq;
-			}
 			final float modEnvVal = modEnvBuf[sampleNo];
 			final float lfoVal = lfo.bufferedValueAt(sampleNo);
-			final float ampamount = FastCalc.ensureRange(osc2AmBase
+			// ring mod depth: 0 plain OSC 2, 1 OSC 1 × OSC 2, AM between
+			final float ring = FastCalc.ensureRange(osc2AmBase
 					+ lfoVal*modAmount*lfoRingAmt
 					+ modEnvVal*ampModAmount
 					+ env2Val*env2RingAmt
@@ -596,17 +580,10 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 					+ nv*velRingAmt
 					+ wh*wheelRingAmt
 					+ ringLfo2, 0, 1);
-			ampmodLocal = ampamount > 0 || ampModAmount != 0 || lfoRingAmt != 0
-					|| env2RingAmt != 0 || pressRingAmt != 0 || keyRingAmt != 0
-					|| velRingAmt != 0 || wheelRingAmt != 0 || lfo2RingDepth != 0 || P.VALXC[P.MOD_TURING_RING_AMOUNT] != 0;
-			if (ampmodLocal) {
-				effFreq = targetFreq * (ampamount * 4);
-			} else {
-				if (effFreq != targetFreq) {
-					if (effFreq < targetFreq) effFreq += glide;
-					else effFreq -= glide;
-					if (Math.abs(effFreq - targetFreq) < glide) effFreq = targetFreq;
-				}
+			if (effFreq != targetFreq) {
+				if (effFreq < targetFreq) effFreq += glide;
+				else effFreq -= glide;
+				if (Math.abs(effFreq - targetFreq) < glide) effFreq = targetFreq;
 			}
 			final float pitchModLfo = 1 - lfoVal*modAmount*pitchDepth - pitchLfo2;
 			final float pitchModEnv = modEnvVal*pitchModEnv1Depth;
@@ -620,7 +597,7 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 					+ pwLfo2;
 			final float pw = FastCalc.ensureRange(pwBase + pwMod, 0.05f, 0.95f);
 			float val = generateSample(waveSel, p, dt, pw);
-			if (!ampmodLocal && osc2SyncIs && syncOnFrameBuffer[sampleNo]) {
+			if (osc2SyncIs && syncOnFrameBuffer[sampleNo]) {
 				final float afterVal = generateSample(waveSel, 0f, dt, pw);
 				syncCorrection += val - afterVal;
 				syncFadeRemaining = SYNC_FADE_SAMPLES;
@@ -628,12 +605,11 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 				p = 0f;
 				val = afterVal;
 			}
-			outBuf[sampleNo] = ampmodLocal ? am_buffer[sampleNo]*val*vol : (val + applySyncCorrection())*vol;
+			outBuf[sampleNo] = (val + applySyncCorrection()) * (1 + ring*(am_buffer[sampleNo] - 1)) * vol;
 			p += dt;
 			if (p >= 1f) p -= 1f;
 		}
 		effectiveFrequency = effFreq;
 		phase = p;
-		ampmod = ampmodLocal;
 	}
 }

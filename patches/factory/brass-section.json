@@ -6,7 +6,7 @@
   "hint": "chords and stabs, velocity for bite; the wheel growls",
   "showcases": "two saws, a filter envelope that bites with velocity, a pitch scoop",
   "origin": "Bank batch 1: Brass Section",
-  "version": 6,
+  "version": 7,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

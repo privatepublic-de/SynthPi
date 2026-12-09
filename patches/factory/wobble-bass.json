@@ -6,7 +6,7 @@
   "hint": "mono bass notes held long; the wheel sets the wobble speed and depth",
   "showcases": "saw and square on a driven ladder, an LFO wobbling the cutoff that restarts with each note, its rate drifting a little",
   "origin": "Bank batch 4: Wobble Bass",
-  "version": 6,
+  "version": 7,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

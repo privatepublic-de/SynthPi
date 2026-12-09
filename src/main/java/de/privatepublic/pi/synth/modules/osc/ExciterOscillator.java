@@ -72,7 +72,6 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 	/** string 2 sync: output tap offset behind the newest sample, and samples since the last flag */
 	private float tapOff = 0;
 	private int sinceSync = 0;
-	private boolean ampmod;
 	/** Decay's gain per trip, kept until the fader or the pitch changes (a pow per buffer cost ~15%) */
 	private float decayG = 1, decayForV = 1, decayForFreq = 0;
 
@@ -101,11 +100,7 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 	@Override
 	public void trigger(final float frequency, final float velocity) {
 		super.trigger(frequency, velocity);
-		// the pitch this string starts at (glide start, OSC 2 tuning / ring mod)
-		ampmod = isSecond && P.IS[P.OSC2_AM];
-		if (ampmod) {
-			effectiveFrequency = targetFrequency * (P.VAL[P.OSC2_AM] * 4);
-		}
+		// the pitch this string starts at (glide start, OSC 2 tuning)
 		final float f0 = Math.max(effectiveFrequency, 1);
 		final int len = Math.max(2, Math.min(Math.round(P.SAMPLE_RATE_HZ / f0), LEN - 8));
 
@@ -248,9 +243,9 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		final float pressure = P.CHANNEL_PRESSURE;
 		final float kn = keyNorm;
 		final float wh = P.VAL[P.MOD_WHEEL];
-		final boolean osc2AmIs = second && P.IS[P.OSC2_AM];
-		final boolean syncIs = second && !osc2AmIs && P.IS[P.OSC2_SYNC];
-		final float osc2AmBase = P.VAL[P.OSC2_AM];
+		final boolean syncIs = second && P.IS[P.OSC2_SYNC];
+		// ring mod depth (string 2): 0 plain, 1 string 1 × string 2, AM between
+		final float ring = second ? P.VAL[P.OSC2_AM] : 0;
 		final float sampleRate = P.SAMPLE_RATE_HZ;
 		final float[] d = dly;
 
@@ -260,7 +255,6 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		float effFreq = effectiveFrequency;
 		final float targetFreq = targetFrequency;
 		final float glide = glideStepSize;
-		boolean ampmodLocal = ampmod;
 		int wp = w;
 		float ax1 = apX1, ay1 = apY1, s = lp;
 		float pos = periodPos;
@@ -291,16 +285,7 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		int n = 1;
 
 		for (int i = from; i < to; i++) {
-			if (second) {
-				if (ampmodLocal && !osc2AmIs) {
-					effFreq = targetFreq;
-				}
-				ampmodLocal = osc2AmIs;
-			}
-			if (ampmodLocal) {
-				effFreq = targetFreq * (osc2AmBase * 4);
-			}
-			else if (effFreq != targetFreq) {
+			if (effFreq != targetFreq) {
 				if (effFreq < targetFreq) effFreq += glide;
 				else if (effFreq > targetFreq) effFreq -= glide;
 				if (Math.abs(effFreq - targetFreq) < glide) effFreq = targetFreq;
@@ -351,9 +336,6 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 				am_buffer[i] = s;
 				outBuf[i] = s * volume;
 			}
-			else if (ampmodLocal) {
-				outBuf[i] = am_buffer[i] * s * volume;
-			}
 			else if (syncIs) {
 				since++;
 				if (syncOnFrameBuffer[i]) {
@@ -366,15 +348,14 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 					syncFadeRemaining = SYNC_FADE_SAMPLES;
 					syncCorrectionStep = syncCorrection / SYNC_FADE_SAMPLES;
 				}
-				outBuf[i] = (d[(newest - (int) off) & MASK] + applySyncCorrection()) * volume;
+				outBuf[i] = (d[(newest - (int) off) & MASK] + applySyncCorrection()) * (1 + ring * (am_buffer[i] - 1)) * volume;
 			}
 			else {
-				outBuf[i] = (s + applySyncCorrection()) * volume;
+				outBuf[i] = (s + applySyncCorrection()) * (1 + ring * (am_buffer[i] - 1)) * volume;
 			}
 		}
 
 		effectiveFrequency = effFreq;
-		ampmod = ampmodLocal;
 		w = wp;
 		apX1 = ax1;
 		apY1 = ay1;

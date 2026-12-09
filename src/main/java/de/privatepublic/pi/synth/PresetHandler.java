@@ -85,9 +85,15 @@ public class PresetHandler {
 	 *   <li>6 — an eighth Table set (Fold). The set is {@code (int)(v · count)},
 	 *       so older loads are rescaled from 7 sets to 8 and keep their set
 	 *       ({@link #waveSetFrom7}).</li>
+	 *   <li>7 — Ringmod is a depth: OSC 2 crossfades from itself into
+	 *       OSC 1 × OSC 2. Before, any value above 0 switched to the full
+	 *       ring product and set OSC 2's pitch to value × 4 of its tuned
+	 *       pitch, with Sync off. Older loads get depth 1, that ratio in
+	 *       Tune / Fine, Sync off and their matrix Ring routings (which moved
+	 *       the ratio) on Pitch 2 ({@link #ringFromV6}).</li>
 	 * </ul>
 	 */
-	public static final int CURRENT_PATCH_VERSION = 6;
+	public static final int CURRENT_PATCH_VERSION = 7;
 
 	/** Brings a patch's assembled parameter values (defaults + its own) from
 	 * {@code version} up to {@link #CURRENT_PATCH_VERSION}. */
@@ -118,6 +124,99 @@ public class PresetHandler {
 			v[P.OSC1_WAVE_SET] = waveSetFrom7(v[P.OSC1_WAVE_SET]);
 			v[P.OSC2_WAVE_SET] = waveSetFrom7(v[P.OSC2_WAVE_SET]);
 		}
+		if (version < 7) {
+			ringFromV6(v);
+		}
+	}
+
+	/** Matrix routings to Ring that sum linearly into Pitch 2, as
+	 * {ring, pitch 2} cells (Env 1's Ring depth is VALC, the rest VALXC). */
+	private static final int[][] RING_TO_PITCH2_LINEAR = {
+		{ P.MOD_ENV1_AM_AMOUNT, P.MOD_ENV1_PITCH2_AMOUNT },
+		{ P.MOD_ENV2_RING_AMOUNT, P.MOD_ENV2_PITCH2_AMOUNT },
+		{ P.MOD_PRESS_RING_AMOUNT, P.MOD_PRESS_PITCH2_AMOUNT },
+		{ P.MOD_KEY_RING_AMOUNT, P.MOD_KEY_PITCH2_AMOUNT },
+		{ P.MOD_WHEEL_RING_AMOUNT, P.MOD_WHEEL_PITCH2_AMOUNT },
+	};
+	/** The same for the bipolar sources (LFO, LFO 2, Turing), whose Pitch 2
+	 * depth d adds d/2 · (s + 1): unipolar, so they also raise the pitch. */
+	private static final int[][] RING_TO_PITCH2_HALF = {
+		{ P.MOD_LFO_RING_AMOUNT, P.MOD_PITCH2_AMOUNT },
+		{ P.MOD_LFO2_RING_AMOUNT, P.MOD_LFO2_PITCH2_AMOUNT },
+		{ P.MOD_TURING_RING_AMOUNT, P.MOD_TURING_PITCH2_AMOUNT },
+	};
+	/** each bipolar source's Amount (its offset scales with it; Turing has none) */
+	private static final int[] RING_TO_PITCH2_HALF_AMOUNT = { P.MOD_AMOUNT_BASE, P.LFO2_AMOUNT_BASE, -1 };
+
+	/**
+	 * Version 6 → 7 ring mod. Old: with Ringmod {@code a} above 0, OSC 2 ran
+	 * at {@code 4·(a + Σ mᵢ·sᵢ)} times its tuned pitch and put out only
+	 * OSC 1 × OSC 2. That is the tuned pitch times {@code 4a} times
+	 * {@code 1 + Σ (mᵢ/a)·sᵢ}: the first into Tune / Fine, the second into
+	 * Pitch 2 where the cell is free. A bipolar source's Pitch 2 adds an
+	 * offset too (times its Amount, the wheel at 0), so all depths are
+	 * scaled by {@code K = 1/(1 − Σ aᵢ·amountᵢ)}
+	 * over those sources and the pitch lowered by K. Depths past ±1 are
+	 * clamped. Velocity has no Pitch 2 and the Exciter
+	 * ignored matrix Ring: those routings stay (now on the depth). Patches
+	 * with Ringmod at 0 are unchanged.
+	 */
+	static void ringFromV6(final float[] v) {
+		final float am = v[P.OSC2_AM];
+		if (!(am > 0)) return;
+		final boolean exciter = P.selectedOscillatorMode(v[P.OSC_MODE]) == P.OscillatorMode.EXITER;
+		double k = 1;
+		if (!exciter) {
+			double half = 0;
+			for (int i = 0; i < RING_TO_PITCH2_HALF.length; i++) {
+				final int[] c = RING_TO_PITCH2_HALF[i];
+				final int amt = RING_TO_PITCH2_HALF_AMOUNT[i];
+				if (movable(v, c)) half += xc(v[c[0]]) / am * (amt < 0 ? 1 : v[amt]);
+			}
+			if (half < .9) { // else too deep to fit: they stay on Ring
+				k = 1 / (1 - half);
+				for (int[] c : RING_TO_PITCH2_HALF) {
+					if (movable(v, c)) {
+						v[c[1]] = fromXc(2 * k * xc(v[c[0]]) / am);
+						v[c[0]] = .5f;
+					}
+				}
+			}
+			for (int[] c : RING_TO_PITCH2_LINEAR) {
+				if (movable(v, c)) {
+					final double m = c[0] == P.MOD_ENV1_AM_AMOUNT ? (v[c[0]] - .5) * 2 : xc(v[c[0]]);
+					v[c[1]] = fromXc(k * m / am);
+					v[c[0]] = .5f;
+				}
+			}
+		}
+		// the ratio (and K) into Tune / Fine
+		final double cents = Math.round((v[P.OSC2_TUNING] - .5) * 2 * 24) * 100
+				+ xc(v[P.OSC2_TUNING_FINE]) * 100
+				+ 1200 * Math.log(4 * am / k) / Math.log(2);
+		final long st = Math.max(-24, Math.min(24, Math.round(cents / 100)));
+		final double fine = Math.max(-100, Math.min(100, cents - st * 100));
+		v[P.OSC2_TUNING] = .5f + st / 48f;
+		v[P.OSC2_TUNING_FINE] = fromXc(fine / 100);
+		v[P.OSC2_AM] = 1;
+		v[P.OSC2_SYNC] = 0; // was ignored while ring modulating
+	}
+
+	/** a Ring routing set, and its Pitch 2 cell free */
+	private static boolean movable(final float[] v, final int[] cell) {
+		return Math.abs(v[cell[0]] - .5f) > 1e-4f && Math.abs(v[cell[1]] - .5f) <= 1e-4f;
+	}
+
+	/** VALXC of a raw value: centred, signed quartic */
+	private static double xc(final float val) {
+		final double c = (val - .5) * 2;
+		return Math.signum(c) * c * c * c * c;
+	}
+
+	/** raw value with VALXC {@code x} (clamped to ±1) */
+	private static float fromXc(final double x) {
+		final double c = Math.min(1, Math.abs(x));
+		return (float) (.5 + Math.signum(x) * Math.sqrt(Math.sqrt(c)) / 2);
 	}
 
 	/** A Wave Set value of the 7-set layout as the same set in the 8-set one,

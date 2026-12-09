@@ -6,7 +6,7 @@
   "hint": "play it like a piano; the wheel is the felt (moderator)",
   "showcases": "a felt hammer (saw) on damped strings, darker, a honky-tonk detune, the knock",
   "origin": "Bank batch 1: Upright Piano B",
-  "version": 6,
+  "version": 7,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

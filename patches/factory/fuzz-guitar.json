@@ -6,7 +6,7 @@
   "hint": "power chords (one key does the fifth) and riffs; the wheel is the wah",
   "showcases": "two strings a fifth apart into the overdrive, a resonant filter the wheel sweeps like a wah",
   "origin": "Bank batch 3: Fuzz Guitar",
-  "version": 6,
+  "version": 7,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

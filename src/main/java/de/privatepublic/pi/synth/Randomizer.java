@@ -105,13 +105,19 @@ public class Randomizer {
 			P.setDirectly(P.OSC2_SYNC, 1);
 			P.setDirectly(P.OSC2_TUNING, range(.6f, 1));
 		} else {
-			if (enable(wild ? .6f : .25f)) {
+			final boolean interval = enable(wild ? .6f : .25f);
+			if (interval) {
 				final int[] semis = wild ? WILD_TUNE_SEMIS : RANDOM_TUNE_SEMIS;
 				P.setDirectly(P.OSC2_TUNING, 0.5f + semis[RANDOM.nextInt(semis.length)] / 48f);
 			}
 			// not on the exciter outside WILD: ring multiplies two decaying strings into near silence
 			if (enable(wild ? .4f : exciter ? 0 : .2f)) {
-				P.setDirectly(P.OSC2_AM, fullRange());
+				P.setDirectly(P.OSC2_AM, range(.4f, 1));
+				if (!interval) {
+					// no interval: a ratio between ×½ and ×4, rarely a whole one (the clang)
+					P.setDirectly(P.OSC2_TUNING, 0.5f + (RANDOM.nextInt(37) - 12) / 48f);
+					P.setDirectly(P.OSC2_TUNING_FINE, range(.1f, .9f));
+				}
 			}
 		}
 
@@ -509,7 +515,7 @@ public class Randomizer {
 						done = neutral(P.MOD_WHEEL_OSC2VOL_AMOUNT) && set(P.MOD_WHEEL_OSC2VOL_AMOUNT, xc(signed(.4f, .8f)));
 					}
 					break;
-				case 5: // ring: only where ring mode is on already (any ring depth switches it on)
+				case 5: // ring: only where ring is on already, the wheel deepens or thins it
 					done = P.VAL[P.OSC2_AM] > 0 && !exciter && neutral(P.MOD_WHEEL_RING_AMOUNT)
 						&& set(P.MOD_WHEEL_RING_AMOUNT, xc(signed(.2f, .6f)));
 					break;

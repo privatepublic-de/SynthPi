@@ -6,7 +6,7 @@
   "hint": "wide chords, held; it dawns slowly; the wheel speeds up the curtains, hollows and brightens them",
   "showcases": "two bright shimmering additive oscillators, combs sweeping in opposite directions, spread wide",
   "origin": "Bank batch 2: Aurora",
-  "version": 6,
+  "version": 7,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
