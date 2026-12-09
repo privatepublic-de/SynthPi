@@ -5,6 +5,7 @@ import java.text.DecimalFormat;
 import de.privatepublic.pi.synth.modules.fx.MultiModeFilter;
 import de.privatepublic.pi.synth.modules.mod.EnvADSR;
 import de.privatepublic.pi.synth.modules.mod.LFO;
+import de.privatepublic.pi.synth.modules.mod.TuringMachine;
 import de.privatepublic.pi.synth.modules.osc.AdditiveOscillator;
 import de.privatepublic.pi.synth.modules.osc.ExciterOscillator;
 import de.privatepublic.pi.synth.modules.osc.WaveTables;
@@ -84,6 +85,12 @@ public class FancyParam {
 		NAME[P.LFO2_RESET] = "Reset LFO 2 on Key";
 		NAME[P.LFO1_SYNC] = "LFO 1 Sync";
 		NAME[P.LFO2_SYNC] = "LFO 2 Sync";
+		NAME[P.TURING_LENGTH] = "Turing Length";
+		NAME[P.TURING_CHANCE] = "Turing Chance";
+		NAME[P.TURING_JITTER] = "Turing Jitter";
+		NAME[P.TURING_RATE] = "Turing Rate";
+		NAME[P.TURING_SYNC] = "Turing Sync";
+		NAME[P.TURING_KEY] = "Turing Step on Key";
 		NAME[P.MOD_ENV1_SYNC] = "Env 1 Sync";
 		NAME[P.MOD_ENV2_SYNC] = "Env 2 Sync";
 		NAME[P.FILTER1_ENV_SYNC] = "Filter 1 Env. Sync";
@@ -175,6 +182,7 @@ public class FancyParam {
 		switch (paramindex) {
 		case P.LFO1_SYNC: return new int[] { P.MOD_RATE };
 		case P.LFO2_SYNC: return new int[] { P.LFO2_RATE };
+		case P.TURING_SYNC: return new int[] { P.TURING_RATE };
 		case P.DELAY_SYNC: return new int[] { P.DELAY_RATE, P.DELAY_RATE_RIGHT };
 		default:
 			for (final EnvADSR.EnvelopeParamConfig c : ENV_CONFS) {
@@ -206,6 +214,17 @@ public class FancyParam {
 			else {
 				result = FORMAT_FLOAT.format(calculatedVal) + " Hz";
 			}
+			break;
+		case P.TURING_RATE:
+			if (P.IS[P.TURING_SYNC]) {
+				result = NoteValues.LABEL[NoteValues.lfoIndex(value)];
+				break;
+			}
+			calculatedVal = TuringMachine.rateHz(value);
+			result = (calculatedVal < 10 ? FORMAT_FLOAT2 : FORMAT_FLOAT).format(calculatedVal) + " Hz";
+			break;
+		case P.TURING_LENGTH:
+			result = TuringMachine.lengthOf(value) + " steps";
 			break;
 		case P.MOD_LFO_TYPE:
 		case P.LFO2_TYPE:
@@ -302,6 +321,8 @@ public class FancyParam {
 		case P.FILTER2_ENV_SYNC:
 		case P.AMP_ENV_SYNC:
 		case P.DELAY_SYNC:
+		case P.TURING_SYNC:
+		case P.TURING_KEY:
 			result = value>0?"ON":"OFF";
 			break;
 		case P.FILTER_PARALLEL:

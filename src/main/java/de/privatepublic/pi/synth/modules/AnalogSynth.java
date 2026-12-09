@@ -21,6 +21,7 @@ import de.privatepublic.pi.synth.modules.fx.Freeverb;
 import de.privatepublic.pi.synth.modules.fx.IProcessor;
 import de.privatepublic.pi.synth.modules.fx.Limiter;
 import de.privatepublic.pi.synth.modules.mod.LFO;
+import de.privatepublic.pi.synth.modules.mod.TuringMachine;
 import de.privatepublic.pi.synth.sync.TempoClock;
 
 public class AnalogSynth implements ISynth, IMidiNoteReceiver {
@@ -29,6 +30,8 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 	public static float lastTriggeredFrequency = 440;
 
 	private final AnalogSynthVoice[] voices = new AnalogSynthVoice[P.POLYPHONY_MAX];
+	/** One Turing machine for all voices. */
+	private final TuringMachine turing = new TuringMachine();
 
 	/** Diagnostics: peak magnitude after each stage since the last reset
 	 * (headless load log): voices, overdrive, bass booster, chorus, delay,
@@ -100,7 +103,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 	/** @param receiveMidi false for a throw-away instance (JIT warm-up) */
 	public AnalogSynth(boolean receiveMidi) {
 		for (int i=0;i<P.POLYPHONY_MAX;++i) {
-			voices[i] = new AnalogSynthVoice();
+			voices[i] = new AnalogSynthVoice(turing);
 		}
 		TempoClock.reset(); // the sample rate is known now
 		if (receiveMidi) {
@@ -149,6 +152,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 			final int thisChunkLen = Math.min(chunkLen, nframes - chunkStart);
 			LFO.GLOBAL.renderBuffer(thisChunkLen);
 			LFO.GLOBAL2.renderBuffer(1); // LFO 2 is control rate: one value per chunk
+			turing.process(thisChunkLen);
 			for (int v = 0; v < P.POLYPHONY; v++) {
 				voices[v].process(outputs, chunkStart, thisChunkLen);
 			}

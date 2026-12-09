@@ -24,7 +24,8 @@ const VIEW_ICON = {
 };
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const fill = (s, n) => (n === undefined ? s : String(s).replace(/\{n\}/g, n));
+// "{n}" = the instance; "{/n}" = "/n", nothing for the first (Env 1 / 2 paths)
+const fill = (s, n) => (n === undefined ? s : String(s).replace(/\{n\}/g, n).replace(/\{\/n\}/g, String(n) === "1" ? "" : `/${n}`));
 
 /** attribute string from [name, value] pairs; value true = bare attribute */
 function attrs(pairs) {
@@ -64,6 +65,7 @@ function fader(ctl, n, path = ctl.path, label = ctl.label, col = ctl.col) {
 		["data-mix", !!ctl.mix],
 		["data-why", ctl.ghost ? GHOST_WHY[ctl.ghost] : undefined],
 		["data-idle-on", ctl.idleOn ? fill(ctl.idleOn, n) : undefined],
+		["data-idle-when-on", !!ctl.idleWhenOn],
 	])}></div>`;
 }
 
@@ -85,12 +87,14 @@ function control(ctl, n) {
 				.map((it) => `<div class="toggle${it.lamp ? " chip" : ""}" data-osc="${esc(fill(it.path, n))}">${esc(it.label)}</div>`)
 				.join("")}</div>`;
 		case "envelope": {
-			// graph over the four columns + the faders it replaces (envgraph.js)
+			// graph over the four columns + the faders it replaces (envgraph.js),
+			// its switches as chips in the graph's corner
+			const chips = (ctl.chips || []).map((c) => chip(c, n)).join("");
 			const graph = `<div${attrs([
 				...common(ctl, "envgraph", n),
 				["style", `grid-column: ${ctl.col} / span 4`],
 				["data-paths", ctl.paths.map((p) => fill(p, n)).join(",")],
-			])}></div>`;
+			])}>${chips ? `<div class="env-chips">${chips}</div>` : ""}</div>`;
 			const plain = { modes: ctl.modes, ghost: ctl.ghost };
 			const faders = ctl.paths.map((p, i) => fader(plain, n, p, ctl.labels[i], ctl.col + i));
 			return graph + faders.join("");
@@ -119,18 +123,25 @@ function control(ctl, n) {
 	}
 }
 
+/** an on/off chip (header switches, envelope switches) */
+function chip(item, n, extra = []) {
+	return `<div${attrs([
+		["class", "toggle chip" + (extra.length ? " sub" : "")], ...extra,
+		["data-osc", fill(item.path, n)],
+		["title", item.tip],
+		["data-modes", item.modes ? item.modes.join(" ") : undefined],
+		["data-idle-on", item.idleOn ? fill(item.idleOn, n) : undefined],
+		["data-idle-when-on", !!item.idleWhenOn],
+	])}>${esc(item.label)}</div>`;
+}
+
 function headerItem(item, mod, n) {
-	const sub = n !== undefined ? [["data-sub", String(n)]] : [];
-	const subCls = n !== undefined ? " sub" : "";
 	switch (item.kind) {
 		case "toggle":
-			return `<div${attrs([
-				["class", "toggle chip" + subCls], ...sub,
-				["data-osc", fill(item.path, n)],
-				["title", item.tip],
-				["data-modes", item.modes ? item.modes.join(" ") : undefined],
-				["data-idle-on", item.idleOn ? fill(item.idleOn, n) : undefined],
-			])}>${esc(item.label)}</div>`;
+			return chip(item, n, n !== undefined ? [["data-sub", String(n)]] : []);
+		case "steps":
+			// the Turing machine's line (turing.js)
+			return '<div class="tm-steps" aria-hidden="true"></div>';
 		case "pick":
 			return `<div${attrs([["class", "pick chip"], ["data-osc", item.path], ["data-list", item.options.join(",")], ["title", item.tip]])}></div>`;
 		case "modbtn":
@@ -225,6 +236,7 @@ function module(mod) {
 		["class", cls.join(" ")],
 		["style", `--span: ${mod.span}${gridPlace(mod)}` + (mod.inner ? `; grid-template-columns: repeat(${mod.inner}, minmax(0, 1fr))` : "")],
 		["data-mod", mod.id],
+		["data-switch", mod.switch],
 		["data-envmod", mod.view?.id],
 		["data-off", mod.off],
 	])}>${head}${scope}${body}</div>`;

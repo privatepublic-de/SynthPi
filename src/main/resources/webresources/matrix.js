@@ -3,7 +3,7 @@
 // SOURCES / TARGETS name the rows and columns for reference; the UIs label
 // and group them with layout.js MATRIX (layout-render.js, fader.js).
 
-export const SOURCES = ["LFO 1", "LFO 2", "Mod Env 1", "Mod Env 2", "Mod Wheel", "Pressure", "Velocity", "Keyboard"];
+export const SOURCES = ["LFO 1", "LFO 2", "Mod Env 1", "Mod Env 2", "Mod Wheel", "Pressure", "Velocity", "Keyboard", "Turing"];
 export const TARGETS = [
 	"Pitch All", "Pitch 2", "PW 1", "PW 2", "Wave 1", "Wave 2",
 	"Filter 1", "Filter 2", "Noise", "Ring", "Delay Time",
@@ -11,7 +11,7 @@ export const TARGETS = [
 	"LFO 2 Depth", "LFO 2 Rate",
 ];
 
-// 8×17 path table; null = source has no routing to that target.
+// 9×17 path table; null = source has no routing to that target.
 // Columns 0-7: Pitch All, Pitch 2, PW 1, PW 2, Wave 1, Wave 2, Filter 1, Filter 2
 // Columns 8-14: Noise, Ring, Delay Time, LFO Depth, LFO Rate, OSC Mix, Vol
 // (LFO Depth / Rate = LFO 1's), columns 15-16: LFO 2 Depth, LFO 2 Rate
@@ -79,5 +79,13 @@ export const PATHS = [
 		"/mod/key/depth/noise", "/mod/key/depth/ring", null,
 		"/mod/key/depth/lfoamt", "/mod/key/depth/lforate", "/mod/key/depth/osc2vol", null,
 		"/mod/key/depth/lfo2amt", "/mod/key/depth/lfo2rate",
+	],
+	// Turing
+	[
+		"/turing/depth/pitch", "/turing/depth/pitch/2", "/turing/depth/pw/1", "/turing/depth/pw/2",
+		"/turing/depth/wave/1", "/turing/depth/wave/2", "/turing/depth/filter/1", "/turing/depth/filter/2",
+		"/turing/depth/noise", "/turing/depth/ring", "/turing/depth/delaytime",
+		"/turing/depth/lfoamt", "/turing/depth/lforate", "/turing/depth/osc2vol", "/turing/depth/vol",
+		"/turing/depth/lfo2amt", "/turing/depth/lfo2rate",
 	],
 ];

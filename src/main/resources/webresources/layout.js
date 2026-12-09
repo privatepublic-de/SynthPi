@@ -16,8 +16,10 @@
 //             (a stack) sits in its place
 //   titles    per oscillator mode, e.g. { exc: "OSC 1, 2" }
 //   instances [1, 2]: one module per filter; "{n}" in paths and titles is
-//             the instance. A UI may show them side by side or switch
-//             between them (`switch` names that group).
+//             the instance, "{/n}" is "/n" but nothing for the first (Env 1
+//             is /mod/env, Env 2 /mod/env/2). A UI may show them side by
+//             side or switch between them (`switch` names that group: the
+//             tabs switch the modules of that group only).
 //   ghost     "va" | "split" | "digital": shown but inactive unless the
 //             engine is VA / filter routing is Parallel or Per OSC (serial
 //             routing is mono: no filter mix, no spread) / the delay is digital;
@@ -35,13 +37,17 @@
 // Control   { kind, path, label, col, ... }
 //   kind      fader | select | toggle | stack (toggles in one column)
 //             | envelope (ADSR: graph, with its four faders below on the
-//             Pi) | pad (XY with the filter's response curve and a row of
+//             Pi; chips: [{ path, label, idleOn, tip }] its switches (Loop,
+//             Sync, Velocity), drawn as chips in the graph's top right
+//             corner, where no point of the curve can be) | pad (XY with the filter's response curve and a row of
 //             horizontal faders below; x, y, type, faders[].path: paths;
 //             vertical: the faders below are short vertical ones;
 //             spectrum: oscillator number = the additive spectrum behind
 //             the point instead of a filter curve, x Formant, y Focus)
 //   idleOn    path: the fader is drawn dimmed while that parameter is 0
-//             (Formant does nothing at Focus 0); it still works
+//             (Formant does nothing at Focus 0); it still works;
+//             idleWhenOn: dimmed while it is on instead (the Turing Rate
+//             with Key)
 //   row       2: a second row of controls under the first
 //   modes     oscillator modes that show it ("blep", "wt", "add", "exc");
 //             missing = all
@@ -54,7 +60,8 @@
 //             drawn as a header lamp chip (on/off) instead of a big button
 //   bipolar   centred value; mix: a two-way balance; serverLabel: show the
 //             synth's own value text (units like "st", "¢", "Hz")
-// Header items: { kind: toggle | pick | segselect | view | switch, ... }
+// Header items: { kind: toggle | pick | segselect | view | switch | steps, ... }
+//   steps: the Turing machine's line, one bar per step
 //   toggle: idleOn path = drawn dimmed while that parameter is 0 (Sync
 //   without Loop); tip = hover text
 //   pick: options, tip; modbtn: { osc } the additive "Mod" button
@@ -155,9 +162,14 @@ const GLIDE = {
 
 const SYNC_LOOP_TIP = "With Loop on: one loop lasts the Decay fader's note value of the MIDI clock";
 
-/** ADSR envelope control: paths base/1..4 */
-function envelope(base, col) {
-	return { kind: "envelope", paths: [1, 2, 3, 4].map((i) => `${base}/${i}`), labels: ADSR, col };
+/** ADSR envelope control: paths base/1..4, its switches as chips in the graph */
+function envelope(base, col, velocity) {
+	const chips = [
+		{ path: `${base}/loop`, label: "Loop" },
+		{ path: `${base}/sync`, label: "Sync", idleOn: `${base}/loop`, tip: SYNC_LOOP_TIP },
+		{ path: velocity, label: "Velocity" },
+	];
+	return { kind: "envelope", paths: [1, 2, 3, 4].map((i) => `${base}/${i}`), labels: ADSR, col, chips };
 }
 
 // The OSC page's modules (VA, Table; per-mode controls inside)
@@ -317,14 +329,9 @@ export const PAGES = [
 			},
 			{
 				id: "fltenv", title: "Filter {n} Env", span: 5, instances: [1, 2], switch: "flt", off: "/filter/{n}/enable",
-				header: [
-					{ kind: "toggle", path: "/filter/{n}/env/loop", label: "Loop" },
-					{ kind: "toggle", path: "/filter/{n}/env/sync", label: "Sync", idleOn: "/filter/{n}/env/loop", tip: SYNC_LOOP_TIP },
-					{ kind: "toggle", path: "/filter/{n}/velocity", label: "Velocity" },
-				],
 				controls: [
 					{ kind: "fader", path: "/filter/{n}/env/amount", label: "Amount", bipolar: true, col: 1 },
-					envelope("/filter/{n}/env", 2),
+					envelope("/filter/{n}/env", 2, "/filter/{n}/velocity"),
 				],
 			},
 		],
@@ -343,12 +350,7 @@ export const PAGES = [
 			},
 			{
 				id: "ampenv", title: "Amp Env", span: 4, core: true,
-				header: [
-					{ kind: "toggle", path: "/amp/env/loop", label: "Loop" },
-					{ kind: "toggle", path: "/amp/env/sync", label: "Sync", idleOn: "/amp/env/loop", tip: SYNC_LOOP_TIP },
-					{ kind: "toggle", path: "/amp/velocity", label: "Velocity" },
-				],
-				controls: [envelope("/amp/env", 1)],
+				controls: [envelope("/amp/env", 1, "/amp/velocity")],
 			},
 		],
 	},
@@ -404,22 +406,24 @@ export const PAGES = [
 				],
 			},
 			{
-				id: "modenv1", title: "Env 1", span: 4, modSource: "Env 1",
-				header: [
-					{ kind: "toggle", path: "/mod/env/loop", label: "Loop" },
-					{ kind: "toggle", path: "/mod/env/sync", label: "Sync", idleOn: "/mod/env/loop", tip: SYNC_LOOP_TIP },
-					{ kind: "toggle", path: "/mod/env/velsens", label: "Velocity" },
-				],
-				controls: [envelope("/mod/env", 1)],
+				id: "modenv", title: "Env", span: 4, instances: [1, 2], switch: "env",
+				header: [{ kind: "switch", mod: "Env {n}", left: true }],
+				controls: [envelope("/mod/env{/n}", 1, "/mod/env{/n}/velsens")],
 			},
 			{
-				id: "modenv2", title: "Env 2", span: 4, modSource: "Env 2",
+				// a looping line of step values (TuringMachine.java)
+				id: "turing", title: "Turing", span: 4, modSource: "Turing",
 				header: [
-					{ kind: "toggle", path: "/mod/env/2/loop", label: "Loop" },
-					{ kind: "toggle", path: "/mod/env/2/sync", label: "Sync", idleOn: "/mod/env/2/loop", tip: SYNC_LOOP_TIP },
-					{ kind: "toggle", path: "/mod/env/2/velsens", label: "Velocity" },
+					{ kind: "steps", left: true },
+					{ kind: "toggle", path: "/turing/sync", label: "Sync", idleOn: "/turing/key", idleWhenOn: true, tip: "Rate in note values of the MIDI clock, step 1 on the bar" },
+					{ kind: "toggle", path: "/turing/key", label: "Key", tip: "A step per note instead of the clock: each note holds its step" },
 				],
-				controls: [envelope("/mod/env/2", 1)],
+				controls: [
+					{ kind: "fader", path: "/turing/rate", label: "Rate", serverLabel: true, idleOn: "/turing/key", idleWhenOn: true, col: 1 },
+					{ kind: "fader", path: "/turing/length", label: "Length", serverLabel: true, col: 2 },
+					{ kind: "fader", path: "/turing/chance", label: "Chance", col: 3 },
+					{ kind: "fader", path: "/turing/jitter", label: "Jitter", idleOn: "/turing/chance", col: 4 },
+				],
 			},
 		],
 	},
@@ -432,7 +436,7 @@ export const PAGES = [
  * group titles per oscillator mode. In additive mode the Shape columns are
  * named after their targets (ADD_MTX_COLUMNS). */
 export const MATRIX = {
-	sources: ["LFO 1", "LFO 2", "Env 1", "Env 2", "Wheel", "Pressure", "Velocity", "Key"],
+	sources: ["LFO 1", "LFO 2", "Env 1", "Env 2", "Wheel", "Pressure", "Velocity", "Key", "Turing"],
 	groups: [
 		["Pitch", [[0, "All"], [1, "OSC 2"]]],
 		// per oscillator: Wave n, PW n (additive: the two targets picked in OSC n, same order)

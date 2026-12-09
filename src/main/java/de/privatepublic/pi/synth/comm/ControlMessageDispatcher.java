@@ -269,6 +269,7 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 		completeMsg.append("/patch/modified="+(modified?1:0)+"\n");
 		completeMsg.append("/display/idle="+(DisplayDimmer.isIdle()?1:0)+"\n");
 		completeMsg.append(ClockInput.bpmMessage());
+		completeMsg.append(P.turingView());
 		completeMsg.append("/patch/name="+P.LAST_LOADED_PATCH_NAME);
 		String completeMessage = completeMsg.toString();
 		synchronized (SynthSocket.ACTIVE_SESSIONS) {

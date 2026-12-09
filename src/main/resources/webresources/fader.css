@@ -2135,6 +2135,73 @@ body.desk #limiter > i {
   font-weight: normal;
   color: var(--color);
 }
+/* an envelope's switches (Loop, Sync, Velocity) in the graph's top right
+   corner: no point of the curve gets there (A and D stay in the left 3/5,
+   R at the bottom); the sustain line may pass under them */
+.envgraph {
+  position: relative;
+}
+.env-chips {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 1px 2px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--well) 82%, transparent);
+}
+.fui .env-chips .toggle.chip {
+  height: 24px;
+  padding: 0 4px 0 3px;
+  gap: 4px;
+  font-size: 13px;
+}
+.fui .env-chips .toggle.chip::before {
+  width: 7px;
+  height: 7px;
+}
+
+/* the Turing machine's line in its header (turing.js). No transition:
+   on the Pi a bar steps at most ten times a second, as the level meter
+   (a transition restarted by every update repaints at ~60 fps and starves
+   the Pi's audio thread) */
+.tm-steps {
+  display: flex;
+  gap: 2px;
+  flex: 0 1 120px;
+  min-width: 48px;
+  height: 24px;
+  margin: 0 6px;
+  position: relative;
+}
+.tm-steps::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-top: 1px solid color-mix(in srgb, var(--color) 25%, transparent);
+}
+.tm-steps i {
+  flex: 1 1 0;
+  position: relative;
+  align-self: flex-start;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--color) 40%, transparent);
+}
+.tm-steps i.cur {
+  background: var(--color);
+}
+/* the Pi's Turing header is narrow (title, Sync, Key in ~250 px) */
+body:not(.desk) .tm-steps {
+  gap: 1px;
+  height: 22px;
+  margin: 0 4px;
+}
+
 .fui .chip.envview svg {
   width: 18px;
   height: 18px;

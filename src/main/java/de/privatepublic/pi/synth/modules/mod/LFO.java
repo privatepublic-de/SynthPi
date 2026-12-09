@@ -98,7 +98,7 @@ public class LFO {
 	 * {@link #other}); 0 = no rate modulation (chorus). */
 	private final int slot;
 	// rate modulation depths: own output, the other LFO, pressure, wheel, env 1, env 2, key
-	private final int depthSelf, depthOther, depthPress, depthWheel, depthEnv1, depthEnv2, depthKey;
+	private final int depthSelf, depthOther, depthPress, depthWheel, depthEnv1, depthEnv2, depthKey, depthTuring;
 	/** MIDI clock sync and key trig (Retrig) switches, -1 = none (chorus). */
 	private final int paraIndexSync, paraIndexReset;
 	/** Beat position of phase 0 while synced: 0 (the bar, shared by all voices)
@@ -219,6 +219,7 @@ public class LFO {
 			depthEnv1 = P.MOD_ENV1_LFO2RATE_AMOUNT;
 			depthEnv2 = P.MOD_ENV2_LFO2RATE_AMOUNT;
 			depthKey = P.MOD_KEY_LFO2RATE_AMOUNT;
+			depthTuring = P.MOD_TURING_LFO2RATE_AMOUNT;
 			paraIndexSync = P.LFO2_SYNC;
 			paraIndexReset = P.LFO2_RESET;
 		} else {
@@ -231,6 +232,7 @@ public class LFO {
 			depthEnv1 = P.MOD_ENV1_LFORATE_AMOUNT;
 			depthEnv2 = P.MOD_ENV2_LFORATE_AMOUNT;
 			depthKey = P.MOD_KEY_LFORATE_AMOUNT;
+			depthTuring = P.MOD_TURING_LFORATE_AMOUNT;
 			paraIndexSync = P.LFO1_SYNC;
 			paraIndexReset = P.MOD_LFO_RESET;
 		}
@@ -243,7 +245,7 @@ public class LFO {
 		this.slot = 0;
 		this.paraIndexLfoRate = paraIndexLfoRate;
 		this.paraIndexLfoType = paraIndexLfoType;
-		depthSelf = depthOther = depthPress = depthWheel = depthEnv1 = depthEnv2 = depthKey = 0;
+		depthSelf = depthOther = depthPress = depthWheel = depthEnv1 = depthEnv2 = depthKey = depthTuring = 0;
 		paraIndexSync = paraIndexReset = -1;
 		currentWave = TABLES[(int)(P.VAL[paraIndexLfoType]*WAVE_COUNT_CALC)];
 	}
@@ -266,7 +268,8 @@ public class LFO {
 					+ P.MOD_ENV1_GLOBAL * P.VALXC[depthEnv1] * FREQ_RANGE
 					+ P.MOD_ENV2_GLOBAL * P.VALXC[depthEnv2] * FREQ_RANGE
 					+ P.KEY_NORM_GLOBAL * P.VALXC[depthKey] * FREQ_RANGE
-					+ other.bufferValues[0] * otherAmount * P.VALXC[depthOther] * FREQ_RANGE,
+					+ other.bufferValues[0] * otherAmount * P.VALXC[depthOther] * FREQ_RANGE
+					+ P.TURING_VOICE * P.VALXC[depthTuring] * FREQ_RANGE,
 				LOW_FREQ, LOW_FREQ + FREQ_RANGE);
 		}
 		if (currentWave==TABLES[WAVE_SH]) {

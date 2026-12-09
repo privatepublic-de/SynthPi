@@ -49,7 +49,8 @@ public class DigitalDelay extends DelayBase {
 		if (writeIndex >= size) writeIndex = 0;
 		final float feedback = P.VAL[P.DELAY_FEEDBACK];
 		final float lfoAdd = LFO.lfoAmountAdd(0, P.VALXC[P.MOD_DELAY_TIME_AMOUNT])
-				+ LFO.lfo2AmountAdd(0, P.VALXC[P.MOD_LFO2_DELAY_AMOUNT]);
+				+ LFO.lfo2AmountAdd(0, P.VALXC[P.MOD_LFO2_DELAY_AMOUNT])
+					+ P.TURING_GLOBAL * P.VALXC[P.MOD_TURING_DELAY_AMOUNT];
 		final float pressAdd = P.CHANNEL_PRESSURE * P.VALXC[P.MOD_PRESS_DELAY_AMOUNT];
 		final float wheelAdd = P.VAL[P.MOD_WHEEL] * P.VALXC[P.MOD_WHEEL_DELAY_AMOUNT];
 		final int limit = rateLimit(freeUnder, under);

@@ -79,7 +79,7 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 	private final Random random = de.privatepublic.pi.synth.util.Seeds.random();
 	private final LFO lfo;
 	private final LFO lfo2;
-	private final int exciteIndex, dampingIndex, exciteLfoIndex, exciteLfo2Index, decayIndex, positionIndex;
+	private final int exciteIndex, dampingIndex, exciteLfoIndex, exciteLfo2Index, exciteTuringIndex, decayIndex, positionIndex;
 	/** per-sample fallback scratch (AnalogSynthVoice.USE_BUFFER_PATH = false) */
 	private final float[] modEnvScratch = new float[P.SAMPLE_BUFFER_SIZE];
 	private final float[] outScratch = new float[P.SAMPLE_BUFFER_SIZE];
@@ -92,6 +92,7 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		dampingIndex = isBase ? P.OSC2_WAVE : P.EXC2_DAMPING;
 		exciteLfoIndex = isBase ? P.MOD_WAVE1_AMOUNT : P.MOD_WAVE2_AMOUNT;
 		exciteLfo2Index = isBase ? P.MOD_LFO2_WAVE1_AMOUNT : P.MOD_LFO2_WAVE2_AMOUNT;
+		exciteTuringIndex = isBase ? P.MOD_TURING_WAVE1_AMOUNT : P.MOD_TURING_WAVE2_AMOUNT;
 		decayIndex = isBase ? P.EXC1_DECAY : P.EXC2_DECAY;
 		positionIndex = isBase ? P.EXC1_POSITION : P.EXC2_POSITION;
 		MidiHandler.registerReceiver(this);
@@ -117,7 +118,8 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 
 		// the global LFOs: a voice's own ones aren't rendered while it rests
 		float waveval = P.VALC[exciteIndex] + LFO.GLOBAL.bufferedValueAt(0) * P.MOD_AMOUNT_COMBINED * P.VALXC[exciteLfoIndex]
-				+ LFO.GLOBAL2.bufferedValueAt(0) * P.MOD2_AMOUNT_COMBINED * P.VALXC[exciteLfo2Index];
+				+ LFO.GLOBAL2.bufferedValueAt(0) * P.MOD2_AMOUNT_COMBINED * P.VALXC[exciteLfo2Index]
+				+ P.TURING_GLOBAL * P.VALXC[exciteTuringIndex]; // with Key: this note's step
 		waveval = waveval < -1 ? -1 : (waveval > 1 ? 1 : waveval);
 		final float sinevol = Math.max(-waveval, 0);
 		final float sawvol = 1 - Math.abs(waveval);
@@ -239,8 +241,9 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		final float mod2Amount = P.MOD2_AMOUNT_COMBINED;
 		// LFO 2 runs at control rate: one value per block, folded into the hoisted terms
 		final float lfo2Val = lfo2.bufferedValueAt(0);
-		final float pitchLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PITCH_AMOUNT] * lfo2Val;
-		final float pitch2Lfo2Half = second ? mod2Amount * 0.5f * P.VALXC[P.MOD_LFO2_PITCH2_AMOUNT] * (lfo2Val + 1) : 0;
+		final float tmv = P.TURING_VOICE; // Turing machine: control rate as LFO 2
+		final float pitchLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PITCH_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_PITCH_AMOUNT];
+		final float pitch2Lfo2Half = second ? mod2Amount * 0.5f * P.VALXC[P.MOD_LFO2_PITCH2_AMOUNT] * (lfo2Val + 1) + 0.5f * P.VALXC[P.MOD_TURING_PITCH2_AMOUNT] * (tmv + 1) : 0;
 		final float env2v = env2Val;
 		final float pressure = P.CHANNEL_PRESSURE;
 		final float kn = keyNorm;

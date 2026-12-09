@@ -155,6 +155,7 @@ public class JettyWebServerInterface {
 			"patches.js",
 			"settings.js",
 			"tempo.js",
+			"turing.js",
 			"learn.js",
 			"matrix.js",
 			"keyboard.js",

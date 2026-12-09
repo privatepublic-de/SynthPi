@@ -155,6 +155,9 @@ public final class RandomReport {
 		if (v[P.OSC_NOISE_LEVEL] > 0.4f) a.add("noisy");
 		if (v[P.AMP_ENV_LOOP] > 0 || v[P.FILTER1_ENV_LOOP] > 0) a.add("loop");
 		if (v[P.MOD_AMOUNT_BASE] > 0 && v[P.MOD_RATE] > 0.6f) a.add("lfo-fast");
+		for (int ix = P.MOD_TURING_PITCH_AMOUNT; ix <= P.MOD_TURING_LFO2RATE_AMOUNT; ix++) {
+			if (v[ix] != 0.5f) { a.add("turing"); break; }
+		}
 		if (v[P.MOD_WHEEL_FILTER1_AMOUNT] != 0.5f || v[P.MOD_WHEEL_LFOAMT_AMOUNT] != 0.5f || v[P.MOD_WHEEL_LFORATE_AMOUNT] != 0.5f
 			|| v[P.MOD_WHEEL_WAVE1_AMOUNT] != 0.5f || v[P.MOD_WHEEL_PITCH2_AMOUNT] != 0.5f || v[P.MOD_WHEEL_OSC2VOL_AMOUNT] != 0.5f
 			|| v[P.MOD_WHEEL_RING_AMOUNT] != 0.5f || v[P.MOD_WHEEL_NOISE_AMOUNT] != 0.5f || v[P.MOD_WHEEL_DELAY_AMOUNT] != 0.5f

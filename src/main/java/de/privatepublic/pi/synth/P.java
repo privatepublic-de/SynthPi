@@ -142,7 +142,7 @@ public class P {
 			return false;
 		}
 		for (int i=0;i<PARAM_STORE_SIZE;i++) {
-			if (OSC_PATH[i] != null && i != MOD_WHEEL
+			if (OSC_PATH[i] != null && i != MOD_WHEEL && !isTuringStep(i)
 					&& Math.abs(TARGET_VAL[i] - base[i]) > 1e-4f) {
 				return true;
 			}
@@ -150,8 +150,14 @@ public class P {
 		return false;
 	}
 
+	/** A Turing machine step value: the engine changes these while it plays
+	 * (Chance), so they are kept with the patch but are no edit. */
+	public static boolean isTuringStep(final int index) {
+		return index >= TURING_STEP_FIRST && index < TURING_STEP_FIRST + TURING_STEP_COUNT;
+	}
+
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 242;
+	public static final int PARAM_STORE_SIZE = 281;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -214,6 +220,13 @@ public class P {
 	public static float MOD_ENV2_GLOBAL = 0f;
 	/** Last-active-voice keyboard position (keyNorm), for global LFO rate modulation. */
 	public static float KEY_NORM_GLOBAL = 0f;
+	/** The Turing machine's output (-1..1) as the voice being rendered sees
+	 * it: written by AnalogSynthVoice before its oscillators, filters and
+	 * LFOs run; after the voices, the last one's (global LFO rate). */
+	public static float TURING_VOICE = 0f;
+	/** The Turing machine's shared output (-1..1): delay time, the exciter's
+	 * excite at note start. */
+	public static float TURING_GLOBAL = 0f;
 	
 	public static final String[] OSC_PATH = new String[PARAM_STORE_SIZE];
 	
@@ -655,6 +668,39 @@ public class P {
 	public static final int AMP_ENV_SYNC = 240;
 	public static final int DELAY_SYNC = 241;
 
+	// Turing machine (indices 242-280, modules.mod.TuringMachine): a looping
+	// line of step values, its clock and change controls, its matrix row (the
+	// targets of LFO 2's row plus LFO 2 amount) and the step values themselves
+	// (kept with the patch, written by the engine). Depths are centred (0.5 =
+	// no modulation), so older patches sound the same.
+	public static final int TURING_LENGTH = 242;
+	public static final int TURING_CHANCE = 243;
+	public static final int TURING_JITTER = 244;
+	public static final int TURING_RATE = 245;
+	public static final int TURING_SYNC = 246;
+	/** Step on each note-on instead of the clock; the voice holds its step. */
+	public static final int TURING_KEY = 247;
+	public static final int MOD_TURING_PITCH_AMOUNT = 248;
+	public static final int MOD_TURING_PITCH2_AMOUNT = 249;
+	public static final int MOD_TURING_PW1_AMOUNT = 250;
+	public static final int MOD_TURING_PW2_AMOUNT = 251;
+	public static final int MOD_TURING_WAVE1_AMOUNT = 252;
+	public static final int MOD_TURING_WAVE2_AMOUNT = 253;
+	public static final int MOD_TURING_FILTER1_AMOUNT = 254;
+	public static final int MOD_TURING_FILTER2_AMOUNT = 255;
+	public static final int MOD_TURING_NOISE_AMOUNT = 256;
+	public static final int MOD_TURING_RING_AMOUNT = 257;
+	public static final int MOD_TURING_DELAY_AMOUNT = 258;
+	public static final int MOD_TURING_LFOAMT_AMOUNT = 259;
+	public static final int MOD_TURING_LFORATE_AMOUNT = 260;
+	public static final int MOD_TURING_OSC2VOL_AMOUNT = 261;
+	public static final int MOD_TURING_VOL_AMOUNT = 262;
+	public static final int MOD_TURING_LFO2AMT_AMOUNT = 263;
+	public static final int MOD_TURING_LFO2RATE_AMOUNT = 264;
+	/** First of the 16 step values (0..1 = -1..1); not a control. */
+	public static final int TURING_STEP_FIRST = 265;
+	public static final int TURING_STEP_COUNT = 16;
+
 	// Mod wheel as independent matrix source (indices 160-173).
 	// Wheel signal = VAL[MOD_WHEEL] (0..1). Depth knobs are bipolar (0.5 = no mod).
 	// MOD_AMOUNT_COMBINED is now driven by MOD_AMOUNT_BASE only; the wheel no longer
@@ -1003,6 +1049,32 @@ public class P {
 		OSC_PATH[FILTER2_ENV_SYNC] = "/filter/2/env/sync";
 		OSC_PATH[AMP_ENV_SYNC] = "/amp/env/sync";
 		OSC_PATH[DELAY_SYNC] = "/fx/delay/sync";
+		OSC_PATH[TURING_LENGTH] = "/turing/length";
+		OSC_PATH[TURING_CHANCE] = "/turing/chance";
+		OSC_PATH[TURING_JITTER] = "/turing/jitter";
+		OSC_PATH[TURING_RATE] = "/turing/rate";
+		OSC_PATH[TURING_SYNC] = "/turing/sync";
+		OSC_PATH[TURING_KEY] = "/turing/key";
+		OSC_PATH[MOD_TURING_PITCH_AMOUNT] = "/turing/depth/pitch";
+		OSC_PATH[MOD_TURING_PITCH2_AMOUNT] = "/turing/depth/pitch/2";
+		OSC_PATH[MOD_TURING_PW1_AMOUNT] = "/turing/depth/pw/1";
+		OSC_PATH[MOD_TURING_PW2_AMOUNT] = "/turing/depth/pw/2";
+		OSC_PATH[MOD_TURING_WAVE1_AMOUNT] = "/turing/depth/wave/1";
+		OSC_PATH[MOD_TURING_WAVE2_AMOUNT] = "/turing/depth/wave/2";
+		OSC_PATH[MOD_TURING_FILTER1_AMOUNT] = "/turing/depth/filter/1";
+		OSC_PATH[MOD_TURING_FILTER2_AMOUNT] = "/turing/depth/filter/2";
+		OSC_PATH[MOD_TURING_NOISE_AMOUNT] = "/turing/depth/noise";
+		OSC_PATH[MOD_TURING_RING_AMOUNT] = "/turing/depth/ring";
+		OSC_PATH[MOD_TURING_DELAY_AMOUNT] = "/turing/depth/delaytime";
+		OSC_PATH[MOD_TURING_LFOAMT_AMOUNT] = "/turing/depth/lfoamt";
+		OSC_PATH[MOD_TURING_LFORATE_AMOUNT] = "/turing/depth/lforate";
+		OSC_PATH[MOD_TURING_OSC2VOL_AMOUNT] = "/turing/depth/osc2vol";
+		OSC_PATH[MOD_TURING_VOL_AMOUNT] = "/turing/depth/vol";
+		OSC_PATH[MOD_TURING_LFO2AMT_AMOUNT] = "/turing/depth/lfo2amt";
+		OSC_PATH[MOD_TURING_LFO2RATE_AMOUNT] = "/turing/depth/lfo2rate";
+		for (int i = 0; i < TURING_STEP_COUNT; i++) {
+			OSC_PATH[TURING_STEP_FIRST + i] = "/turing/step/" + (i + 1);
+		}
 
 		// defaults!
 		setToDefaults();
@@ -1024,6 +1096,13 @@ public class P {
 						ControlMessageDispatcher.INSTANCE.sendToAll(String.format(java.util.Locale.ROOT, "/meter/out=%.4f,%.4f\n", l, r));
 					}
 					meterWasSilent = silent;
+					// Turing machine step display (desktop): the line and the step
+					// last played, when either changed
+					final String tm = turingView();
+					if (!tm.equals(turingViewSent)) {
+						turingViewSent = tm;
+						ControlMessageDispatcher.INSTANCE.sendToAll(tm);
+					}
 					float val = limiterReductionValue;
 					if (val>1) {
 						val = (val-1)*.2f+1;
@@ -1233,9 +1312,35 @@ public class P {
 			d[MOD_PRESS_LFO2RATE_AMOUNT] = .5f;
 			d[MOD_KEY_LFO2RATE_AMOUNT] = .5f;
 			// LFO1_SYNC .. DELAY_SYNC: 0 (off), so older patches sound the same
+			d[TURING_LENGTH] = (8 - 2) / 14f;
+			d[TURING_CHANCE] = 0f;
+			d[TURING_JITTER] = .5f;
+			d[TURING_RATE] = .6f;
+			for (int i = MOD_TURING_PITCH_AMOUNT; i <= MOD_TURING_LFO2RATE_AMOUNT; i++) {
+				d[i] = .5f;
+			}
+			// a fixed line, so a fresh sound has steps to play
+			final java.util.Random line = new java.util.Random(0x7E57L);
+			for (int i = 0; i < TURING_STEP_COUNT; i++) {
+				d[TURING_STEP_FIRST + i] = line.nextFloat();
+			}
 			DEFAULT_VALUES = d;
 		}
 		return DEFAULT_VALUES;
+	}
+
+	private static String turingViewSent = "";
+
+	/** "/turing/view=step;v1,v2,..." (the loop's values, -1..1, two decimals). */
+	public static String turingView() {
+		final int len = de.privatepublic.pi.synth.modules.mod.TuringMachine.length();
+		final StringBuilder b = new StringBuilder(24 + len * 6).append("/turing/view=")
+				.append(Math.min(de.privatepublic.pi.synth.modules.mod.TuringMachine.viewStep, len - 1)).append(';');
+		for (int i = 0; i < len; i++) {
+			if (i > 0) b.append(',');
+			b.append(Math.round(VALC[TURING_STEP_FIRST + i] * 100) / 100f);
+		}
+		return b.append('\n').toString();
 	}
 
 	public static void setToDefaults() {

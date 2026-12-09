@@ -51,7 +51,8 @@ public class TapeDelay extends DelayBase {
 		final float baseRate = baseRate(P.DELAY_RATE, freeUnder, under);
 		final float targetRate = Math.max(1f, Math.min(rateLimit(freeUnder, under),
 				baseRate + baseRate*0.5f*(LFO.lfoAmountAdd(0, P.VALXC[P.MOD_DELAY_TIME_AMOUNT])
-					+ LFO.lfo2AmountAdd(0, P.VALXC[P.MOD_LFO2_DELAY_AMOUNT]))
+					+ LFO.lfo2AmountAdd(0, P.VALXC[P.MOD_LFO2_DELAY_AMOUNT])
+					+ P.TURING_GLOBAL * P.VALXC[P.MOD_TURING_DELAY_AMOUNT])
 				+ baseRate*0.5f*P.CHANNEL_PRESSURE*P.VALXC[P.MOD_PRESS_DELAY_AMOUNT]
 				+ baseRate*0.5f*P.VAL[P.MOD_WHEEL]*P.VALXC[P.MOD_WHEEL_DELAY_AMOUNT]));
 		final float wet = P.VAL[P.DELAY_WET];

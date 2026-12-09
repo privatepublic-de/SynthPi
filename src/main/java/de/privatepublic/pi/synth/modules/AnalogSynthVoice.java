@@ -8,6 +8,7 @@ import de.privatepublic.pi.synth.modules.fx.MultiModeFilter;
 import de.privatepublic.pi.synth.modules.mod.EnvADSR;
 import de.privatepublic.pi.synth.modules.mod.EnvADSR.State;
 import de.privatepublic.pi.synth.modules.mod.LFO;
+import de.privatepublic.pi.synth.modules.mod.TuringMachine;
 import de.privatepublic.pi.synth.modules.osc.AdditiveOscillator;
 import de.privatepublic.pi.synth.modules.osc.BlepOscillator;
 import de.privatepublic.pi.synth.modules.osc.ExciterOscillator;
@@ -45,6 +46,10 @@ public class AnalogSynthVoice {
 	{
 		LFO.link(lfo, lfo2);
 	}
+	/** The synth's Turing machine; with Key the voice takes a step per
+	 * note-on and holds it ({@link #turingHeld}). */
+	private final TuringMachine turing;
+	private float turingHeld = 0f;
 
 	// All oscillator types receive the per-voice LFOs (declared above in source
 	// order so it is already initialized when these field initializers run).
@@ -113,6 +118,7 @@ public class AnalogSynthVoice {
 			case WAVETABLE: default: osc1=osc1_va; osc2=osc2_va; break;
 			}
 			noteVelocity = pendingVelocity;
+			if (P.IS[P.TURING_KEY]) turingHeld = turing.keyStep();
 			final float octs = (float)(Math.log(pendingFreq / 440.0) / Math.log(2.0)) / 4f;
 			keyNorm = octs < -1f ? -1f : (octs > 1f ? 1f : octs);
 			osc1.trigger(pendingFreq, pendingVelocity);
@@ -353,7 +359,8 @@ public class AnalogSynthVoice {
 	};
 	
 	
-	public AnalogSynthVoice() {
+	public AnalogSynthVoice(final TuringMachine turing) {
+		this.turing = turing;
 		envelope = new EnvADSR(P.ENV_CONF_AMP);
 		modEnvelope = new EnvADSR(P.ENV_CONF_MOD_ENV);
 	}
@@ -399,6 +406,7 @@ public class AnalogSynthVoice {
 		final float octaves = (float)(Math.log(frequency / 440.0) / Math.log(2.0)) / 4f;
 		keyNorm = octaves < -1f ? -1f : (octaves > 1f ? 1f : octaves);
 		if (envelope.state==State.REST) {
+			if (P.IS[P.TURING_KEY]) turingHeld = turing.keyStep();
 			final IOscillator osc1;
 			final IOscillator osc2;
 			switch (P.VAL_OSCILLATOR_MODE) {
@@ -441,6 +449,7 @@ public class AnalogSynthVoice {
 	public void triggerFreq(final int midiNote, final float frequency, final float velocity, final long timestamp) {
 		lastMidiNote = midiNote;
 		lastTriggered = timestamp;
+		if (P.IS[P.TURING_KEY]) turingHeld = turing.keyStep(); // legato: a new note, a new step
 		final IOscillator osc1;
 		final IOscillator osc2;
 		switch (P.VAL_OSCILLATOR_MODE) {
@@ -525,6 +534,9 @@ public class AnalogSynthVoice {
 		final float env2OutForMix = env2.outValue;
 		final float lfoVal0 = lfo.bufferedValueAt(0);
 		final float lfo2Val0 = lfo2.bufferedValueAt(0);
+		// the Turing machine as this voice sees it (oscillators, filters, LFO rates read it from P)
+		final float tm = P.IS[P.TURING_KEY] ? turingHeld : P.TURING_GLOBAL;
+		P.TURING_VOICE = tm;
 		// Per-voice effective LFO amounts: base knob + additive modulations (each
 		// LFO's amount also by the other LFO, from the amounts without that cross
 		// term), clamped to [0, 1]. Written to P.MOD_AMOUNT_COMBINED /
@@ -536,14 +548,16 @@ public class AnalogSynthVoice {
 				+ P.CHANNEL_PRESSURE  * P.VALXC[P.MOD_PRESS_LFOAMT_AMOUNT]
 				+ P.VAL[P.MOD_WHEEL]  * P.VALXC[P.MOD_WHEEL_LFOAMT_AMOUNT]
 				+ keyNorm             * P.VALXC[P.MOD_KEY_LFOAMT_AMOUNT]
-				+ noteVelocity        * P.VALXC[P.MOD_VEL_LFOAMT_AMOUNT];
+				+ noteVelocity        * P.VALXC[P.MOD_VEL_LFOAMT_AMOUNT]
+				+ tm                  * P.VALXC[P.MOD_TURING_LFOAMT_AMOUNT];
 		final float amount2 = P.VAL[P.LFO2_AMOUNT_BASE]
 				+ modEnvelope.outValue * P.VALXC[P.MOD_ENV1_LFO2AMT_AMOUNT]
 				+ env2OutForMix       * P.VALXC[P.MOD_ENV2_LFO2AMT_AMOUNT]
 				+ P.CHANNEL_PRESSURE  * P.VALXC[P.MOD_PRESS_LFO2AMT_AMOUNT]
 				+ P.VAL[P.MOD_WHEEL]  * P.VALXC[P.MOD_WHEEL_LFO2AMT_AMOUNT]
 				+ keyNorm             * P.VALXC[P.MOD_KEY_LFO2AMT_AMOUNT]
-				+ noteVelocity        * P.VALXC[P.MOD_VEL_LFO2AMT_AMOUNT];
+				+ noteVelocity        * P.VALXC[P.MOD_VEL_LFO2AMT_AMOUNT]
+				+ tm                  * P.VALXC[P.MOD_TURING_LFO2AMT_AMOUNT];
 		final float amount1Clamped = Math.max(0f, Math.min(1f, amount1));
 		final float amount2Clamped = Math.max(0f, Math.min(1f, amount2));
 		P.MOD_AMOUNT_COMBINED = Math.max(0f, Math.min(1f,
@@ -561,7 +575,8 @@ public class AnalogSynthVoice {
 				+ keyNorm * P.VALXC[P.MOD_KEY_OSC2VOL_AMOUNT]
 				+ noteVelocity * P.VALXC[P.MOD_VEL_OSC2VOL_AMOUNT]
 				+ P.VAL[P.MOD_WHEEL] * P.VALXC[P.MOD_WHEEL_OSC2VOL_AMOUNT]
-				+ lfo2Val0 * mod2Amount * P.VALXC[P.MOD_LFO2_OSC2VOL_AMOUNT];
+				+ lfo2Val0 * mod2Amount * P.VALXC[P.MOD_LFO2_OSC2VOL_AMOUNT]
+				+ tm * P.VALXC[P.MOD_TURING_OSC2VOL_AMOUNT];
 		final float mixPos = Math.max(0f, Math.min(1f, P.VAL[P.OSC_1_2_MIX] + mixMod));
 		// Equal-power crossfade, linear in position — as P.setDirectly for the mix faders
 		final float mixCv = (mixPos - 0.5f) * 2f;
@@ -572,7 +587,8 @@ public class AnalogSynthVoice {
 		noiseModAmount = P.VALXC[P.MOD_ENV1_NOISE_AMOUNT];
 		// Hoist extra noise sources (control-rate; LFO is sampled per-sample in the loop)
 		final float lfoNoiseAmt = P.VALXC[P.MOD_LFO_NOISE_AMOUNT];
-		final float lfo2Noise = lfo2Val0 * mod2Amount * P.VALXC[P.MOD_LFO2_NOISE_AMOUNT];
+		final float lfo2Noise = lfo2Val0 * mod2Amount * P.VALXC[P.MOD_LFO2_NOISE_AMOUNT]
+				+ tm * P.VALXC[P.MOD_TURING_NOISE_AMOUNT];
 		final float env2NoiseAmt = P.VALXC[P.MOD_ENV2_NOISE_AMOUNT];
 		final float pressNoiseAmt = P.VALXC[P.MOD_PRESS_NOISE_AMOUNT];
 		final float keyNoiseBase = keyNorm * P.VALXC[P.MOD_KEY_NOISE_AMOUNT];
@@ -630,10 +646,11 @@ public class AnalogSynthVoice {
 		final float[] outR = outbuffers[1];
 		final float width = 1-P.VAL[P.SPREAD];
 		final float modVol = P.VALXC[P.MOD_VOL_AMOUNT];
-		final float lfo2Vol = lfo2Val0 * mod2Amount * P.VALXC[P.MOD_LFO2_VOL_AMOUNT];
+		final float lfo2Vol = lfo2Val0 * mod2Amount * P.VALXC[P.MOD_LFO2_VOL_AMOUNT]
+				+ tm * P.VALXC[P.MOD_TURING_VOL_AMOUNT];
 		final float modEnv1Out = modEnvelope.outValue;
-		filter1.updateFreqResponse(modEnv1Out, env2OutForMix, keyNorm, noteVelocity, lfoVal0, lfo2Val0);
-		filter2.updateFreqResponse(modEnv1Out, env2OutForMix, keyNorm, noteVelocity, lfoVal0, lfo2Val0);
+		filter1.updateFreqResponse(modEnv1Out, env2OutForMix, keyNorm, noteVelocity, lfoVal0, lfo2Val0, tm);
+		filter2.updateFreqResponse(modEnv1Out, env2OutForMix, keyNorm, noteVelocity, lfoVal0, lfo2Val0, tm);
 
 		if (USE_BUFFER_PATH) {
 			// Pre-render mod envelope and advance env2; snapshot env2 for oscillator use.

@@ -69,6 +69,7 @@ Sources (AnalogSynthVoice.java:99-100,116-117; OscillatorBase.java:54-56):
 | Pressure | 0..1 | smoothed |
 | Velocity | 0..1 | linear vel/127 (global curve setting) |
 | Key | `keyNorm` = log2(f/440)/4, clamped ±1 | 0 at A4, ±1 at ±4 octaves |
+| Turing | −1..1 (the step's value) | one line for all voices, one value per 16-sample block, no amount (§7a); targets and signs as LFO 2's |
 
 **LFO amount** ("Depth" in the UI; AnalogSynthVoice.java:533-552):
 
@@ -263,6 +264,18 @@ Chain: overdrive → bass boost → chorus → delay → reverb → ×volume →
 - **`/mod/n/reset`** > 0: the voice's LFO (and the global one) restarts at phase 0 on note-on (AnalogSynthVoice.java:430-431; AnalogSynth.java:290-295). Without it, each voice's LFO runs only while that voice sounds, so phases drift apart.
 - **Global LFO:** a separate synth-wide pair drives delay time and the exciter's note-on Excite. It uses `MOD_AMOUNT_COMBINED` from the last processed voice.
 - **Amount:** see §2. `/mod/2/depth/lfoamt` (LFO 2 → LFO 1 amount) and `/mod/1/depth/lfo2amt` cross-modulate.
+
+## 7a. Turing machine (modules/mod/TuringMachine.java)
+
+A looping line of step values; its matrix row has LFO 2's targets (plus LFO 2 amount and rate), scaled the same way but without an amount.
+
+- **Length** `/turing/length`: 2 + round(v·14) steps. Default .4286 = 8.
+- **Rate** `/turing/rate`: .05·800^v steps per second. Default .6 = 2.76 Hz. With **Sync** `/turing/sync`: one step per note value (as LFO Rate, `NoteValues.lfoIndex`), counted from beat 0, so step 1 falls on the bar.
+- **Key** `/turing/key` > 0: no clock; every note-on (legato too) takes the next step and that voice holds it. The shared value (delay time, Exciter excite) follows the last note.
+- **Chance** `/turing/chance`: probability that a step changes as the line comes round to it. 0 = the loop repeats exactly.
+- **Jitter** `/turing/jitter`: how far a change moves the step towards a fresh random value (uniform −1..1); 1 = a new value. Default .5.
+- **Steps** `/turing/step/1..16`: the line itself, 0..1 = −1..1. The engine writes them as it plays (Chance), the patch stores them; they are not an edit (no patch-modified dot). Defaults: a fixed random line (seed 0x7E57).
+- The output glides to a new step over ~1.5 ms (de-click); with Key a note starts on its step.
 
 ## 7. Mod envelopes
 
@@ -605,3 +618,27 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 239 | `/filter/2/env/sync` | FILTER2_ENV_SYNC | 0 |
 | 240 | `/amp/env/sync` | AMP_ENV_SYNC | 0 |
 | 241 | `/fx/delay/sync` | DELAY_SYNC | 0 |
+| 242 | `/turing/length` | TURING_LENGTH | 0.4286 |
+| 243 | `/turing/chance` | TURING_CHANCE | 0 |
+| 244 | `/turing/jitter` | TURING_JITTER | 0.5 |
+| 245 | `/turing/rate` | TURING_RATE | 0.6 |
+| 246 | `/turing/sync` | TURING_SYNC | 0 |
+| 247 | `/turing/key` | TURING_KEY | 0 |
+| 248 | `/turing/depth/pitch` | MOD_TURING_PITCH_AMOUNT | 0.5 |
+| 249 | `/turing/depth/pitch/2` | MOD_TURING_PITCH2_AMOUNT | 0.5 |
+| 250 | `/turing/depth/pw/1` | MOD_TURING_PW1_AMOUNT | 0.5 |
+| 251 | `/turing/depth/pw/2` | MOD_TURING_PW2_AMOUNT | 0.5 |
+| 252 | `/turing/depth/wave/1` | MOD_TURING_WAVE1_AMOUNT | 0.5 |
+| 253 | `/turing/depth/wave/2` | MOD_TURING_WAVE2_AMOUNT | 0.5 |
+| 254 | `/turing/depth/filter/1` | MOD_TURING_FILTER1_AMOUNT | 0.5 |
+| 255 | `/turing/depth/filter/2` | MOD_TURING_FILTER2_AMOUNT | 0.5 |
+| 256 | `/turing/depth/noise` | MOD_TURING_NOISE_AMOUNT | 0.5 |
+| 257 | `/turing/depth/ring` | MOD_TURING_RING_AMOUNT | 0.5 |
+| 258 | `/turing/depth/delaytime` | MOD_TURING_DELAY_AMOUNT | 0.5 |
+| 259 | `/turing/depth/lfoamt` | MOD_TURING_LFOAMT_AMOUNT | 0.5 |
+| 260 | `/turing/depth/lforate` | MOD_TURING_LFORATE_AMOUNT | 0.5 |
+| 261 | `/turing/depth/osc2vol` | MOD_TURING_OSC2VOL_AMOUNT | 0.5 |
+| 262 | `/turing/depth/vol` | MOD_TURING_VOL_AMOUNT | 0.5 |
+| 263 | `/turing/depth/lfo2amt` | MOD_TURING_LFO2AMT_AMOUNT | 0.5 |
+| 264 | `/turing/depth/lfo2rate` | MOD_TURING_LFO2RATE_AMOUNT | 0.5 |
+| 265–280 | `/turing/step/1..16` | TURING_STEP_FIRST + i | fixed random line |

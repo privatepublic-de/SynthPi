@@ -455,8 +455,9 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		final float mod2Amount = P.MOD2_AMOUNT_COMBINED;
 		// LFO 2 runs at control rate: one value per block, folded into the hoisted terms
 		final float lfo2Val = lfo2.bufferedValueAt(0);
-		final float pitchLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PITCH_AMOUNT] * lfo2Val;
-		final float pwLfo2 = mod2Amount * P.VALXC[isBase ? P.MOD_LFO2_PW1_AMOUNT : P.MOD_LFO2_PW2_AMOUNT] * lfo2Val;
+		final float tmv = P.TURING_VOICE; // Turing machine: control rate as LFO 2
+		final float pitchLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PITCH_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_PITCH_AMOUNT];
+		final float pwLfo2 = mod2Amount * P.VALXC[isBase ? P.MOD_LFO2_PW1_AMOUNT : P.MOD_LFO2_PW2_AMOUNT] * lfo2Val + tmv * P.VALXC[isBase ? P.MOD_TURING_PW1_AMOUNT : P.MOD_TURING_PW2_AMOUNT];
 		final float pwBase = P.VAL[paramOscPW];
 		final float pwLfoDepth = P.VALXC[paramModPW];
 		final float pwModEnv1Depth = P.VALC[paramModEnv1PW];
@@ -546,11 +547,12 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		final float mod2Amount = P.MOD2_AMOUNT_COMBINED;
 		// LFO 2 runs at control rate: one value per block, folded into the hoisted terms
 		final float lfo2Val = lfo2.bufferedValueAt(0);
+		final float tmv = P.TURING_VOICE; // Turing machine: control rate as LFO 2
 		final float lfo2RingDepth = P.VALXC[P.MOD_LFO2_RING_AMOUNT];
-		final float ringLfo2 = mod2Amount * lfo2RingDepth * lfo2Val;
-		final float pitchLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PITCH_AMOUNT] * lfo2Val;
-		final float pitch2Lfo2Half = mod2Amount * 0.5f * P.VALXC[P.MOD_LFO2_PITCH2_AMOUNT] * (lfo2Val + 1);
-		final float pwLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PW2_AMOUNT] * lfo2Val;
+		final float ringLfo2 = mod2Amount * lfo2RingDepth * lfo2Val + tmv * P.VALXC[P.MOD_TURING_RING_AMOUNT];
+		final float pitchLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PITCH_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_PITCH_AMOUNT];
+		final float pitch2Lfo2Half = mod2Amount * 0.5f * P.VALXC[P.MOD_LFO2_PITCH2_AMOUNT] * (lfo2Val + 1) + 0.5f * P.VALXC[P.MOD_TURING_PITCH2_AMOUNT] * (tmv + 1);
+		final float pwLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PW2_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_PW2_AMOUNT];
 		final float env2RingAmt = P.VALXC[P.MOD_ENV2_RING_AMOUNT];
 		final float pressRingAmt = P.VALXC[P.MOD_PRESS_RING_AMOUNT];
 		final float keyRingAmt = P.VALXC[P.MOD_KEY_RING_AMOUNT];
@@ -596,7 +598,7 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 					+ ringLfo2, 0, 1);
 			ampmodLocal = ampamount > 0 || ampModAmount != 0 || lfoRingAmt != 0
 					|| env2RingAmt != 0 || pressRingAmt != 0 || keyRingAmt != 0
-					|| velRingAmt != 0 || wheelRingAmt != 0 || lfo2RingDepth != 0;
+					|| velRingAmt != 0 || wheelRingAmt != 0 || lfo2RingDepth != 0 || P.VALXC[P.MOD_TURING_RING_AMOUNT] != 0;
 			if (ampmodLocal) {
 				effFreq = targetFreq * (ampamount * 4);
 			} else {

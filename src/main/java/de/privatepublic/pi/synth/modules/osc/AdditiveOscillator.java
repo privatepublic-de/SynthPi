@@ -278,7 +278,8 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 		final float mod2Amount = P.MOD2_AMOUNT_COMBINED;
 		// LFO 2 runs at control rate: one value per block, folded into the hoisted terms
 		final float lfo2Val = lfo2.bufferedValueAt(0);
-		pitchLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PITCH_AMOUNT] * lfo2Val;
+		final float tmv = P.TURING_VOICE; // Turing machine: control rate as LFO 2
+		pitchLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PITCH_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_PITCH_AMOUNT];
 		env2v = env2Val;
 		pressure = P.CHANNEL_PRESSURE;
 		wheel = P.VAL[P.MOD_WHEEL];
@@ -313,8 +314,8 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 			pwKey = P.VALXC[P.MOD_KEY_PW1_AMOUNT];
 			pwVel = P.VALXC[P.MOD_VEL_PW1_AMOUNT];
 			pwWheel = P.VALXC[P.MOD_WHEEL_PW1_AMOUNT];
-			wfLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_WAVE1_AMOUNT] * lfo2Val;
-			pwLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PW1_AMOUNT] * lfo2Val;
+			wfLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_WAVE1_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_WAVE1_AMOUNT];
+			pwLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PW1_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_PW1_AMOUNT];
 		}
 		else {
 			pitch2Depth = P.VALXC[P.MOD_PITCH2_AMOUNT];
@@ -354,11 +355,11 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 			amKey = P.VALXC[P.MOD_KEY_RING_AMOUNT];
 			amVel = P.VALXC[P.MOD_VEL_RING_AMOUNT];
 			amWheel = P.VALXC[P.MOD_WHEEL_RING_AMOUNT];
-			pitch2Lfo2Half = mod2Amount * 0.5f * P.VALXC[P.MOD_LFO2_PITCH2_AMOUNT] * (lfo2Val + 1);
-			wfLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_WAVE2_AMOUNT] * lfo2Val;
-			pwLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PW2_AMOUNT] * lfo2Val;
+			pitch2Lfo2Half = mod2Amount * 0.5f * P.VALXC[P.MOD_LFO2_PITCH2_AMOUNT] * (lfo2Val + 1) + 0.5f * P.VALXC[P.MOD_TURING_PITCH2_AMOUNT] * (tmv + 1);
+			wfLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_WAVE2_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_WAVE2_AMOUNT];
+			pwLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PW2_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_PW2_AMOUNT];
 			amLfo2Depth = P.VALXC[P.MOD_LFO2_RING_AMOUNT];
-			amLfo2 = mod2Amount * amLfo2Depth * lfo2Val;
+			amLfo2 = mod2Amount * amLfo2Depth * lfo2Val + tmv * P.VALXC[P.MOD_TURING_RING_AMOUNT];
 			syncIs = P.IS[P.OSC2_SYNC];
 		}
 	}
@@ -394,7 +395,7 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 					+ env2v * amEnv2 + pressure * amPress + kn * amKey + nv * amVel + wheel * amWheel
 					+ amLfo2);
 			ampmod = ampamt > 0 || amEnv1 != 0 || amLfo != 0 || amEnv2 != 0 || amPress != 0
-					|| amKey != 0 || amVel != 0 || amWheel != 0 || amLfo2Depth != 0;
+					|| amKey != 0 || amVel != 0 || amWheel != 0 || amLfo2Depth != 0 || P.VALXC[P.MOD_TURING_RING_AMOUNT] != 0;
 			if (ampmod) effectiveFrequency = targetFrequency * (ampamt * 4);
 			else glide();
 			final float pitch2 = ((lfoVal + 1) * modAmount * 0.5f * pitch2Depth) + 1

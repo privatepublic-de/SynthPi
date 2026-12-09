@@ -232,6 +232,7 @@ public class SynthPiAudioClient implements AudioClient {
 		warmupWavetable(warm, buffers, wL, wR, chord);
 		warmupExciter(warm, buffers, wL, wR, chord);
 		warmupLfo2(warm, buffers, wL, wR, chord);
+		warmupTuring(warm, buffers, wL, wR, chord);
 		warmupSync(warm, buffers, wL, wR, chord);
 		// Then every factory and user patch, switched while the chord is held,
 		// as when playing. Random patches alone left real patches' code paths
@@ -506,6 +507,48 @@ public class SynthPiAudioClient implements AudioClient {
 	}
 
 	/**
+	 * The Turing machine in every oscillator mode: all its matrix targets,
+	 * ring mod, Chance and Jitter, the synced clock and Key, on and off again
+	 * (as {@link #warmupLfo2}: no patch uses it yet).
+	 */
+	private static void warmupTuring(AnalogSynth warm, List<FloatBuffer> buffers, FloatBuffer wL, FloatBuffer wR, int[] chord) {
+		final float[][] steps = {
+			{P.TURING_RATE, .8f, P.TURING_CHANCE, .5f, P.MOD_TURING_PITCH_AMOUNT, .6f, P.MOD_TURING_PITCH2_AMOUNT, .4f,
+				P.MOD_TURING_FILTER1_AMOUNT, .8f, P.MOD_TURING_FILTER2_AMOUNT, .3f, P.MOD_TURING_NOISE_AMOUNT, .7f,
+				P.MOD_TURING_OSC2VOL_AMOUNT, .7f, P.MOD_TURING_VOL_AMOUNT, .7f, P.MOD_TURING_DELAY_AMOUNT, .7f},
+			{P.MOD_TURING_WAVE1_AMOUNT, .9f, P.MOD_TURING_WAVE2_AMOUNT, .1f, P.MOD_TURING_PW1_AMOUNT, .8f, P.MOD_TURING_PW2_AMOUNT, .2f},
+			{P.MOD_TURING_RING_AMOUNT, .8f, P.TURING_SYNC, 1f},
+			{P.MOD_AMOUNT_BASE, .5f, P.LFO2_AMOUNT_BASE, .5f, P.MOD_TURING_LFOAMT_AMOUNT, .9f, P.MOD_TURING_LFORATE_AMOUNT, .8f,
+				P.MOD_TURING_LFO2AMT_AMOUNT, .2f, P.MOD_TURING_LFO2RATE_AMOUNT, .7f},
+			{P.TURING_KEY, 1f, P.TURING_JITTER, 1f},
+		};
+		final float[] d = P.defaultValues();
+		for (int mode = 0; mode < 4; mode++) {
+			P.setToDefaults();
+			P.setDirectly(P.OSC_MODE, mode / 3f);
+			P.setDirectly(P.AMP_ENV_S, 1f);
+			P.setDirectly(P.FILTER1_ON, 1f);
+			P.setDirectly(P.FILTER2_ON, 1f);
+			P.setDirectly(P.DELAY_WET, .3f);
+			noteAll(warm, chord, ShortMessage.NOTE_ON);
+			renderBuffers(warm, buffers, wL, wR, 16);
+			for (final float[] step : steps) {
+				for (int i = 0; i < step.length; i += 2) P.set((int) step[i], step[i + 1]);
+				renderBuffers(warm, buffers, wL, wR, 24);
+				noteAll(warm, chord, ShortMessage.NOTE_OFF);
+				noteAll(warm, chord, ShortMessage.NOTE_ON);
+				renderBuffers(warm, buffers, wL, wR, 8);
+			}
+			for (int s = steps.length - 1; s >= 0; s--) {
+				for (int i = 0; i < steps[s].length; i += 2) P.set((int) steps[s][i], d[(int) steps[s][i]]);
+				renderBuffers(warm, buffers, wL, wR, 12);
+			}
+			noteAll(warm, chord, ShortMessage.NOTE_OFF);
+			renderBuffers(warm, buffers, wL, wR, 20);
+		}
+	}
+
+	/**
 	 * MIDI clock sync: synced LFOs (S&H, Retrig), synced envelope loops of
 	 * all five envelopes, synced delay times (tape and digital), at two tempi,
 	 * on and off again. Off by default in every patch, so the first synced
@@ -582,7 +625,7 @@ public class SynthPiAudioClient implements AudioClient {
 	 * the progress shown while warming up: update the first from the
 	 * "JIT warmup complete" log line when the warm-up changes.
 	 */
-	private static final int WARMUP_FIXED_BUFFERS = 5960;
+	private static final int WARMUP_FIXED_BUFFERS = 7008;
 	private static final int WARMUP_BUFFERS_PER_PATCH = 32;
 	private static volatile int warmupBuffers = 0;
 	private static int warmupExpected = 1;

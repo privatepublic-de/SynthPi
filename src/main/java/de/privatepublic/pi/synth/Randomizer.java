@@ -5,6 +5,8 @@ import java.util.Random;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import de.privatepublic.pi.synth.modules.mod.TuringMachine;
+
 /**
  * Random patches. An archetype sets the envelopes, the filter's sweep, the
  * motion and the effects; the oscillators are rolled freely. Times, levels,
@@ -253,6 +255,27 @@ public class Randomizer {
 				P.setDirectly(P.MOD_LFO2_PW2_AMOUNT, range(0.65f, 0.85f));
 			} else {
 				P.setDirectly(P.MOD_LFO2_WAVE2_AMOUNT, range(0.6f, 0.8f));
+			}
+		}
+
+		// ── Turing machine: rarely, a stepped line on the filter or the wave ──
+		if (enable(wild ? .2f : .1f)) {
+			for (int i = 0; i < P.TURING_STEP_COUNT; i++) {
+				P.setDirectly(P.TURING_STEP_FIRST + i, RANDOM.nextFloat());
+			}
+			final int[] lengths = { 4, 5, 8, 8, 16 };
+			P.setDirectly(P.TURING_LENGTH, (lengths[RANDOM.nextInt(lengths.length)] - 2) / 14f);
+			P.setDirectly(P.TURING_RATE, turingHz(logRange(1, 8)));
+			P.setDirectly(P.TURING_CHANCE, enable() ? range(.05f, .3f) : 0);
+			P.setDirectly(P.TURING_JITTER, range(.3f, 1));
+			// depths are quartic and the Turing machine has no amount:
+			// .75-.88 is about ±6-40 % of the cutoff, .7-.85 a clear step in the shape
+			if (filter1on && enable(.6f)) {
+				P.setDirectly(P.MOD_TURING_FILTER1_AMOUNT, range(0.75f, 0.88f));
+			} else if (va) {
+				P.setDirectly(P.MOD_TURING_PW1_AMOUNT, range(0.7f, 0.85f));
+			} else {
+				P.setDirectly(P.MOD_TURING_WAVE1_AMOUNT, range(0.7f, 0.85f));
 			}
 		}
 
@@ -597,6 +620,11 @@ public class Randomizer {
 	}
 
 	/** LFO rate modulation: linear, +500 Hz at full depth. */
+	/** Turing machine Rate fader for {@code f} steps per second. */
+	private static float turingHz(float f) {
+		return clamp((float) (Math.log(f / TuringMachine.LOW_RATE) / Math.log(TuringMachine.HI_RATE / TuringMachine.LOW_RATE)));
+	}
+
 	private static float plusHz(float f) {
 		return xc(f / 500f);
 	}

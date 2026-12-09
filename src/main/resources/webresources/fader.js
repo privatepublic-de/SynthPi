@@ -25,6 +25,7 @@ import { initEnvGraphs } from "./envgraph.js";
 import { initPads } from "./fader-pads.js";
 import { initAddMods } from "./addmods.js";
 import { initModSources, watchSource } from "./modsources.js";
+import { initTuringSteps } from "./turing.js";
 import { initNoteStrip } from "./notestrip.js";
 
 const OSC_MODE_NAMES = ["blep", "wt", "add", "exc"];
@@ -456,7 +457,10 @@ function initSegment(segEl, page) {
 			b.classList.toggle("on", b.dataset.sub === sub);
 			if (b.role === "tab") b.ariaSelected = String(b.dataset.sub === sub);
 		});
-		page.querySelectorAll(".sub").forEach((el) => el.classList.toggle("hidden", el.dataset.sub !== sub));
+		// the modules of this tab group (two on FLT: Filter and its Env), else the page (MTX)
+		const group = segEl.dataset.group;
+		const scope = group && page.querySelector(`.mod[data-switch="${group}"]`) ? `.mod[data-switch="${group}"] .sub` : ".sub";
+		page.querySelectorAll(scope).forEach((el) => el.classList.toggle("hidden", el.dataset.sub !== sub));
 		// the instance shown, for its module's off look (.off-<n>)
 		segEl.closest(".mod")?.setAttribute("data-shown", sub);
 	};
@@ -923,8 +927,10 @@ document.addEventListener("DOMContentLoaded", () => {
 	wireInactive();
 	// faders that do nothing while another parameter is 0 (Formant at Focus 0): dimmed, still usable
 	document.querySelectorAll(".tf[data-idle-on], .toggle[data-idle-on]").forEach((el) => {
-		socket.onParam(el.dataset.idleOn, (v) => el.classList.toggle("idle", v <= 0));
+		const whenOn = "idleWhenOn" in el.dataset;
+		socket.onParam(el.dataset.idleOn, (v) => el.classList.toggle("idle", whenOn ? v > 0 : v <= 0));
 	});
+	initTuringSteps();
 	if (isDesk) {
 		initLearn();
 		initKeyboard();
