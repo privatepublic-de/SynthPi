@@ -6,7 +6,7 @@
   "hint": "mono melodies; pressure adds vibrato, the wheel growls into sync",
   "showcases": "glide lead; OSC 2 synced at unison, so it only growls when the wheel lifts it",
   "origin": "Bank batch 1: Solo Lead",
-  "version": 5,
+  "version": 6,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

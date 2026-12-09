@@ -82,9 +82,12 @@ public class PresetHandler {
 	 *   <li>5 — Additive Decay turned around: 0 is still no decay, but higher
 	 *       now means a longer decay (was: a faster one). Older loads are
 	 *       converted to the same rate.</li>
+	 *   <li>6 — an eighth Table set (Fold). The set is {@code (int)(v · count)},
+	 *       so older loads are rescaled from 7 sets to 8 and keep their set
+	 *       ({@link #waveSetFrom7}).</li>
 	 * </ul>
 	 */
-	public static final int CURRENT_PATCH_VERSION = 5;
+	public static final int CURRENT_PATCH_VERSION = 6;
 
 	/** Brings a patch's assembled parameter values (defaults + its own) from
 	 * {@code version} up to {@link #CURRENT_PATCH_VERSION}. */
@@ -111,6 +114,19 @@ public class PresetHandler {
 			final float old = v[P.ADD_DECAY];
 			v[P.ADD_DECAY] = AdditiveOscillator.decayValue(40f * old * old);
 		}
+		if (version < 6) {
+			v[P.OSC1_WAVE_SET] = waveSetFrom7(v[P.OSC1_WAVE_SET]);
+			v[P.OSC2_WAVE_SET] = waveSetFrom7(v[P.OSC2_WAVE_SET]);
+		}
+	}
+
+	/** A Wave Set value of the 7-set layout as the same set in the 8-set one,
+	 * at the same place inside its slot (0 stays 0). */
+	static float waveSetFrom7(final float old) {
+		final int set = Math.max(0, Math.min(6, (int) (old * 7)));
+		float v = old * 7f / 8f;
+		if ((int) (v * 8) != set) v = (set + .5f) / 8f; // rounding at a slot edge
+		return v;
 	}
 
 	private static JSONObject createJSONFromCurrentPatch(String name, String[] tags) {

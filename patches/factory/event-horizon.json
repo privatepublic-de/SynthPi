@@ -6,7 +6,7 @@
   "hint": "low notes and fifths, held; the wheel opens the abyss",
   "showcases": "double saw (Shape) phasing under an LFO, a resonant ladder swept over a minute",
   "origin": "AI wild: Event Horizon",
-  "version": 5,
+  "version": 6,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

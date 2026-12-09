@@ -6,7 +6,7 @@
   "hint": "hold chords and the voices signal; the wheel makes them chatter faster and brighter",
   "showcases": "a shimmering additive source through two fixed formant band-passes (an 'ah'); S&H per voice pushes F1 and F2 apart and together, so the vowel jumps (no S&H on the level: unsmoothed steps click); the S&H rate drifts",
   "origin": "Bank batch 4: Morse Choir A",
-  "version": 5,
+  "version": 6,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

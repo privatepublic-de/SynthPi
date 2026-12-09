@@ -11,7 +11,8 @@ import de.privatepublic.pi.synth.util.IOUtils;
 /**
  * Wave sets for the wavetable oscillator, built at startup from single-cycle
  * WAVs in {@code /audio/wt/<set>/} (AKWF, CC0; the vowels come from the
- * former Voices set).
+ * former Voices set; Fold is a sine through a wavefolder, made by
+ * {@code tools/gen_fold_wavetables.py}).
  *
  * <p>Every frame (one source cycle) is read with an exact DFT, DC removed,
  * levelled (RMS {@link #TARGET_RMS}, peak at most {@link #PEAK_CEILING}, one
@@ -30,10 +31,16 @@ import de.privatepublic.pi.synth.util.IOUtils;
  */
 public class WaveTables {
 
-	public static final String[] WAVE_SET_NAMES = {"Gap Saw", "Hollow", "Metal", "Octave", "FM", "Vowels", "Keys"};
+	public static final String[] WAVE_SET_NAMES = {"Gap Saw", "Hollow", "Metal", "Octave", "FM", "Vowels", "Keys", "Fold"};
 	public static final int WAVE_SET_COUNT = WAVE_SET_NAMES.length;
 
-	private static final String[] SET_DIRS = {"gapsaw", "hollow", "metal", "octave", "fm", "vowels", "keys"};
+	/** Fold: 01..24_fold, fold depth rising, the last seven off centre. */
+	private static final String[] FOLD_FILES = new String[24];
+	static {
+		for (int i = 0; i < FOLD_FILES.length; i++) FOLD_FILES[i] = String.format(java.util.Locale.ROOT, "%02d_fold", i + 1);
+	}
+
+	private static final String[] SET_DIRS = {"gapsaw", "hollow", "metal", "octave", "fm", "vowels", "keys", "fold"};
 	/** Frames per set, in Wave-fader order (dull → bright, u → i for the vowels). */
 	private static final String[][] SET_FILES = {
 		{"01_gapsaw_0001", "02_gapsaw_0003", "03_gapsaw_0005", "04_gapsaw_0007", "05_gapsaw_0009", "06_gapsaw_0011",
@@ -47,6 +54,7 @@ public class WaveTables {
 		{"01_u", "02_o", "03_a", "04_e", "05_i"},
 		{"01_eorgan_0054", "02_epiano_0026", "03_clavinet_0010", "04_epiano_0035", "05_epiano_0005", "06_clavinet_0028",
 			"07_clavinet_0031", "08_clavinet_0004", "09_clavinet_0009", "10_eorgan_0042"},
+		FOLD_FILES,
 	};
 
 	static final float TARGET_RMS = 0.5f;

@@ -315,19 +315,25 @@ Starting points (unmeasured; check with PatchReport):
 
 ## 10. Wavetable (WaveTableOscillator.java, WaveTables.java)
 
-- **Set:** `(int)(v·7)`, **truncating**, capped at 126/127 (WaveTables.java:246-249; P.java:1199-1201).
+- **Set:** `(int)(v·8)`, **truncating** (7 sets before patch format v6, which rescales), capped at 126/127 (WaveTables.java:246-249; P.java:1199-1201).
 
 | set | frames | bin centre |
 |---|---|---|
-| Gap Saw | 16 | .07 |
-| Hollow | 10 | .21 |
-| Metal | 10 | .36 |
-| Octave | 10 | .5 |
-| FM | 12 | .64 |
-| Vowels | 5 (u o a e i at 0, .25, .5, .75, 1) | .79 |
-| Keys | 10 | .93 |
+| Gap Saw | 16 | .0625 |
+| Hollow | 10 | .1875 |
+| Metal | 10 | .3125 |
+| Octave | 10 | .4375 |
+| FM | 12 | .5625 |
+| Vowels | 5 (u o a e i at 0, .25, .5, .75, 1) | .6875 |
+| Keys | 10 | .8125 |
+| Fold | 24 | .9375 |
 
-  Frames are ordered dull → bright (WaveTables.java:33-50).
+  Frames are ordered dull → bright (WaveTables.java, `SET_FILES`). Fold
+  (`tools/gen_fold_wavetables.py`) is a sine through a triangle wavefolder:
+  Wave 0 → ~.70 (frames 1-17) folds deeper, gain 1 → 9 in even steps, odd
+  harmonics only; ~.74 → 1 (frames 18-24) bias the fold off centre, even
+  harmonics take over. Several depths null the fundamental (gain 2.5, 4.5,
+  6.5, 8.5: Wave ≈ .13, .30, .48, .65), so the low end dips there.
 - **Position:** pos = wave·(frames−1). Linear crossfade of the two neighbouring frames, × a level compensation 1+comp·w(1−w) (WaveTableOscillator.java:133-147). Bands are half-octave, band-limited.
 - **Ring and sync** as §4.4–4.5. The sync reset reads phase 0 of the current frame blend. PW has no effect.
 
