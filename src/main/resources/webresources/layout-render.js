@@ -81,10 +81,10 @@ function control(ctl, n) {
 				["data-osc", fill(ctl.path, n)],
 				["data-list", ctl.options.join(",")],
 				["data-step-floor", !!ctl.stepFloor],
-			])}>${ctl.foot ? `<div class="toggle${ctl.foot.lamp ? " chip" : ""} foot" data-osc="${esc(fill(ctl.foot.path, n))}">${esc(ctl.foot.label)}</div>` : ""}</div>`;
+			])}>${(ctl.foot || []).map((it) => chip(it, n, [], "foot")).join("")}</div>`;
 		case "stack":
 			return `<div${attrs([...common(ctl, "col stack", n), ["style", gridCol(ctl.col)], ["data-label", ctl.label]])}>${ctl.items
-				.map((it) => `<div class="toggle${it.lamp ? " chip" : ""}" data-osc="${esc(fill(it.path, n))}">${esc(it.label)}</div>`)
+				.map((it) => (it.lamp ? chip(it, n, [], "foot") : `<div class="toggle" data-osc="${esc(fill(it.path, n))}">${esc(it.label)}</div>`))
 				.join("")}</div>`;
 		case "envelope": {
 			// graph over the four columns + the faders it replaces (envgraph.js),
@@ -124,9 +124,9 @@ function control(ctl, n) {
 }
 
 /** an on/off chip (header switches, envelope switches) */
-function chip(item, n, extra = []) {
+function chip(item, n, extra = [], cls = "") {
 	return `<div${attrs([
-		["class", "toggle chip" + (extra.length ? " sub" : "")], ...extra,
+		["class", "toggle chip" + (extra.length ? " sub" : "") + (cls ? ` ${cls}` : "")], ...extra,
 		["data-osc", fill(item.path, n)],
 		["title", item.tip],
 		["data-modes", item.modes ? item.modes.join(" ") : undefined],

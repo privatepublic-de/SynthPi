@@ -53,17 +53,20 @@
 //             missing = all
 //   labels    per mode, e.g. { add: "Timbre", exc: "Excite" }
 //   col       fader-UI column inside the module (1-based), or "2 / span 3"
-//   foot      select only: { path, label, lamp } a toggle under its options
-//             (lamp: a lamp chip like Mono, not a filled button)
-//             (the LFO's Sync under Shape)
-//   stack     items: [{ path, label, lamp }]: toggles in a column; lamp =
-//             drawn as a header lamp chip (on/off) instead of a big button
+//   foot      select only: [{ path, label, tip, idleOn, modes }] lamp chips
+//             (on/off, like Mono) under its options: the module's switches,
+//             kept out of the header (LFO Sync and Retrig under Shape, the
+//             filter's On under Type, OSC 2 Key under Wave)
+//   stack     items: [{ path, label, lamp, tip, idleOn }]: toggles in a
+//             column; lamp = a lamp chip (on/off) instead of a big button
+//             (Mono, the Turing clock's Sync and Key)
 //   bipolar   centred value; mix: a two-way balance; serverLabel: show the
 //             synth's own value text (units like "st", "¢", "Hz")
 // Header items: { kind: toggle | pick | segselect | view | switch | steps, ... }
 //   steps: the Turing machine's line, one bar per step
-//   toggle: idleOn path = drawn dimmed while that parameter is 0 (Sync
-//   without Loop); tip = hover text
+//   toggle: a lamp chip in the header, the last resort for a module's
+//   switch (OSC Sync: Mix has no column for it); idleOn path = drawn dimmed
+//   while that parameter is 0; tip = hover text
 //   pick: options, tip; modbtn: { osc } the additive "Mod" button
 //   modes as for controls; left: true = next to the title (otherwise
 //   pushed to the right edge);
@@ -203,12 +206,12 @@ function excString(n) {
 }
 const OSC2_STD = {
 	id: "osc2", title: "OSC 2", span: 2, scope: 2, core: true,
-	header: [
-		// only the VA oscillator reads OSC 2 keytracking (BlepOscillator)
-		{ kind: "toggle", path: "/osc/2/keytrack", label: "Key", tip: "Keytracking", modes: ["blep"] },
-	],
 	controls: [
-		{ kind: "select", path: "/osc/2/wave", label: "Wave", options: WAVES, stepFloor: true, col: 1, modes: ["blep"] },
+		// only the VA oscillator reads OSC 2 keytracking (BlepOscillator)
+		{
+			kind: "select", path: "/osc/2/wave", label: "Wave", options: WAVES, stepFloor: true, col: 1, modes: ["blep"],
+			foot: [{ path: "/osc/2/keytrack", label: "Key", tip: "Keytracking (off: OSC 2 keeps one pitch on every key)" }],
+		},
 		{ kind: "fader", path: "/osc/2/wave", label: "Wave", col: 1, modes: ["wt"] },
 		{ kind: "fader", path: "/osc/2/pw", label: "Shape", bipolar: true, col: 2, modes: ["blep"] },
 		{ kind: "select", path: "/osc/2/waveset", label: "Set", options: WAVESETS, stepFloor: true, col: 2, modes: ["wt"] },
@@ -310,12 +313,14 @@ export const PAGES = [
 				view: { id: "filter", kind: "pad", title: "Pad / Faders" },
 				header: [
 					{ kind: "switch", onPath: "/filter/{n}/enable", left: true },
-					{ kind: "toggle", path: "/filter/{n}/enable", label: "On", left: true },
 					{ kind: "view" },
 					{ kind: "pick", path: "/filter/parallel", options: ["Serial", "Parallel", "Per OSC"], tip: "Routing" },
 				],
 				controls: [
-					{ kind: "select", path: "/filter/{n}/type", label: "Type", options: FILTER_TYPES, col: 1 },
+					{
+						kind: "select", path: "/filter/{n}/type", label: "Type", options: FILTER_TYPES, col: 1,
+						foot: [{ path: "/filter/{n}/enable", label: "On" }],
+					},
 					{
 						kind: "pad", col: "2 / span 4", type: "/filter/{n}/type",
 						x: "/filter/{n}/freq", y: "/filter/{n}/res", xlabel: "Cutoff", ylabel: "Reso",
@@ -355,7 +360,7 @@ export const PAGES = [
 		],
 	},
 	{
-		id: "fx", tab: "FX", tint: "catfx", cols: 9,
+		id: "fx", tab: "FX", tint: "catfx", cols: 10,
 		modules: [
 			{
 				id: "color", title: "Color", span: 3,
@@ -373,33 +378,36 @@ export const PAGES = [
 				],
 			},
 			{
-				id: "delay", title: "Delay", span: 4,
-				header: [
-					{ kind: "toggle", path: "/fx/delay/sync", label: "Sync", tip: "Time and Time R in note values of the MIDI clock" },
-					{ kind: "segselect", path: "/fx/delay/type", options: ["Tape", "Digital"] },
-				],
+				// its type and Sync in a column of their own, like the LFO's Shape
+				id: "delay", title: "Delay", span: 5,
 				controls: [
-					{ kind: "fader", path: "/fx/delay/wet", label: "Amount", col: 1 },
-					{ kind: "fader", path: "/fx/delay/rate", label: "Time", col: 2 },
-					{ kind: "fader", path: "/fx/delay/rateright", label: "Time R", ghost: "digital", col: 3 },
-					{ kind: "fader", path: "/fx/delay/feedback", label: "Feedback", col: 4 },
+					{
+						kind: "select", path: "/fx/delay/type", label: "Type", options: ["Tape", "Digital"], col: 1,
+						foot: [{ path: "/fx/delay/sync", label: "Sync", tip: "Time and Time R in note values of the MIDI clock" }],
+					},
+					{ kind: "fader", path: "/fx/delay/wet", label: "Amount", col: 2 },
+					{ kind: "fader", path: "/fx/delay/rate", label: "Time", col: 3 },
+					{ kind: "fader", path: "/fx/delay/rateright", label: "Time R", ghost: "digital", col: 4 },
+					{ kind: "fader", path: "/fx/delay/feedback", label: "Feedback", col: 5 },
 				],
 			},
 		],
 	},
 	{
-		id: "mod", tab: "MOD", tint: "cat2", cols: 11,
+		id: "mod", tab: "MOD", tint: "cat2", cols: 12,
 		modules: [
 			{
 				id: "lfo", title: "LFO", span: 3, core: true, instances: [1, 2], switch: "lfo",
 				header: [
 					{ kind: "switch", mod: "LFO {n}", left: true },
-					{ kind: "toggle", path: "/mod/{n}/reset", label: "Retrig", tip: "Restart the LFO on each note" },
 				],
 				controls: [
 					{
 						kind: "select", path: "/mod/{n}/type", label: "Shape", options: ["Sine", "Tri", "Down", "Up", "Square", "S&H"], col: 1,
-						foot: { path: "/mod/{n}/sync", label: "Sync", lamp: true },
+						foot: [
+							{ path: "/mod/{n}/sync", label: "Sync", tip: "Rate in note values of the MIDI clock" },
+							{ path: "/mod/{n}/reset", label: "Retrig", tip: "Restart the LFO on each note" },
+						],
 					},
 					{ kind: "fader", path: "/mod/{n}/rate", label: "Rate", col: 2 },
 					{ kind: "fader", path: "/mod/{n}/amount", label: "Depth", col: 3 },
@@ -412,17 +420,20 @@ export const PAGES = [
 			},
 			{
 				// a looping line of step values (TuringMachine.java)
-				id: "turing", title: "Turing", span: 4, modSource: "Turing",
-				header: [
-					{ kind: "steps", left: true },
-					{ kind: "toggle", path: "/turing/sync", label: "Sync", idleOn: "/turing/key", idleWhenOn: true, tip: "Rate in note values of the MIDI clock, step 1 on the bar" },
-					{ kind: "toggle", path: "/turing/key", label: "Key", tip: "A step per note instead of the clock: each note holds its step" },
-				],
+				id: "turing", title: "Turing", span: 5, modSource: "Turing",
+				header: [{ kind: "steps", left: true }],
 				controls: [
-					{ kind: "fader", path: "/turing/rate", label: "Rate", serverLabel: true, idleOn: "/turing/key", idleWhenOn: true, col: 1 },
-					{ kind: "fader", path: "/turing/length", label: "Length", serverLabel: true, col: 2 },
-					{ kind: "fader", path: "/turing/chance", label: "Chance", col: 3 },
-					{ kind: "fader", path: "/turing/jitter", label: "Jitter", idleOn: "/turing/chance", col: 4 },
+					{
+						kind: "stack", label: "Clock", col: 1,
+						items: [
+							{ path: "/turing/sync", label: "Sync", lamp: true, idleOn: "/turing/key", idleWhenOn: true, tip: "Rate in note values of the MIDI clock, step 1 on the bar" },
+							{ path: "/turing/key", label: "Key", lamp: true, tip: "A step per note instead of the clock: each note holds its step" },
+						],
+					},
+					{ kind: "fader", path: "/turing/rate", label: "Rate", serverLabel: true, idleOn: "/turing/key", idleWhenOn: true, col: 2 },
+					{ kind: "fader", path: "/turing/length", label: "Length", serverLabel: true, col: 3 },
+					{ kind: "fader", path: "/turing/chance", label: "Chance", col: 4 },
+					{ kind: "fader", path: "/turing/jitter", label: "Jitter", idleOn: "/turing/chance", col: 5 },
 				],
 			},
 		],
