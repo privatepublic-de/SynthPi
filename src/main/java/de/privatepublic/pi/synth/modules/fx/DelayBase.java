@@ -22,16 +22,44 @@ public abstract class DelayBase implements IProcessor, IControlProcessor {
 	 */
 	public abstract void initPatch();
 
-	/** Largest value a delay line holds (16 × full scale). */
-	protected static final float LINE_BOUND = 16f;
+	/** Up to this the line takes what it gets. The delay sits before the
+	 * output gain: loud patches put over 8 into it (Vortex). */
+	protected static final float LINE_KNEE = 12f;
+	/** Above the knee it eases towards this and never passes it (the old hard bound). */
+	protected static final float LINE_CEILING = 16f;
+
+	/** Feedback fader up to here is the gain per repeat as it reads. */
+	private static final float FEEDBACK_TAPER_FROM = .9f;
+	/** Gain per repeat at the top of the fader. */
+	private static final float FEEDBACK_MAX = .98f;
 
 	/**
-	 * What gets written into the line: at Feedback 1.0 every repeat adds the
-	 * new input on top of the old, and the line grew without end (100× full
-	 * scale after 30 s of noise). Normal levels pass unchanged; NaN becomes 0.
+	 * Gain per repeat for a Feedback fader value: as it reads up to 0.9,
+	 * then on to 0.98 at the top. At 1.0 every repeat added the new input on
+	 * top of the old and a held sound grew for as long as it was held; at
+	 * 0.98 repeats still ring for many seconds but settle.
+	 */
+	protected static float feedbackGain(final float fader) {
+		return fader <= FEEDBACK_TAPER_FROM ? fader
+				: FEEDBACK_TAPER_FROM + (Math.min(fader, 1f) - FEEDBACK_TAPER_FROM)
+					* (FEEDBACK_MAX - FEEDBACK_TAPER_FROM) / (1f - FEEDBACK_TAPER_FROM);
+	}
+
+	/**
+	 * What gets written into the line, a safety: before {@link #feedbackGain}
+	 * a held sound at Feedback 1.0 grew without end (100× full scale after
+	 * 30 s of noise). Normal levels pass unchanged; above {@link #LINE_KNEE}
+	 * the loop saturates softly, as tape does, towards {@link #LINE_CEILING}
+	 * (slope 1 at the knee, no click; was a hard clip at 16). ±∞ gives the
+	 * ceiling, NaN 0.
 	 */
 	protected static float bound(final float x) {
-		return x <= LINE_BOUND ? (x >= -LINE_BOUND ? x : -LINE_BOUND) : (x > 0 ? LINE_BOUND : 0f);
+		if (x <= LINE_KNEE && x >= -LINE_KNEE) return x;
+		if (x != x) return 0f;
+		final float room = LINE_CEILING - LINE_KNEE;
+		final float over = (x > 0 ? x : -x) - LINE_KNEE;
+		final float y = LINE_CEILING - room / (1 + over / room);
+		return x > 0 ? y : -y;
 	}
 
 	/** Line length: 2 s for the free delay times as ever ({@link #FREE_SECONDS}),

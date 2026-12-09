@@ -47,7 +47,11 @@ public class DigitalDelay extends DelayBase {
 		final int size = P.IS[P.DELAY_SYNC] ? delayLineSize : freeSize;
 		final int under = size-1;
 		if (writeIndex >= size) writeIndex = 0;
-		final float feedback = P.VAL[P.DELAY_FEEDBACK];
+		// the line shrinks when Sync goes off (2.5 s → 2 s): a read head still
+		// further back than the new line went below index 0 (crashed the audio thread)
+		if (!(lastrateL <= under)) lastrateL = under;
+		if (!(lastrateR <= under)) lastrateR = under;
+		final float feedback = feedbackGain(P.VAL[P.DELAY_FEEDBACK]);
 		final float lfoAdd = LFO.lfoAmountAdd(0, P.VALXC[P.MOD_DELAY_TIME_AMOUNT])
 				+ LFO.lfo2AmountAdd(0, P.VALXC[P.MOD_LFO2_DELAY_AMOUNT])
 					+ P.TURING_GLOBAL * P.VALXC[P.MOD_TURING_DELAY_AMOUNT];
