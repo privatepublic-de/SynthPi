@@ -6,7 +6,7 @@
   "hint": "ballads and comping; play hard for the bark; the wheel adds tremolo",
   "showcases": "a sine whose Shape bends with velocity and decays (the bark), a short tine ping from OSC 2",
   "origin": "Bank batch 1: Stage Tines",
-  "version": 7,
+  "version": 8,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -235,6 +235,8 @@
     {"index": 230, "val": 0.5, "path": "/mod/env/2/depth/lfo2rate"},
     {"index": 231, "val": 0.5, "path": "/mod/wheel/depth/lfo2rate"},
     {"index": 232, "val": 0.5, "path": "/mod/press/depth/lfo2rate"},
-    {"index": 233, "val": 0.5, "path": "/mod/key/depth/lfo2rate"}
+    {"index": 233, "val": 0.5, "path": "/mod/key/depth/lfo2rate"},
+    {"index": 282, "val": 0.2, "path": "/fx/reverb/size"},
+    {"index": 283, "val": 0.82, "path": "/fx/reverb/damp"}
   ]
 }

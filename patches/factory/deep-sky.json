@@ -6,7 +6,7 @@
   "hint": "low chords, held long; the wheel speeds up the shimmer and opens the sky",
   "showcases": "pulses an octave apart, their width shimmering at 40 Hz, a low sub, a slow drifting filter, an endless tail",
   "origin": "Bank batch 3: Deep Sky",
-  "version": 7,
+  "version": 8,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -235,6 +235,8 @@
     {"index": 230, "val": 0.5, "path": "/mod/env/2/depth/lfo2rate"},
     {"index": 231, "val": 0.5, "path": "/mod/wheel/depth/lfo2rate"},
     {"index": 232, "val": 0.5, "path": "/mod/press/depth/lfo2rate"},
-    {"index": 233, "val": 0.5, "path": "/mod/key/depth/lfo2rate"}
+    {"index": 233, "val": 0.5, "path": "/mod/key/depth/lfo2rate"},
+    {"index": 282, "val": 0.9, "path": "/fx/reverb/size"},
+    {"index": 283, "val": 0.19, "path": "/fx/reverb/damp"}
   ]
 }

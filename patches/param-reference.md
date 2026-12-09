@@ -7,7 +7,7 @@ Paths relative to `src/main/java/de/privatepublic/pi/synth/`. `v` = raw 0..1 val
 
 ## 0. Gotchas, and defaults that aren't neutral
 
-- **`"version": 7` (the current format) is required in the patch JSON.** A missing version reads as 1. Then `migrate()` remaps `/osc/mode` (v1→v2→v3) and overwrites `EXC2_EXCITE`/`EXC2_DAMPING` with OSC1/OSC2 wave. In Exciter mode it also copies Wave1-LFO depth into Wave2 (PresetHandler.java:80-98, 194-196, 378-389). The patch values are laid over `P.defaultValues()`, not over the current state.
+- **`"version": 8` (the current format) is required in the patch JSON.** A missing version reads as 1. Then `migrate()` remaps `/osc/mode` (v1→v2→v3) and overwrites `EXC2_EXCITE`/`EXC2_DAMPING` with OSC1/OSC2 wave. In Exciter mode it also copies Wave1-LFO depth into Wave2 (PresetHandler.java:80-98, 194-196, 378-389). The patch values are laid over `P.defaultValues()`, not over the current state.
 - **LFO Depth (`/mod/1/amount`, `/mod/2/amount`, "Depth" in the UI) defaults to 1.** Every LFO matrix cell defaults to neutral 0.5, so a cell works as soon as it is set. A patch that wants a source (e.g. the wheel) to bring the LFO in sets Depth to 0. Patches written before 2026-12-05 store their Depth, so they are unchanged.
 - **Ring is a depth (since patch format v7).** `/osc/2/am` crossfades OSC2 from itself (0) into OSC1·OSC2 (1); the ratio comes from OSC2's Tune. Before v7 it set OSC2's frequency to target·4·amount and switched to the full product; `migrate()` converts (§4.4).
 - **Filters 1 and 2 are both off by default.** `/filter/n/enable` = 0. The filter env ADSR is all 0 (2 ms blip), and mod env 1 is all 0 with S = 0.
@@ -236,7 +236,14 @@ Chain: overdrive → bass boost → chorus → delay → reverb → ×volume →
 | `/amp/bassboost` | + 80 Hz resonant BP × VAL, then × 1/(1+VAL): +10 dB @80 Hz at .5, +14.6 at 1 (BassBooster.java:35-46) | .2–.4 |
 | `/fx/spread` | width = 1−VAL: splits OSC1 → L, OSC2 → R (Parallel with both filters on: F1 → L, F2 → R). Mono in serial routing (AnalogSynthVoice.java:131-353,631) | .3–.7 |
 | `/fx/chorus/drywet` | wet = VAL, dry = 1−VAL/2. Mono sum HP 100 Hz, 0..25 ms delay swept by a fixed **0.067 Hz** sine. R gets −wet, so wet partly cancels in mono (Chorus.java:37-72) | .2–.4 |
-| `/fx/reverb/oneknob` | wet = v^0.7, dry = 1−wet/2, comb feedback = .7+.28·(.15+.9v), damp = .4·(1−.9v) (Freeverb.java:161-172) | .1–.25 (wet .2–.38) |
+| `/fx/chorus/rate` | factor 8^(2v−1) on the mode's LFO rates (×⅛ … ×8, .5 = ×1 = as before): Sweep .067 Hz (bottom clamps at the LFO's .03 Hz), Ensemble .63 / 5.9 Hz. Label: the slow rate in Hz | .35–.65 |
+| `/fx/chorus/depth` | factor 2v on the delay swings (.5 = ×1): Sweep ±12.5 ms (0..50 ms at ×2, centred at half its travel), Ensemble ±1.3 / ±0.12 ms; 0 = a static delay. Label: the slow swing in ms | .3–.7 |
+| `/fx/chorus/ensemble` | > 0: **Ensemble** instead of the sweep: three taps around 7 ms, each moved ±1.3 ms at 0.63 Hz and ±0.12 ms at 5.9 Hz, taps 120° apart; L = (t1 + ½t2)·.75·wet, R = (t3 + ½t2)·.75·wet, no inversion (mono-safe). Same level as the sweep within 0.5 dB, same Pi load. Default 0 (older patches unchanged) | on for string machines and choirs |
+| `/fx/reverb/oneknob` (Amount) | wet = v^0.7, dry = 1−wet/2 (Freeverb.updateSettings). Before format 8 it also set the room: v7 patches load with Size = v, Damp = 1−.9v (`PresetHandler.migrate`; a knob at 0 keeps the default room) | .1–.25 (wet .2–.38) |
+| `/fx/reverb/size` | comb feedback = .7+.28·(.15+.9v): .742–.994; RT60 ≈ 0.7 s at 0, 1.4 s at .5, 4.1 s at .84, 33 s at 1, from the comb loop only (damping shortens the highs) (label: `Freeverb.decaySeconds`). Default .5 | .3–.7 |
+| `/fx/reverb/damp` | comb damping .4·v: 0 bright, 1 dark. Default .55 | .3–.7 |
+| `/fx/reverb/width` | Freeverb width: 1 full stereo (default, as before format 8), 0 mono tail | |
+| `/fx/reverb/predelay` | 250·v² ms before the tail (0 off, .2 = 10 ms, .5 = 63 ms, 1 = 250 ms); cleared by Panic | .2–.5 |
 | `/fx/delay/type` | 0 tape, > 0 digital | |
 | `/fx/delay/wet` | out = in·(1−wet) + delayed·wet. **Line input = L+R** (+6 dB for centred sound). wet 1 = no dry | .15–.3 |
 | `/fx/delay/feedback` | linear VAL. Decays for any fb < 1; 1.0 holds forever. Build-up under sustained input: digital 1/(1−fb), tape 1/(1−fb²) | .25–.5 |
@@ -638,3 +645,10 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 263 | `/turing/depth/lfo2amt` | MOD_TURING_LFO2AMT_AMOUNT | 0.5 |
 | 264 | `/turing/depth/lfo2rate` | MOD_TURING_LFO2RATE_AMOUNT | 0.5 |
 | 265–280 | `/turing/step/1..16` | TURING_STEP_FIRST + i | fixed random line |
+| 281 | `/fx/chorus/ensemble` | CHORUS_ENSEMBLE | 0 |
+| 282 | `/fx/reverb/size` | REVERB_SIZE | 0.5 |
+| 283 | `/fx/reverb/damp` | REVERB_DAMP | 0.55 |
+| 284 | `/fx/reverb/width` | REVERB_WIDTH | 1 |
+| 285 | `/fx/reverb/predelay` | REVERB_PREDELAY | 0 |
+| 286 | `/fx/chorus/rate` | CHORUS_RATE | 0.5 |
+| 287 | `/fx/chorus/depth` | CHORUS_MOD_DEPTH | 0.5 |

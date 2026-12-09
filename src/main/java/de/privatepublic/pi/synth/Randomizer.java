@@ -569,10 +569,20 @@ public class Randomizer {
 		final boolean wild = a == Archetype.WILD;
 		if (enable(spacious ? .5f : .3f)) {
 			P.setDirectly(P.CHORUS_DEPTH, spacious ? range(.2f, .8f) : fullRange());
+			if (enable(spacious ? .5f : .3f)) P.setDirectly(P.CHORUS_ENSEMBLE, 1f);
+			if (enable(.4f)) {
+				P.setDirectly(P.CHORUS_RATE, range(.3f, .75f));
+				P.setDirectly(P.CHORUS_MOD_DEPTH, range(.3f, .8f));
+			}
 		}
 		final float reverbChance = spacious ? .8f : struck ? .55f : wild ? .4f : .25f;
 		if (enable(reverbChance)) {
-			P.setDirectly(P.REVERB_ONE_KNOB, spacious ? range(.3f, .9f) : struck ? range(.15f, .6f) : wild ? range(.1f, 1) : range(.08f, .3f));
+			final float amount = spacious ? range(.3f, .9f) : struck ? range(.15f, .6f) : wild ? range(.1f, 1) : range(.08f, .3f);
+			P.setDirectly(P.REVERB_ONE_KNOB, amount);
+			// the room grows with the amount, as with the old one knob, give or take
+			P.setDirectly(P.REVERB_SIZE, Math.max(0, Math.min(1, amount + range(-.2f, .2f))));
+			P.setDirectly(P.REVERB_DAMP, Math.max(0, Math.min(1, 1 - .9f * amount + range(-.15f, .15f))));
+			if (enable(spacious ? .4f : .15f)) P.setDirectly(P.REVERB_PREDELAY, range(.2f, .6f));
 		}
 		final float driveChance = wild ? .35f : (a == Archetype.BASS || a == Archetype.LEAD) ? .25f : .12f;
 		if (enable(driveChance)) {

@@ -6,7 +6,7 @@
    "Bass",
    "Punchy"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "mono bass lines; hit harder to split the saw; the wheel opens it",
   "params": [
@@ -928,7 +928,7 @@
    "Pluck",
    "Warm"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "bass lines, dig in for the thump; the wheel opens the tone",
   "params": [
@@ -1851,7 +1851,7 @@
    "Dirty",
    "Metallic"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "mono riffs low down, dig in with velocity; the wheel sweeps the ring modulator",
   "params": [
@@ -2762,6 +2762,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.1
+   },
+   {
+    "index": 283,
+    "val": 0.91
    }
   ]
  },
@@ -2773,7 +2781,7 @@
    "Dirty",
    "Metallic"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "mono bass lines; hit hard for the ring; the wheel moves up the FM frames and opens it",
   "params": [
@@ -3696,7 +3704,7 @@
    "Dirty",
    "Punchy"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "mono lines with slides; velocity bites; the wheel opens and fattens the squelch",
   "params": [
@@ -4618,7 +4626,7 @@
    "Synth",
    "Dirty"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "bass lines and drones; velocity bites; the wheel throws it into ring-mod buzz",
   "params": [
@@ -5540,7 +5548,7 @@
    "Dirty",
    "Punchy"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "mono bass notes held long; the wheel sets the wobble speed and depth",
   "params": [
@@ -6462,7 +6470,7 @@
    "Bright",
    "Expressive"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "mono melodies; pressure adds vibrato, the wheel growls into sync",
   "params": [
@@ -7373,6 +7381,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.15
+   },
+   {
+    "index": 283,
+    "val": 0.865
    }
   ]
  },
@@ -7385,7 +7401,7 @@
    "Bright",
    "Expressive"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "mono lead, hold notes and let it chew; the wheel pushes the sync higher",
   "params": [
@@ -8296,6 +8312,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.25
+   },
+   {
+    "index": 283,
+    "val": 0.775
    }
   ]
  },
@@ -8307,7 +8331,7 @@
    "FX",
    "Metallic"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "short melodies, staccato; the wheel sweeps the ringing band and speeds up the warble",
   "params": [
@@ -9218,6 +9242,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.25
+   },
+   {
+    "index": 283,
+    "val": 0.775
    }
   ]
  },
@@ -9228,7 +9260,7 @@
    "Lead",
    "Expressive"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "slow mono melodies, legato; the vibrato grows by itself, pressure deepens it, the wheel makes it sing harder",
   "params": [
@@ -10139,6 +10171,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.6
+   },
+   {
+    "index": 283,
+    "val": 0.46
    }
   ]
  },
@@ -10149,7 +10189,7 @@
    "Pad",
    "Warm"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "slow chords; the wheel deepens the tremolo",
   "params": [
@@ -11072,7 +11112,7 @@
    "Dark",
    "Slow"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "low notes and fifths, held; the wheel opens the abyss",
   "params": [
@@ -11983,6 +12023,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 1.0
+   },
+   {
+    "index": 283,
+    "val": 0.1
    }
   ]
  },
@@ -11994,7 +12042,7 @@
    "Dark",
    "Slow"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "low chords, held long; the wheel speeds up the shimmer and opens the sky",
   "params": [
@@ -12905,6 +12953,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.9
+   },
+   {
+    "index": 283,
+    "val": 0.19
    }
   ]
  },
@@ -12917,7 +12973,7 @@
    "Evolving",
    "Slow"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "hold chords and let the cave answer; the wheel makes the ice glint, faster and brighter",
   "params": [
@@ -13828,6 +13884,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.85
+   },
+   {
+    "index": 283,
+    "val": 0.235
    }
   ]
  },
@@ -13840,7 +13904,7 @@
    "Airy",
    "Evolving"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "wide chords, held; it dawns slowly; the wheel speeds up the curtains, hollows and brightens them",
   "params": [
@@ -14751,6 +14815,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.75
+   },
+   {
+    "index": 283,
+    "val": 0.325
    }
   ]
  },
@@ -14762,7 +14834,7 @@
    "Dirty",
    "Slow"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "slow chords; the wheel grinds it harder and brighter",
   "params": [
@@ -15673,6 +15745,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.5
+   },
+   {
+    "index": 283,
+    "val": 0.55
    }
   ]
  },
@@ -15685,7 +15765,7 @@
    "Warm",
    "Evolving"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "chords, held; every voice drifts on its own; the wheel bends the overtones",
   "params": [
@@ -16596,6 +16676,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.45
+   },
+   {
+    "index": 283,
+    "val": 0.595
    }
   ]
  },
@@ -16607,7 +16695,7 @@
    "Metallic",
    "Evolving"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "slow notes and fifths; velocity opens it; the wheel bends the ring into metal and opens the ladder",
   "params": [
@@ -17518,6 +17606,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.6
+   },
+   {
+    "index": 283,
+    "val": 0.46
    }
   ]
  },
@@ -17530,7 +17626,7 @@
    "Evolving",
    "Airy"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "hold chords; two loops at different speeds make the rhythm; the wheel speeds up the vowels",
   "params": [
@@ -18441,6 +18537,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.6
+   },
+   {
+    "index": 283,
+    "val": 0.46
    }
   ]
  },
@@ -18452,7 +18556,7 @@
    "Pluck",
    "Evolving"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "hold single keys and chords: each key plays its own little riff; the wheel speeds it up and brightens it",
   "params": [
@@ -19363,6 +19467,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.35
+   },
+   {
+    "index": 283,
+    "val": 0.685
    }
   ]
  },
@@ -19374,7 +19486,7 @@
    "FX",
    "Metallic"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "hold notes and let them stutter; the wheel breaks it further",
   "params": [
@@ -20285,6 +20397,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.3
+   },
+   {
+    "index": 283,
+    "val": 0.73
    }
   ]
  },
@@ -20296,7 +20416,7 @@
    "Warm",
    "Expressive"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "ballads and comping; play hard for the bark; the wheel adds tremolo",
   "params": [
@@ -21207,6 +21327,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.2
+   },
+   {
+    "index": 283,
+    "val": 0.82
    }
   ]
  },
@@ -21216,7 +21344,7 @@
   "tags": [
    "Keys"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "play it like a piano; the wheel is the felt (moderator)",
   "params": [
@@ -22127,6 +22255,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.3
+   },
+   {
+    "index": 283,
+    "val": 0.73
    }
   ]
  },
@@ -22138,7 +22274,7 @@
    "Evolving",
    "Warm"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "slow chords with space between them; the wheel bends the echoes, doubles the wow and wears the tape dull",
   "params": [
@@ -23049,6 +23185,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.3
+   },
+   {
+    "index": 283,
+    "val": 0.73
    }
   ]
  },
@@ -23061,7 +23205,7 @@
    "Dirty",
    "Metallic"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "stabs and short chords, velocity = how hard it breaks; the wheel detunes the damage",
   "params": [
@@ -23972,6 +24116,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.2
+   },
+   {
+    "index": 283,
+    "val": 0.82
    }
   ]
  },
@@ -23983,7 +24135,7 @@
    "Metallic",
    "Dirty"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "play it like a piano; every note comes out different; the wheel brings in the clang",
   "params": [
@@ -24894,6 +25046,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.35
+   },
+   {
+    "index": 283,
+    "val": 0.685
    }
   ]
  },
@@ -24905,7 +25065,7 @@
    "Dark",
    "Evolving"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "chords and slow melodies; the wheel brings it up to the surface",
   "params": [
@@ -25816,6 +25976,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.55
+   },
+   {
+    "index": 283,
+    "val": 0.505
    }
   ]
  },
@@ -25827,7 +25995,7 @@
    "Warm",
    "Dirty"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "comping and runs; the wheel speeds up the rotary",
   "params": [
@@ -26738,6 +26906,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.15
+   },
+   {
+    "index": 283,
+    "val": 0.865
    }
   ]
  },
@@ -26749,7 +26925,7 @@
    "Dirty",
    "Warm"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "chords and riffs; the wheel spins the rotor up and pushes the fuzz",
   "params": [
@@ -27660,6 +27836,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.25
+   },
+   {
+    "index": 283,
+    "val": 0.775
    }
   ]
  },
@@ -27671,7 +27855,7 @@
    "Hollow",
    "Evolving"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "long chords; the organ breathes by itself; the wheel makes it breathe faster and brighter",
   "params": [
@@ -28582,6 +28766,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.35
+   },
+   {
+    "index": 283,
+    "val": 0.685
    }
   ]
  },
@@ -28593,7 +28785,7 @@
    "Hollow",
    "Evolving"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "slow chords; the wheel makes the reeds beat and the bellows pump faster",
   "params": [
@@ -29504,6 +29696,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.45
+   },
+   {
+    "index": 283,
+    "val": 0.595
    }
   ]
  },
@@ -29514,7 +29714,7 @@
    "Pluck",
    "Bright"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "strummed chords and picking; the wheel slides up a whole tone",
   "params": [
@@ -30425,6 +30625,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.25
+   },
+   {
+    "index": 283,
+    "val": 0.775
    }
   ]
  },
@@ -30436,7 +30644,7 @@
    "Lead",
    "Dirty"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "power chords (one key does the fifth) and riffs; the wheel is the wah",
   "params": [
@@ -31347,6 +31555,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.2
+   },
+   {
+    "index": 283,
+    "val": 0.82
    }
   ]
  },
@@ -31358,7 +31574,7 @@
    "Bright",
    "Evolving"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "arpeggios and broken chords; the wheel deepens the tremolo and speeds it up",
   "params": [
@@ -32269,6 +32485,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.4
+   },
+   {
+    "index": 283,
+    "val": 0.64
    }
   ]
  },
@@ -32280,7 +32504,7 @@
    "Perc",
    "Metallic"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "arpeggios and rhythms; every note comes out a little different; the wheel brings in the bright buzz",
   "params": [
@@ -33191,6 +33415,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.25
+   },
+   {
+    "index": 283,
+    "val": 0.775
    }
   ]
  },
@@ -33201,7 +33433,7 @@
    "Bell",
    "Synth"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "single notes and slow melodies; the wheel deepens the slow drift",
   "params": [
@@ -34124,7 +34356,7 @@
    "Airy",
    "Bright"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "high single notes and sparse chords; the wheel turns it to the twelfth and thins it to dust",
   "params": [
@@ -35035,6 +35267,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.95
+   },
+   {
+    "index": 283,
+    "val": 0.145
    }
   ]
  },
@@ -35047,7 +35287,7 @@
    "Metallic",
    "Airy"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "slow single notes; it breathes while held; the wheel brightens the glass",
   "params": [
@@ -35958,6 +36198,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.7
+   },
+   {
+    "index": 283,
+    "val": 0.37
    }
   ]
  },
@@ -35969,7 +36217,7 @@
    "Dark",
    "Slow"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "single notes, far apart; they sink as they ring; the wheel sinks them a whole tone deeper and darker",
   "params": [
@@ -36880,6 +37128,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.6
+   },
+   {
+    "index": 283,
+    "val": 0.46
    }
   ]
  },
@@ -36891,7 +37147,7 @@
    "Bell",
    "Warm"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "melodies and fast runs; the wheel stretches it into a gamelan",
   "params": [
@@ -37802,6 +38058,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.2
+   },
+   {
+    "index": 283,
+    "val": 0.82
    }
   ]
  },
@@ -37813,7 +38077,7 @@
    "Metallic",
    "Dirty"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "a scrap-metal kit across the keys, rhythms; every hit a little different; the wheel brings in more metal",
   "params": [
@@ -38724,6 +38988,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.2
+   },
+   {
+    "index": 283,
+    "val": 0.82
    }
   ]
  },
@@ -38735,7 +39007,7 @@
    "Warm",
    "Punchy"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "chords and stabs, velocity for bite; the wheel growls",
   "params": [
@@ -39646,6 +39918,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.25
+   },
+   {
+    "index": 283,
+    "val": 0.775
    }
   ]
  },
@@ -39657,7 +39937,7 @@
    "Pad",
    "Slow"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "slow chords, swelling; the wheel brings the horns closer, brighter and rasping",
   "params": [
@@ -40568,6 +40848,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.9
+   },
+   {
+    "index": 283,
+    "val": 0.19
    }
   ]
  },
@@ -40579,7 +40867,7 @@
    "Dirty",
    "Punchy"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "stabs and riffs, velocity for the grit; the wheel brightens and tears it",
   "params": [
@@ -41490,6 +41778,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.25
+   },
+   {
+    "index": 283,
+    "val": 0.775
    }
   ]
  },
@@ -41501,7 +41797,7 @@
    "Metallic",
    "Expressive"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "stabs and swells, velocity for the blat; the wheel adds vibrato, brightens and bends the partials further",
   "params": [
@@ -42412,6 +42708,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.35
+   },
+   {
+    "index": 283,
+    "val": 0.685
    }
   ]
  },
@@ -42423,7 +42727,7 @@
    "Pad",
    "Warm"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "slow chords; the wheel brightens",
   "params": [
@@ -43334,6 +43638,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.35
+   },
+   {
+    "index": 283,
+    "val": 0.685
    }
   ]
  },
@@ -43346,7 +43658,7 @@
    "Airy",
    "Slow"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "long chords; the wheel brightens the glass and lifts the octave",
   "params": [
@@ -44257,6 +44569,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.8
+   },
+   {
+    "index": 283,
+    "val": 0.28
    }
   ]
  },
@@ -44268,7 +44588,7 @@
    "Pad",
    "Slow"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "long chords; the tide swells by itself; the wheel brings faster, higher waves",
   "params": [
@@ -45179,6 +45499,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.6
+   },
+   {
+    "index": 283,
+    "val": 0.46
    }
   ]
  },
@@ -45191,7 +45519,7 @@
    "Airy",
    "Evolving"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "hold chords for long; the wheel lets the ghosts breathe faster",
   "params": [
@@ -46102,6 +46430,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.9
+   },
+   {
+    "index": 283,
+    "val": 0.19
    }
   ]
  },
@@ -46114,7 +46450,7 @@
    "Airy",
    "Slow"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "slow mono phrases with big leaps; the wheel makes it drift further, pressure opens the mouth",
   "params": [
@@ -47025,6 +47361,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 1.0
+   },
+   {
+    "index": 283,
+    "val": 0.1
    }
   ]
  },
@@ -47036,7 +47380,7 @@
    "Airy",
    "Evolving"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "hold chords and the voices signal; the wheel makes them chatter faster and brighter",
   "params": [
@@ -47947,6 +48291,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.6
+   },
+   {
+    "index": 283,
+    "val": 0.46
    }
   ]
  },
@@ -47959,7 +48311,7 @@
    "Expressive",
    "Dirty"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "mono phrases; it talks by itself; the wheel makes it talk faster",
   "params": [
@@ -48870,6 +49222,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.3
+   },
+   {
+    "index": 283,
+    "val": 0.73
    }
   ]
  },
@@ -48882,7 +49242,7 @@
    "Airy",
    "Evolving"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "single plucked notes, let them ring into each other; the wheel bends the echoes",
   "params": [
@@ -49793,6 +50153,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.95
+   },
+   {
+    "index": 283,
+    "val": 0.145
    }
   ]
  },
@@ -49804,7 +50172,7 @@
    "Dirty",
    "Evolving"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "hold low notes and let it sputter; the wheel makes it spit faster and hiss",
   "params": [
@@ -50715,6 +51083,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.2
+   },
+   {
+    "index": 283,
+    "val": 0.82
    }
   ]
  },
@@ -50727,7 +51103,7 @@
    "Metallic",
    "Evolving"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "hold a few notes and listen; the wheel makes them chatter",
   "params": [
@@ -51638,6 +52014,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.35
+   },
+   {
+    "index": 283,
+    "val": 0.685
    }
   ]
  },
@@ -51648,7 +52032,7 @@
    "FX",
    "Metallic"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "hold a note and let it talk; the wheel makes it chatter",
   "params": [
@@ -52570,7 +52954,7 @@
    "Bright",
    "Evolving"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "hold notes and chords; the wheel opens the vortex wider",
   "params": [
@@ -53481,6 +53865,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.4
+   },
+   {
+    "index": 283,
+    "val": 0.64
    }
   ]
  },
@@ -53492,7 +53884,7 @@
    "Metallic",
    "Evolving"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "single notes, held: each spins up and slows down; the wheel whips it faster",
   "params": [
@@ -54403,6 +54795,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.45
+   },
+   {
+    "index": 283,
+    "val": 0.595
    }
   ]
  },
@@ -54414,7 +54814,7 @@
    "Airy",
    "Evolving"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "hold chords and let them whisper; the wheel scatters the partials and brings up a little breath",
   "params": [
@@ -55325,6 +55725,14 @@
    {
     "index": 233,
     "val": 0.5
+   },
+   {
+    "index": 282,
+    "val": 0.85
+   },
+   {
+    "index": 283,
+    "val": 0.235
    }
   ]
  },
@@ -55334,7 +55742,7 @@
   "tags": [
    "Template"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "a plain saw to start from; the wheel is a gentle vibrato",
   "params": [
@@ -56254,7 +56662,7 @@
   "tags": [
    "Template"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "the gap-saw set at its middle frame; the wheel is a gentle vibrato",
   "params": [
@@ -57174,7 +57582,7 @@
   "tags": [
    "Template"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "a hollow additive spectrum to start from; the wheel is a gentle vibrato",
   "params": [
@@ -58094,7 +58502,7 @@
   "tags": [
    "Template"
   ],
-  "version": 7,
+  "version": 8,
   "date": 0,
   "hint": "a plain plucked string to start from; the wheel is a gentle vibrato",
   "params": [

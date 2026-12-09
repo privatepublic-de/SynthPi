@@ -6,7 +6,7 @@
   "hint": "a hollow additive spectrum to start from; the wheel is a gentle vibrato",
   "showcases": "one additive oscillator, rounder than a saw, odd partials favoured, a touch of shimmer, an open filter, no effects",
   "origin": "Bank inits: Init Additive",
-  "version": 7,
+  "version": 8,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

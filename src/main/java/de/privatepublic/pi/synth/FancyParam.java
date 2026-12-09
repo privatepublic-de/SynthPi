@@ -3,6 +3,8 @@ package de.privatepublic.pi.synth;
 import java.text.DecimalFormat;
 
 import de.privatepublic.pi.synth.modules.fx.MultiModeFilter;
+import de.privatepublic.pi.synth.modules.fx.Chorus;
+import de.privatepublic.pi.synth.modules.fx.Freeverb;
 import de.privatepublic.pi.synth.modules.mod.EnvADSR;
 import de.privatepublic.pi.synth.modules.mod.LFO;
 import de.privatepublic.pi.synth.modules.mod.TuringMachine;
@@ -19,7 +21,14 @@ public class FancyParam {
 		NAME[P.VOLUME] = "Volume";
 		NAME[P.OVERDRIVE] = "Overdrive";
 		NAME[P.CHORUS_DEPTH] = "Chorus";
+		NAME[P.CHORUS_ENSEMBLE] = "Chorus Ensemble";
+		NAME[P.CHORUS_RATE] = "Chorus Rate";
+		NAME[P.CHORUS_MOD_DEPTH] = "Chorus Depth";
 		NAME[P.REVERB_ONE_KNOB] = "Reverb";
+		NAME[P.REVERB_SIZE] = "Reverb Size";
+		NAME[P.REVERB_DAMP] = "Reverb Damp";
+		NAME[P.REVERB_WIDTH] = "Reverb Width";
+		NAME[P.REVERB_PREDELAY] = "Reverb Pre-delay";
 		NAME[P.DELAY_WET] = "Delay Mix";
 		NAME[P.DELAY_FEEDBACK] = "Delay Feedback";
 		NAME[P.DELAY_RATE] = "Delay Rate";
@@ -184,6 +193,7 @@ public class FancyParam {
 		case P.LFO2_SYNC: return new int[] { P.LFO2_RATE };
 		case P.TURING_SYNC: return new int[] { P.TURING_RATE };
 		case P.DELAY_SYNC: return new int[] { P.DELAY_RATE, P.DELAY_RATE_RIGHT };
+		case P.CHORUS_ENSEMBLE: return new int[] { P.CHORUS_RATE, P.CHORUS_MOD_DEPTH };
 		default:
 			for (final EnvADSR.EnvelopeParamConfig c : ENV_CONFS) {
 				if (c.indexSync == paramindex || c.indexLoop == paramindex) return new int[] { c.indexD };
@@ -321,6 +331,7 @@ public class FancyParam {
 		case P.FILTER2_ENV_SYNC:
 		case P.AMP_ENV_SYNC:
 		case P.DELAY_SYNC:
+		case P.CHORUS_ENSEMBLE:
 		case P.TURING_SYNC:
 		case P.TURING_KEY:
 			result = value>0?"ON":"OFF";
@@ -367,6 +378,25 @@ public class FancyParam {
 			// power share of source 1 / source 2: the equal-power law of P.setDirectly
 			// is linear in position, so the shares are the position itself
 			result = FORMAT_INT.format((1-value)*100)+"/"+FORMAT_INT.format(value*100);
+			break;
+		case P.REVERB_SIZE: {
+			// the tail's RT60
+			final float t = Freeverb.decaySeconds(value);
+			result = t < 10 ? FORMAT_FLOAT.format(t) + "s" : Math.round(t) + "s";
+			break;
+		}
+		case P.CHORUS_RATE: {
+			// the slow LFO of the current mode
+			final float hz = Chorus.rateHz(P.IS[P.CHORUS_ENSEMBLE], value);
+			result = hz < 1 ? FORMAT_FLOAT2.format(hz) + "Hz" : FORMAT_FLOAT.format(hz) + "Hz";
+			break;
+		}
+		case P.CHORUS_MOD_DEPTH:
+			// the slow delay swing of the current mode
+			result = "±" + FORMAT_FLOAT.format(Chorus.depthMs(P.IS[P.CHORUS_ENSEMBLE], value)) + "ms";
+			break;
+		case P.REVERB_PREDELAY:
+			result = value <= 0 ? "Off" : Math.round(Freeverb.preDelayMs(value)) + "ms";
 			break;
 		case P.DELAY_RATE:
 		case P.DELAY_RATE_RIGHT: {

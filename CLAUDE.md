@@ -51,7 +51,7 @@ User data lives in `~/synthpi/`: `user-patches.json`, `settings.json`, `recent.j
 
 ### `P.java` is the global parameter store
 
-[P.java](src/main/java/de/privatepublic/pi/synth/P.java) is the single source of truth for synth state. Parameters are addressed by integer index constants (e.g. `P.FILTER1_FREQ`, `P.OSC1_WAVE`); `PARAM_STORE_SIZE` (281) sizes every parameter array. For each parameter index, `P` precomputes several derived representations so the audio thread doesn't have to:
+[P.java](src/main/java/de/privatepublic/pi/synth/P.java) is the single source of truth for synth state. Parameters are addressed by integer index constants (e.g. `P.FILTER1_FREQ`, `P.OSC1_WAVE`); `PARAM_STORE_SIZE` (288) sizes every parameter array. For each parameter index, `P` precomputes several derived representations so the audio thread doesn't have to:
 
 - `VAL[i]` — raw 0–1
 - `VALC[i]` — centered −1..1 (`(VAL-0.5)*2`)
@@ -69,7 +69,7 @@ User data lives in `~/synthpi/`: `user-patches.json`, `settings.json`, `recent.j
 
 `AnalogSynth` (the only `ISynth` impl) owns:
 - a fixed pool of 8 `AnalogSynthVoice` instances (`P.POLYPHONY_MAX`)
-- a single chain of FX `IProcessor`s applied to the summed voice output: `DistortionExp → Chorus → Delay → Freeverb` (and `Limiter` if `P.LIMITER_ENABLED`)
+- a single chain of FX `IProcessor`s applied to the summed voice output: `DistortionExp → Chorus → Delay → Freeverb` (and `Limiter` if `P.LIMITER_ENABLED`); the Chorus is a slow sweep or, with Ensemble (`/fx/chorus/ensemble`, the Chorus module's Type on the FX page), a three-tap string-machine ensemble, both with Rate and Depth (centre = ×1); the reverb has Amount, Size, Damp, Width and Pre-delay (patch format 8 split them off the old one knob)
 - voice allocation in `onMidiNoteMessage`: prefers a voice already playing the same note, else picks the lowest `captureWeight` (RESTing voices win, then released voices by env value, then by hold time)
 - mono/legato handling via the static `Key` list
 

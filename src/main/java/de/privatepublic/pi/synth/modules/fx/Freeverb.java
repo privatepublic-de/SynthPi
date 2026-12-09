@@ -47,6 +47,9 @@ public final class Freeverb implements IProcessor {
     private int numallpasses;
     private Allpass[] allpassL;
     private Allpass[] allpassR;
+    // pre-delay: a ring buffer on the mono input, up to 250 ms
+    private final float[] preDelayLine = new float[(int) (0.25f * P.SAMPLE_RATE_HZ) + 1];
+    private int preDelay, preDelayIdx;
     //scratch buffers
     private float[] inScratch = null;
     private float[] outScratchL = null;
@@ -158,20 +161,38 @@ public final class Freeverb implements IProcessor {
 //        mute();
     }
     
-    public void updateOneKnobSetting() {
+    /**
+     * Reads Amount, Size, Damp, Width and Pre-delay from {@link P}. Amount keeps
+     * the old one-knob law for wet and dry; Size and Damp take the room the
+     * knob used to set with it (room = .15 + .9·Size: comb feedback .742–.994;
+     * Damp = the comb damping, 0 bright … 1 dark), so a format-7 patch
+     * migrated to Size = knob, Damp = 1 − .9·knob sounds as before.
+     */
+    public void updateSettings() {
     	final float val = P.VAL[P.REVERB_ONE_KNOB];
     	final float wet  = (float)(val == 0 ? 0 : Math.pow(val, 0.7));
-    	final float room = 0.15f + val * 0.9f; // reaches 1.05 → roomsize≈0.994 (vs 0.98), ~2× longer tail
-    	final float damp = 1f - val * 0.9f;
     	// dry tracks inversely with wet across the full range so reverb adds
     	// character rather than loudness — avoids energy accumulation when wet
     	// was rising on top of a flat 1.0 dry through the bottom half of travel.
     	final float dry  = 1.0f - wet * 0.5f;
     	setDry(dry);
     	setWet(wet);
-    	setRoomSize(room);
-    	setDamp(damp);
-//    	log.debug("Reverb settings dry: {}, wet: {}, room: {}, damp: {}", getDry(), getWet(), getRoomSize(), getDamp());
+    	setRoomSize(0.15f + P.VAL[P.REVERB_SIZE] * 0.9f); // 1 → roomsize ≈ 0.994
+    	setDamp(P.VAL[P.REVERB_DAMP]);
+    	setWidth(P.VAL[P.REVERB_WIDTH]);
+    	preDelay = Math.min(preDelayLine.length - 1, Math.round(preDelayMs(P.VAL[P.REVERB_PREDELAY]) / P.MILLIS_PER_SAMPLE_FRAME));
+    }
+
+    /** Pre-delay fader → ms: 250·v² (0 = none). */
+    public static float preDelayMs(final float v) {
+    	return 250f * v * v;
+    }
+
+    /** Size fader → the tail's RT60 in seconds, from the mean comb loop
+     * (≈ 1366 samples) and its feedback; damping shortens the highs only. */
+    public static float decaySeconds(final float size) {
+    	final double g = (0.15 + size * 0.9) * scaleroom + offsetroom;
+    	return (float) (-3.0 * 1366 / P.SAMPLE_RATE_HZ / Math.log10(g));
     }
     
 
@@ -268,8 +289,19 @@ public final class Freeverb implements IProcessor {
         outR = buffers[1];
 
         final float again = gain / 2;
-        for (int i = 0; i < buffersize; i++) {
-            inScratch[i] = (inL[i] + inR[i]) * again;
+        if (preDelay == 0) {
+            for (int i = 0; i < buffersize; i++) {
+                inScratch[i] = (inL[i] + inR[i]) * again;
+            }
+        } else {
+            final int len = preDelayLine.length;
+            for (int i = 0; i < buffersize; i++) {
+                preDelayLine[preDelayIdx] = (inL[i] + inR[i]) * again;
+                int r = preDelayIdx - preDelay;
+                if (r < 0) r += len;
+                inScratch[i] = preDelayLine[r];
+                if (++preDelayIdx == len) preDelayIdx = 0;
+            }
         }
 
         for (int i = 0; i < numcombs; i++) {
@@ -315,6 +347,7 @@ public final class Freeverb implements IProcessor {
             allpassL[i].mute();
             allpassR[i].mute();
         }
+        Arrays.fill(preDelayLine, 0);
     }
 
     private void update() {

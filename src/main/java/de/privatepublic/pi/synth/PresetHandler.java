@@ -91,9 +91,12 @@ public class PresetHandler {
 	 *       pitch, with Sync off. Older loads get depth 1, that ratio in
 	 *       Tune / Fine, Sync off and their matrix Ring routings (which moved
 	 *       the ratio) on Pitch 2 ({@link #ringFromV6}).</li>
+	 *   <li>8 — the reverb's one knob is its Amount only; Size, Damp, Width
+	 *       and Pre-delay are parameters of their own. Older loads with the
+	 *       knob up get the room it set: Size = knob, Damp = 1 − .9 · knob.</li>
 	 * </ul>
 	 */
-	public static final int CURRENT_PATCH_VERSION = 7;
+	public static final int CURRENT_PATCH_VERSION = 8;
 
 	/** Brings a patch's assembled parameter values (defaults + its own) from
 	 * {@code version} up to {@link #CURRENT_PATCH_VERSION}. */
@@ -126,6 +129,14 @@ public class PresetHandler {
 		}
 		if (version < 7) {
 			ringFromV6(v);
+		}
+		if (version < 8) {
+			// at 0 the reverb is silent: keep the default room for whoever turns it up
+			final float knob = v[P.REVERB_ONE_KNOB];
+			if (knob > 0) {
+				v[P.REVERB_SIZE] = knob;
+				v[P.REVERB_DAMP] = 1f - .9f * knob;
+			}
 		}
 	}
 

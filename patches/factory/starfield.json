@@ -6,7 +6,7 @@
   "hint": "high single notes and sparse chords; the wheel turns it to the twelfth and thins it to dust",
   "showcases": "noise-excited strings plucked at the very end, each note excited differently (S&H), a twelfth above, a huge tail",
   "origin": "Bank batch 2: Starfield",
-  "version": 7,
+  "version": 8,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -235,6 +235,8 @@
     {"index": 230, "val": 0.5, "path": "/mod/env/2/depth/lfo2rate"},
     {"index": 231, "val": 0.5, "path": "/mod/wheel/depth/lfo2rate"},
     {"index": 232, "val": 0.5, "path": "/mod/press/depth/lfo2rate"},
-    {"index": 233, "val": 0.5, "path": "/mod/key/depth/lfo2rate"}
+    {"index": 233, "val": 0.5, "path": "/mod/key/depth/lfo2rate"},
+    {"index": 282, "val": 0.95, "path": "/fx/reverb/size"},
+    {"index": 283, "val": 0.145, "path": "/fx/reverb/damp"}
   ]
 }

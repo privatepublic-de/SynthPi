@@ -6,7 +6,7 @@
   "hint": "play it like a piano; the wheel is the felt (moderator)",
   "showcases": "a felt hammer (saw) on damped strings, darker, a honky-tonk detune, the knock",
   "origin": "Bank batch 1: Upright Piano B",
-  "version": 7,
+  "version": 8,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -235,6 +235,8 @@
     {"index": 230, "val": 0.5, "path": "/mod/env/2/depth/lfo2rate"},
     {"index": 231, "val": 0.5, "path": "/mod/wheel/depth/lfo2rate"},
     {"index": 232, "val": 0.5, "path": "/mod/press/depth/lfo2rate"},
-    {"index": 233, "val": 0.5, "path": "/mod/key/depth/lfo2rate"}
+    {"index": 233, "val": 0.5, "path": "/mod/key/depth/lfo2rate"},
+    {"index": 282, "val": 0.3, "path": "/fx/reverb/size"},
+    {"index": 283, "val": 0.73, "path": "/fx/reverb/damp"}
   ]
 }

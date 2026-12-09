@@ -360,10 +360,12 @@ export const PAGES = [
 		],
 	},
 	{
-		id: "fx", tab: "FX", tint: "catfx", cols: 10,
+		// two rows, two stacks: Color over Chorus, Delay over Reverb
+		id: "fx", tab: "FX", tint: "catfx", cols: 9,
+		piRows: "repeat(2, minmax(0, 1fr))",
 		modules: [
 			{
-				id: "color", title: "Color", span: 3,
+				id: "color", title: "Color", span: 3, piRow: 1, piCol: "1 / span 4", inner: 3,
 				controls: [
 					{ kind: "fader", path: "/fx/overdrive", label: "Drive", col: 1 },
 					{ kind: "fader", path: "/amp/bassboost", label: "Bass", col: 2 },
@@ -371,15 +373,18 @@ export const PAGES = [
 				],
 			},
 			{
-				id: "space", title: "Space", span: 2,
+				// its type first, like the delay's
+				id: "chorus", title: "Chorus", span: 4, piRow: 2, piCol: "1 / span 4",
 				controls: [
-					{ kind: "fader", path: "/fx/chorus/drywet", label: "Chorus", col: 1 },
-					{ kind: "fader", path: "/fx/reverb/oneknob", label: "Reverb", col: 2 },
+					{ kind: "select", path: "/fx/chorus/ensemble", label: "Type", options: ["Sweep", "Ensemble"], col: 1 },
+					{ kind: "fader", path: "/fx/chorus/drywet", label: "Amount", col: 2 },
+					{ kind: "fader", path: "/fx/chorus/rate", label: "Rate", bipolar: true, serverLabel: true, col: 3 },
+					{ kind: "fader", path: "/fx/chorus/depth", label: "Depth", bipolar: true, serverLabel: true, col: 4 },
 				],
 			},
 			{
 				// its type and Sync in a column of their own, like the LFO's Shape
-				id: "delay", title: "Delay", span: 5,
+				id: "delay", title: "Delay", span: 5, piRow: 1, piCol: "5 / span 5",
 				controls: [
 					{
 						kind: "select", path: "/fx/delay/type", label: "Type", options: ["Tape", "Digital"], col: 1,
@@ -389,6 +394,16 @@ export const PAGES = [
 					{ kind: "fader", path: "/fx/delay/rate", label: "Time", col: 3 },
 					{ kind: "fader", path: "/fx/delay/rateright", label: "Time R", ghost: "digital", col: 4 },
 					{ kind: "fader", path: "/fx/delay/feedback", label: "Feedback", col: 5 },
+				],
+			},
+			{
+				id: "reverb", title: "Reverb", span: 5, piRow: 2, piCol: "5 / span 5",
+				controls: [
+					{ kind: "fader", path: "/fx/reverb/oneknob", label: "Amount", col: 1 },
+					{ kind: "fader", path: "/fx/reverb/size", label: "Size", col: 2 },
+					{ kind: "fader", path: "/fx/reverb/damp", label: "Damp", col: 3 },
+					{ kind: "fader", path: "/fx/reverb/width", label: "Width", col: 4 },
+					{ kind: "fader", path: "/fx/reverb/predelay", label: "Pre-delay", col: 5 },
 				],
 			},
 		],

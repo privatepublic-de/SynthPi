@@ -157,7 +157,7 @@ public class P {
 	}
 
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 281;
+	public static final int PARAM_STORE_SIZE = 288;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -700,6 +700,20 @@ public class P {
 	/** First of the 16 step values (0..1 = -1..1); not a control. */
 	public static final int TURING_STEP_FIRST = 265;
 	public static final int TURING_STEP_COUNT = 16;
+	/** Chorus mode: 0 the classic slow sweep, on = three-tap ensemble (Chorus.java); 0 keeps older patches unchanged */
+	public static final int CHORUS_ENSEMBLE = 281;
+	// Reverb (Freeverb): REVERB_ONE_KNOB is its Amount (wet/dry) since patch
+	// format 8; the room it also set is in Size / Damp now (PresetHandler.migrate
+	// derives them from the old knob). Width and Pre-delay are new (1 and 0 =
+	// as before).
+	public static final int REVERB_SIZE = 282;
+	public static final int REVERB_DAMP = 283;
+	public static final int REVERB_WIDTH = 284;
+	public static final int REVERB_PREDELAY = 285;
+	// Chorus Rate / Depth: factors on the mode's own LFO rates and delay
+	// swings (Chorus.rateFactor, depthFactor); .5 = ×1 = as before they existed
+	public static final int CHORUS_RATE = 286;
+	public static final int CHORUS_MOD_DEPTH = 287;
 
 	// Mod wheel as independent matrix source (indices 160-173).
 	// Wheel signal = VAL[MOD_WHEEL] (0..1). Depth knobs are bipolar (0.5 = no mod).
@@ -731,6 +745,10 @@ public class P {
 		OVERDRIVE,
 		CHORUS_DEPTH,
 		REVERB_ONE_KNOB,
+		REVERB_SIZE,
+		REVERB_DAMP,
+		REVERB_WIDTH,
+		CHORUS_MOD_DEPTH,
 		FILTER_PARALLEL_MIX,
 		OSC_NOISE_LEVEL,
 		OSC_GAIN,
@@ -1075,6 +1093,13 @@ public class P {
 		for (int i = 0; i < TURING_STEP_COUNT; i++) {
 			OSC_PATH[TURING_STEP_FIRST + i] = "/turing/step/" + (i + 1);
 		}
+		OSC_PATH[CHORUS_ENSEMBLE] = "/fx/chorus/ensemble";
+		OSC_PATH[REVERB_SIZE] = "/fx/reverb/size";
+		OSC_PATH[REVERB_DAMP] = "/fx/reverb/damp";
+		OSC_PATH[REVERB_WIDTH] = "/fx/reverb/width";
+		OSC_PATH[REVERB_PREDELAY] = "/fx/reverb/predelay";
+		OSC_PATH[CHORUS_RATE] = "/fx/chorus/rate";
+		OSC_PATH[CHORUS_MOD_DEPTH] = "/fx/chorus/depth";
 
 		// defaults!
 		setToDefaults();
@@ -1163,6 +1188,12 @@ public class P {
 			d[MOD_ENV1_NOISE_AMOUNT] = .5f;
 			d[MOD_ENV1_AM_AMOUNT] = .5f;
 			d[DELAY_RATE] = .66f;
+			// the room the old one-knob reverb had at .5
+			d[REVERB_SIZE] = .5f;
+			d[REVERB_DAMP] = .55f;
+			d[REVERB_WIDTH] = 1f;
+			d[CHORUS_RATE] = .5f;
+			d[CHORUS_MOD_DEPTH] = .5f;
 			d[DELAY_RATE_RIGHT] = .66f;
 			d[MIDI_VELOCITY_CURVE] = 0.0f;
 
@@ -1524,9 +1555,13 @@ public class P {
 			VAL_OSCILLATOR_MODE = selectedOscillatorMode(val);
 			break;
 		case REVERB_ONE_KNOB:
+		case REVERB_SIZE:
+		case REVERB_DAMP:
+		case REVERB_WIDTH:
+		case REVERB_PREDELAY:
 			// notify reverb object
 			if (reverbObject!=null) {
-				reverbObject.updateOneKnobSetting();
+				reverbObject.updateSettings();
 			}
 			break;
 		case MOD_AMOUNT_BASE:

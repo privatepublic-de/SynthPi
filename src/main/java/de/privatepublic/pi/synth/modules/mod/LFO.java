@@ -91,6 +91,8 @@ public class LFO {
 	 * rounds away (the S&H froze below ~2.7 Hz). */
 	private double indexOffset = 0;
 	private float tableIndexIncrement = 0;
+	/** plain LFO only (chorus): its rate × this (Chorus Rate) */
+	public float rateScale = 1f;
 	private float[] currentWave = TABLES[0];
 	private final int paraIndexLfoType;
 	private final int paraIndexLfoRate;
@@ -256,7 +258,10 @@ public class LFO {
 			return; // the phase comes from the beat at the next renderBuffer
 		}
 		tableIndexIncrement = LOW_FREQ * (float) Math.pow(HI_FREQ / LOW_FREQ, P.VAL[paraIndexLfoRate]);
-		if (slot != 0) {
+		if (slot == 0) {
+			tableIndexIncrement *= rateScale;
+		}
+		else {
 			// amounts of this LFO and the other one (the voice's, see AnalogSynthVoice)
 			final float ownAmount = slot == 1 ? P.MOD_AMOUNT_COMBINED : P.MOD2_AMOUNT_COMBINED;
 			final float otherAmount = slot == 1 ? P.MOD2_AMOUNT_COMBINED : P.MOD_AMOUNT_COMBINED;

@@ -6,7 +6,7 @@
   "hint": "mono riffs low down, dig in with velocity; the wheel sweeps the ring modulator",
   "showcases": "ring mod at a non-integer ratio, overdriven ladder, octave zap",
   "origin": "AI wild: Rust Engine",
-  "version": 7,
+  "version": 8,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -235,6 +235,8 @@
     {"index": 230, "val": 0.5, "path": "/mod/env/2/depth/lfo2rate"},
     {"index": 231, "val": 0.5, "path": "/mod/wheel/depth/lfo2rate"},
     {"index": 232, "val": 0.5, "path": "/mod/press/depth/lfo2rate"},
-    {"index": 233, "val": 0.5, "path": "/mod/key/depth/lfo2rate"}
+    {"index": 233, "val": 0.5, "path": "/mod/key/depth/lfo2rate"},
+    {"index": 282, "val": 0.1, "path": "/fx/reverb/size"},
+    {"index": 283, "val": 0.91, "path": "/fx/reverb/damp"}
   ]
 }

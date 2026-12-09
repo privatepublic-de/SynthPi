@@ -6,7 +6,7 @@
   "hint": "comping and runs; the wheel speeds up the rotary",
   "showcases": "drawbars 16' 5 1/3' 8' as sub + two sines, key click, two rotors at different speeds",
   "origin": "Bank batch 1: Jazz Organ",
-  "version": 7,
+  "version": 8,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -235,6 +235,8 @@
     {"index": 230, "val": 0.5, "path": "/mod/env/2/depth/lfo2rate"},
     {"index": 231, "val": 0.660434, "path": "/mod/wheel/depth/lfo2rate"},
     {"index": 232, "val": 0.5, "path": "/mod/press/depth/lfo2rate"},
-    {"index": 233, "val": 0.5, "path": "/mod/key/depth/lfo2rate"}
+    {"index": 233, "val": 0.5, "path": "/mod/key/depth/lfo2rate"},
+    {"index": 282, "val": 0.15, "path": "/fx/reverb/size"},
+    {"index": 283, "val": 0.865, "path": "/fx/reverb/damp"}
   ]
 }
