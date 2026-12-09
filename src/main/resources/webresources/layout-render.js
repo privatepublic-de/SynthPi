@@ -81,20 +81,24 @@ function control(ctl, n) {
 				["data-osc", fill(ctl.path, n)],
 				["data-list", ctl.options.join(",")],
 				["data-step-floor", !!ctl.stepFloor],
-			])}>${(ctl.foot || []).map((it) => chip(it, n, [], "foot")).join("")}</div>`;
+			])}>${ctl.foot ? lamps(ctl.foot, n) : ""}</div>`;
 		case "stack":
-			return `<div${attrs([...common(ctl, "col stack", n), ["style", gridCol(ctl.col)], ["data-label", ctl.label]])}>${ctl.items
-				.map((it) => (it.lamp ? chip(it, n, [], "foot") : `<div class="toggle" data-osc="${esc(fill(it.path, n))}">${esc(it.label)}</div>`))
+			// lamp items (switches) in one well, the others as big buttons
+			return `<div${attrs([...common(ctl, "col stack", n), ["style", gridCol(ctl.col)], ["data-label", ctl.label]])}>${
+				ctl.items.some((it) => it.lamp) ? lamps(ctl.items.filter((it) => it.lamp), n) : ""
+			}${ctl.items
+				.filter((it) => !it.lamp)
+				.map((it) => `<div class="toggle" data-osc="${esc(fill(it.path, n))}">${esc(it.label)}</div>`)
 				.join("")}</div>`;
 		case "envelope": {
 			// graph over the four columns + the faders it replaces (envgraph.js),
-			// its switches as chips in the graph's corner
-			const chips = (ctl.chips || []).map((c) => chip(c, n)).join("");
+			// its switches as lamps in the graph's corner
+			const chips = ctl.chips ? lamps(ctl.chips, n, "env-chips") : "";
 			const graph = `<div${attrs([
 				...common(ctl, "envgraph", n),
 				["style", `grid-column: ${ctl.col} / span 4`],
 				["data-paths", ctl.paths.map((p) => fill(p, n)).join(",")],
-			])}>${chips ? `<div class="env-chips">${chips}</div>` : ""}</div>`;
+			])}>${chips}</div>`;
 			const plain = { modes: ctl.modes, ghost: ctl.ghost };
 			const faders = ctl.paths.map((p, i) => fader(plain, n, p, ctl.labels[i], ctl.col + i));
 			return graph + faders.join("");
@@ -123,10 +127,19 @@ function control(ctl, n) {
 	}
 }
 
-/** an on/off chip (header switches, envelope switches) */
-function chip(item, n, extra = [], cls = "") {
+/** a module's switches: lamp chips in one dark well, the same wherever they
+ * sit (under a select's options, a stack column, the envelope graph's
+ * corner, a header); extra = attributes of the well (an instance's data-sub) */
+function lamps(items, n, cls = "", extra = []) {
+	return `<div${attrs([["class", "lamps" + (cls ? ` ${cls}` : "") + (extra.length ? " sub" : "")], ...extra])}>${items
+		.map((it) => chip(it, n))
+		.join("")}</div>`;
+}
+
+/** an on/off lamp chip */
+function chip(item, n) {
 	return `<div${attrs([
-		["class", "toggle chip" + (extra.length ? " sub" : "") + (cls ? ` ${cls}` : "")], ...extra,
+		["class", "toggle chip"],
 		["data-osc", fill(item.path, n)],
 		["title", item.tip],
 		["data-modes", item.modes ? item.modes.join(" ") : undefined],
@@ -138,7 +151,7 @@ function chip(item, n, extra = [], cls = "") {
 function headerItem(item, mod, n) {
 	switch (item.kind) {
 		case "toggle":
-			return chip(item, n, n !== undefined ? [["data-sub", String(n)]] : []);
+			return lamps([item], n, "", n !== undefined ? [["data-sub", String(n)]] : []);
 		case "steps":
 			// the Turing machine's line (turing.js)
 			return '<div class="tm-steps" aria-hidden="true"></div>';

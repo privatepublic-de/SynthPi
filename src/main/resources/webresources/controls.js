@@ -52,8 +52,8 @@ export class Select {
 		this.stepFloor = element.dataset.stepFloor !== undefined;
 		const options = element.dataset.list.split(",");
 		this.optionCount = options.length;
-		// a foot (a toggle under the options, layout.js) stays last
-		const foot = element.querySelector(":scope > .foot");
+		// the switches under the options (a .lamps well, layout.js foot) stay last
+		const foot = element.querySelector(":scope > .lamps");
 		options.forEach((opt, i) => {
 			const html = `<div class="option" data-value="${i}">${opt}</div>`;
 			if (foot) foot.insertAdjacentHTML("beforebegin", html);
