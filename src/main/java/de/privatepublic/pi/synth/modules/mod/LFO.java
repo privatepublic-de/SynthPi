@@ -86,7 +86,10 @@ public class LFO {
 		}
 	}
 	
-	private float indexOffset = 0;
+	/** Table position. A double: S&H steps one entry per cycle, so at slow
+	 * rates it advances by ~0.001 per chunk, which a float near index 16384
+	 * rounds away (the S&H froze below ~2.7 Hz). */
+	private double indexOffset = 0;
 	private float tableIndexIncrement = 0;
 	private float[] currentWave = TABLES[0];
 	private final int paraIndexLfoType;
@@ -149,7 +152,7 @@ public class LFO {
 			bufferValues = buf;
 		}
 		final float[] wave = currentWave;
-		final float baseOffset = indexOffset;
+		final double baseOffset = indexOffset;
 		final float inc = tableIndexIncrement;
 		final int waveLen = WAVE_LENGHT;
 		for (int i=0; i<nframes; i++) {
@@ -308,10 +311,10 @@ public class LFO {
 		final double cycles = (TempoClock.beatPhase - syncOrigin) / beats;
 		final double whole = Math.floor(cycles);
 		if (currentWave == TABLES[WAVE_SH]) {
-			indexOffset = (float) (((long) whole % WAVE_LENGHT + WAVE_LENGHT) % WAVE_LENGHT);
+			indexOffset = ((long) whole % WAVE_LENGHT + WAVE_LENGHT) % WAVE_LENGHT;
 			tableIndexIncrement = 0;
 		} else {
-			indexOffset = (float) ((cycles - whole) * WAVE_LENGHT);
+			indexOffset = (cycles - whole) * WAVE_LENGHT;
 			tableIndexIncrement = (float) (WAVE_LENGHT * TempoClock.beatsPerSample / beats);
 		}
 	}
