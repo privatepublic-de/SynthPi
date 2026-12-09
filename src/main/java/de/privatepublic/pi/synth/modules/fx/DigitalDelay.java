@@ -51,7 +51,7 @@ public class DigitalDelay extends DelayBase {
 		// further back than the new line went below index 0 (crashed the audio thread)
 		if (!(lastrateL <= under)) lastrateL = under;
 		if (!(lastrateR <= under)) lastrateR = under;
-		final float feedback = feedbackGain(P.VAL[P.DELAY_FEEDBACK]);
+		final float feedback = P.VAL[P.DELAY_FEEDBACK];
 		final float lfoAdd = LFO.lfoAmountAdd(0, P.VALXC[P.MOD_DELAY_TIME_AMOUNT])
 				+ LFO.lfo2AmountAdd(0, P.VALXC[P.MOD_LFO2_DELAY_AMOUNT])
 					+ P.TURING_GLOBAL * P.VALXC[P.MOD_TURING_DELAY_AMOUNT];
