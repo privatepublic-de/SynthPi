@@ -7,9 +7,13 @@
 //  - a filter that is off: dashed, the signal passes it by. In Parallel
 //    only its own oscillator passes (the engine's off cases); with both
 //    off every routing is the dry stereo pair
-// Line weights follow Filter 1·2 (its power shares, the "76/24" the fader
-// shows; not on a dry path) and Spread (the cross lines: a side's share of the
-// other channel, 1 − Spread). A filter box opens that filter on the FLT page.
+// The output is a stereo bar, L to R: each side's line ends where it sits
+// in the stereo field, so the fan is as wide as the sound. Spread 0 puts
+// both in the middle, full Spread at L and R (the engine feeds a side's
+// other channel by 1 − Spread: its balance is Spread / (2 − Spread)); Serial
+// ends in the middle. Line weights follow Filter 1·2 (its power shares, the
+// "76/24" the fader shows; not on a dry path). A filter box opens that
+// filter on the FLT page.
 // Redrawn only when one of its parameters changes (no animation: the Pi).
 
 import { socket } from "./socket.js";
@@ -21,7 +25,9 @@ const X2 = 118; // right lane
 const XM = W / 2;
 const Y_SRC = 18;
 const Y_SUM = 58;
-const Y_OUT = 232;
+const Y_OUT = 234;
+const BAR_L = 30; // the stereo bar's ends
+const BAR_R = W - 30;
 
 const state = { routing: 0, on1: 1, on2: 1, mix: 0.5, spread: 0, type1: 0, type2: 0, exc: false };
 
@@ -35,6 +41,15 @@ function line(ax, ay, bx, by, w = 1, cls = "") {
 
 function pill(x, y, text, w = 56) {
 	return `<g class="rt-pill"><rect x="${x - w / 2}" y="${y - 10}" width="${w}" height="20" rx="10"/><text x="${x}" y="${y + 4}">${text}</text></g>`;
+}
+
+/** the stereo bar with a dot where each line ends (xs) */
+function stereoBar(xs) {
+	return (
+		`<g class="rt-bar"><path d="M${BAR_L} ${Y_OUT}H${BAR_R}M${XM} ${Y_OUT - 4}V${Y_OUT + 4}"/>` +
+		`<text x="${BAR_L - 10}" y="${Y_OUT + 4}">L</text><text x="${BAR_R + 10}" y="${Y_OUT + 4}">R</text></g>` +
+		xs.map((x) => `<circle class="rt-sum" cx="${x.toFixed(1)}" cy="${Y_OUT}" r="3.5"/>`).join("")
+	);
 }
 
 function filterBox(n, x, y, w, on) {
@@ -53,10 +68,10 @@ function draw() {
 		const y1 = 104;
 		const y2 = 168;
 		lines += line(X1, Y_SRC + 10, XM, Y_SUM) + line(X2, Y_SRC + 10, XM, Y_SUM);
-		lines += line(XM, Y_SUM, XM, Y_OUT - 10);
+		lines += line(XM, Y_SUM, XM, Y_OUT);
 		boxes += `<circle class="rt-sum" cx="${XM}" cy="${Y_SUM}" r="4"/>`;
 		boxes += filterBox(1, XM, y1, 84, on1) + filterBox(2, XM, y2, 84, on2);
-		boxes += pill(XM, Y_OUT, "Mono", 64);
+		boxes += stereoBar([XM]);
 	} else {
 		// two lanes: Parallel, Per OSC, or every routing with both filters off
 		const yf = 140;
@@ -65,7 +80,10 @@ function draw() {
 		// a filtered side carries its Filter 1·2 share, a dry one all of it
 		const w1 = on1 && !allOff ? 0.5 * (1 - c) : 1;
 		const w2 = on2 && !allOff ? 0.5 * (1 + c) : 1;
-		const width = 1 - state.spread;
+		// how far each side sits from the middle, 0..1
+		const pan = state.spread / (2 - state.spread);
+		const out1 = XM - pan * (XM - BAR_L);
+		const out2 = XM + pan * (BAR_R - XM);
 		if (parallel) {
 			lines += line(X1, Y_SRC + 10, XM, Y_SUM) + line(X2, Y_SRC + 10, XM, Y_SUM);
 			boxes += `<circle class="rt-sum" cx="${XM}" cy="${Y_SUM}" r="4"/>`;
@@ -76,11 +94,10 @@ function draw() {
 		// through a filter that is off
 		if (!on1) lines += line(X1, yf - 19, X1, yf + 19);
 		if (!on2) lines += line(X2, yf - 19, X2, yf + 19);
-		// out: each side to its own channel, and by 1 − Spread to the other
-		lines += line(X1, yf + 19, X1, Y_OUT - 10, w1) + line(X2, yf + 19, X2, Y_OUT - 10, w2);
-		lines += line(X1, yf + 19, X2, Y_OUT - 10, w1 * width, "cross") + line(X2, yf + 19, X1, Y_OUT - 10, w2 * width, "cross");
+		// out: each side to its place in the stereo field
+		lines += line(X1, yf + 19, out1, Y_OUT, w1) + line(X2, yf + 19, out2, Y_OUT, w2);
 		boxes += filterBox(1, X1, yf, 64, on1) + filterBox(2, X2, yf, 64, on2);
-		boxes += pill(X1, Y_OUT, "L", 40) + pill(X2, Y_OUT, "R", 40);
+		boxes += stereoBar([out1, out2]);
 	}
 	boxes += pill(X1, Y_SRC, `${src} 1`) + pill(X2, Y_SRC, `${src} 2`);
 	return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="false" role="img" aria-label="Filter routing">${lines}${boxes}</svg>`;

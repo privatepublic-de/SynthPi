@@ -2815,6 +2815,15 @@ body.connecting #idle-screen {
   font-size: 11px;
   text-anchor: middle;
 }
+.routing-flow .rt-bar path {
+  fill: none;
+  stroke: var(--ink-off);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.routing-flow .rt-bar text {
+  fill: var(--ink-dim);
+}
 .routing-flow .rt-pill rect {
   fill: var(--surface-hi);
 }
