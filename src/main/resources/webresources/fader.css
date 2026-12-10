@@ -2775,3 +2775,72 @@ body.connecting #idle-screen {
   font-size: 18px;
   color: var(--idle-ink-off);
 }
+
+/* ---- filter routing: the options over the signal flow (routing.js) ------- */
+.fui .col.routing {
+  min-width: 0;
+}
+.fui .routing-opts {
+  display: flex;
+  gap: 4px;
+  flex: 0 0 36px;
+}
+.fui .col .routing-opts .option {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+}
+.fui .routing-flow {
+  flex: 1 1 0;
+  min-height: 0;
+  background: var(--well);
+  border-radius: 8px;
+  padding: 4px 2px;
+}
+.fui .routing-flow svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.routing-flow .rt-line {
+  fill: none;
+  stroke: var(--color);
+  stroke-linecap: round;
+}
+.routing-flow .rt-sum {
+  fill: var(--color);
+}
+.routing-flow text {
+  fill: var(--ink);
+  font-size: 11px;
+  text-anchor: middle;
+}
+.routing-flow .rt-pill rect {
+  fill: var(--surface-hi);
+}
+.routing-flow .rt-filter {
+  cursor: pointer;
+  outline: none;
+}
+.routing-flow .rt-filter rect {
+  fill: var(--surface-hi);
+  stroke: var(--color);
+  stroke-width: 1.5;
+}
+.routing-flow .rt-filter .rt-sub {
+  fill: var(--ink-dim);
+  font-size: 10px;
+}
+/* off: dashed and see-through, the signal passing it by */
+.routing-flow .rt-filter.off rect {
+  fill: var(--well);
+  fill-opacity: 0.6;
+  stroke: var(--ink-off);
+  stroke-dasharray: 4 3;
+}
+.routing-flow .rt-filter.off text {
+  fill: var(--ink-off);
+}
+.routing-flow .rt-filter:focus-visible rect {
+  stroke-width: 3;
+}

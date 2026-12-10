@@ -86,6 +86,13 @@ function control(ctl, n) {
 				["data-list", ctl.options.join(",")],
 				["data-step-floor", !!ctl.stepFloor],
 			])}>${ctl.foot ? lamps(ctl.foot, n) : ""}</div>`;
+		case "routing":
+			// the options in a row over the signal-flow drawing (routing.js)
+			return `<div${attrs([...common(ctl, "col routing", n), ["style", gridCol(ctl.col)], ["data-label", ctl.label]])}><div${attrs([
+				["class", "select routing-opts"],
+				["data-osc", fill(ctl.path, n)],
+				["data-list", ctl.options.join(",")],
+			])}></div><div class="routing-flow"></div></div>`;
 		case "stack":
 			// lamp items (switches) in one well, the others as big buttons
 			return `<div${attrs([...common(ctl, "col stack", n), ["style", gridCol(ctl.col)], ["data-label", ctl.label]])}>${

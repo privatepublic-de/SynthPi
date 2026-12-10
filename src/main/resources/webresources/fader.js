@@ -26,6 +26,7 @@ import { initPads } from "./fader-pads.js";
 import { initAddMods } from "./addmods.js";
 import { initModSources, watchSource } from "./modsources.js";
 import { initModSheet } from "./modsheet.js";
+import { initRouting } from "./routing.js";
 import { initTuringSteps } from "./turing.js";
 import { initNoteStrip } from "./notestrip.js";
 
@@ -905,6 +906,7 @@ document.addEventListener("DOMContentLoaded", () => {
 	initAddMods();
 	initModSources(tabs);
 	initModSheet((el) => new TouchFader(el));
+	initRouting();
 	wireModes(faders, tabs);
 	wireMatrixTargets(faders);
 	wireInactive();

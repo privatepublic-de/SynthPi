@@ -60,6 +60,8 @@
 //   stack     items: [{ path, label, lamp, tip, idleOn }]: toggles in a
 //             column; lamp = a lamp chip (on/off) instead of a big button
 //             (Mono, the Turing clock's Sync and Key)
+//   routing   options (path, like a select) in a row over the drawing of
+//             the filters' signal flow (routing.js), two columns wide
 //   bipolar   centred value; mix: a two-way balance; serverLabel: show the
 //             synth's own value text (units like "st", "¢", "Hz")
 //   mod       fader: the matrix column (matrix.js TARGETS index) that
@@ -86,7 +88,7 @@ export const OSC_MODES = ["blep", "wt", "add", "exc"];
 
 const WAVES = ["Sine", "Tri", "Saw", "Pulse"];
 const WAVESETS = ["Gap Saw", "Hollow", "Metal", "Octave", "FM", "Vowels", "Keys", "Fold"];
-const FILTER_TYPES = ["LP24", "LP12", "BP", "HP", "Notch", "Allpass"];
+export const FILTER_TYPES = ["LP24", "LP12", "BP", "HP", "Notch", "Allpass"];
 const ADSR = ["Attack", "Decay", "Sustain", "Release"];
 // Additive mode: what each oscillator's two "Shape" matrix columns (Wave n,
 // PW n) modulate, picked in their OSC module (AdditiveOscillator order). The
@@ -349,14 +351,15 @@ export const PAGES = [
 		// the voice's output stage, after the filters: how they combine,
 		// their stereo spread (per voice, so only with two filter paths),
 		// then the amp
-		id: "amp", tab: "AMP", tint: "cat4", cols: 7,
+		id: "amp", tab: "AMP", tint: "cat4", cols: 8,
 		modules: [
 			{
-				id: "filters", title: "Filters", span: 3,
+				id: "filters", title: "Filters", span: 4,
 				controls: [
-					{ kind: "select", path: "/filter/parallel", label: "Routing", options: ["Serial", "Parallel", "Per OSC"], col: 1 },
-					{ kind: "fader", path: "/filter/parallelmix", label: "Filter 1·2", mix: true, ghost: "split", col: 2 },
-					{ kind: "fader", path: "/fx/spread", label: "Spread", ghost: "split", col: 3 },
+					// the three options over a drawing of the signal flow (routing.js)
+					{ kind: "routing", path: "/filter/parallel", label: "Routing", options: ["Serial", "Parallel", "Per OSC"], col: "1 / span 2" },
+					{ kind: "fader", path: "/filter/parallelmix", label: "Filter 1·2", mix: true, ghost: "split", col: 3 },
+					{ kind: "fader", path: "/fx/spread", label: "Spread", ghost: "split", col: 4 },
 				],
 			},
 			{
