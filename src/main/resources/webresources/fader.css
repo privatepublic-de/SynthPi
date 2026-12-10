@@ -408,14 +408,16 @@ body.fui {
   gap: 3px;
 }
 /* modulation marks: a small wave after a name. On a source (modsources.js:
-   MTX source tabs, LFO tabs, Env titles) it modulates something; on a
-   control's label (additive spectrum, addmods.js) something modulates it.
-   Full: moving something now. Dim: wired, but silent (an LFO at Depth 0,
-   an assigned matrix column nothing drives). No wave: not involved. The
+   MTX source tabs, LFO and Env tabs, the Turing title) it modulates
+   something; on a control's label (every matrix target, modsources.js; the
+   additive spectrum, addmods.js; a pad's x axis name) something modulates
+   it. Full: moving something now. Dim: wired, but silent (an LFO at Depth 0,
+   an assigned additive matrix column nothing drives). No wave: not involved. The
    round lamp only ever means on/off. The space stays reserved so names
    don't shift. */
 .wv,
-.modtarget > label::after {
+.modtarget > label::after,
+.modtarget > b::after {
   flex: 0 0 auto;
   display: inline-block;
   width: 12px;
@@ -425,11 +427,13 @@ body.fui {
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 4c1.5-4 3.5-4 5 0s3.5 4 5 0' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .mod-live > .wv,
-.modactive > label::after {
+.modactive > label::after,
+.modactive > b::after {
   background: var(--color);
 }
 .mod-dim > .wv,
-.modtarget:not(.modactive) > label::after {
+.modtarget:not(.modactive) > label::after,
+.modtarget:not(.modactive) > b::after {
   background: color-mix(in srgb, var(--color) 40%, transparent);
 }
 /* inside a filled (shown) tab: dark ink */
@@ -439,7 +443,8 @@ body.fui {
 .on.mod-dim > .wv {
   background: rgba(26, 23, 21, 0.4);
 }
-.modtarget > label::after {
+.modtarget > label::after,
+.modtarget > b::after {
   content: "";
   margin-left: 4px;
 }

@@ -6,8 +6,14 @@
 // it is routed but does nothing (an LFO at Depth 0 that nothing modulates),
 // none while it routes nowhere. The on/off lamp is a different mark.
 //
-// A tap on the shown LFO tab or on an Env title opens a list of the
-// source's targets with a button to show it in the matrix.
+// A tap on the shown LFO or Env tab or on the Turing title opens a list of
+// the source's targets with a button to show it in the matrix.
+//
+// The other end: every control a matrix column modulates (layout.js `mod`,
+// data-mtx; a pad's x axis, data-xmod; the Out Volume) gets the same wave
+// after its label (.modtarget) while a source routes to that column, full
+// (.modactive) unless every such source is a silent LFO. Its title lists the
+// sources and their depths. Additive's spectrum faders: addmods.js.
 
 import { socket } from "./socket.js";
 import { PATHS } from "./matrix.js";
@@ -38,6 +44,51 @@ function update(s) {
 	});
 	s.watchers.forEach((cb) => cb({ routed, muted }));
 	if (pop.source === s) fillPop();
+	markTargets();
+}
+
+// ---- target marks ------------------------------------------------------------
+
+const targets = []; // { el, c: matrix column, key: last drawn state }
+
+function collectTargets() {
+	document.querySelectorAll(".tf[data-mtx]").forEach((el) => targets.push({ el, c: Number(el.dataset.mtx), key: "" }));
+	// a pad's x axis: its name in the value line under the pad ("Cutoff 1500 Hz")
+	document.querySelectorAll(".xypad[data-xmod]").forEach((pad) => {
+		const el = pad.querySelector(".xy-values > span");
+		if (el) targets.push({ el, c: Number(pad.dataset.xmod), key: "" });
+	});
+}
+
+/** the sources routed to matrix column c, with their depths; live = one of
+ * them moves something (not an LFO at Depth 0) */
+function column(c) {
+	const from = [];
+	let live = false;
+	for (const s of sources) {
+		const path = PATHS[s.r][c];
+		const v = path ? s.depths.get(path) ?? 0.5 : 0.5;
+		if (Math.abs(v - 0.5) <= NEUTRAL) continue;
+		const p = Math.round((v - 0.5) * 200);
+		from.push(`${s.name} ${p > 0 ? "+" : "−"}${Math.abs(p)}`);
+		if (!isMuted(s)) live = true;
+	}
+	return { from, live };
+}
+
+/** only touches an element whose state changed: the Pi repaints nothing else */
+function markTargets() {
+	const cols = new Map();
+	for (const t of targets) {
+		if (!cols.has(t.c)) cols.set(t.c, column(t.c));
+		const { from, live } = cols.get(t.c);
+		const key = `${live}:${from.join(",")}`;
+		if (key === t.key) continue;
+		t.key = key;
+		t.el.classList.toggle("modtarget", from.length > 0);
+		t.el.classList.toggle("modactive", live);
+		t.el.title = !from.length ? "" : `Modulated by ${from.join(", ")}` + (live ? "" : ". Silent: the LFO's Depth is 0");
+	}
 }
 
 // ---- the targets list --------------------------------------------------------
@@ -126,6 +177,7 @@ const sourceOf = (el) => sources.find((s) => s.name === el.dataset.modSrc);
 
 export function initModSources(tabs) {
 	pop.tabs = tabs;
+	collectTargets();
 	sources.forEach((s) => {
 		PATHS[s.r].forEach((path) => {
 			if (!path) return;

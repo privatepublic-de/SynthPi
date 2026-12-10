@@ -50,6 +50,9 @@ function common(ctl, base, n) {
 	];
 }
 
+// a matrix target's column (matrix.js TARGETS index): a number, or one per instance ({ 1: 6, 2: 7 })
+const mtxCol = (m, n) => (m === undefined ? undefined : String(typeof m === "object" ? m[n] : m));
+
 const gridCol = (col) => (col === undefined ? undefined : `grid-column: ${col}`);
 
 function fader(ctl, n, path = ctl.path, label = ctl.label, col = ctl.col) {
@@ -66,6 +69,7 @@ function fader(ctl, n, path = ctl.path, label = ctl.label, col = ctl.col) {
 		["data-why", ctl.ghost ? GHOST_WHY[ctl.ghost] : undefined],
 		["data-idle-on", ctl.idleOn ? fill(ctl.idleOn, n) : undefined],
 		["data-idle-when-on", !!ctl.idleWhenOn],
+		["data-mtx", mtxCol(ctl.mod, n)],
 	])}></div>`;
 }
 
@@ -116,6 +120,7 @@ function control(ctl, n) {
 					["data-spectrum", ctl.spectrum],
 					["data-xlabel", ctl.xlabel],
 					["data-ylabel", ctl.ylabel],
+					["data-xmod", mtxCol(ctl.xmod, n)],
 				])}></div>` +
 				`<div class="pad-faders${ctl.vertical ? " vert" : ""}">${ctl.faders
 					.map((f) => `<div${attrs([["class", ctl.vertical ? "tf" : "tf horiz"], ["data-osc", fill(f.path, n)], ["data-label", f.label], ["data-bipolar", !!f.bipolar]])}></div>`)
@@ -206,7 +211,7 @@ function titles(mod) {
 		}
 		return html;
 	}
-	// a matrix source (Env 1 / 2): the title takes the wave and lists the targets on a tap
+	// a matrix source (Turing): the title takes the wave and lists the targets on a tap
 	if (mod.modSource) return `<button type="button" class="t modsrc" data-mod-src="${esc(mod.modSource)}">${esc(mod.title)}<span class="wv"></span></button>`;
 	return `<span class="t">${esc(mod.title)}</span>`;
 }

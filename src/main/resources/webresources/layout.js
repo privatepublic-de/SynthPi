@@ -62,6 +62,11 @@
 //             (Mono, the Turing clock's Sync and Key)
 //   bipolar   centred value; mix: a two-way balance; serverLabel: show the
 //             synth's own value text (units like "st", "¢", "Hz")
+//   mod       fader: the matrix column (matrix.js TARGETS index) that
+//             modulates it, or one per instance ({ 1: 6, 2: 7 }); its label
+//             then gets the modulation wave while a source routes there
+//             (modsources.js). pad: xmod, the same for its x axis. Additive's
+//             spectrum faders get theirs from their picks (addmods.js)
 // Header items: { kind: toggle | pick | segselect | view | switch | steps, ... }
 //   steps: the Turing machine's line, one bar per step
 //   toggle: a lamp chip in the header, the last resort for a module's
@@ -149,7 +154,7 @@ const ENGINE = {
 const OSC2_TUNE = {
 	id: "osc2tune", title: "OSC 2 Tune", titles: { exc: "String 2 Tune" }, span: 2,
 	controls: [
-		{ kind: "fader", path: "/osc/2/tuning", label: "Semi", bipolar: true, serverLabel: true, col: 1 },
+		{ kind: "fader", path: "/osc/2/tuning", label: "Semi", bipolar: true, serverLabel: true, col: 1, mod: 1 },
 		{ kind: "fader", path: "/osc/2/tuning/fine", label: "Fine", bipolar: true, serverLabel: true, col: 2 },
 	],
 };
@@ -180,8 +185,8 @@ const OSC1_STD = {
 	id: "osc1", title: "OSC 1", span: 2, scope: 1, core: true,
 	controls: [
 		{ kind: "select", path: "/osc/1/wave", label: "Wave", options: WAVES, stepFloor: true, col: 1, modes: ["blep"] },
-		{ kind: "fader", path: "/osc/1/wave", label: "Wave", col: 1, modes: ["wt"] },
-		{ kind: "fader", path: "/osc/1/pw", label: "Shape", bipolar: true, col: 2, modes: ["blep"] },
+		{ kind: "fader", path: "/osc/1/wave", label: "Wave", col: 1, modes: ["wt"], mod: 4 },
+		{ kind: "fader", path: "/osc/1/pw", label: "Shape", bipolar: true, col: 2, modes: ["blep"], mod: 2 },
 		{ kind: "select", path: "/osc/1/waveset", label: "Set", options: WAVESETS, stepFloor: true, col: 2, modes: ["wt"] },
 	],
 };
@@ -197,7 +202,7 @@ function excString(n) {
 	return {
 		id: `exc${n}`, title: `String ${n}`, span: 2, scope: n, core: true,
 		controls: [
-			{ kind: "fader", path: EXC_PATHS[n].excite, label: "Excite", col: 1 },
+			{ kind: "fader", path: EXC_PATHS[n].excite, label: "Excite", col: 1, mod: n === 1 ? 4 : 5 },
 			{ kind: "fader", path: EXC_PATHS[n].damping, label: "Damping", col: 2 },
 			{ kind: "fader", path: EXC_PATHS[n].decay, label: "Decay", col: 1, row: 2 },
 			{ kind: "fader", path: EXC_PATHS[n].position, label: "Position", col: 2, row: 2 },
@@ -212,8 +217,8 @@ const OSC2_STD = {
 			kind: "select", path: "/osc/2/wave", label: "Wave", options: WAVES, stepFloor: true, col: 1, modes: ["blep"],
 			foot: [{ path: "/osc/2/keytrack", label: "Key", tip: "Keytracking (off: OSC 2 keeps one pitch on every key)" }],
 		},
-		{ kind: "fader", path: "/osc/2/wave", label: "Wave", col: 1, modes: ["wt"] },
-		{ kind: "fader", path: "/osc/2/pw", label: "Shape", bipolar: true, col: 2, modes: ["blep"] },
+		{ kind: "fader", path: "/osc/2/wave", label: "Wave", col: 1, modes: ["wt"], mod: 5 },
+		{ kind: "fader", path: "/osc/2/pw", label: "Shape", bipolar: true, col: 2, modes: ["blep"], mod: 3 },
 		{ kind: "select", path: "/osc/2/waveset", label: "Set", options: WAVESETS, stepFloor: true, col: 2, modes: ["wt"] },
 	],
 };
@@ -234,9 +239,9 @@ const OSC_MIX = {
 	id: "oscmix", title: "Mix", span: 2,
 	header: [{ kind: "toggle", path: "/osc/2/sync", label: "Sync" }],
 	controls: [
-		{ kind: "fader", path: "/osc/mix", label: "OSC 1·2", labels: { exc: "String 1·2" }, mix: true, col: 1 },
-		{ kind: "fader", path: "/osc/2/am", label: "Ringmod", col: 2 },
-		{ kind: "fader", path: "/osc/noiselevel", label: "Noise", col: 1, row: 2 },
+		{ kind: "fader", path: "/osc/mix", label: "OSC 1·2", labels: { exc: "String 1·2" }, mix: true, col: 1, mod: 13 },
+		{ kind: "fader", path: "/osc/2/am", label: "Ringmod", col: 2, mod: 9 },
+		{ kind: "fader", path: "/osc/noiselevel", label: "Noise", col: 1, row: 2, mod: 8 },
 		{ kind: "fader", path: "/osc/gain", label: "Gain", col: 2, row: 2 },
 	],
 };
@@ -323,10 +328,10 @@ export const PAGES = [
 					},
 					{
 						kind: "pad", col: "2 / span 4", type: "/filter/{n}/type",
-						x: "/filter/{n}/freq", y: "/filter/{n}/res", xlabel: "Cutoff", ylabel: "Reso",
+						x: "/filter/{n}/freq", y: "/filter/{n}/res", xlabel: "Cutoff", ylabel: "Reso", xmod: { 1: 6, 2: 7 },
 						faders: [{ path: "/filter/{n}/overload", label: "Drive" }, { path: "/filter/{n}/kbdtracking", label: "Keytrack" }],
 					},
-					{ kind: "fader", path: "/filter/{n}/freq", label: "Cutoff", col: 2 },
+					{ kind: "fader", path: "/filter/{n}/freq", label: "Cutoff", col: 2, mod: { 1: 6, 2: 7 } },
 					{ kind: "fader", path: "/filter/{n}/res", label: "Reso", col: 3 },
 					{ kind: "fader", path: "/filter/{n}/overload", label: "Drive", col: 4 },
 					{ kind: "fader", path: "/filter/{n}/kbdtracking", label: "Keytrack", col: 5 },
@@ -391,7 +396,7 @@ export const PAGES = [
 						foot: [{ path: "/fx/delay/sync", label: "Sync", tip: "Time and Time R in note values of the MIDI clock" }],
 					},
 					{ kind: "fader", path: "/fx/delay/wet", label: "Amount", col: 2 },
-					{ kind: "fader", path: "/fx/delay/rate", label: "Time", col: 3 },
+					{ kind: "fader", path: "/fx/delay/rate", label: "Time", col: 3, mod: 10 },
 					{ kind: "fader", path: "/fx/delay/rateright", label: "Time R", ghost: "digital", col: 4 },
 					{ kind: "fader", path: "/fx/delay/feedback", label: "Feedback", col: 5 },
 				],
@@ -424,8 +429,8 @@ export const PAGES = [
 							{ path: "/mod/{n}/reset", label: "Retrig", tip: "Restart the LFO on each note" },
 						],
 					},
-					{ kind: "fader", path: "/mod/{n}/rate", label: "Rate", col: 2 },
-					{ kind: "fader", path: "/mod/{n}/amount", label: "Depth", col: 3 },
+					{ kind: "fader", path: "/mod/{n}/rate", label: "Rate", col: 2, mod: { 1: 12, 2: 16 } },
+					{ kind: "fader", path: "/mod/{n}/amount", label: "Depth", col: 3, mod: { 1: 11, 2: 15 } },
 				],
 			},
 			{
