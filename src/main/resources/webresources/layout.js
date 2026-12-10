@@ -76,8 +76,8 @@
 //   modes as for controls; left: true = next to the title (otherwise
 //   pushed to the right edge);
 //   switch = the instance switch, drawn as tabs "<title> 1" / "<title> 2"
-//   in place of the title: onPath = each tab's lamp shows that instance is
-//   on (filters); mod = its matrix source name ("LFO {n}"), each tab
+//   in place of the title: onPath = each tab's name dims while that instance is
+//   off (filters); mod = its matrix source name ("LFO {n}"), each tab
 //   gets the modulation wave instead (modsources.js), view = the view toggle
 // modSource: a module that is a matrix source (Env 1 / 2): its title gets
 //   the modulation wave and a tap on it lists the targets (modsources.js)
@@ -311,7 +311,7 @@ export const PAGES = [
 		["mix", OSC_MIX],
 	]),
 	{
-		id: "flt", tab: "FLT", tint: "cat1", cols: 12,
+		id: "flt", tab: "FLT", tint: "cat1", cols: 10,
 		modules: [
 			{
 				id: "filter", title: "Filter", span: 5, core: true, instances: [1, 2], switch: "flt", off: "/filter/{n}/enable",
@@ -343,19 +343,22 @@ export const PAGES = [
 					envelope("/filter/{n}/env", 2, "/filter/{n}/velocity"),
 				],
 			},
-			{
-				// how the two filters combine, for both at once
-				id: "filters", title: "Filters", span: 2,
-				controls: [
-					{ kind: "select", path: "/filter/parallel", label: "Routing", options: ["Serial", "Parallel", "Per OSC"], col: 1 },
-					{ kind: "fader", path: "/filter/parallelmix", label: "Filter 1·2", mix: true, ghost: "split", col: 2 },
-				],
-			},
 		],
 	},
 	{
-		id: "amp", tab: "AMP", tint: "cat4", cols: 4,
+		// the voice's output stage, after the filters: how they combine,
+		// their stereo spread (per voice, so only with two filter paths),
+		// then the amp
+		id: "amp", tab: "AMP", tint: "cat4", cols: 7,
 		modules: [
+			{
+				id: "filters", title: "Filters", span: 3,
+				controls: [
+					{ kind: "select", path: "/filter/parallel", label: "Routing", options: ["Serial", "Parallel", "Per OSC"], col: 1 },
+					{ kind: "fader", path: "/filter/parallelmix", label: "Filter 1·2", mix: true, ghost: "split", col: 2 },
+					{ kind: "fader", path: "/fx/spread", label: "Spread", ghost: "split", col: 3 },
+				],
+			},
 			{
 				id: "ampenv", title: "Amp Env", span: 4, core: true,
 				controls: [envelope("/amp/env", 1, "/amp/velocity")],
@@ -368,11 +371,10 @@ export const PAGES = [
 		piRows: "repeat(2, minmax(0, 1fr))",
 		modules: [
 			{
-				id: "color", title: "Color", span: 3, piRow: 1, piCol: "1 / span 4", inner: 3,
+				id: "color", title: "Color", span: 2, piRow: 1, piCol: "1 / span 4", inner: 2,
 				controls: [
 					{ kind: "fader", path: "/fx/overdrive", label: "Drive", col: 1 },
 					{ kind: "fader", path: "/amp/bassboost", label: "Bass", col: 2 },
-					{ kind: "fader", path: "/fx/spread", label: "Spread", ghost: "split", col: 3 },
 				],
 			},
 			{

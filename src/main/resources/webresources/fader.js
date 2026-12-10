@@ -882,9 +882,13 @@ document.addEventListener("DOMContentLoaded", () => {
 	document.querySelectorAll(".pick").forEach((el) => new PickChip(el));
 	// instance switches (Filter 1 / 2, LFO 1 / 2), one per module group of a page
 	document.querySelectorAll(".mod .seg[data-group]").forEach((g) => initSegment(g, g.closest(".page")));
-	// instance tabs with a lamp: lit while their filter is on
+	// instance tabs of something that can be off (filters): dim while off
 	document.querySelectorAll(".seg button[data-on]").forEach((b) => {
-		socket.onParam(b.dataset.on, (v) => b.classList.toggle("lit", v > 0));
+		const name = b.textContent;
+		socket.onParam(b.dataset.on, (v) => {
+			b.classList.toggle("off", v <= 0);
+			b.title = v <= 0 ? `${name} is off (On, under Type)` : "";
+		});
 	});
 	const tabs = initTabs(isDesk);
 	if (isDesk) wirePaneZoom();
