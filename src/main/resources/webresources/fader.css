@@ -517,6 +517,136 @@ body.fui {
   border-radius: 4px;
   cursor: pointer;
 }
+/* the routing sheet (modsheet.js): every source's depth for one target,
+   beside the control's module. Static, no transitions */
+.modsheet {
+  display: none;
+  position: fixed;
+  z-index: 40;
+  box-sizing: border-box;
+  padding: 8px 12px 10px;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--ink);
+  background: var(--surface-hi);
+  border: 1px solid color-mix(in srgb, var(--color) 70%, transparent);
+  border-radius: 6px;
+  overflow-y: auto;
+}
+.modsheet.shown {
+  display: flex;
+}
+.modsheet-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.modsheet-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.modsheet-g {
+  color: var(--ink-dim);
+}
+.modsheet-t {
+  color: var(--color);
+}
+.modsheet-go {
+  height: 36px;
+  padding: 0 12px;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--color);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.modsheet-x {
+  width: 36px;
+  height: 36px;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+.modsheet-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.modsheet-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+}
+.modsheet-src {
+  flex: 0 0 64px;
+  font-size: 14px;
+}
+.modsheet-row .tf.horiz {
+  flex: 1;
+}
+.modsheet-row .tf.horiz label {
+  display: none;
+}
+.modsheet-row .tf.horiz .tf-track {
+  height: 26px;
+}
+.modsheet-row .tf.horiz .tf-cap {
+  line-height: 34px;
+}
+/* bipolar: the centre line across a horizontal track */
+.modsheet-row .tf.horiz .tf-mid {
+  left: 50%;
+  right: auto;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  height: auto;
+  margin: 0 0 0 -1px;
+}
+.modsheet-row.none {
+  color: var(--ink-off);
+}
+.modsheet-none {
+  flex: 1;
+  margin: 0 var(--tf-cap);
+  height: 24px;
+  line-height: 24px;
+  padding-left: 10px;
+  font-size: 13px;
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+}
+/* an LFO at Depth 0: its depth does nothing (as on the MTX page) */
+.modsheet.mute-0 .modsheet-row[data-r="0"],
+.modsheet.mute-1 .modsheet-row[data-r="1"] {
+  opacity: 0.4;
+}
+.modsheet-note {
+  color: var(--ink-dim);
+  font-size: 13px;
+}
+.modsheet-note:empty {
+  display: none;
+}
+/* a label that opens the routing sheet */
+.modlink {
+  cursor: pointer;
+}
+.modlink:focus-visible {
+  outline: 2px solid var(--color);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
 .addmods {
   width: 560px;
 }

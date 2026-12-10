@@ -25,6 +25,7 @@ import { initEnvGraphs } from "./envgraph.js";
 import { initPads } from "./fader-pads.js";
 import { initAddMods } from "./addmods.js";
 import { initModSources, watchSource } from "./modsources.js";
+import { initModSheet } from "./modsheet.js";
 import { initTuringSteps } from "./turing.js";
 import { initNoteStrip } from "./notestrip.js";
 
@@ -132,6 +133,9 @@ class TouchFader {
 		}
 
 		if (this.path) {
+			// built after the synth sent its state (the routing sheet): start from it
+			const known = socket.value(this.path);
+			if (known !== undefined) this._set(known);
 			socket.onParam(this.path, (v) => {
 				if (!this.active) this._set(v);
 			});
@@ -896,6 +900,7 @@ document.addEventListener("DOMContentLoaded", () => {
 	initEnvGraphs();
 	initAddMods();
 	initModSources(tabs);
+	initModSheet((el) => new TouchFader(el));
 	wireModes(faders, tabs);
 	wireMatrixTargets(faders);
 	wireInactive();

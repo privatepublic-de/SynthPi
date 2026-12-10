@@ -76,6 +76,14 @@ function column(c) {
 	return { from, live };
 }
 
+/** the sources (matrix rows) with a depth for matrix column c */
+export function routedTo(c) {
+	return sources.filter((s) => {
+		const path = PATHS[s.r][c];
+		return path && Math.abs((s.depths.get(path) ?? 0.5) - 0.5) > NEUTRAL;
+	}).map((s) => s.r);
+}
+
 /** only touches an element whose state changed: the Pi repaints nothing else */
 function markTargets() {
 	const cols = new Map();
@@ -162,7 +170,7 @@ function togglePop(s, anchor) {
 
 /** the MTX page with source r selected: in the pane that shows it, else in
  * another pane than the one tapped in (the Pi: its only one) */
-function showInMatrix(r, from) {
+export function showInMatrix(r, from) {
 	const panes = pop.tabs.panes;
 	let pane = panes.find((p) => p.page === "mtx");
 	if (!pane) {

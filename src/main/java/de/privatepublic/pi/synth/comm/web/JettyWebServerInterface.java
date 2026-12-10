@@ -152,6 +152,7 @@ public class JettyWebServerInterface {
 			"modal.js",
 			"addmods.js",
 			"modsources.js",
+			"modsheet.js",
 			"patches.js",
 			"settings.js",
 			"tempo.js",

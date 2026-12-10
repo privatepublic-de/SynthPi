@@ -10,6 +10,7 @@ class Socket {
 		this.connected = false;
 		this.outbox = [];
 		this.paramSubs = new Map();    // path -> array of callbacks
+		this.values = new Map();       // path -> last numeric value
 		this.commandSubs = new Map();  // path -> single callback (exact match)
 		this.prefixSubs = [];          // [prefix, callback]: e.g. /play/note/
 		this.labelSubs = new Map();    // param path -> array of callbacks
@@ -81,9 +82,10 @@ class Socket {
 		// would otherwise stay stale until the next reload. Listeners that
 		// also drive the originating control are idempotent (_setValue
 		// against an already-current value is a no-op).
+		const num = parseFloat(value);
+		if (!Number.isNaN(num)) this.values.set(path, num);
 		const subs = this.paramSubs.get(path);
 		if (subs) {
-			const num = parseFloat(value);
 			if (!Number.isNaN(num)) {
 				for (let j = 0; j < subs.length; j++) subs[j](num);
 			}
@@ -95,6 +97,12 @@ class Socket {
 	 * subscribers per path are allowed (e.g. a knob and a labelled value
 	 * display both watching /amp/volume).
 	 */
+	/** the last value of a parameter (received or sent), undefined before
+	 * any: for controls built after the synth sent its state (modsheet.js) */
+	value(path) {
+		return this.values.get(path);
+	}
+
 	onParam(path, cb) {
 		let subs = this.paramSubs.get(path);
 		if (!subs) {
@@ -181,9 +189,10 @@ class Socket {
 				continue;
 			}
 
+			const num = parseFloat(value);
+			if (!Number.isNaN(num)) this.values.set(path, num);
 			const subs = this.paramSubs.get(path);
 			if (subs) {
-				const num = parseFloat(value);
 				for (let j = 0; j < subs.length; j++) subs[j](num);
 			}
 		}
