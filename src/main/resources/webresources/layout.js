@@ -101,7 +101,7 @@ export const ADD_DESTS = ["Bright", "Odd/Even", "Formant", "Focus", "Stretch", "
 export const MTX_MODE_NAMES = {
 	blep: { 2: "Shape 1", 3: "Shape 2", 4: "—", 5: "—" },
 	wt: { 2: "—", 3: "—" },
-	exc: { 4: "Excite 1", 5: "Excite 2", 2: "—", 3: "—", 1: "String 2", 13: "String Mix" },
+	exc: { 4: "Excite 1", 5: "Excite 2", 2: "—", 3: "—", 1: "String 2", 13: "String 1·2" },
 };
 /** matrix column (matrix.js TARGETS index) → [its destination pick, oscillator, default] */
 export const ADD_MTX_COLUMNS = {
@@ -311,7 +311,7 @@ export const PAGES = [
 		["mix", OSC_MIX],
 	]),
 	{
-		id: "flt", tab: "FLT", tint: "cat1", cols: 10,
+		id: "flt", tab: "FLT", tint: "cat1", cols: 12,
 		modules: [
 			{
 				id: "filter", title: "Filter", span: 5, core: true, instances: [1, 2], switch: "flt", off: "/filter/{n}/enable",
@@ -319,7 +319,6 @@ export const PAGES = [
 				header: [
 					{ kind: "switch", onPath: "/filter/{n}/enable", left: true },
 					{ kind: "view" },
-					{ kind: "pick", path: "/filter/parallel", options: ["Serial", "Parallel", "Per OSC"], tip: "Routing" },
 				],
 				controls: [
 					{
@@ -344,20 +343,19 @@ export const PAGES = [
 					envelope("/filter/{n}/env", 2, "/filter/{n}/velocity"),
 				],
 			},
-		],
-	},
-	{
-		// after the filters: how they combine (routing, their mix; the FLT
-		// header has the routing too, as a shortcut) and the amp
-		id: "amp", tab: "AMP", tint: "cat4", cols: 6,
-		modules: [
 			{
+				// how the two filters combine, for both at once
 				id: "filters", title: "Filters", span: 2,
 				controls: [
 					{ kind: "select", path: "/filter/parallel", label: "Routing", options: ["Serial", "Parallel", "Per OSC"], col: 1 },
 					{ kind: "fader", path: "/filter/parallelmix", label: "Filter 1·2", mix: true, ghost: "split", col: 2 },
 				],
 			},
+		],
+	},
+	{
+		id: "amp", tab: "AMP", tint: "cat4", cols: 4,
+		modules: [
 			{
 				id: "ampenv", title: "Amp Env", span: 4, core: true,
 				controls: [envelope("/amp/env", 1, "/amp/velocity")],
@@ -464,16 +462,18 @@ export const PAGES = [
 
 /** Modulation matrix: sources (rows of matrix.js PATHS) and target groups,
  * [target index into matrix.js TARGETS / PATHS columns, label], optional
- * group titles per oscillator mode. In additive mode the Shape columns are
- * named after their targets (ADD_MTX_COLUMNS). */
+ * group titles per oscillator mode. A column's label is its target control's
+ * label (with the instance where there are two), so the matrix, the marks
+ * and the routing sheet use the names the pages show. In additive mode the
+ * Shape columns are named after their targets (ADD_MTX_COLUMNS). */
 export const MATRIX = {
 	sources: ["LFO 1", "LFO 2", "Env 1", "Env 2", "Wheel", "Pressure", "Velocity", "Key", "Turing"],
 	groups: [
 		["Pitch", [[0, "All"], [1, "OSC 2"]]],
 		// per oscillator: Wave n, PW n (additive: the two targets picked in OSC n, same order)
 		["Shape", [[4, "Wave 1"], [2, "PW 1"], [5, "Wave 2"], [3, "PW 2"]], { add: "Spectrum", exc: "Strings" }],
-		["Filter", [[6, "Filter 1"], [7, "Filter 2"]]],
-		["Level", [[8, "Noise"], [9, "Ring"], [13, "OSC Mix"], [14, "Volume"]]],
-		["Mod", [[10, "Delay"], [11, "LFO 1 Depth"], [12, "LFO 1 Rate"], [15, "LFO 2 Depth"], [16, "LFO 2 Rate"]]],
+		["Filter", [[6, "Cutoff 1"], [7, "Cutoff 2"]]],
+		["Level", [[8, "Noise"], [9, "Ringmod"], [13, "OSC 1·2"], [14, "Volume"]]],
+		["Mod", [[10, "Delay Time"], [11, "LFO 1 Depth"], [12, "LFO 1 Rate"], [15, "LFO 2 Depth"], [16, "LFO 2 Rate"]]],
 	],
 };
