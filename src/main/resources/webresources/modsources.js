@@ -6,8 +6,8 @@
 // it is routed but does nothing (an LFO at Depth 0 that nothing modulates),
 // none while it routes nowhere. The on/off lamp is a different mark.
 //
-// A tap on the shown LFO or Env tab or on the Turing title opens a list of
-// the source's targets with a button to show it in the matrix.
+// A tap on the shown LFO or Env tab or on the Turing title opens the
+// source's routing sheet (modsheet.js).
 //
 // The other end: every control a matrix column modulates (layout.js `mod`,
 // data-mtx; a pad's x axis, data-xmod; the Out Volume) gets the same wave
@@ -43,7 +43,6 @@ function update(s) {
 		el.classList.toggle("mod-dim", routed && muted);
 	});
 	s.watchers.forEach((cb) => cb({ routed, muted }));
-	if (pop.source === s) fillPop();
 	markTargets();
 }
 
@@ -99,92 +98,23 @@ function markTargets() {
 	}
 }
 
-// ---- the targets list --------------------------------------------------------
-
-const pop = { el: null, source: null, anchor: null, tabs: null };
-
-/** what the matrix calls a column right now (mode-dependent names, wireMatrixTargets) */
-function targetName(path, fallback) {
-	return document.querySelector(`.page[data-page="mtx"] .tf[data-osc="${path}"] label`)?.textContent || fallback;
-}
-
-function fillPop() {
-	const s = pop.source;
-	const { routed, muted } = info(s);
-	let rows = "";
-	for (const [group, targets] of MATRIX.groups) {
-		const items = targets
-			.map(([c, label]) => {
-				const path = PATHS[s.r][c];
-				const v = path ? s.depths.get(path) ?? 0.5 : 0.5;
-				if (Math.abs(v - 0.5) <= NEUTRAL) return "";
-				const p = Math.round((v - 0.5) * 200);
-				return `<span class="modpop-t">${targetName(path, label)} <b>${p > 0 ? "+" : "−"}${Math.abs(p)}</b></span>`;
-			})
-			.filter(Boolean);
-		if (items.length) rows += `<div class="modpop-row"><span class="modpop-g">${group}</span><span>${items.join("")}</span></div>`;
-	}
-	const note = !routed ? `${s.name} isn't routed. Set a depth in the matrix.` : muted ? `${s.name} Depth is 0: these routings do nothing.` : "";
-	pop.el.innerHTML =
-		`<div class="modpop-head">${s.name} Targets</div>` +
-		rows +
-		(note ? `<div class="modpop-note">${note}</div>` : "") +
-		'<button type="button" class="modpop-go">Show in Matrix</button>';
-	pop.el.querySelector(".modpop-go").addEventListener("click", () => {
-		const r = s.r;
-		const from = pop.anchor;
-		closePop();
-		showInMatrix(r, from);
-	});
-}
-
-function openPop(s, anchor) {
-	if (!pop.el) {
-		pop.el = document.createElement("div");
-		pop.el.className = "modpop";
-		pop.el.addEventListener("click", (e) => (e.modpop = true));
-		document.body.appendChild(pop.el);
-	}
-	pop.source = s;
-	pop.anchor = anchor;
-	// the page colour of where it was opened
-	pop.el.style.setProperty("--color", getComputedStyle(anchor).getPropertyValue("--color"));
-	fillPop();
-	pop.el.classList.add("shown");
-	const a = anchor.getBoundingClientRect();
-	const w = pop.el.offsetWidth;
-	pop.el.style.left = `${Math.max(4, Math.min(a.left, window.innerWidth - w - 4))}px`;
-	pop.el.style.top = `${a.bottom + 4}px`;
-}
-
-function closePop() {
-	pop.el?.classList.remove("shown");
-	pop.source = null;
-	pop.anchor = null;
-}
-
-function togglePop(s, anchor) {
-	if (pop.source === s && pop.anchor === anchor) closePop();
-	else openPop(s, anchor);
-}
+let tabsRef = null; // fader.js initTabs: the panes
 
 /** the MTX page with source r selected: in the pane that shows it, else in
  * another pane than the one tapped in (the Pi: its only one) */
 export function showInMatrix(r, from) {
-	const panes = pop.tabs.panes;
+	const panes = tabsRef.panes;
 	let pane = panes.find((p) => p.page === "mtx");
 	if (!pane) {
 		const here = panes.find((p) => !p.el || p.el.contains(from));
 		pane = panes.find((p) => p !== here) ?? here;
-		pop.tabs.show(pane, "mtx");
+		tabsRef.show(pane, "mtx");
 	}
 	document.querySelector(`.page[data-page="mtx"] .sources button[data-sub="${r}"]`)?.click();
 }
 
-const sourceOf = (el) => sources.find((s) => s.name === el.dataset.modSrc);
-
 export function initModSources(tabs) {
-	pop.tabs = tabs;
+	tabsRef = tabs;
 	collectTargets();
 	sources.forEach((s) => {
 		PATHS[s.r].forEach((path) => {
@@ -208,31 +138,5 @@ export function initModSources(tabs) {
 			});
 		});
 	});
-	// LFO tabs: a second tap on the shown one. Capture on the segment: its
-	// state before the tab's own handler shows it
-	document.querySelectorAll(".seg.itabs").forEach((seg) =>
-		seg.addEventListener(
-			"click",
-			(e) => {
-				const b = e.target.closest("button[data-mod-src]");
-				if (!b) return;
-				e.modpop = true;
-				if (b.classList.contains("on")) togglePop(sourceOf(b), b);
-				else closePop();
-			},
-			true,
-		),
-	);
-	document.querySelectorAll(".t.modsrc").forEach((b) => {
-		b.title = `What ${b.dataset.modSrc} modulates`;
-		b.addEventListener("click", (e) => {
-			e.modpop = true;
-			togglePop(sourceOf(b), b);
-		});
-	});
-	document.querySelectorAll(".seg.itabs button[data-mod-src]").forEach((b) => (b.title = `Tap again: what ${b.dataset.modSrc} modulates`));
-	document.addEventListener("click", (e) => !e.modpop && closePop());
-	document.addEventListener("keydown", (e) => e.key === "Escape" && closePop());
-	window.addEventListener("resize", closePop);
 	sources.forEach(update);
 }

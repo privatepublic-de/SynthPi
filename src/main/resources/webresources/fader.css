@@ -462,61 +462,6 @@ body.fui {
   font-size: 16px;
   cursor: pointer;
 }
-/* what a source modulates (modsources.js): below the tapped tab or title.
-   Static, no transitions (Pi repaints cost audio) */
-.modpop {
-  display: none;
-  position: fixed;
-  z-index: 40;
-  max-width: 340px;
-  padding: 10px 12px;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 14px;
-  color: var(--ink);
-  background: var(--surface-hi);
-  border: 1px solid color-mix(in srgb, var(--color) 70%, transparent);
-  border-radius: 6px;
-}
-.modpop.shown {
-  display: flex;
-}
-.modpop-head {
-  color: var(--color);
-  font-size: 15px;
-}
-.modpop-row {
-  display: grid;
-  grid-template-columns: 52px 1fr;
-  gap: 8px;
-}
-.modpop-g {
-  color: var(--ink-dim);
-}
-.modpop-t {
-  display: inline-block;
-  margin-right: 12px;
-  white-space: nowrap;
-}
-.modpop-t b {
-  font-weight: 400;
-  color: var(--color);
-}
-.modpop-note {
-  color: var(--ink-dim);
-  font-size: 13px;
-}
-.modpop-go {
-  align-self: flex-start;
-  height: 40px;
-  margin-top: 4px;
-  padding: 0 12px;
-  color: var(--ink);
-  background: transparent;
-  border: 1px solid var(--color);
-  border-radius: 4px;
-  cursor: pointer;
-}
 /* the routing sheet (modsheet.js): every source's depth for one target,
    beside the control's module. Static, no transitions */
 .modsheet {
@@ -541,19 +486,14 @@ body.fui {
   align-items: center;
   gap: 8px;
 }
-.modsheet-name {
+.modsheet-t {
   flex: 1;
   min-width: 0;
   font-size: 16px;
+  color: var(--color);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.modsheet-g {
-  color: var(--ink-dim);
-}
-.modsheet-t {
-  color: var(--color);
 }
 .modsheet-go {
   height: 36px;
@@ -594,6 +534,58 @@ body.fui {
 .modsheet-row .tf.horiz {
   flex: 1;
 }
+.modsheet-row[hidden] {
+  display: none;
+}
+/* source view: a row per target, in columns top to bottom (matrix order) */
+.modsheet-rows.cols {
+  display: grid;
+  grid-auto-flow: column; /* rows and columns set by modsheet.js */
+  column-gap: 20px;
+  row-gap: 6px;
+}
+.modsheet.by-src .modsheet-src {
+  flex-basis: 84px;
+}
+/* additive: the oscillator's two matrix columns, then the shown one's target */
+.modsheet-pre:empty {
+  display: none;
+}
+.modsheet-pre {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.modsheet-pick-l {
+  font-size: 13px;
+  color: var(--ink-dim);
+}
+.modsheet-seg {
+  display: grid;
+  gap: 4px;
+}
+.modsheet-seg.cols2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+.modsheet-seg.picks {
+  grid-template-columns: repeat(6, 1fr);
+}
+.modsheet-seg button {
+  height: 36px;
+  padding: 0 6px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.modsheet-seg button.on {
+  color: #1a1715;
+  background: var(--color);
+}
 .modsheet-row .tf.horiz label {
   display: none;
 }
@@ -628,7 +620,8 @@ body.fui {
 }
 /* an LFO at Depth 0: its depth does nothing (as on the MTX page) */
 .modsheet.mute-0 .modsheet-row[data-r="0"],
-.modsheet.mute-1 .modsheet-row[data-r="1"] {
+.modsheet.mute-1 .modsheet-row[data-r="1"],
+.modsheet.mute-all .modsheet-row {
   opacity: 0.4;
 }
 .modsheet-note {
@@ -646,40 +639,6 @@ body.fui {
   outline: 2px solid var(--color);
   outline-offset: 2px;
   border-radius: 3px;
-}
-.addmods {
-  width: 560px;
-}
-.addmods-row + .addmods-row {
-  margin-top: 18px;
-}
-.addmods-name {
-  font-size: 15px;
-  color: var(--ink);
-}
-.addmods-from {
-  margin: 2px 0 8px;
-  font-size: 13px;
-  color: var(--ink-dim);
-}
-.addmods-seg {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 4px;
-}
-.addmods-seg button {
-  height: 44px;
-  padding: 0 4px;
-  font-size: 14px;
-  color: var(--ink);
-  background: var(--track);
-  border: 0;
-  border-radius: 6px;
-  cursor: pointer;
-}
-.addmods-seg button.on {
-  background: var(--tint-3);
-  color: #1a1715;
 }
 .pick-menu {
   display: none;

@@ -1,102 +1,168 @@
-// The routing sheet: every matrix source's depth for one target, set where
-// the target's control is.
+// The routing sheet: the matrix, one end at a time, where the control is.
+// Every way into routing outside the MTX page opens it, and every depth in
+// it is a fader on the same parameter as its MTX fader.
 //
-// A tap (click, Enter) on the label of a control the matrix modulates opens
-// it (layout.js `mod` → data-mtx; a pad's x axis name, data-xmod; the Out
-// Volume): one row per source, a bipolar fader for its depth (the same
-// parameter as its MTX fader), or "No route" where the matrix has none. An
-// LFO at Depth 0 is drawn dimmed, as on the MTX page. The sheet covers the
-// half of the pane (desktop) or page (Pi) the control isn't in; static, no
-// transitions (Pi repaints cost audio). Additive's spectrum faders keep
-// their Mod panel (addmods.js).
+// Target view: every source's depth for one matrix column, a row each
+// ("No route" where the matrix has none). Opened by a tap (click, Enter) on
+// the label of a control the matrix modulates (layout.js `mod` → data-mtx;
+// a pad's x axis name, data-xmod; the Out Volume). Additive: a spectrum
+// control's label or the OSC header's Mod button opens the view of one of
+// the oscillator's two matrix columns, with a switch between the two and
+// the pick of what the shown one modulates (Bright … Comb).
+//
+// Source view: one source's depth for every target it can reach, in the
+// matrix's column order (columns the engine ignores in this mode left out).
+// Opened by a second tap on the shown LFO or Env tab, or the Turing title.
+//
+// An LFO at Depth 0 (MOD page) does nothing: its rows are dimmed and a note
+// says so. The sheet sits beside the module it was opened from, inside the
+// pane (desktop) or page (Pi); static, no transitions (Pi repaints cost
+// audio).
 
+import { socket } from "./socket.js";
 import { PATHS } from "./matrix.js";
-import { MATRIX } from "./layout.js";
+import { MATRIX, ADD_DESTS, ADD_MTX_COLUMNS, MTX_MODE_NAMES } from "./layout.js";
 import { watchSource, showInMatrix, routedTo } from "./modsources.js";
+import { DEST_PATHS } from "./addmods.js";
 
-const sheet = { el: null, group: null, title: null, note: null, rows: new Map(), col: null, anchor: null };
+const sheet = { el: null, head: null, pre: null, body: null, note: null, views: new Map(), view: null, anchor: null };
 const muted = [false, false]; // LFO 1, LFO 2 at Depth 0
 let makeFader = null;
 
-/** [group, column name] as the MTX page names them in this mode; the group
- * only where the name needs it (Pitch: "All", "OSC 2") */
-function names(c) {
-	const g = MATRIX.groups.find(([, targets]) => targets.some(([col]) => col === c));
+// the matrix's column order (groups left to right)
+const ORDER = MATRIX.groups.flatMap(([, targets]) => targets.map(([c]) => c));
+const mode = () => document.body.dataset.oscMode;
+
+/** a matrix column as the MTX page names it in this mode; Pitch columns
+ * with their group ("Pitch All", "Pitch OSC 2") */
+function colName(c) {
 	const name = document.querySelector(`.page[data-page="mtx"] .tf[data-mtx-col="${c}"] label`)?.textContent ?? "";
-	return [g?.[0] === "Pitch" ? "Pitch" : "", name];
+	const pitch = MATRIX.groups[0][1].some(([col]) => col === c);
+	return pitch ? `Pitch ${name}` : name;
 }
+
+/** a column the engine doesn't read in this mode (named "—" on the MTX page) */
+const deadCol = (c) => MTX_MODE_NAMES[mode()]?.[c] === "—";
 
 function build() {
 	const el = document.createElement("div");
 	el.className = "modsheet";
 	el.setAttribute("role", "dialog");
 	el.innerHTML =
-		'<div class="modsheet-head"><span class="modsheet-name"><span class="modsheet-g"></span> <span class="modsheet-t"></span></span>' +
+		'<div class="modsheet-head"><span class="modsheet-t"></span>' +
 		'<button type="button" class="modsheet-go">Open Matrix</button>' +
 		'<button type="button" class="modsheet-x" aria-label="Close">×</button></div>' +
-		'<div class="modsheet-body"></div><div class="modsheet-note"></div>';
+		'<div class="modsheet-pre"></div><div class="modsheet-body"></div><div class="modsheet-note"></div>';
 	el.querySelector(".modsheet-x").addEventListener("click", close);
 	el.querySelector(".modsheet-go").addEventListener("click", () => {
-		// the matrix with the first source routed here picked (LFO 1 if none)
-		const [anchor, r] = [sheet.anchor, routedTo(sheet.col)[0] ?? 0];
+		// the matrix with this source, or the first source routed here, picked
+		const v = sheet.view;
+		const r = v.kind === "source" ? v.r : routedTo(v.c)[0] ?? 0;
+		const anchor = sheet.anchor;
 		close();
 		showInMatrix(r, anchor);
 	});
 	document.body.appendChild(el);
-	sheet.el = el;
-	sheet.group = el.querySelector(".modsheet-g");
-	sheet.title = el.querySelector(".modsheet-t");
-	sheet.body = el.querySelector(".modsheet-body");
-	sheet.note = el.querySelector(".modsheet-note");
+	Object.assign(sheet, {
+		el,
+		head: el.querySelector(".modsheet-t"),
+		pre: el.querySelector(".modsheet-pre"),
+		body: el.querySelector(".modsheet-body"),
+		note: el.querySelector(".modsheet-note"),
+	});
 }
 
-/** the rows of column c, built on its first opening and kept (faders subscribe for good) */
-function rows(c) {
-	if (sheet.rows.has(c)) return sheet.rows.get(c);
-	const box = document.createElement("div");
-	box.className = "modsheet-rows";
-	MATRIX.sources.forEach((name, r) => {
-		const path = PATHS[r][c];
-		const row = document.createElement("div");
-		row.className = "modsheet-row";
-		row.dataset.r = String(r);
-		row.innerHTML = `<span class="modsheet-src">${name}</span>`;
-		if (path) {
-			const f = document.createElement("div");
-			f.className = "tf horiz";
-			f.dataset.osc = path;
-			f.dataset.bipolar = "";
-			row.appendChild(f);
-			makeFader(f);
-			f.setAttribute("aria-label", `${name} depth`);
-		} else {
-			row.classList.add("none");
-			row.insertAdjacentHTML("beforeend", '<span class="modsheet-none">No route</span>');
-		}
-		box.appendChild(row);
-	});
-	sheet.rows.set(c, box);
-	return box;
+/** one row: a name and a depth fader on path (or "No route") */
+function row(name, path, attrs) {
+	const el = document.createElement("div");
+	el.className = "modsheet-row";
+	Object.assign(el.dataset, attrs);
+	el.innerHTML = `<span class="modsheet-src"></span>`;
+	el.firstChild.textContent = name;
+	if (path) {
+		const f = document.createElement("div");
+		f.className = "tf horiz";
+		f.dataset.osc = path;
+		f.dataset.bipolar = "";
+		el.appendChild(f);
+		makeFader(f);
+		f.setAttribute("aria-label", `${name} depth`);
+	} else {
+		el.classList.add("none");
+		el.insertAdjacentHTML("beforeend", '<span class="modsheet-none">No route</span>');
+	}
+	return el;
 }
+
+/** a view's rows, built on its first opening and kept (faders subscribe for good) */
+function rows(key, make) {
+	if (!sheet.views.has(key)) sheet.views.set(key, make());
+	return sheet.views.get(key);
+}
+
+const targetRows = (c) =>
+	rows(`t${c}`, () => {
+		const box = document.createElement("div");
+		box.className = "modsheet-rows";
+		MATRIX.sources.forEach((name, r) => box.appendChild(row(name, PATHS[r][c], { r: String(r) })));
+		return box;
+	});
+
+/** a source's rows: every column it reaches, in matrix order; names and
+ * dead columns follow the mode at each opening */
+const sourceRows = (r) =>
+	rows(`s${r}`, () => {
+		const box = document.createElement("div");
+		box.className = "modsheet-rows";
+		ORDER.forEach((c) => PATHS[r][c] && box.appendChild(row("", PATHS[r][c], { c: String(c) })));
+		return box;
+	});
 
 function fillNote() {
+	const v = sheet.view;
+	let silent;
+	if (v.kind === "source") silent = v.r < 2 && muted[v.r] ? [v.r] : [];
 	// only an LFO with a depth here: Depth 0 is LFO 2's default
-	const routed = routedTo(sheet.col);
-	const silent = [0, 1].filter((r) => muted[r] && routed.includes(r)).map((r) => MATRIX.sources[r]);
-	sheet.note.textContent = silent.length ? `${silent.join(" and ")} at Depth 0 (MOD page): ${silent.length > 1 ? "their depths here do" : "its depth here does"} nothing.` : "";
+	else silent = [0, 1].filter((r) => muted[r] && routedTo(v.c).includes(r));
+	const names = silent.map((r) => MATRIX.sources[r]);
+	sheet.note.textContent = !names.length ? ""
+		: v.kind === "source" ? `${names[0]} Depth is 0 (MOD page): these depths do nothing.`
+		: `${names.join(" and ")} at Depth 0 (MOD page): ${names.length > 1 ? "their depths here do" : "its depth here does"} nothing.`;
 	sheet.el.classList.toggle("mute-0", muted[0]);
 	sheet.el.classList.toggle("mute-1", muted[1]);
+	sheet.el.classList.toggle("mute-all", v.kind === "source" && silent.length > 0);
 }
 
-/** beside the control's module, on the side with more room, inside the
- * pane (desktop) or page (Pi): on the Pi about the other half */
-function place(anchor) {
+/** additive: the oscillator's two columns (matrix order) and the shown one's pick */
+function fillAdditive(c) {
+	const osc = ADD_MTX_COLUMNS[c][1];
+	const cols = ORDER.filter((k) => ADD_MTX_COLUMNS[k]?.[1] === osc);
+	const dest = (k) => Math.round((socket.value(ADD_MTX_COLUMNS[k][0]) ?? ADD_MTX_COLUMNS[k][2] / (ADD_DESTS.length - 1)) * (ADD_DESTS.length - 1));
+	const tabs = cols
+		.map((k) => `<button type="button" data-c="${k}" class="${k === c ? "on" : ""}">${ADD_DESTS[dest(k)]} ${osc}</button>`)
+		.join("");
+	const picks = ADD_DESTS.map((name, i) => `<button type="button" data-i="${i}" class="${dest(c) === i ? "on" : ""}">${name}</button>`).join("");
+	sheet.pre.innerHTML =
+		`<div class="modsheet-seg cols2" aria-label="OSC ${osc} matrix columns">${tabs}</div>` +
+		`<div class="modsheet-pick-l">This column modulates</div><div class="modsheet-seg picks">${picks}</div>`;
+	sheet.pre.querySelectorAll("[data-c]").forEach((b) => b.addEventListener("click", () => openTarget(Number(b.dataset.c), sheet.anchor)));
+	sheet.pre.querySelectorAll("[data-i]").forEach((b) =>
+		b.addEventListener("click", () => socket.send(ADD_MTX_COLUMNS[c][0], Number(b.dataset.i) / (ADD_DESTS.length - 1))),
+	);
+}
+
+/** beside the module it was opened from, on the side with more room, inside
+ * the pane (desktop) or page (Pi); wide views (sources, additive) take two
+ * columns of rows */
+function place(anchor, wide) {
 	const box = (anchor.closest(".pane") ?? document.getElementById("main")).getBoundingClientRect();
 	const a = (anchor.closest(".mod, #outstrip") ?? anchor).getBoundingClientRect();
-	const w = Math.min(box.width - 8, Math.max(box.width / 2 - 6, 340), 480);
-	const left = a.left - box.left > box.right - a.right
-		? Math.max(box.left + 4, a.left - 4 - w)
-		: Math.min(box.right - 4 - w, a.right + 4);
+	const roomL = a.left - box.left - 8;
+	const roomR = box.right - a.right - 8;
+	// a wide view takes at least two columns' width, over the module's
+	// edge if it must (the Pi's Env and Turing): a scrolling sheet is worse
+	const w = Math.min(box.width - 8, wide ? Math.max(Math.min(Math.max(roomL, roomR), 720), 560) : Math.min(Math.max(box.width / 2 - 6, 340), 480));
+	const left = roomL > roomR ? Math.max(box.left + 4, a.left - 4 - w) : Math.min(box.right - 4 - w, a.right + 4);
 	const s = sheet.el.style;
 	s.left = `${left}px`;
 	s.width = `${w}px`;
@@ -104,30 +170,66 @@ function place(anchor) {
 	s.maxHeight = `${box.height - 8}px`;
 }
 
-function open(c, anchor) {
+/** rows in two columns where they fit (wide views), filled top to bottom */
+function columns(box, wide) {
+	box.classList.toggle("cols", wide);
+	const cols = wide && sheet.el.offsetWidth >= 560 ? 2 : 1;
+	const n = box.querySelectorAll(".modsheet-row:not([hidden])").length;
+	box.style.gridTemplateColumns = wide ? `repeat(${cols}, minmax(0, 1fr))` : "";
+	box.style.gridTemplateRows = wide ? `repeat(${Math.ceil(n / cols)}, auto)` : "";
+}
+
+function show(view, anchor, title, content, wide) {
 	if (!sheet.el) build();
-	sheet.col = c;
+	sheet.view = view;
 	sheet.anchor = anchor;
-	const [group, name] = names(c);
-	sheet.group.textContent = group;
-	sheet.title.textContent = name;
-	sheet.el.setAttribute("aria-label", `${group} ${name} modulation`.trim());
-	sheet.body.replaceChildren(rows(c));
+	sheet.head.textContent = title;
+	sheet.el.setAttribute("aria-label", view.kind === "source" ? `${title} routings` : `${title} modulation`);
+	sheet.el.classList.toggle("by-src", view.kind === "source");
+	sheet.el.classList.toggle("wide", !!wide);
+	sheet.body.replaceChildren(content);
 	// the colour of the page it was opened on
 	sheet.el.style.setProperty("--color", getComputedStyle(anchor).getPropertyValue("--color"));
 	fillNote();
 	sheet.el.classList.add("shown");
-	place(anchor);
+	place(anchor, wide);
+	columns(content, wide);
+}
+
+/** target view of matrix column c */
+function openTarget(c, anchor) {
+	if (!sheet.el) build();
+	const additive = mode() === "add" && ADD_MTX_COLUMNS[c];
+	if (additive) fillAdditive(c);
+	else sheet.pre.replaceChildren();
+	// additive: wide, its picks above the rows
+	show({ kind: "target", c }, anchor, additive ? `OSC ${ADD_MTX_COLUMNS[c][1]} Modulation` : colName(c), targetRows(c), !!additive);
+}
+
+/** source view of matrix row r */
+export function openSource(r, anchor) {
+	if (!sheet.el) build();
+	sheet.pre.replaceChildren();
+	const box = sourceRows(r);
+	box.querySelectorAll(".modsheet-row").forEach((el) => {
+		const c = Number(el.dataset.c);
+		el.hidden = deadCol(c);
+		el.firstChild.textContent = colName(c);
+	});
+	show({ kind: "source", r }, anchor, MATRIX.sources[r], box, true);
 }
 
 function close() {
 	sheet.el?.classList.remove("shown");
-	sheet.col = null;
+	sheet.view = null;
 	sheet.anchor = null;
 }
 
-/** a control's label (or a pad's axis name) that opens the sheet for column c */
-function wire(label, c) {
+const isOpen = (kind, key, anchor) => sheet.view?.kind === kind && (sheet.view.c ?? sheet.view.r) === key && sheet.anchor === anchor;
+
+/** a label (or a pad's axis name) that opens a view: open() on a tap,
+ * Enter or Space; a second one closes it */
+function wire(label, open, same) {
 	if (!label) return;
 	label.classList.add("modlink");
 	label.tabIndex = 0;
@@ -138,7 +240,7 @@ function wire(label, c) {
 		e.stopPropagation();
 		e.preventDefault();
 	});
-	const toggle = () => (sheet.col === c && sheet.anchor === label ? close() : open(c, label));
+	const toggle = () => (same() ? close() : open());
 	label.addEventListener("click", toggle);
 	label.addEventListener("keydown", (e) => {
 		if (e.key !== "Enter" && e.key !== " ") return;
@@ -148,19 +250,90 @@ function wire(label, c) {
 	});
 }
 
+/** additive: the column of oscillator osc that modulates spectrum control
+ * i, else its first one */
+function addColumn(osc, i) {
+	const cols = ORDER.filter((k) => ADD_MTX_COLUMNS[k]?.[1] === osc);
+	const dest = (k) => Math.round((socket.value(ADD_MTX_COLUMNS[k][0]) ?? ADD_MTX_COLUMNS[k][2] / (ADD_DESTS.length - 1)) * (ADD_DESTS.length - 1));
+	return cols.find((k) => dest(k) === i) ?? cols[0];
+}
+
 /** fader(el): makes el a touch fader (fader.js TouchFader) */
 export function initModSheet(fader) {
 	makeFader = fader;
-	document.querySelectorAll(".tf[data-mtx]").forEach((tf) => wire(tf.querySelector("label"), Number(tf.dataset.mtx)));
-	document.querySelectorAll(".xypad[data-xmod]").forEach((pad) => wire(pad.querySelector(".xy-values > span"), Number(pad.dataset.xmod)));
+	// target view: matrix targets…
+	document.querySelectorAll(".tf[data-mtx]").forEach((tf) => {
+		const l = tf.querySelector("label");
+		const c = Number(tf.dataset.mtx);
+		wire(l, () => openTarget(c, l), () => isOpen("target", c, l));
+	});
+	document.querySelectorAll(".xypad[data-xmod]").forEach((pad) => {
+		const l = pad.querySelector(".xy-values > span");
+		const c = Number(pad.dataset.xmod);
+		wire(l, () => openTarget(c, l), () => isOpen("target", c, l));
+	});
+	// …the additive spectrum (faders, the pad's Formant / Focus) and its Mod button
+	for (const osc of [1, 2]) {
+		const paths = DEST_PATHS(osc);
+		document.querySelectorAll('.page[data-page="add"] .tf[data-osc]').forEach((tf) => {
+			const i = paths.indexOf(tf.dataset.osc);
+			if (i < 0) return;
+			const l = tf.querySelector("label");
+			wire(l, () => openTarget(addColumn(osc, i), l), () => sheet.view?.kind === "target" && sheet.anchor === l);
+		});
+		const pad = document.querySelector(`.page[data-page="add"] .xypad[data-spectrum="${osc}"]`);
+		pad?.querySelectorAll(".xy-values > span").forEach((l, k) => {
+			const i = k === 0 ? 2 : 3; // x Formant, y Focus
+			wire(l, () => openTarget(addColumn(osc, i), l), () => sheet.view?.kind === "target" && sheet.anchor === l);
+		});
+	}
+	document.querySelectorAll("[data-mod-osc]").forEach((b) => {
+		const osc = Number(b.dataset.modOsc);
+		b.addEventListener("pointerdown", (e) => e.stopPropagation());
+		b.addEventListener("click", () =>
+			sheet.view?.kind === "target" && sheet.anchor === b ? close() : openTarget(addColumn(osc, -1), b),
+		);
+	});
+	// source view: a second tap on the shown LFO / Env tab (capture: its state
+	// before the tab's own handler shows it), the Turing title
+	const sourceIndex = (el) => MATRIX.sources.indexOf(el.dataset.modSrc);
+	document.querySelectorAll(".seg.itabs").forEach((seg) =>
+		seg.addEventListener(
+			"click",
+			(e) => {
+				const b = e.target.closest("button[data-mod-src]");
+				if (!b) return;
+				if (b.classList.contains("on")) isOpen("source", sourceIndex(b), b) ? close() : openSource(sourceIndex(b), b);
+				else close();
+			},
+			true,
+		),
+	);
+	document.querySelectorAll(".seg.itabs button[data-mod-src]").forEach((b) => {
+		b.title = `Tap again: ${b.dataset.modSrc}'s routings`;
+		b.addEventListener("pointerdown", (e) => e.stopPropagation());
+	});
+	document.querySelectorAll(".t.modsrc").forEach((b) => {
+		b.title = `${b.dataset.modSrc}'s routings`;
+		b.addEventListener("pointerdown", (e) => e.stopPropagation());
+		b.addEventListener("click", () => (isOpen("source", sourceIndex(b), b) ? close() : openSource(sourceIndex(b), b)));
+	});
 	[0, 1].forEach((r) =>
 		// also on every depth change of that LFO's routings
 		watchSource(r, ({ muted: m }) => {
 			muted[r] = m;
-			if (sheet.col !== null) fillNote();
+			if (sheet.view) fillNote();
 		}),
 	);
-	document.addEventListener("pointerdown", (e) => sheet.col !== null && !sheet.el.contains(e.target) && close());
+	// an additive pick changed: the shown column's name and pick
+	for (const [path] of Object.values(ADD_MTX_COLUMNS)) {
+		socket.onParam(path, () => {
+			const v = sheet.view;
+			if (v?.kind === "target" && mode() === "add" && ADD_MTX_COLUMNS[v.c]) fillAdditive(v.c);
+		});
+	}
+	socket.onParam("/osc/mode", close); // names and columns change with it
+	document.addEventListener("pointerdown", (e) => sheet.view && !sheet.el.contains(e.target) && close());
 	document.addEventListener("keydown", (e) => e.key === "Escape" && close());
 	window.addEventListener("resize", close);
 }

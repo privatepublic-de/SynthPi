@@ -121,7 +121,7 @@ function addOsc(n) {
 	return {
 		id: `add${n}`, title: `OSC ${n}`, span: 3, scope: n, core: true,
 		view: { id: "addspectrum", kind: "pad", title: "Spectrum Pad / Faders" },
-		// what the oscillator's two matrix columns modulate (addmods.js)
+		// the oscillator's two matrix columns: their targets and depths (modsheet.js)
 		header: [{ kind: "view" }, { kind: "modbtn", osc: n }],
 		controls: [
 			{
