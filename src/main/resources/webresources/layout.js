@@ -374,10 +374,12 @@ export const PAGES = [
 		piRows: "repeat(2, minmax(0, 1fr))",
 		modules: [
 			{
-				id: "color", title: "Color", span: 2, piRow: 1, piCol: "1 / span 4", inner: 2,
+				// two faders in the middle of the Chorus's four columns, at
+				// their width: an own four-column grid, the outer two empty
+				id: "color", title: "Color", span: 2, piRow: 1, piCol: "1 / span 4", inner: 4,
 				controls: [
-					{ kind: "fader", path: "/fx/overdrive", label: "Drive", col: 1 },
-					{ kind: "fader", path: "/amp/bassboost", label: "Bass", col: 2 },
+					{ kind: "fader", path: "/fx/overdrive", label: "Drive", col: 2 },
+					{ kind: "fader", path: "/amp/bassboost", label: "Bass", col: 3 },
 				],
 			},
 			{
