@@ -10,6 +10,8 @@ import de.privatepublic.pi.synth.modules.mod.LFO;
 import de.privatepublic.pi.synth.modules.mod.TuringMachine;
 import de.privatepublic.pi.synth.modules.osc.AdditiveOscillator;
 import de.privatepublic.pi.synth.modules.osc.ExciterOscillator;
+import de.privatepublic.pi.synth.modules.osc.FmOscillator;
+import de.privatepublic.pi.synth.modules.osc.FmWaves;
 import de.privatepublic.pi.synth.modules.osc.WaveTables;
 import de.privatepublic.pi.synth.sync.NoteValues;
 
@@ -76,6 +78,20 @@ public class FancyParam {
 		NAME[P.EXC2_DECAY] = "String 2 Decay";
 		NAME[P.EXC1_POSITION] = "String 1 Position";
 		NAME[P.EXC2_POSITION] = "String 2 Position";
+		NAME[P.FM1_RATIO] = "FM 1 Ratio";
+		NAME[P.FM2_RATIO] = "FM 2 Ratio";
+		NAME[P.FM1_FINE] = "FM 1 Fine";
+		NAME[P.FM2_FINE] = "FM 2 Fine";
+		NAME[P.FM1_AMOUNT] = "FM 1 Amount";
+		NAME[P.FM2_AMOUNT] = "FM 2 Amount";
+		NAME[P.FM1_FEEDBACK] = "FM 1 Feedback";
+		NAME[P.FM2_FEEDBACK] = "FM 2 Feedback";
+		NAME[P.FM1_MODWAVE] = "FM 1 Mod Wave";
+		NAME[P.FM2_MODWAVE] = "FM 2 Mod Wave";
+		NAME[P.FM1_CARWAVE] = "FM 1 Car Wave";
+		NAME[P.FM2_CARWAVE] = "FM 2 Car Wave";
+		NAME[P.FM_DECAY] = "FM Decay";
+		NAME[P.FM_KEY] = "FM Key Scaling";
 		
 		// modulation
 		NAME[P.MOD_RATE] = "LFO Frq";
@@ -202,6 +218,11 @@ public class FancyParam {
 		}
 	}
 	private static final int[] NO_PEERS = {};
+
+	/** a phase deviation: one decimal below 10 */
+	private static String radians(final float r) {
+		return (r < 9.95f ? FORMAT_FLOAT.format(r) : FORMAT_INT.format(Math.round(r))) + " rad";
+	}
 
 	public static String valueOf(int paramindex) {
 		final float value = P.TARGET_VAL[paramindex];
@@ -350,7 +371,44 @@ public class FancyParam {
 		case P.FILTER2_TYPE:
 			result = P.selectedFilterType(value).name();
 			break;
+		case P.FM1_RATIO:
+		case P.FM2_RATIO: {
+			final float r = FmOscillator.ratio(value);
+			result = "×" + (r == Math.round(r) ? FORMAT_INT.format(r) : FORMAT_FLOAT2.format(r).replaceAll("0$", ""));
+			break;
+		}
+		case P.FM1_AMOUNT:
+		case P.FM2_AMOUNT:
+			// the modulation index (peak phase deviation), before Key and Decay;
+			// with a unit, so the UI keeps its decimal (a bare number is rounded)
+			result = radians(FmOscillator.indexRadians(value));
+			break;
+		case P.FM1_FEEDBACK:
+		case P.FM2_FEEDBACK:
+			result = radians(FmOscillator.feedbackRadians(value));
+			break;
+		case P.FM1_MODWAVE:
+		case P.FM2_MODWAVE:
+		case P.FM1_CARWAVE:
+		case P.FM2_CARWAVE:
+			result = FmWaves.NAMES[FmWaves.index(value)];
+			break;
+		case P.FM_DECAY: {
+			// the index's half-life
+			final float t = FmOscillator.decaySeconds(value);
+			if (t <= 0) result = "OFF";
+			else if (t < 1) result = Math.round(t * 1000) + "ms";
+			else result = FORMAT_FLOAT2.format(t) + "s";
+			break;
+		}
+		case P.FM_KEY: {
+			final int k = Math.round((value - .5f) * 200);
+			result = k == 0 ? "OFF" : (k > 0 ? "+" : "") + k;
+			break;
+		}
 		case P.OSC2_TUNING_FINE:
+		case P.FM1_FINE:
+		case P.FM2_FINE:
 			// Fine tune reads as cents (±100) — give it a unit so the value
 			// isn't ambiguous next to the unitless modulation amounts below.
 			// Same curve as P.detuneCents() (the VALXC quartic), so the label

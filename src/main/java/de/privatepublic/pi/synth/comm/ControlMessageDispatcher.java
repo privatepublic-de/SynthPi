@@ -386,8 +386,9 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 				// Only WAVETABLE and ADDITIVE engines have a meaningful wave
 				// shape to preview behind the OSC1/OSC2 wave knobs. VA's BLEP
 				// morphs through fixed primitives, and Exciter's wave knobs
-				// are excitation / damping rather than a spectrum. The client
-				// clears the backdrop on mode change to VA / Exciter so stale
+				// are excitation / damping rather than a spectrum; FM's scope is
+				// drawn in the browser from its faders (fm-wave.js). The client
+				// clears the backdrop on mode change to VA / Exciter / FM so stale
 				// pushes from the previous mode don't linger.
 				// send waveform values	
 				int oscNumber = P.VAL_OSCILLATOR_MODE==P.OscillatorMode.ADDITIVE

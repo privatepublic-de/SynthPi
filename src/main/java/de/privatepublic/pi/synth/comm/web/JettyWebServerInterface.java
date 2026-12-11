@@ -158,6 +158,7 @@ public class JettyWebServerInterface {
 			"settings.js",
 			"tempo.js",
 			"turing.js",
+			"fm-wave.js",
 			"learn.js",
 			"matrix.js",
 			"keyboard.js",

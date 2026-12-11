@@ -13,6 +13,7 @@
 import { socket } from "./socket.js";
 import * as modal from "./modal.js";
 import { isKiosk } from "./kiosk.js";
+import { OSC_ENGINES } from "./layout.js";
 
 class Patches {
 	constructor() {
@@ -760,7 +761,7 @@ const GRID_COLUMNS = 7;
 const PAIR_ORDER = {
 	character: ["Bright", "Dark", "Clean", "Dirty", "Warm", "Metallic", "Airy", "Hollow"],
 	behaviour: ["Punchy", "Slow", "Evolving", "Expressive"],
-	auto: ["VA", "Table", "Additive", "Exciter", "Mono", "Glide"],
+	auto: [...OSC_ENGINES.map((e) => e.name), "Mono", "Glide"],
 };
 
 /** The vocabulary of a facet in display order (unknown tags at the end). */

@@ -17,6 +17,8 @@ import javax.sound.midi.ShortMessage;
 
 import org.json.JSONArray;
 
+import de.privatepublic.pi.synth.modules.osc.FmOscillator;
+import de.privatepublic.pi.synth.modules.osc.FmWaves;
 import de.privatepublic.pi.synth.P;
 import de.privatepublic.pi.synth.PresetHandler;
 import de.privatepublic.pi.synth.comm.MidiHandler;
@@ -258,6 +260,23 @@ public final class ParamFuzz {
 		for (int i = 0; i < a.length(); i++) {
 			final float[] v = PresetHandler.valuesOf(a.getJSONObject(i));
 			m.putIfAbsent(P.selectedOscillatorMode(v[P.OSC_MODE]).name(), v);
+		}
+		// an engine without a factory patch (FM, voiced later): a made-up one
+		// that uses all of it, so the single, live and long phases cover it
+		if (!m.containsKey(P.OscillatorMode.FM.name())) {
+			final float[] v = P.defaultValues().clone();
+			v[P.OSC_MODE] = P.modeValue(P.OscillatorMode.FM);
+			v[P.AMP_ENV_S] = 1;
+			v[P.FM1_AMOUNT] = .6f;
+			v[P.FM2_AMOUNT] = .8f;
+			v[P.FM1_RATIO] = FmOscillator.ratioValue(2);
+			v[P.FM2_RATIO] = FmOscillator.ratioValue(7);
+			v[P.FM1_FEEDBACK] = .5f;
+			v[P.FM2_MODWAVE] = FmWaves.value(FmWaves.SQUARE);
+			v[P.FM1_CARWAVE] = FmWaves.value(FmWaves.LOGSAW);
+			v[P.FM_DECAY] = .5f;
+			v[P.FM_KEY] = .7f;
+			m.put(P.OscillatorMode.FM.name(), v);
 		}
 		return m;
 	}

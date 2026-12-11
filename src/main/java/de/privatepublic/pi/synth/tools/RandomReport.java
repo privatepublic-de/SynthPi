@@ -166,12 +166,7 @@ public final class RandomReport {
 	}
 
 	private static String engineName(float mode) {
-		switch (P.selectedOscillatorMode(mode)) {
-			case BLEP: return "VA";
-			case WAVETABLE: return "Table";
-			case ADDITIVE: return "Additive";
-			default: return "Exciter";
-		}
+		return P.selectedOscillatorMode(mode).label();
 	}
 
 	/** The last render, L+R per sample. */

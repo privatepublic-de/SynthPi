@@ -6,6 +6,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import de.privatepublic.pi.synth.modules.mod.TuringMachine;
+import de.privatepublic.pi.synth.modules.osc.FmOscillator;
+import de.privatepublic.pi.synth.modules.osc.FmWaves;
 
 /**
  * Random patches. An archetype sets the envelopes, the filter's sweep, the
@@ -59,12 +61,13 @@ public class Randomizer {
 
 		// ── OSC mode: weighted toward VA/Table ─────────────────────────────────
 		float modeRoll = fullRange();
-		float oscMode;
-		if      (modeRoll < 0.40f) oscMode = 0f;       // VA
-		else if (modeRoll < 0.70f) oscMode = 1f / 3f;  // Table
-		else if (modeRoll < 0.87f) oscMode = 2f / 3f;  // Additive
-		else                       oscMode = 1f;        // Exciter
-		P.setDirectly(P.OSC_MODE, oscMode);
+		final P.OscillatorMode oscMode;
+		if      (modeRoll < 0.36f) oscMode = P.OscillatorMode.BLEP;
+		else if (modeRoll < 0.63f) oscMode = P.OscillatorMode.WAVETABLE;
+		else if (modeRoll < 0.78f) oscMode = P.OscillatorMode.ADDITIVE;
+		else if (modeRoll < 0.90f) oscMode = P.OscillatorMode.EXITER;
+		else                       oscMode = P.OscillatorMode.FM;
+		P.setDirectly(P.OSC_MODE, P.modeValue(oscMode));
 		final boolean exciter = P.VAL_OSCILLATOR_MODE == P.OscillatorMode.EXITER;
 		// VA reads no Wave column: its timbre control is Shape, the PW column
 		final boolean va = P.VAL_OSCILLATOR_MODE == P.OscillatorMode.BLEP;
@@ -146,6 +149,32 @@ public class Randomizer {
 			final boolean struck = archetype == Archetype.PLUCK || archetype == Archetype.KEYS;
 			if (struck ? enable(.8f) : enable(.12f)) P.setDirectly(P.ADD_DECAY, range(wild ? .1f : .3f, .85f));
 			if (enable(.25f)) P.setDirectly(P.ADD_SHIMMER, range(.2f, .7f));
+		}
+
+		// FM: musical ratios (OSC 2 now and then a tine or a bell partial), an
+		// index that sings rather than screams, feedback for buzz, mostly sines;
+		// struck sounds get the index Decay, as a DX7 patch would
+		if (P.VAL_OSCILLATOR_MODE == P.OscillatorMode.FM) {
+			final float[] ratios1 = { .5f, 1, 1, 1, 2, 2, 3, 4 };
+			final float[] ratios2 = { 1, 1, 2, 3, 4, 5, 7, 14 };
+			final int[][] fm = {
+				{P.FM1_RATIO, P.FM1_AMOUNT, P.FM1_FEEDBACK, P.FM1_MODWAVE, P.FM1_CARWAVE, P.FM1_FINE},
+				{P.FM2_RATIO, P.FM2_AMOUNT, P.FM2_FEEDBACK, P.FM2_MODWAVE, P.FM2_CARWAVE, P.FM2_FINE},
+			};
+			for (int i = 0; i < 2; i++) {
+				final int[] o = fm[i];
+				final float[] ratios = i == 0 ? ratios1 : ratios2;
+				P.setDirectly(o[0], wild ? fullRange() : FmOscillator.ratioValue(ratios[RANDOM.nextInt(ratios.length)]));
+				P.setDirectly(o[1], wild ? fullRange() : range(.25f, .7f));
+				P.setDirectly(o[2], enable(wild ? .6f : .35f) ? range(.1f, wild ? 1 : .6f) : 0);
+				if (enable(wild ? .5f : .25f)) P.setDirectly(o[3], FmWaves.value(RANDOM.nextInt(FmWaves.COUNT)));
+				if (enable(wild ? .5f : .2f)) P.setDirectly(o[4], FmWaves.value(RANDOM.nextInt(FmWaves.COUNT)));
+				// a detuned modulator: bells and beating
+				if (enable(wild ? .4f : .12f)) P.setDirectly(o[5], range(.3f, .7f));
+			}
+			final boolean struck = archetype == Archetype.PLUCK || archetype == Archetype.KEYS || archetype == Archetype.BASS;
+			if (struck ? enable(.8f) : enable(.15f)) P.setDirectly(P.FM_DECAY, range(wild ? .05f : .2f, .7f));
+			if (enable(.3f)) P.setDirectly(P.FM_KEY, range(.5f, .75f));
 		}
 
 		// Sub oscillator — occasional bass weight, more often on basses

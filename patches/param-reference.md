@@ -7,7 +7,7 @@ Paths relative to `src/main/java/de/privatepublic/pi/synth/`. `v` = raw 0..1 val
 
 ## 0. Gotchas, and defaults that aren't neutral
 
-- **`"version": 8` (the current format) is required in the patch JSON.** A missing version reads as 1. Then `migrate()` remaps `/osc/mode` (v1→v2→v3) and overwrites `EXC2_EXCITE`/`EXC2_DAMPING` with OSC1/OSC2 wave. In Exciter mode it also copies Wave1-LFO depth into Wave2 (PresetHandler.java:80-98, 194-196, 378-389). The patch values are laid over `P.defaultValues()`, not over the current state.
+- **`"version": 11` (the current format) is required in the patch JSON.** A missing version reads as 1. Then `migrate()` remaps `/osc/mode` (v1→v2→v3, and v10→v11: four engines in steps of ⅓ become five in steps of ¼) and overwrites `EXC2_EXCITE`/`EXC2_DAMPING` with OSC1/OSC2 wave. In Exciter mode it also copies Wave1-LFO depth into Wave2 (PresetHandler.java:80-98, 194-196, 378-389). The patch values are laid over `P.defaultValues()`, not over the current state.
 - **LFO Depth (`/mod/1/amount`, `/mod/2/amount`, "Depth" in the UI) defaults to 1.** Every LFO matrix cell defaults to neutral 0.5, so a cell works as soon as it is set. A patch that wants a source (e.g. the wheel) to bring the LFO in sets Depth to 0. Patches written before 2026-12-05 store their Depth, so they are unchanged.
 - **Ring is a depth (since patch format v7).** `/osc/2/am` crossfades OSC2 from itself (0) into OSC1·OSC2 (1); the ratio comes from OSC2's Tune. Before v7 it set OSC2's frequency to target·4·amount and switched to the full product; `migrate()` converts (§4.4).
 - **Filters 1 and 2 are both off by default.** `/filter/n/enable` = 0. The filter env ADSR is all 0 (2 ms blip), and mod env 1 is all 0 with S = 0.
@@ -31,7 +31,7 @@ All `*/depth/*` matrix cells default to **0.5 (neutral)** except the two LFO 1 d
 
 | path | default | meaning |
 |---|---|---|
-| /osc/mode | 0 | BLEP |
+| /osc/mode | 0 | BLEP (VA) |
 | /osc/1/wave · /osc/2/wave | .3333 · .5 | tri · saw (BLEP) |
 | /osc/2/tuning · /tuning/fine | .5 · .6667 | 0 st · +1.23 ct |
 | /osc/mix · /osc/gain | .5 · .8 | equal · 0.307 per-osc scale |
@@ -113,17 +113,18 @@ LFO 2 works the same way with `/mod/2/amount` and the `*/lfo2amt` cells.
 - `/mod/env/depth/am` is env1 → ring, and is VALC.
 - `/mod/env/2/depth/filter` (not `/filter/1`).
 - `/mod/press/depth/filter` (not `/filter/1`).
+- **`/osc/mode`** is `values()[round(v·4)]`: 0 VA, .25 Table, .5 Additive, .75 Exciter, 1 FM (since v11; before it 0, ⅓, ⅔, 1 for the first four).
 - `/mod/press/depth/lfo` is pressure → **LFO 1 rate**, not amount (LFO.java:207). P.java's comment is wrong.
 
 **Engine coverage:**
 
-| target | BLEP | Wavetable | Additive | Exciter |
-|---|---|---|---|---|
-| Pitch All via env2/press/key/wheel | **OSC1 only**: OSC2 drops them, so they detune (BlepOscillator.java:510-515) | both | both | both |
-| PW columns | Width (pulse width, sine bend, triangle skew, double-saw offset) | — | `pwdest` control | — |
-| Wave columns | **—** (BLEP reads `VAL` raw) | frame position | `wavedest` control | LFO1/LFO2 rows only, Excite sampled **at note-on** from the global LFO (ExciterOscillator.java:117-119) |
-| Ring via matrix | yes | yes | yes | **no**: `/osc/2/am` base only |
-| sub, `/osc/2/keytrack` | yes | — | — | — |
+| target | BLEP | Wavetable | Additive | Exciter | FM |
+|---|---|---|---|---|---|
+| Pitch All via env2/press/key/wheel | **OSC1 only**: OSC2 drops them, so they detune (BlepOscillator.java:510-515) | both | both | both | both |
+| PW columns | Width (pulse width, sine bend, triangle skew, double-saw offset) | — | `pwdest` control | — | Feedback n (Env 1/2 on VALC, the rest VALXC, added to the fader) |
+| Wave columns | **—** (BLEP reads `VAL` raw) | frame position | `wavedest` control | LFO1/LFO2 rows only, Excite sampled **at note-on** from the global LFO (ExciterOscillator.java:117-119) | Amount n (VALXC, added to the fader before squaring) |
+| Ring via matrix | yes | yes | yes | **no**: `/osc/2/am` base only | yes |
+| sub, `/osc/2/keytrack` | yes | — | — | — | — |
 
 **Values for typical amounts:**
 - **Vibrato ±s semitones:** VALXC ≈ 2^(s/12)−1. Gives ±¼ st .674, ±½ st .707, ±1 st .747, ±2 st .796. Use mirror values (1−v) to flip the phase.
@@ -357,6 +358,24 @@ Starting points (unmeasured; check with PatchReport):
   6.5, 8.5: Wave ≈ .13, .30, .48, .65), so the low end dips there.
 - **Position:** pos = wave·(frames−1). Linear crossfade of the two neighbouring frames, × a level compensation 1+comp·w(1−w) (WaveTableOscillator.java:133-147). Bands are half-octave, band-limited.
 - **Ring and sync** as §4.4–4.5. The sync reset reads phase 0 of the current frame blend. PW has no effect.
+
+## 10a. FM (FmOscillator.java, FmWaves.java; since patch format v11)
+
+Two modulator → carrier pairs: OSC 1 and OSC 2 each one pair; Mix, Ring, OSC 2 Tune / Fine / Pitch 2, Sync (resets both operators of pair 2) and glide work between them as in the other engines. Phase modulation, as on the OPL chips.
+
+| path | law | default |
+|---|---|---|
+| `/osc/n/fm/ratio` | modulator : carrier, steps `round(v·19)` of 0.25 0.5 1 1.5 2 3 4 5 6 7 8 9 10 12 14 16 20 24 28 32 (step k at k/19) | 2/19 (×1) |
+| `/osc/n/fm/fine` | modulator detune, VALXC·100 cents (±100 at the ends, quartic) | .5 |
+| `/osc/n/fm/amount` | index = 12 rad · v² (v = fader + Wave n column), × Key × Decay | .35 (1.5 rad) |
+| `/osc/n/fm/feedback` | modulator self-modulation, 2.6 rad · v² over the mean of its last two outputs; noise from about .8 | 0 |
+| `/osc/n/fm/modwave`, `/carwave` | `round(v·7)`: Sine, Half, Abs, Pulse, Alt, Camel, Square, Log Saw (the OPL3's eight; Log Saw is the OPL's exponential ramp) | 0 |
+| `/osc/fm/decay` | index half-life 0.02 s · 500^v (20 ms … 10 s), 0 = off; restarts at note-on, legato keeps it running | 0 |
+| `/osc/fm/key` | index × 2^(−2·VALC·k), k = octaves from A4 / 4 clamped ±1: +1 = ×¼ four octaves up and ×4 four down; 0.5 = off | .5 |
+
+- **Bounds:** the index is capped per buffer so sidebands stay under 0.45·fs (Carson with a tail, carrier and modulator wave harmonics and feedback counted); pointy carriers blend to a sine where their own harmonics don't fit, and wave jumps are spread over their actual phase step. So high notes with big Amount get duller, not harsh.
+- **Levels:** carrier waves are DC-free and scaled to the sine's RMS. At defaults about −15.5 dB RMS (VA −14).
+- **Scope:** drawn in the browser from the parameters (`fm-wave.js`), not from audio.
 
 ## 11. Levels: landing near −22 dB RMS
 
@@ -693,3 +712,17 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 321 | `/mod/vel/depth/time` | MOD_VEL_TIME_AMOUNT | 0.5 |
 | 322 | `/mod/key/depth/time` | MOD_KEY_TIME_AMOUNT | 0.5 |
 | 323 | `/turing/depth/time` | MOD_TURING_TIME_AMOUNT | 0.5 |
+| 324 | `/osc/1/fm/ratio` | FM1_RATIO | 0.105 |
+| 325 | `/osc/2/fm/ratio` | FM2_RATIO | 0.105 |
+| 326 | `/osc/1/fm/fine` | FM1_FINE | 0.5 |
+| 327 | `/osc/2/fm/fine` | FM2_FINE | 0.5 |
+| 328 | `/osc/1/fm/amount` | FM1_AMOUNT | 0.35 |
+| 329 | `/osc/2/fm/amount` | FM2_AMOUNT | 0.35 |
+| 330 | `/osc/1/fm/feedback` | FM1_FEEDBACK | 0 |
+| 331 | `/osc/2/fm/feedback` | FM2_FEEDBACK | 0 |
+| 332 | `/osc/1/fm/modwave` | FM1_MODWAVE | 0 |
+| 333 | `/osc/2/fm/modwave` | FM2_MODWAVE | 0 |
+| 334 | `/osc/1/fm/carwave` | FM1_CARWAVE | 0 |
+| 335 | `/osc/2/fm/carwave` | FM2_CARWAVE | 0 |
+| 336 | `/osc/fm/decay` | FM_DECAY | 0 |
+| 337 | `/osc/fm/key` | FM_KEY | 0.5 |

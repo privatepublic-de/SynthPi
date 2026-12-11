@@ -14,7 +14,7 @@
 // mode doesn't list) and ghost classes. The control classes are attached by
 // fader.js afterwards.
 
-import { PAGES } from "./layout.js";
+import { PAGES, OSC_MODES } from "./layout.js";
 
 const GHOST_CLASS = { va: "va-dim", split: "split-only", digital: "digital-only" };
 // what an inactive (ghost) fader shows in its empty track
@@ -212,7 +212,7 @@ function titles(mod) {
 	if (mod.titles) {
 		// per-mode titles: the plain one for every mode without its own
 		const own = Object.keys(mod.titles);
-		const rest = ["blep", "wt", "add", "exc"].filter((m) => !own.includes(m));
+		const rest = OSC_MODES.filter((m) => !own.includes(m));
 		let html = `<span class="t" data-modes="${rest.join(" ")}">${esc(mod.title)}</span>`;
 		for (const [m, t] of Object.entries(mod.titles)) {
 			html += `<span${attrs([["class", "t"], ["data-modes", m], ["title", mod.titleTips?.[m]]])}>${esc(t)}</span>`;

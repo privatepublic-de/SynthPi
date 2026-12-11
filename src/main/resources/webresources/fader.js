@@ -13,7 +13,7 @@ import { initPatches } from "./patches.js";
 import { initSettings } from "./settings.js";
 import { initTempo } from "./tempo.js";
 import { PATHS } from "./matrix.js";
-import { MATRIX, ADD_DESTS, ADD_MTX_COLUMNS, MTX_MODE_NAMES } from "./layout.js";
+import { MATRIX, ADD_DESTS, ADD_MTX_COLUMNS, MTX_MODE_NAMES, OSC_MODES, modeKeyOf } from "./layout.js";
 import { buildFaderPages, buildDeskPanes } from "./layout-render.js";
 import { initLearn } from "./learn.js";
 import { initKeyboard } from "./keyboard.js";
@@ -30,7 +30,6 @@ import { initRouting } from "./routing.js";
 import { initTuringSteps } from "./turing.js";
 import { initNoteStrip } from "./notestrip.js";
 
-const OSC_MODE_NAMES = ["blep", "wt", "add", "exc"];
 const PAGE_KEY = "synthpi.fader.page";
 const DESK_PANES_KEY = "synthpi.desk.panes";
 // window height from which the desktop stacks two rows of panes
@@ -880,7 +879,7 @@ function wireMatrixTargets(faders) {
 		mtx.dead = deadCols;
 		layoutMatrix();
 		const key = `title${mode ? mode[0].toUpperCase() + mode.slice(1) : ""}`;
-		document.querySelectorAll("[data-title-add], [data-title-exc]").forEach((el) => (el.textContent = el.dataset[key] ?? el.dataset.title));
+		document.querySelectorAll(OSC_MODES.map((m) => `[data-title-${m}]`).join(", ")).forEach((el) => (el.textContent = el.dataset[key] ?? el.dataset.title));
 	};
 	for (const [path] of Object.values(ADD_MTX_COLUMNS)) {
 		socket.onParam(path, (v) => {
@@ -925,7 +924,7 @@ function wireInactive() {
 
 function wireModes(faders, tabs) {
 	socket.onParam("/osc/mode", (v) => {
-		const key = OSC_MODE_NAMES[Math.round(v * 3)] || "blep";
+		const key = modeKeyOf(v);
 		document.body.dataset.oscMode = key;
 		// a pane shows a page of another mode: go to its counterpart (the
 		// tab of the same name, e.g. additive OSC <-> OSC), else to the first

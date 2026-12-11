@@ -12,6 +12,7 @@ import de.privatepublic.pi.synth.modules.mod.TuringMachine;
 import de.privatepublic.pi.synth.modules.osc.AdditiveOscillator;
 import de.privatepublic.pi.synth.modules.osc.BlepOscillator;
 import de.privatepublic.pi.synth.modules.osc.ExciterOscillator;
+import de.privatepublic.pi.synth.modules.osc.FmOscillator;
 import de.privatepublic.pi.synth.modules.osc.IOscillator;
 import de.privatepublic.pi.synth.modules.osc.WaveTableOscillator;
 
@@ -61,6 +62,8 @@ public class AnalogSynthVoice {
 	private final ExciterOscillator osc2_pluck = new ExciterOscillator(IOscillator.SECONDARY_OSC, lfo, lfo2);
 	private final BlepOscillator osc1_blep = new BlepOscillator(IOscillator.PRIMARY_OSC, env2, lfo, lfo2);
 	private final BlepOscillator osc2_blep = new BlepOscillator(IOscillator.SECONDARY_OSC, env2, lfo, lfo2);
+	private final FmOscillator osc1_fm = new FmOscillator(IOscillator.PRIMARY_OSC, lfo, lfo2);
+	private final FmOscillator osc2_fm = new FmOscillator(IOscillator.SECONDARY_OSC, lfo, lfo2);
 	
 	private final MultiModeFilter filter1 = new MultiModeFilter(
 			P.FILTER1_FREQ, 
@@ -115,6 +118,7 @@ public class AnalogSynthVoice {
 			case ADDITIVE: osc1=osc1_add; osc2=osc2_add; break;
 			case EXITER:   osc1=osc1_pluck; osc2=osc2_pluck; break;
 			case BLEP:     osc1=osc1_blep; osc2=osc2_blep; break;
+			case FM:       osc1=osc1_fm; osc2=osc2_fm; break;
 			case WAVETABLE: default: osc1=osc1_va; osc2=osc2_va; break;
 			}
 			noteVelocity = pendingVelocity;
@@ -423,6 +427,10 @@ public class AnalogSynthVoice {
 				osc1=osc1_blep;
 				osc2=osc2_blep;
 				break;
+			case FM:
+				osc1=osc1_fm;
+				osc2=osc2_fm;
+				break;
 			case WAVETABLE:
 			default:
 				osc1=osc1_va;
@@ -467,6 +475,12 @@ public class AnalogSynthVoice {
 			osc1=osc1_blep;
 			osc2=osc2_blep;
 			break;
+		case FM:
+			// legato: the new pitch only, the operators run on
+			osc1_fm.legato(frequency, velocity);
+			osc2_fm.legato(frequency, velocity);
+			AnalogSynth.lastTriggeredFrequency = frequency;
+			return;
 		case WAVETABLE:
 		default:
 			osc1=osc1_va;
@@ -546,6 +560,10 @@ public class AnalogSynthVoice {
 		case BLEP:
 			osc1=osc1_blep;
 			osc2=osc2_blep;
+			break;
+		case FM:
+			osc1=osc1_fm;
+			osc2=osc2_fm;
 			break;
 		case WAVETABLE:
 		default:
@@ -703,6 +721,11 @@ public class AnalogSynthVoice {
 				// BlepOscillator reads env2 directly via its injected reference; env2Val unused.
 				osc1_blep.processBuffer1st(nframes, osc1Vol, syncBuffer, am_buffer, modEnvBuf, osc1OutBuf);
 				osc2_blep.processBuffer2nd(nframes, osc2Vol, syncBuffer, am_buffer, modEnvBuf, osc2OutBuf);
+				break;
+			case FM:
+				osc1_fm.env2Val = env2Snap; osc2_fm.env2Val = env2Snap;
+				osc1_fm.processBuffer1st(nframes, osc1Vol, syncBuffer, am_buffer, modEnvBuf, osc1OutBuf);
+				osc2_fm.processBuffer2nd(nframes, osc2Vol, syncBuffer, am_buffer, modEnvBuf, osc2OutBuf);
 				break;
 			case WAVETABLE:
 			default:

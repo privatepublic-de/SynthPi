@@ -1045,12 +1045,14 @@ body.fui {
 
 /* ---- mode-conditional controls (body data-* set by fader.js) ------------- */
 /* data-modes (layout.js): shown only in the listed oscillator modes;
-   VA until the synth reports its mode */
+   VA until the synth reports its mode. One line per engine of
+   layout.js OSC_ENGINES */
 body:not([data-osc-mode]) [data-modes]:not([data-modes~="blep"]),
 body[data-osc-mode="blep"] [data-modes]:not([data-modes~="blep"]),
 body[data-osc-mode="wt"] [data-modes]:not([data-modes~="wt"]),
 body[data-osc-mode="add"] [data-modes]:not([data-modes~="add"]),
-body[data-osc-mode="exc"] [data-modes]:not([data-modes~="exc"]) {
+body[data-osc-mode="exc"] [data-modes]:not([data-modes~="exc"]),
+body[data-osc-mode="fm"] [data-modes]:not([data-modes~="fm"]) {
   display: none !important;
 }
 /* keep the column, show the control as an inactive ghost */

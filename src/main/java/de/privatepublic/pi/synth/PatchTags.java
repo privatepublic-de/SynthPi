@@ -34,7 +34,7 @@ public final class PatchTags {
 		"Bright", "Dark", "Warm", "Clean", "Dirty", "Metallic", "Airy", "Hollow" };
 	public static final String[] BEHAVIOUR = {
 		"Punchy", "Slow", "Evolving", "Expressive" };
-	public static final String[] ENGINE = { "VA", "Table", "Additive", "Exciter" }; // as on the OSC page's Mode buttons
+	public static final String[] ENGINE = Arrays.stream(P.OscillatorMode.values()).map(P.OscillatorMode::label).toArray(String[]::new); // as on the OSC page's Mode buttons
 	public static final String MONO = "Mono";
 	public static final String GLIDE = "Glide";
 

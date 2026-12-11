@@ -21,6 +21,8 @@ Commands:
                                            print levels, tails, load, controllers
   stage mac|pi / unstage mac|pi            the bank as factory override on that machine
                                            (~/synthpi/factory-patches.json, no restart needed)
+  remigrate                                bring every bank patch to the current patch format
+                                           (after a format step; the sound stays the same)
 
 A new jar carries the release list: mvn package, raspi/deploy.sh. Rendered
 checks use PatchReport from target/SynthPi-*-boxed.jar or, with --pi, the
@@ -62,7 +64,6 @@ TAIL_MAX_S = 8.0
 LOAD_MAX_PCT = 65.0   # offline render, 6 voices, on the Pi
 META_KEYS = ["slot", "name", "tags", "status", "hint", "showcases", "origin", "version", "date"]
 STATUSES = ["sketch", "voiced", "approved"]
-MODES = ["VA", "Table", "Additive", "Exciter"]  # P.OscillatorMode order, named as in the synth UI
 
 
 # ---- facts read from the Java sources (one source of truth) ---------------
@@ -82,6 +83,20 @@ def vocabulary():
 def current_version():
     src = (SRC / "PresetHandler.java").read_text()
     return int(re.search(r"CURRENT_PATCH_VERSION\s*=\s*(\d+);", src).group(1))
+
+
+def modes():
+    """The engines in P.OscillatorMode order, named as in the synth UI."""
+    src = (SRC / "P.java").read_text()
+    body = re.search(r"enum OscillatorMode\s*\{(.*?);", src, re.S).group(1)
+    return re.findall(r'\w+\("([^"]+)"\)', body)
+
+
+MODES = modes()
+# patch format 11 appended FM: older patches store the mode in four steps (n/3)
+MODES_BEFORE_11 = MODES[:4]
+# engines the bank is voiced for later (no warning while it has none)
+ENGINES_LATER = {"FM"}
 
 
 def osc_paths():
@@ -236,6 +251,27 @@ def migrate(patch):
         out = json.loads(Path(d, "out.json").read_text())[0]
     out["_from_version"] = patch.get("version", 1)
     return out
+
+
+def cmd_remigrate(a):
+    """Every bank patch through PatchMigrate in one run: the current format,
+    metadata kept. Then build: the release list follows."""
+    paths, bank, current = osc_paths(), load_bank(), current_version()
+    old = [p for p in bank if p.get("version", 1) != current]
+    if not old:
+        print(f"All {len(bank)} patches are at format v{current}.")
+        return
+    with tempfile.TemporaryDirectory() as d:
+        Path(d, "in.json").write_text(json.dumps([built_patch(p) for p in old]))
+        subprocess.run(["java", "-Djava.awt.headless=true", f"-Duser.home={d}", "-cp", str(local_jar()),
+                        MIGRATE_CLASS, f"{d}/in.json", f"{d}/out.json"], check=True, stdout=subprocess.DEVNULL)
+        out = json.loads(Path(d, "out.json").read_text())
+    for p, m in zip(old, out):
+        print(f'  {p["name"]}: format v{p.get("version", 1)} -> v{m["version"]}')
+        p["version"] = m["version"]
+        p["params"] = m["params"]
+        write_patch(p, paths)
+    print(f"Migrated {len(old)} patches; now: tools/patches.py build --release")
 
 
 def cmd_list(a):
@@ -417,8 +453,8 @@ def cmd_check(a):
                 warnings.append(f"{n}: no velocity response")
             if a.pi and r["loadPct"] > LOAD_MAX_PCT:
                 warnings.append(f"{n}: Pi render load {r['loadPct']:.0f} % (budget {LOAD_MAX_PCT:.0f} %)")
-        for e in ("VA", "Table", "Additive", "Exciter"):
-            if engines.get(e, 0) < ENGINE_MIN:
+        for e in MODES:
+            if e not in ENGINES_LATER and engines.get(e, 0) < ENGINE_MIN:
                 warnings.append(f"bank: {engines.get(e, 0)} {e} patches, at least {ENGINE_MIN} planned")
         types = {}
         for p in bank:
@@ -464,8 +500,11 @@ WHEEL = 1  # /play/mod/wheel: a performance control, always stored at rest
 
 
 def engine_of(p, paths):
+    """The patch's engine, read in the patch's own format (a Pi with an older
+    jar still saves format 10)."""
     mode = next((q["val"] for q in p["params"] if paths.get(q["index"]) == "/osc/mode"), 0)
-    return MODES[round(mode * (len(MODES) - 1))]
+    names = MODES if p.get("version", 1) >= 11 else MODES_BEFORE_11
+    return names[round(mode * (len(names) - 1))]
 
 
 def read_user(where):
@@ -678,7 +717,7 @@ def cmd_editor(a):
                 users = read_user(where)
                 self._json({"patches": [{"name": p.get("name", ""), "tags": source_tags(p, vocab),
                                           "date": p.get("date", 0),
-                                          "engine": engine_of({"params": p.get("params", [])}, paths),
+                                          "engine": engine_of({"params": p.get("params", []), "version": p.get("version", 1)}, paths),
                                           "params": p.get("params", [])} for p in users],
                             "staged": staged(where)})
             else:
@@ -735,6 +774,7 @@ def main():
         p.add_argument("--serve", action="store_true", help=argparse.SUPPRESS)  # the old flag, now always
         p.add_argument("--nobrowser", action="store_true", help="don't open a browser")
         p.set_defaults(fn=cmd_editor)
+    sub.add_parser("remigrate", help="every bank patch to the current format").set_defaults(fn=cmd_remigrate)
     for name, fn in (("stage", cmd_stage), ("unstage", cmd_unstage)):
         p = sub.add_parser(name)
         p.add_argument("where", choices=["mac", "pi"])

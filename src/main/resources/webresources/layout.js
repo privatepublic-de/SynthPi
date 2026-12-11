@@ -49,7 +49,7 @@
 //             idleWhenOn: dimmed while it is on instead (the Turing Rate
 //             with Key)
 //   row       2: a second row of controls under the first
-//   modes     oscillator modes that show it ("blep", "wt", "add", "exc");
+//   modes     oscillator modes that show it ("blep", "wt", "add", "exc", "fm");
 //             missing = all
 //   labels    per mode, e.g. { add: "Timbre", exc: "Excite" }
 //   col       fader-UI column inside the module (1-based), or "2 / span 3"
@@ -84,7 +84,19 @@
 // modSource: a module that is a matrix source (Turing): its title gets
 //   its count badge and a tap on it opens its routings (modsheet.js)
 
-export const OSC_MODES = ["blep", "wt", "add", "exc"];
+/** The oscillator engines in the order of the synth's /osc/mode steps
+ * (P.OscillatorMode): the key pages and controls use in `modes`, and the
+ * name the synth shows. Add an engine here (and a fader.css mode rule). */
+export const OSC_ENGINES = [
+	{ key: "blep", name: "VA" },
+	{ key: "wt", name: "Table" },
+	{ key: "add", name: "Additive" },
+	{ key: "exc", name: "Exciter" },
+	{ key: "fm", name: "FM" },
+];
+export const OSC_MODES = OSC_ENGINES.map((e) => e.key);
+/** an /osc/mode value as its engine key */
+export const modeKeyOf = (v) => OSC_MODES[Math.round(v * (OSC_MODES.length - 1))] ?? OSC_MODES[0];
 
 const WAVES = ["Sine", "Tri", "Saw", "Pulse"];
 const WAVESETS = ["Gap Saw", "Hollow", "Metal", "Octave", "FM", "Vowels", "Keys", "Fold"];
@@ -99,11 +111,13 @@ export const ADD_DESTS = ["Bright", "Odd/Even", "Formant", "Focus", "Stretch", "
  * read: VA has no wave to sweep (PW n is its Shape fader), Table and
  * Exciter have no pulse width (Exciter: Wave n is string n's Excite, LFO at
  * note start). Exciter calls its oscillators strings. Additive names its
- * Shape columns after their picks (ADD_MTX_COLUMNS). */
+ * Shape columns after their picks (ADD_MTX_COLUMNS). FM: Wave n is pair
+ * n's Amount (the index), PW n its Feedback. */
 export const MTX_MODE_NAMES = {
 	blep: { 2: "Shape 1", 3: "Shape 2", 4: "—", 5: "—" },
 	wt: { 2: "—", 3: "—" },
 	exc: { 4: "Excite 1", 5: "Excite 2", 2: "—", 3: "—", 1: "String 2", 13: "String 1·2" },
+	fm: { 4: "Amount 1", 5: "Amount 2", 2: "Feedback 1", 3: "Feedback 2" },
 };
 /** matrix column (matrix.js TARGETS index) → [its destination pick, oscillator, default] */
 export const ADD_MTX_COLUMNS = {
@@ -150,7 +164,7 @@ function addOsc(n) {
 const ENGINE = {
 	id: "engine", title: "Engine", span: 1,
 	controls: [
-		{ kind: "select", path: "/osc/mode", label: "Mode", options: ["VA", "Table", "Additive", "Exciter"], col: 1 },
+		{ kind: "select", path: "/osc/mode", label: "Mode", options: OSC_ENGINES.map((e) => e.name), col: 1 },
 	],
 };
 const OSC2_TUNE = {
@@ -210,6 +224,26 @@ function excString(n) {
 			{ kind: "fader", path: EXC_PATHS[n].damping, label: "Damping", col: 2 },
 			{ kind: "fader", path: EXC_PATHS[n].decay, label: "Decay", col: 1, row: 2 },
 			{ kind: "fader", path: EXC_PATHS[n].position, label: "Position", col: 2, row: 2 },
+		],
+	};
+}
+// FM: each oscillator a modulator -> carrier pair. Display, then the pair's
+// pitch (Ratio, Fine), its depth (Amount, Feedback: the matrix's Wave n and
+// PW n columns) and the two operators' waves. Ratio and the waves step
+// through their lists (value text from the synth): eight options don't fit
+// a half-height cell as a list.
+function fmOsc(n) {
+	const p = (k) => `/osc/${n}/fm/${k}`;
+	return {
+		id: `fm${n}`, title: `OSC ${n}`, span: 3, scope: n, core: true,
+		header: n === 2 ? [{ kind: "toggle", path: "/osc/2/sync", label: "Sync", tip: "OSC 2 restarts with every cycle of OSC 1" }] : undefined,
+		controls: [
+			{ kind: "fader", path: p("ratio"), label: "Ratio", col: 1 },
+			{ kind: "fader", path: p("amount"), label: "Amount", col: 2, mod: n === 1 ? 4 : 5 },
+			{ kind: "fader", path: p("modwave"), label: "Mod Wave", col: 3 },
+			{ kind: "fader", path: p("fine"), label: "Fine", bipolar: true, serverLabel: true, col: 1, row: 2 },
+			{ kind: "fader", path: p("feedback"), label: "Feedback", col: 2, row: 2, mod: n === 1 ? 2 : 3 },
+			{ kind: "fader", path: p("carwave"), label: "Car Wave", col: 3, row: 2 },
 		],
 	};
 }
@@ -311,6 +345,20 @@ export const PAGES = [
 			controls: [
 				{ kind: "fader", path: "/osc/add/decay", label: "Decay", col: 1 },
 				{ kind: "fader", path: "/osc/add/shimmer", label: "Shimmer", col: 2 },
+			],
+		}],
+		["mix", OSC_MIX],
+	]),
+	// FM: two modulator -> carrier pairs, the index's Decay and Key scaling
+	// as the extra
+	oscPage("oscfm", ["fm"], [
+		["engine", ENGINE], ["glide", GLIDE], ["osc1", fmOsc(1)], ["osc2", fmOsc(2)],
+		["tune", OSC2_TUNE],
+		["extra", {
+			id: "fmindex", title: "Index", span: 2,
+			controls: [
+				{ kind: "fader", path: "/osc/fm/decay", label: "Decay", col: 1 },
+				{ kind: "fader", path: "/osc/fm/key", label: "Key", bipolar: true, serverLabel: true, col: 2 },
 			],
 		}],
 		["mix", OSC_MIX],
@@ -482,7 +530,7 @@ export const MATRIX = {
 	groups: [
 		["Pitch", [[0, "All"], [1, "OSC 2"]]],
 		// per oscillator: Wave n, PW n (additive: the two targets picked in OSC n, same order)
-		["Shape", [[4, "Wave 1"], [2, "PW 1"], [5, "Wave 2"], [3, "PW 2"]], { add: "Spectrum", exc: "Strings" }],
+		["Shape", [[4, "Wave 1"], [2, "PW 1"], [5, "Wave 2"], [3, "PW 2"]], { add: "Spectrum", exc: "Strings", fm: "FM" }],
 		["Filter", [[6, "Cutoff 1"], [7, "Cutoff 2"], [17, "Reso 1"], [18, "Reso 2"]]],
 		["Level", [[8, "Noise"], [9, "Ringmod"], [13, "OSC 1·2"], [14, "Volume"]]],
 		["Mod", [[10, "Delay Time"], [11, "LFO 1 Depth"], [12, "LFO 1 Rate"], [15, "LFO 2 Depth"], [16, "LFO 2 Rate"]]],

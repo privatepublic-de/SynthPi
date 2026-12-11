@@ -17,7 +17,7 @@
 // Redrawn only when one of its parameters changes (no animation: the Pi).
 
 import { socket } from "./socket.js";
-import { OSC_MODES, FILTER_TYPES as TYPES } from "./layout.js";
+import { modeKeyOf, FILTER_TYPES as TYPES } from "./layout.js";
 const W = 160;
 const H = 250;
 const X1 = 42; // left lane: OSC 1, Filter 1, L
@@ -142,7 +142,7 @@ export function initRouting() {
 	watch("/fx/spread", "spread");
 	watch("/filter/1/type", "type1", (v) => Math.round(v * (TYPES.length - 1)));
 	watch("/filter/2/type", "type2", (v) => Math.round(v * (TYPES.length - 1)));
-	watch("/osc/mode", "exc", (v) => OSC_MODES[Math.round(v * 3)] === "exc");
+	watch("/osc/mode", "exc", (v) => modeKeyOf(v) === "exc");
 	for (const el of els) {
 		const go = (ev) => {
 			const box = ev.target.closest?.("[data-filter]");

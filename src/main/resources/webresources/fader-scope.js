@@ -16,6 +16,9 @@
 //    notches the burst like the engine. String 1 shows one cycle; String 2
 //    its own settings over the same stretch of time, at its own pitch.
 //    The noise part is random on every note: the drawing shows a typical one.
+//  - FM: calculated here (fm-wave.js) from the pair's Ratio, Amount,
+//    Feedback and waves: the carrier until the pair repeats, without the
+//    Decay and Key scaling that change it while a note plays.
 //
 // Renders are rAF-debounced (dragging a fader floods updates). The engine
 // only pushes data when a wave parameter changes, so after switching to
@@ -23,6 +26,7 @@
 
 import { socket } from "./socket.js";
 import { EXC_PATHS } from "./layout.js";
+import { fmCycle } from "./fm-wave.js";
 import { INSET } from "./fader-pads.js";
 
 const state = {
@@ -225,6 +229,11 @@ function renderExciter(num, ctx, W, H, color) {
 	ctx.globalAlpha = 1;
 	trace(ctx, W, H, color, 200, at(burst));
 }
+// FM: each pair's faders (FmOscillator defaults until the synth sends them)
+const fm = {
+	1: { ratio: 2 / 19, amount: 0.35, feedback: 0, modwave: 0, carwave: 0 },
+	2: { ratio: 2 / 19, amount: 0.35, feedback: 0, modwave: 0, carwave: 0 },
+};
 let pending = false;
 
 function mode() {
@@ -329,6 +338,10 @@ function draw(canvas, num) {
 		}
 	}
 	else if (m === "exc") renderExciter(num, ctx, W, H, color);
+	else if (m === "fm") {
+		const y = fmCycle(fm[num]);
+		trace(ctx, W, H, color, y.length - 1, (i) => Math.max(-1, Math.min(1, y[i])));
+	}
 	// Wavetable / Additive before the engine's first push: stays empty
 }
 
@@ -369,6 +382,14 @@ export function initFaderScopes() {
 			socket.onParam(EXC_PATHS[num][key], (v) => {
 				exc[num][key] = v;
 				if (mode() === "exc") scheduleRender();
+			});
+		}
+	}
+	for (const num of [1, 2]) {
+		for (const key of Object.keys(fm[num])) {
+			socket.onParam(`/osc/${num}/fm/${key}`, (v) => {
+				fm[num][key] = v;
+				if (mode() === "fm") scheduleRender();
 			});
 		}
 	}

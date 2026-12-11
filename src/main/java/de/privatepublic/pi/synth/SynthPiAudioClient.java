@@ -30,6 +30,8 @@ import de.privatepublic.pi.synth.sync.TempoClock;
 import de.privatepublic.pi.synth.modules.ISynth;
 import de.privatepublic.pi.synth.modules.mod.LFO;
 import de.privatepublic.pi.synth.modules.osc.WaveTables;
+import de.privatepublic.pi.synth.modules.osc.FmOscillator;
+import de.privatepublic.pi.synth.modules.osc.FmWaves;
 
 public class SynthPiAudioClient implements AudioClient {
 	
@@ -231,6 +233,7 @@ public class SynthPiAudioClient implements AudioClient {
 		warmupAdditive(warm, buffers, wL, wR, chord);
 		warmupWavetable(warm, buffers, wL, wR, chord);
 		warmupExciter(warm, buffers, wL, wR, chord);
+		warmupFm(warm, buffers, wL, wR, chord);
 		warmupLfo2(warm, buffers, wL, wR, chord);
 		warmupTuring(warm, buffers, wL, wR, chord);
 		warmupSync(warm, buffers, wL, wR, chord);
@@ -280,7 +283,7 @@ public class SynthPiAudioClient implements AudioClient {
 		};
 		for (int pass = 0; pass < 2; pass++) {
 			P.setToDefaults();
-			P.setDirectly(P.OSC_MODE, 2f / 3f);
+			P.setDirectly(P.OSC_MODE, P.modeValue(P.OscillatorMode.ADDITIVE));
 			P.setDirectly(P.AMP_ENV_S, 1f);
 			noteAll(warm, chord, ShortMessage.NOTE_ON);
 			renderBuffers(warm, buffers, wL, wR, 24);
@@ -323,7 +326,7 @@ public class SynthPiAudioClient implements AudioClient {
 		};
 		for (int pass = 0; pass < 2; pass++) {
 			P.setToDefaults();
-			P.setDirectly(P.OSC_MODE, 1f / 3f);
+			P.setDirectly(P.OSC_MODE, P.modeValue(P.OscillatorMode.WAVETABLE));
 			P.setDirectly(P.AMP_ENV_S, 1f);
 			P.set(P.OSC1_WAVE, .5f);
 			P.set(P.OSC2_WAVE, .5f);
@@ -366,7 +369,7 @@ public class SynthPiAudioClient implements AudioClient {
 		final float[] widths = {.5f, .05f, .95f, .3f};
 		for (int pass = 0; pass < 2; pass++) {
 			P.setToDefaults();
-			P.setDirectly(P.OSC_MODE, 0f);
+			P.setDirectly(P.OSC_MODE, P.modeValue(P.OscillatorMode.BLEP));
 			P.setDirectly(P.AMP_ENV_S, 1f);
 			for (final float wave : waves) {
 				P.set(P.OSC1_WAVE, wave);
@@ -431,7 +434,56 @@ public class SynthPiAudioClient implements AudioClient {
 		};
 		for (int pass = 0; pass < 2; pass++) {
 			P.setToDefaults();
-			P.setDirectly(P.OSC_MODE, 1f);
+			P.setDirectly(P.OSC_MODE, P.modeValue(P.OscillatorMode.EXITER));
+			P.setDirectly(P.AMP_ENV_S, 1f);
+			noteAll(warm, chord, ShortMessage.NOTE_ON);
+			renderBuffers(warm, buffers, wL, wR, 16);
+			for (final float[] step : steps) {
+				for (int i = 0; i < step.length; i += 2) P.set((int) step[i], step[i + 1]);
+				renderBuffers(warm, buffers, wL, wR, 16);
+				for (final int[] notes : new int[][] {high, low, chord}) {
+					noteAll(warm, chord, ShortMessage.NOTE_OFF);
+					noteAll(warm, notes, ShortMessage.NOTE_ON);
+					renderBuffers(warm, buffers, wL, wR, 8);
+					noteAll(warm, notes, ShortMessage.NOTE_OFF);
+				}
+				noteAll(warm, chord, ShortMessage.NOTE_ON);
+				renderBuffers(warm, buffers, wL, wR, 8);
+			}
+			noteAll(warm, chord, ShortMessage.NOTE_OFF);
+			renderBuffers(warm, buffers, wL, wR, 30);
+		}
+	}
+
+	/**
+	 * FM (FmOscillator): every wave on both operators of both pairs, feedback
+	 * off and full, Decay off and on, Key scaling, the index cap (high notes,
+	 * full Amount, high ratios) and carrier waves blended towards a sine,
+	 * vibrato and Amount on the matrix (per-sample and per-buffer sources),
+	 * sync, ring mod, glide and legato. Same reason as {@link #warmupAdditive}.
+	 */
+	private static void warmupFm(AnalogSynth warm, List<FloatBuffer> buffers, FloatBuffer wL, FloatBuffer wR, int[] chord) {
+		final int[] high = {96, 103, 108, 115, 120, 127};
+		final int[] low = {0, 7, 12, 19, 24, 28};
+		final float[][] steps = new float[FmWaves.COUNT + 7][];
+		for (int w = 0; w < FmWaves.COUNT; w++) {
+			// every wave as modulator on one pair and carrier on the other
+			final float v = FmWaves.value(w), u = FmWaves.value(FmWaves.COUNT - 1 - w);
+			steps[w] = new float[] {P.FM1_MODWAVE, v, P.FM2_CARWAVE, v, P.FM1_CARWAVE, u, P.FM2_MODWAVE, u,
+				P.FM1_FEEDBACK, (w & 1) == 0 ? 0f : 1f, P.FM2_FEEDBACK, (w & 1) == 0 ? .6f : 0f};
+		}
+		int k = FmWaves.COUNT;
+		steps[k++] = new float[] {P.FM1_AMOUNT, 1f, P.FM2_AMOUNT, 0f, P.FM1_RATIO, 1f, P.FM2_RATIO, 0f, P.FM1_FINE, .9f};
+		steps[k++] = new float[] {P.FM_DECAY, .3f, P.FM_KEY, 1f, P.FM2_AMOUNT, .8f, P.FM2_FINE, .1f};
+		steps[k++] = new float[] {P.FM_DECAY, 0f, P.FM_KEY, 0f, P.FM1_RATIO, FmOscillator.ratioValue(1)};
+		steps[k++] = new float[] {P.MOD_AMOUNT_BASE, .6f, P.MOD_PITCH_AMOUNT, .8f, P.MOD_WAVE1_AMOUNT, 1f, P.MOD_PW2_AMOUNT, 0f,
+			P.MOD_ENV1_WAVE2_AMOUNT, .9f, P.MOD_ENV1_PW1_AMOUNT, .8f};
+		steps[k++] = new float[] {P.MOD_ENV2_WAVE1_AMOUNT, .9f, P.MOD_VEL_WAVE2_AMOUNT, .9f, P.MOD_KEY_PW1_AMOUNT, .2f, P.MOD_ENV1_PITCH_AMOUNT, 0f};
+		steps[k++] = new float[] {P.OSC2_SYNC, 1f, P.OSC2_TUNING, .7f, P.OSC2_AM, .6f};
+		steps[k++] = new float[] {P.OSC2_SYNC, 0f, P.OSC2_AM, 0f, P.OSC_GLIDE_RATE, .3f, P.OSC_MONO, 1f};
+		for (int pass = 0; pass < 2; pass++) {
+			P.setToDefaults();
+			P.setDirectly(P.OSC_MODE, P.modeValue(P.OscillatorMode.FM));
 			P.setDirectly(P.AMP_ENV_S, 1f);
 			noteAll(warm, chord, ShortMessage.NOTE_ON);
 			renderBuffers(warm, buffers, wL, wR, 16);
@@ -481,9 +533,9 @@ public class SynthPiAudioClient implements AudioClient {
 			{P.MOD_ENV1_LFO2AMT_AMOUNT, .8f, P.MOD_KEY_LFO2RATE_AMOUNT, .8f, P.MOD_VEL_LFO2AMT_AMOUNT, .2f},
 		};
 		final float[] d = P.defaultValues();
-		for (int mode = 0; mode < 4; mode++) {
+		for (P.OscillatorMode mode : P.OscillatorMode.values()) {
 			P.setToDefaults();
-			P.setDirectly(P.OSC_MODE, mode / 3f);
+			P.setDirectly(P.OSC_MODE, P.modeValue(mode));
 			P.setDirectly(P.AMP_ENV_S, 1f);
 			P.setDirectly(P.FILTER1_ON, 1f);
 			P.setDirectly(P.FILTER2_ON, 1f);
@@ -526,9 +578,9 @@ public class SynthPiAudioClient implements AudioClient {
 				P.MOD_TURING_TIME_AMOUNT, .1f, P.MOD_LFO_RES1_AMOUNT, .8f},
 		};
 		final float[] d = P.defaultValues();
-		for (int mode = 0; mode < 4; mode++) {
+		for (P.OscillatorMode mode : P.OscillatorMode.values()) {
 			P.setToDefaults();
-			P.setDirectly(P.OSC_MODE, mode / 3f);
+			P.setDirectly(P.OSC_MODE, P.modeValue(mode));
 			P.setDirectly(P.AMP_ENV_S, 1f);
 			P.setDirectly(P.FILTER1_ON, 1f);
 			P.setDirectly(P.FILTER2_ON, 1f);
@@ -570,13 +622,13 @@ public class SynthPiAudioClient implements AudioClient {
 			{P.CHORUS_ENSEMBLE, 1f, P.CHORUS_DEPTH, .5f, P.REVERB_ONE_KNOB, .5f, P.REVERB_PREDELAY, .5f},
 		};
 		final float[] d = P.defaultValues();
-		for (int mode = 0; mode < 2; mode++) {
+		for (P.OscillatorMode mode : new P.OscillatorMode[] {P.OscillatorMode.BLEP, P.OscillatorMode.WAVETABLE}) {
 			P.setToDefaults();
-			P.setDirectly(P.OSC_MODE, mode / 3f);
+			P.setDirectly(P.OSC_MODE, P.modeValue(mode));
 			P.setDirectly(P.AMP_ENV_S, 1f);
 			P.setDirectly(P.FILTER1_ON, 1f);
 			P.setDirectly(P.FILTER2_ON, 1f);
-			TempoClock.forceBpm(mode == 0 ? 90 : 170);
+			TempoClock.forceBpm(mode == P.OscillatorMode.BLEP ? 90 : 170);
 			noteAll(warm, chord, ShortMessage.NOTE_ON);
 			renderBuffers(warm, buffers, wL, wR, 16);
 			for (final float[] step : steps) {
@@ -629,7 +681,7 @@ public class SynthPiAudioClient implements AudioClient {
 	 * the progress shown while warming up: update the first from the
 	 * "JIT warmup complete" log line when the warm-up changes.
 	 */
-	private static final int WARMUP_FIXED_BUFFERS = 7008;
+	private static final int WARMUP_FIXED_BUFFERS = 9424; // measured 2026-12-12, with FM
 	private static final int WARMUP_BUFFERS_PER_PATCH = 32;
 	private static volatile int warmupBuffers = 0;
 	private static int warmupExpected = 1;

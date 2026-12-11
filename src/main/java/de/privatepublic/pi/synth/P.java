@@ -12,6 +12,7 @@ import de.privatepublic.pi.synth.comm.ControlMessageDispatcher;
 import de.privatepublic.pi.synth.comm.MidiHandler;
 import de.privatepublic.pi.synth.modules.fx.Freeverb;
 import de.privatepublic.pi.synth.modules.mod.EnvADSR.EnvelopeParamConfig;
+import de.privatepublic.pi.synth.modules.osc.FmOscillator;
 
 
 public class P {
@@ -19,11 +20,21 @@ public class P {
 	@SuppressWarnings("unused")
 	private static final Logger log = LoggerFactory.getLogger(P.class);
 	
+	/** The oscillator engines, in the order their 0..1 value steps through
+	 * (selectedOscillatorMode, modeValue), with the names the synth shows.
+	 * Append new engines at the end: patches store the value, and adding an
+	 * engine needs a patch format step (PresetHandler, version 11 for FM). */
 	public static enum OscillatorMode {
-		BLEP,
-		WAVETABLE,
-		ADDITIVE,
-		EXITER
+		BLEP("VA"),
+		WAVETABLE("Table"),
+		ADDITIVE("Additive"),
+		EXITER("Exciter"),
+		FM("FM");
+
+		private final String label;
+		OscillatorMode(String label) { this.label = label; }
+		/** the engine's name in the UI, patch tags and reports */
+		public String label() { return label; }
 	}
 	
 	/** Filter types */
@@ -157,7 +168,7 @@ public class P {
 	}
 
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 324;
+	public static final int PARAM_STORE_SIZE = 338;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -758,6 +769,28 @@ public class P {
 	public static final int MOD_KEY_TIME_AMOUNT = 322;
 	public static final int MOD_TURING_TIME_AMOUNT = 323;
 
+	// FM (FmOscillator, indices 324-337): each oscillator is a modulator ->
+	// carrier pair. Ratio = modulator : carrier in steps (FmOscillator.RATIOS),
+	// Fine detunes the modulator, Amount is the modulation index (matrix: the
+	// Wave n column), Feedback the modulator's self-modulation (matrix: the PW
+	// n column), Mod / Car Wave one of eight wave shapes each (FmWaves). Decay
+	// lets the index fall after note-on (0 = off), Key scales it across the
+	// keyboard (centre = off). Only the FM engine reads them.
+	public static final int FM1_RATIO = 324;
+	public static final int FM2_RATIO = 325;
+	public static final int FM1_FINE = 326;
+	public static final int FM2_FINE = 327;
+	public static final int FM1_AMOUNT = 328;
+	public static final int FM2_AMOUNT = 329;
+	public static final int FM1_FEEDBACK = 330;
+	public static final int FM2_FEEDBACK = 331;
+	public static final int FM1_MODWAVE = 332;
+	public static final int FM2_MODWAVE = 333;
+	public static final int FM1_CARWAVE = 334;
+	public static final int FM2_CARWAVE = 335;
+	public static final int FM_DECAY = 336;
+	public static final int FM_KEY = 337;
+
 	/**
 	 * One of these targets' modulation: every source times its depth (the
 	 * quartic centred VALXC, as all matrix depths), from the target's first
@@ -828,7 +861,13 @@ public class P {
 		ADD2_STRETCH,
 		ADD1_COMB,
 		ADD2_COMB,
-		ADD_SHIMMER
+		ADD_SHIMMER,
+		FM1_FINE,
+		FM2_FINE,
+		FM1_AMOUNT,
+		FM2_AMOUNT,
+		FM1_FEEDBACK,
+		FM2_FEEDBACK
 	};
 	public static final int SET_INTERPOLATED_SIZE = SET_INTERPOLATED.length;
 	private static final boolean[] IS_INTERPOLATED = new boolean[PARAM_STORE_SIZE];
@@ -1086,6 +1125,20 @@ public class P {
 		OSC_PATH[EXC2_DECAY] = "/osc/2/exc/decay";
 		OSC_PATH[EXC1_POSITION] = "/osc/1/exc/position";
 		OSC_PATH[EXC2_POSITION] = "/osc/2/exc/position";
+		OSC_PATH[FM1_RATIO] = "/osc/1/fm/ratio";
+		OSC_PATH[FM2_RATIO] = "/osc/2/fm/ratio";
+		OSC_PATH[FM1_FINE] = "/osc/1/fm/fine";
+		OSC_PATH[FM2_FINE] = "/osc/2/fm/fine";
+		OSC_PATH[FM1_AMOUNT] = "/osc/1/fm/amount";
+		OSC_PATH[FM2_AMOUNT] = "/osc/2/fm/amount";
+		OSC_PATH[FM1_FEEDBACK] = "/osc/1/fm/feedback";
+		OSC_PATH[FM2_FEEDBACK] = "/osc/2/fm/feedback";
+		OSC_PATH[FM1_MODWAVE] = "/osc/1/fm/modwave";
+		OSC_PATH[FM2_MODWAVE] = "/osc/2/fm/modwave";
+		OSC_PATH[FM1_CARWAVE] = "/osc/1/fm/carwave";
+		OSC_PATH[FM2_CARWAVE] = "/osc/2/fm/carwave";
+		OSC_PATH[FM_DECAY] = "/osc/fm/decay";
+		OSC_PATH[FM_KEY] = "/osc/fm/key";
 
 		// LFO 2
 		OSC_PATH[LFO2_RATE] = "/mod/2/rate";
@@ -1409,6 +1462,15 @@ public class P {
 			// no extra loss, plucked nowhere in particular: the sound before these existed
 			d[EXC1_DECAY] = 1;
 			d[EXC2_DECAY] = 1;
+			// FM: both pairs at ratio 1, a moderate index, no feedback, sines;
+			// Decay off, no key scaling
+			d[FM1_RATIO] = FmOscillator.ratioValue(1);
+			d[FM2_RATIO] = FmOscillator.ratioValue(1);
+			d[FM1_FINE] = .5f;
+			d[FM2_FINE] = .5f;
+			d[FM1_AMOUNT] = .35f;
+			d[FM2_AMOUNT] = .35f;
+			d[FM_KEY] = .5f;
 			// LFO 2: off (amount 0), a few Hz, every depth neutral
 			d[LFO2_RATE] = .5f;
 			d[MOD_LFO2_PITCH_AMOUNT] = .5f;
@@ -1706,6 +1768,11 @@ public class P {
 	
 	public static OscillatorMode selectedOscillatorMode(float val) {
 		return OscillatorMode.values()[(int)Math.round(val * (OscillatorMode.values().length-1))];
+	}
+
+	/** the parameter value that selects mode (the inverse of selectedOscillatorMode) */
+	public static float modeValue(OscillatorMode mode) {
+		return mode.ordinal() / (float)(OscillatorMode.values().length - 1);
 	}
 	
 	public static float detuneCents() {

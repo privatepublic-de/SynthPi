@@ -94,9 +94,16 @@ public class PresetHandler {
 	 *   <li>8 — the reverb's one knob is its Amount only; Size, Damp, Width
 	 *       and Pre-delay are parameters of their own. Older loads with the
 	 *       knob up get the room it set: Size = knob, Damp = 1 − .9 · knob.</li>
+	 *   <li>9 — reverb Amount wet = v² (was v^0.7), the same wet level.</li>
+	 *   <li>10 — Chorus and Delay Amount wet = v² (was v), the same wet level.</li>
+	 *   <li>11 — a fifth engine, FM, appended: {@code OSC_MODE}
+	 *       0/0.25/0.5/0.75/1.0 → BLEP/WAVETABLE/ADDITIVE/EXITER/FM. Older
+	 *       loads are rescaled from four steps to five and keep their engine
+	 *       ({@link #modeFrom10}); steps before read the four-step value
+	 *       ({@link #isExciterBefore11}).</li>
 	 * </ul>
 	 */
-	public static final int CURRENT_PATCH_VERSION = 10;
+	public static final int CURRENT_PATCH_VERSION = 11;
 
 	/** Brings a patch's assembled parameter values (defaults + its own) from
 	 * {@code version} up to {@link #CURRENT_PATCH_VERSION}. */
@@ -113,7 +120,7 @@ public class PresetHandler {
 		if (version < 4) {
 			v[P.EXC2_EXCITE] = v[P.OSC1_WAVE];
 			v[P.EXC2_DAMPING] = v[P.OSC2_WAVE];
-			if (P.selectedOscillatorMode(v[P.OSC_MODE]) == P.OscillatorMode.EXITER) {
+			if (isExciterBefore11(v[P.OSC_MODE])) {
 				// Wave 2 did nothing in Exciter mode
 				v[P.MOD_WAVE2_AMOUNT] = v[P.MOD_WAVE1_AMOUNT];
 			}
@@ -147,6 +154,20 @@ public class PresetHandler {
 			v[P.CHORUS_DEPTH] = wetFrom9(v[P.CHORUS_DEPTH]);
 			v[P.DELAY_WET] = wetFrom9(v[P.DELAY_WET]);
 		}
+		if (version < 11) {
+			// last: the steps above read the four-engine value
+			v[P.OSC_MODE] = modeFrom10(v[P.OSC_MODE]);
+		}
+	}
+
+	/** A format-10 OSC_MODE (four engines, n/3) as today's (n/4, FM appended). */
+	static float modeFrom10(final float oldVal) {
+		return Math.round(oldVal * 3) / 4f;
+	}
+
+	/** Whether a format-10-or-older OSC_MODE (four engines) is the Exciter. */
+	private static boolean isExciterBefore11(final float oldVal) {
+		return Math.round(oldVal * 3) == 3;
 	}
 
 	/** A format-8 reverb Amount (wet = v^0.7) as today's (wet = v²). */
@@ -194,7 +215,7 @@ public class PresetHandler {
 	static void ringFromV6(final float[] v) {
 		final float am = v[P.OSC2_AM];
 		if (!(am > 0)) return;
-		final boolean exciter = P.selectedOscillatorMode(v[P.OSC_MODE]) == P.OscillatorMode.EXITER;
+		final boolean exciter = isExciterBefore11(v[P.OSC_MODE]);
 		double k = 1;
 		if (!exciter) {
 			double half = 0;
