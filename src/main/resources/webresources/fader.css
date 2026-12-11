@@ -995,41 +995,51 @@ body.fui {
   gap: 4px;
   align-self: center;
 }
-/* the Pi: source tabs and the target halves' switch share the top row */
-.mtx-top {
-  grid-column: 1 / -1;
-  display: flex;
-  gap: 10px;
-  align-self: center;
-  min-width: 0;
+/* the Pi: the target halves' switch (fader.js matrixHalves), two tabs
+   stacked at the left edge of the faders, their names running upwards */
+.page.mtx {
+  --halves-w: 28px;
 }
-.mtx-top > .sources {
+.fui .mtx-halves {
+  grid-column: 1;
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+}
+.fui .mtx-halves button {
   flex: 1;
   min-width: 0;
-}
-.mtx-halves {
-  display: flex;
-  gap: 2px;
-  padding: 2px;
-  background: var(--track);
-  border-radius: 6px;
-}
-.mtx-halves button {
-  height: 28px;
-  padding: 0 8px;
+  height: auto;
+  padding: 0;
+  overflow: visible;
   font-size: 13px;
   white-space: nowrap;
   color: var(--ink);
-  background: transparent;
+  background: var(--surface-hi);
   border-color: transparent;
+  border-radius: 6px;
+  margin: 0;
+}
+/* the name turned to run upwards: a rotated span (WPE WebKit, the Pi's
+   kiosk browser, ignores writing-mode on buttons) */
+.mtx-halves button > span {
+  flex: 0 0 auto;
+  transform: rotate(-90deg);
+}
+.fui .mtx-halves button + button {
   margin-left: 0;
 }
-.mtx-halves button.on {
-  background: var(--surface-hi);
-  color: var(--color);
+.fui .mtx-halves button.on {
+  background: var(--color);
+  border-color: var(--color);
+  color: #1a1715;
 }
 .mtx .sources button {
-  flex: 1;
+  /* sized by its name and badge, the rest shared out: on the Pi's font the
+     nine need ~680 of the row's ~700 px, so equal widths cut Pressure off */
+  flex: 1 1 auto;
   height: 32px;
   font-size: 13px;
   justify-content: center;

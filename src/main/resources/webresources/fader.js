@@ -655,7 +655,7 @@ function buildMatrix(isDesk) {
 	}
 	initSegment(seg, page);
 	map?.select("0");
-	if (!isDesk) matrixHalves(page, seg);
+	if (!isDesk) matrixHalves(page);
 	layoutMatrix();
 }
 
@@ -670,23 +670,23 @@ const mtx = { half: null, dead: new Set() }; // half: null on the desktop (all g
 
 /** the MTX page's grid columns: the shown groups' targets, a dead column
  * (named "—" in this mode) at half width, its room to the live ones (the
- * modules and the desktop overview are subgrids of these columns) */
+ * modules and the desktop overview are subgrids of these columns); on the
+ * Pi first the half switch's column (fader.css .mtx-halves) */
 function layoutMatrix() {
 	const page = document.querySelector('.page[data-page="mtx"]');
 	if (!page) return;
-	page.style.gridTemplateColumns = MTX_GROUPS.filter((_g, i) => mtx.half === null || halfOf(i) === mtx.half)
+	const cols = MTX_GROUPS.filter((_g, i) => mtx.half === null || halfOf(i) === mtx.half)
 		.flatMap(([, targets]) => targets)
-		.map(([c]) => (mtx.dead.has(String(c)) ? "minmax(0, 0.5fr)" : "minmax(0, 1fr)"))
-		.join(" ");
+		.map(([c]) => (mtx.dead.has(String(c)) ? "minmax(0, 0.5fr)" : "minmax(0, 1fr)"));
+	if (mtx.half !== null) cols.unshift("var(--halves-w)");
+	page.style.gridTemplateColumns = cols.join(" ");
 }
 
-/** Pi: a two-way switch beside the source tabs shows one half of the
- * target groups; showInMatrix shows the half of a column (an mtx-column event) */
-function matrixHalves(page, seg) {
-	const top = document.createElement("div");
-	top.className = "mtx-top";
-	seg.before(top);
-	top.appendChild(seg);
+/** Pi: two vertical tabs at the left edge of the faders show one half of
+ * the target groups each (the source row needs the full width for its nine
+ * tabs and their badges); showInMatrix shows the half of a column (an
+ * mtx-column event) */
+function matrixHalves(page) {
 	const sw = document.createElement("div");
 	sw.className = "mtx-halves seg";
 	sw.setAttribute("role", "tablist");
@@ -696,10 +696,10 @@ function matrixHalves(page, seg) {
 		b.type = "button";
 		b.setAttribute("role", "tab");
 		b.dataset.half = String(h);
-		b.textContent = label;
+		b.innerHTML = `<span>${label}</span>`;
 		sw.appendChild(b);
 	});
-	top.appendChild(sw);
+	page.appendChild(sw);
 	const show = (h) => {
 		mtx.half = h;
 		sw.querySelectorAll("button").forEach((b) => {
