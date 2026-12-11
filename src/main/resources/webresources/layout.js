@@ -69,14 +69,12 @@
 //             then gets the modulation wave while a source routes there
 //             (modsources.js). pad: xmod, the same for its x axis. Additive's
 //             spectrum faders get theirs from their picks (addmods.js)
-// Header items: { kind: toggle | pick | segselect | view | switch | steps | modbtn | routes, ... }
+// Header items: { kind: toggle | pick | segselect | view | switch | steps | modbtn, ... }
 //   steps: the Turing machine's line, one bar per step
 //   toggle: a lamp chip in the header, the last resort for a module's
 //   switch (OSC 2 Sync: the oscillator's own setting, no column for it);
 //   idleOn path = drawn dimmed while that parameter is 0; tip = hover text
 //   pick: options, tip; modbtn: { osc } the additive "Mod" button
-//   routes: { source } the "Mod" button of a matrix source ("LFO {n}":
-//   the instance shown): its routing sheet (modsheet.js)
 //   modes as for controls; left: true = next to the title (otherwise
 //   pushed to the right edge);
 //   switch = the instance switch, drawn as tabs "<title> 1" / "<title> 2"
@@ -429,7 +427,6 @@ export const PAGES = [
 				id: "lfo", title: "LFO", span: 3, core: true, instances: [1, 2], switch: "lfo",
 				header: [
 					{ kind: "switch", mod: "LFO {n}", left: true },
-					{ kind: "routes", source: "LFO {n}" },
 				],
 				controls: [
 					{
@@ -445,13 +442,13 @@ export const PAGES = [
 			},
 			{
 				id: "modenv", title: "Env", span: 4, instances: [1, 2], switch: "env",
-				header: [{ kind: "switch", mod: "Env {n}", left: true }, { kind: "routes", source: "Env {n}" }],
+				header: [{ kind: "switch", mod: "Env {n}", left: true }],
 				controls: [envelope("/mod/env{/n}", 1, "/mod/env{/n}/velsens")],
 			},
 			{
 				// a looping line of step values (TuringMachine.java)
 				id: "turing", title: "Turing", span: 5, modSource: "Turing",
-				header: [{ kind: "steps", left: true }, { kind: "routes", source: "Turing" }],
+				header: [{ kind: "steps", left: true }],
 				controls: [
 					{
 						kind: "stack", label: "Clock", col: 1,

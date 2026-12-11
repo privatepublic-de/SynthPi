@@ -456,7 +456,7 @@ body.fui {
 .modtarget > label::after,
 .modtarget > b::after {
   content: "";
-  margin-left: 4px;
+  margin-left: 3px;
 }
 /* a source's title (Env 1 / 2): a button listing its targets */
 .mod > header .t.modsrc {
@@ -905,6 +905,15 @@ body.fui {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* a target's label carries its wave (modulation marks): it may use half the
+   gap on each side, so "Ringmod" and "OSC 1·2" keep their names whole in a
+   one-column fader with the Pi's wider font */
+.tf.modable > label,
+.tf.modtarget > label {
+  max-width: calc(100% + var(--gap));
+  letter-spacing: -0.2px;
 }
 
 /* MTX columns are too narrow for "Wave 1" or "LFO rate" on one line, and an
