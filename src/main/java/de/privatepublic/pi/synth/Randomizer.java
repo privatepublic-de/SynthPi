@@ -578,7 +578,7 @@ public class Randomizer {
 		final float reverbChance = spacious ? .8f : struck ? .55f : wild ? .4f : .25f;
 		if (enable(reverbChance)) {
 			final float amount = spacious ? range(.3f, .9f) : struck ? range(.15f, .6f) : wild ? range(.1f, 1) : range(.08f, .3f);
-			P.setDirectly(P.REVERB_ONE_KNOB, amount);
+			P.setDirectly(P.REVERB_ONE_KNOB, PresetHandler.reverbAmountFrom8(amount)); // ranges picked on the old law
 			// the room grows with the amount, as with the old one knob, give or take
 			P.setDirectly(P.REVERB_SIZE, Math.max(0, Math.min(1, amount + range(-.2f, .2f))));
 			P.setDirectly(P.REVERB_DAMP, Math.max(0, Math.min(1, 1 - .9f * amount + range(-.15f, .15f))));

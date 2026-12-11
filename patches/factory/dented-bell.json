@@ -6,7 +6,7 @@
   "hint": "single notes and slow melodies; the wheel deepens the slow drift",
   "showcases": "ring-modulated sines two octaves apart, a long digital echo",
   "origin": "Bank batch 1: Dented Bell",
-  "version": 8,
+  "version": 9,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

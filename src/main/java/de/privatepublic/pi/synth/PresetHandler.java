@@ -96,7 +96,7 @@ public class PresetHandler {
 	 *       knob up get the room it set: Size = knob, Damp = 1 − .9 · knob.</li>
 	 * </ul>
 	 */
-	public static final int CURRENT_PATCH_VERSION = 8;
+	public static final int CURRENT_PATCH_VERSION = 9;
 
 	/** Brings a patch's assembled parameter values (defaults + its own) from
 	 * {@code version} up to {@link #CURRENT_PATCH_VERSION}. */
@@ -138,6 +138,15 @@ public class PresetHandler {
 				v[P.REVERB_DAMP] = 1f - .9f * knob;
 			}
 		}
+		if (version < 9) {
+			// Amount was wet = v^0.7, now v²: the same wet level
+			v[P.REVERB_ONE_KNOB] = reverbAmountFrom8(v[P.REVERB_ONE_KNOB]);
+		}
+	}
+
+	/** A format-8 reverb Amount (wet = v^0.7) as today's (wet = v²). */
+	public static float reverbAmountFrom8(final float v) {
+		return v <= 0 ? 0 : (float) Math.pow(v, 0.35);
 	}
 
 	/** Matrix routings to Ring that sum linearly into Pitch 2, as

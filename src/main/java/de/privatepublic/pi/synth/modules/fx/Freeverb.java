@@ -162,15 +162,16 @@ public final class Freeverb implements IProcessor {
     }
     
     /**
-     * Reads Amount, Size, Damp, Width and Pre-delay from {@link P}. Amount keeps
-     * the old one-knob law for wet and dry; Size and Damp take the room the
+     * Reads Amount, Size, Damp, Width and Pre-delay from {@link P}. Amount sets
+     * wet = v² (format 9; before, v^0.7 gave the lower half little travel) and
+     * dry = 1 − wet/2; Size and Damp take the room the
      * knob used to set with it (room = .15 + .9·Size: comb feedback .742–.994;
      * Damp = the comb damping, 0 bright … 1 dark), so a format-7 patch
      * migrated to Size = knob, Damp = 1 − .9·knob sounds as before.
      */
     public void updateSettings() {
     	final float val = P.VAL[P.REVERB_ONE_KNOB];
-    	final float wet  = (float)(val == 0 ? 0 : Math.pow(val, 0.7));
+    	final float wet  = val * val;
     	// dry tracks inversely with wet across the full range so reverb adds
     	// character rather than loudness — avoids energy accumulation when wet
     	// was rising on top of a flat 1.0 dry through the bottom half of travel.

@@ -6,7 +6,7 @@
   "hint": "long chords; the organ breathes by itself; the wheel makes it breathe faster and brighter",
   "showcases": "two additive organ voices an octave apart, their odd/even balance morphing at different slow rates",
   "origin": "Bank batch 4: Breathing Organ",
-  "version": 8,
+  "version": 9,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -78,7 +78,7 @@
     {"index": 71, "val": 0.0, "path": "/fx/delay/wet"},
     {"index": 72, "val": 0.666667, "path": "/osc/mode"},
     {"index": 73, "val": 0.8, "path": "/osc/gain"},
-    {"index": 75, "val": 0.35, "path": "/fx/reverb/oneknob"},
+    {"index": 75, "val": 0.692506, "path": "/fx/reverb/oneknob"},
     {"index": 76, "val": 0.0, "path": "/fx/spread"},
     {"index": 77, "val": 0.5, "path": "/mod/1/depth/wave/2"},
     {"index": 78, "val": 0.5, "path": "/mod/1/depth/vol"},
