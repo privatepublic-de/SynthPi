@@ -2006,6 +2006,12 @@ body.osk-open #savepatchwindow {
   min-width: 0;
 }
 
+/* on the right from the first paint: before fader.js has built the pages
+   (or while the kiosk waits for the synth) it is #main's only child; the
+   desktop places it by grid column (desk.css) */
+body:not(.desk) #outstrip {
+  margin-left: auto;
+}
 #outstrip {
   flex: 0 0 76px;
   min-height: 0;
