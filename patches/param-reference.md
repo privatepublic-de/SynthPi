@@ -104,6 +104,9 @@ LFO 2 works the same way with `/mod/2/amount` and the `*/lfo2amt` cells.
 | LFO Rate | `rateHz + Σ src·d·499.97`, clamped .03..500 Hz | **+500 Hz linear**: tiny values only | LFO.java:228-242 |
 | OSC Mix | mix position + Σ src·d (lfo term × amt) | ±1 of the mix travel | AnalogSynthVoice.java:557-565 |
 | Vol (LFO1, LFO2, wheel) | amp env × `(1 + lfo·amt·d + wheel·d + lfo2·amt2·d)` | ×0..×2 (tremolo) | AnalogSynthVoice.java:687-689 |
+| Res n (all 9 sources) | `clamp01(VAL(/filter/n/resonance) + Σ src·d)`, LFOs × their amount, once per buffer | ±1 of the resonance travel | MultiModeFilter.updateFreqResponse |
+| Amp Env Attack (all 9) | tA × 2^(6·clamp(Σ src·d, ±1)), sampled **at note-on**, kept within 2 ms..16 s | ÷64..×64 | AnalogSynthVoice.scaleAmpEnv |
+| Amp Env Time (all 9) | tD and tR × 2^(6·clamp(Σ src·d, ±1)): Decay **at note-on**, Release **at note-off** (velocity = the note's); Sustain unchanged | ÷64..×64 | AnalogSynthVoice.scaleAmpEnv |
 
 **Path oddities:**
 - `/mod/env/depth/wave` (not `/wave/1`).
@@ -126,6 +129,8 @@ LFO 2 works the same way with `/mod/2/amount` and the `*/lfo2amt` cells.
 - **Vibrato ±s semitones:** VALXC ≈ 2^(s/12)−1. Gives ±¼ st .674, ±½ st .707, ±1 st .747, ±2 st .796. Use mirror values (1−v) to flip the phase.
 - **Filter LFO ±20 %:** .834. ±40 %: .9.
 - **Filter env sweep:** +2 kHz .776, +5 kHz .847, +10 kHz .912.
+- **Res:** ±.1 resonance .78, ±.25 .854, ±.5 .92.
+- **Amp Env Attack / Time:** octaves o (at source 1) → VALXC = o/6: ×2 .819, ×4 .88, ×8 .92, ×16 .952; mirrored below .5 (÷4 .12). Soft notes slower, hard ones faster: base attack slow, `/mod/vel/depth/attack` < .5. Piano-like low notes longer: `/mod/key/depth/time` < .5 (key is +1 four octaves up).
 - **Pitch env:** +1 oct = 1.0, +7 st .92, +1 st .747. Pitch drops use v < .5.
 - **PW:** LFO ±.2 = .834; env ±.2 = .6 (VALC).
 - **LFO rate mod:** ±1 Hz .606, ±5 Hz .658.
@@ -652,3 +657,39 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 285 | `/fx/reverb/predelay` | REVERB_PREDELAY | 0 |
 | 286 | `/fx/chorus/rate` | CHORUS_RATE | 0.5 |
 | 287 | `/fx/chorus/depth` | CHORUS_MOD_DEPTH | 0.5 |
+| 288 | `/mod/1/depth/res/1` | MOD_LFO_RES1_AMOUNT | 0.5 |
+| 289 | `/mod/2/depth/res/1` | MOD_LFO2_RES1_AMOUNT | 0.5 |
+| 290 | `/mod/env/depth/res/1` | MOD_ENV1_RES1_AMOUNT | 0.5 |
+| 291 | `/mod/env/2/depth/res/1` | MOD_ENV2_RES1_AMOUNT | 0.5 |
+| 292 | `/mod/wheel/depth/res/1` | MOD_WHEEL_RES1_AMOUNT | 0.5 |
+| 293 | `/mod/press/depth/res/1` | MOD_PRESS_RES1_AMOUNT | 0.5 |
+| 294 | `/mod/vel/depth/res/1` | MOD_VEL_RES1_AMOUNT | 0.5 |
+| 295 | `/mod/key/depth/res/1` | MOD_KEY_RES1_AMOUNT | 0.5 |
+| 296 | `/turing/depth/res/1` | MOD_TURING_RES1_AMOUNT | 0.5 |
+| 297 | `/mod/1/depth/res/2` | MOD_LFO_RES2_AMOUNT | 0.5 |
+| 298 | `/mod/2/depth/res/2` | MOD_LFO2_RES2_AMOUNT | 0.5 |
+| 299 | `/mod/env/depth/res/2` | MOD_ENV1_RES2_AMOUNT | 0.5 |
+| 300 | `/mod/env/2/depth/res/2` | MOD_ENV2_RES2_AMOUNT | 0.5 |
+| 301 | `/mod/wheel/depth/res/2` | MOD_WHEEL_RES2_AMOUNT | 0.5 |
+| 302 | `/mod/press/depth/res/2` | MOD_PRESS_RES2_AMOUNT | 0.5 |
+| 303 | `/mod/vel/depth/res/2` | MOD_VEL_RES2_AMOUNT | 0.5 |
+| 304 | `/mod/key/depth/res/2` | MOD_KEY_RES2_AMOUNT | 0.5 |
+| 305 | `/turing/depth/res/2` | MOD_TURING_RES2_AMOUNT | 0.5 |
+| 306 | `/mod/1/depth/attack` | MOD_LFO_ATTACK_AMOUNT | 0.5 |
+| 307 | `/mod/2/depth/attack` | MOD_LFO2_ATTACK_AMOUNT | 0.5 |
+| 308 | `/mod/env/depth/attack` | MOD_ENV1_ATTACK_AMOUNT | 0.5 |
+| 309 | `/mod/env/2/depth/attack` | MOD_ENV2_ATTACK_AMOUNT | 0.5 |
+| 310 | `/mod/wheel/depth/attack` | MOD_WHEEL_ATTACK_AMOUNT | 0.5 |
+| 311 | `/mod/press/depth/attack` | MOD_PRESS_ATTACK_AMOUNT | 0.5 |
+| 312 | `/mod/vel/depth/attack` | MOD_VEL_ATTACK_AMOUNT | 0.5 |
+| 313 | `/mod/key/depth/attack` | MOD_KEY_ATTACK_AMOUNT | 0.5 |
+| 314 | `/turing/depth/attack` | MOD_TURING_ATTACK_AMOUNT | 0.5 |
+| 315 | `/mod/1/depth/time` | MOD_LFO_TIME_AMOUNT | 0.5 |
+| 316 | `/mod/2/depth/time` | MOD_LFO2_TIME_AMOUNT | 0.5 |
+| 317 | `/mod/env/depth/time` | MOD_ENV1_TIME_AMOUNT | 0.5 |
+| 318 | `/mod/env/2/depth/time` | MOD_ENV2_TIME_AMOUNT | 0.5 |
+| 319 | `/mod/wheel/depth/time` | MOD_WHEEL_TIME_AMOUNT | 0.5 |
+| 320 | `/mod/press/depth/time` | MOD_PRESS_TIME_AMOUNT | 0.5 |
+| 321 | `/mod/vel/depth/time` | MOD_VEL_TIME_AMOUNT | 0.5 |
+| 322 | `/mod/key/depth/time` | MOD_KEY_TIME_AMOUNT | 0.5 |
+| 323 | `/turing/depth/time` | MOD_TURING_TIME_AMOUNT | 0.5 |

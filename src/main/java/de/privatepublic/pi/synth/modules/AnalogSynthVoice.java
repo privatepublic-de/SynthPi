@@ -125,6 +125,7 @@ public class AnalogSynthVoice {
 			osc2.trigger(pendingFreq, pendingVelocity);
 			filter1.trigger(pendingFreq, pendingVelocity);
 			filter2.trigger(pendingFreq, pendingVelocity);
+			scaleAmpEnv(pendingVelocity);
 			envelope.noteOn(pendingVelocity);
 			modEnvelope.noteOn(P.IS[P.MOD_ENV1_VEL_SENS] ? pendingVelocity : 1);
 			env2.noteOn(P.IS[P.MOD_ENV2_VEL_SENS] ? pendingVelocity : 1);
@@ -432,6 +433,7 @@ public class AnalogSynthVoice {
 			osc2.trigger(frequency, velocity);
 			filter1.trigger(frequency, velocity);
 			filter2.trigger(frequency, velocity);
+			scaleAmpEnv(velocity);
 			envelope.noteOn(velocity);
 			modEnvelope.noteOn(P.IS[P.MOD_ENV1_VEL_SENS] ? velocity : 1);
 			env2.noteOn(P.IS[P.MOD_ENV2_VEL_SENS] ? velocity : 1);
@@ -490,7 +492,30 @@ public class AnalogSynthVoice {
 		filter2.noteOff();
 	}
 
+	/** This voice's LFO values with their Amount, from its last buffer: what
+	 * the Amp Env's Attack / Time columns see at note-on and note-off. */
+	private float lfoLast = 0f, lfo2Last = 0f;
+	/** Amp Env Attack / Time column at full depth: ±6 octaves (÷64 … ×64). */
+	private static final float ENV_TIME_OCTAVES = 6f;
+
+	/** The Amp Env's Attack and Time factors from the matrix, sampled now
+	 * (before its note-on or note-off), with this note's velocity. */
+	private void scaleAmpEnv(final float velocity) {
+		final float tm = P.IS[P.TURING_KEY] ? turingHeld : P.TURING_GLOBAL;
+		envelope.attackScale = timeFactor(P.matrixSum(P.MOD_LFO_ATTACK_AMOUNT, lfoLast, lfo2Last,
+				modEnvelope.outValue, env2.outValue, velocity, keyNorm, tm));
+		envelope.timeScale = timeFactor(P.matrixSum(P.MOD_LFO_TIME_AMOUNT, lfoLast, lfo2Last,
+				modEnvelope.outValue, env2.outValue, velocity, keyNorm, tm));
+	}
+
+	/** 2^(±6 octaves); no shortcut for 0: a branch the warm-up never takes
+	 * deoptimises the voice at the first note that takes it */
+	private static float timeFactor(final float sum) {
+		return (float) Math.pow(2.0, ENV_TIME_OCTAVES * Math.max(-1f, Math.min(1f, sum)));
+	}
+
 	public void noteOff() {
+		scaleAmpEnv(noteVelocity);
 		envelope.noteOff();
 		modEnvelope.noteOff();
 		env2.noteOff();
@@ -566,6 +591,8 @@ public class AnalogSynthVoice {
 				amount2 + lfoVal0 * amount1Clamped * P.VALXC[P.MOD_LFO_LFO2AMT_AMOUNT]));
 		final float modAmount = P.MOD_AMOUNT_COMBINED;
 		final float mod2Amount = P.MOD2_AMOUNT_COMBINED;
+		lfoLast = lfoVal0 * modAmount;
+		lfo2Last = lfo2Val0 * mod2Amount;
 		// Modulate the OSC 1/2 mix position so both oscillators move complementarily.
 		// All MOD_*_OSC2VOL depth params shift the mix knob rather than scaling OSC2 alone.
 		final float mixMod = lfoVal0 * modAmount * P.VALXC[P.MOD_LFO_OSC2VOL_AMOUNT]

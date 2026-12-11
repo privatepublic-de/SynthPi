@@ -46,6 +46,8 @@ public class MultiModeFilter {
 	private final int p_mod_wheel;
 	private final int p_mod_lfo2;
 	private final int p_mod_turing;
+	/** its Res column's first depth (P.matrixSum) */
+	private final int p_res_first;
 	
 	
 	private final EnvADSR filterEnv; // new EnvADSR(new short[] {P.FILTER1_ENV_A, P.FILTER1_ENV_D, P.FILTER1_ENV_S, P.FILTER1_ENV_R}, P.FILTER1_ENV_VELOCITY_SENS);
@@ -69,6 +71,7 @@ public class MultiModeFilter {
 			p_mod_wheel = P.MOD_WHEEL_FILTER1_AMOUNT;
 			p_mod_lfo2  = P.MOD_LFO2_FILTER1_AMOUNT;
 			p_mod_turing = P.MOD_TURING_FILTER1_AMOUNT;
+			p_res_first = P.MOD_LFO_RES1_AMOUNT;
 		} else {
 			p_mod_env1  = P.MOD_ENV1_FILTER2_AMOUNT;
 			p_mod_env2  = P.MOD_ENV2_FILTER2_AMOUNT;
@@ -78,6 +81,7 @@ public class MultiModeFilter {
 			p_mod_wheel = P.MOD_WHEEL_FILTER2_AMOUNT;
 			p_mod_lfo2  = P.MOD_LFO2_FILTER2_AMOUNT;
 			p_mod_turing = P.MOD_TURING_FILTER2_AMOUNT;
+			p_res_first = P.MOD_LFO_RES2_AMOUNT;
 		}
 	}
 	
@@ -120,13 +124,18 @@ public class MultiModeFilter {
 					- lfo2Val * P.MOD2_AMOUNT_COMBINED * P.VALXC[p_mod_lfo2]
 					- turingVal * P.VALXC[p_mod_turing]),
 				MIN_STABLE_FREQUENCY, MAX_STABLE_FREQUENCY);
+		// resonance and its matrix column (Res 1 / Res 2), within the knob's
+		// range (min / max, no branch: most patches never reach the limits)
+		final float res = Math.max(0f, Math.min(1f, P.VAL[p_resonance]
+				+ P.matrixSum(p_res_first, lfoVal * P.MOD_AMOUNT_COMBINED, lfo2Val * P.MOD2_AMOUNT_COMBINED,
+					modEnv1Val, env2Val, velocity, keyNorm, turingVal)));
 
 		if (type==FilterType.LOWPASS24) {
 			float g = (float) Math.tan(Math.PI * Math.min(frq, MAX_WARP_FREQUENCY) / P.SAMPLE_RATE_HZ);
 			G = g / (1f + g);
 			Gm1 = 1f - G;
 			G4 = G * G * G * G;
-			moogK = P.VAL[p_resonance] * 4.0f;
+			moogK = res * 4.0f;
 		}
 		else {
 			// Zero-delay-feedback (trapezoidal) SVF, Simper's form: exact cutoff
@@ -134,7 +143,7 @@ public class MultiModeFilter {
 			// replaces a twice-oversampled Chamberlin SVF, which had to stop at
 			// 12 kHz and summed both passes (+6 dB over the ladder / filter off).
 			// Same resonance curve: damping = 2(1 − res^¼), at least MIN_DAMP.
-			Q = P.VAL[p_resonance];
+			Q = res;
 			damp = (float) Math.max(2.0*(1.0 - Math.pow(Q, 0.25)), MIN_DAMP);
 			final float g = (float) Math.tan(Math.PI * Math.min(frq, MAX_WARP_FREQUENCY) / P.SAMPLE_RATE_HZ);
 			a1 = 1f / (1f + g * (g + damp));

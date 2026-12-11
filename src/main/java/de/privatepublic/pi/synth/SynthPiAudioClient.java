@@ -521,6 +521,9 @@ public class SynthPiAudioClient implements AudioClient {
 			{P.MOD_AMOUNT_BASE, .5f, P.LFO2_AMOUNT_BASE, .5f, P.MOD_TURING_LFOAMT_AMOUNT, .9f, P.MOD_TURING_LFORATE_AMOUNT, .8f,
 				P.MOD_TURING_LFO2AMT_AMOUNT, .2f, P.MOD_TURING_LFO2RATE_AMOUNT, .7f},
 			{P.TURING_KEY, 1f, P.TURING_JITTER, 1f},
+			// Res 1 / 2 and the Amp Env's Attack / Time (any source: one sum each)
+			{P.MOD_TURING_RES1_AMOUNT, .95f, P.MOD_TURING_RES2_AMOUNT, .05f, P.MOD_TURING_ATTACK_AMOUNT, .9f,
+				P.MOD_TURING_TIME_AMOUNT, .1f, P.MOD_LFO_RES1_AMOUNT, .8f},
 		};
 		final float[] d = P.defaultValues();
 		for (int mode = 0; mode < 4; mode++) {

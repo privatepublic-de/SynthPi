@@ -37,6 +37,11 @@ public class EnvADSR {
 	private int loopCount = 0;
 	/** Fraction of a sample left over from the last loop, so loops don't drift off the beat. */
 	private double loopCarry = 0;
+	/** Factors on the attack and on the decay / release times (the Amp Env's
+	 * Attack and Time matrix columns), taken at note-on (attack, decay) and
+	 * note-off (release); the voice sets them just before. 1 = the faders. */
+	public float attackScale = 1f;
+	public float timeScale = 1f;
 	
 	@SuppressWarnings("incomplete-switch")
 	public float nextValue() {
@@ -111,8 +116,8 @@ public class EnvADSR {
 			velocityFactor = 1f;
 		}
 		float attackOvershoot = velocityFactor+velocityFactor*.05f;
-		timeAttack = threshold(MAX_TIME_MILLIS*conf.attack());
-		timeDecay = threshold(MAX_TIME_MILLIS*conf.decay());
+		timeAttack = time(conf.attack(), attackScale);
+		timeDecay = time(conf.decay(), timeScale);
 		float dur = (timeAttack*2)/P.MILLIS_PER_SAMPLE_FRAME;
 		float rdur = 1.0f / dur;
 		float rdur2 = rdur * rdur;
@@ -149,7 +154,7 @@ public class EnvADSR {
 	
 	public void noteOff() {
 		if (state==State.ATTACK || state==State.DECAY || state==State.DECAY_LOOP || state==State.HOLD) {
-			releaseCoeff = initStep(value, ZERO_THRESHOLD, threshold(MAX_TIME_MILLIS*conf.release()));
+			releaseCoeff = initStep(value, ZERO_THRESHOLD, time(conf.release(), timeScale));
 			state = State.RELEASE;
 		}
 	}
@@ -166,8 +171,9 @@ public class EnvADSR {
 	    return (float) ((Math.log(Math.max(levelEnd, ZERO_THRESHOLD)) - Math.log(Math.max(levelCurrent, ZERO_THRESHOLD))) / (releaseTime/1000 * P.SAMPLE_RATE_HZ));
 	}
 	
-	private static float threshold(float v) {
-		return Math.max(v, MIN_TIME_MILLIS);
+	/** a stage's time in ms: its fader times the matrix factor, within the faders' range */
+	private static float time(final float fader, final float scale) {
+		return Math.min(Math.max(MAX_TIME_MILLIS * fader * scale, MIN_TIME_MILLIS), MAX_TIME_MILLIS);
 	}
 	
 	public static void main(String[] args) {

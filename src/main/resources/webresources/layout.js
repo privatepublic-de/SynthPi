@@ -67,7 +67,7 @@
 //   mod       fader: the matrix column (matrix.js TARGETS index) that
 //             modulates it, or one per instance ({ 1: 6, 2: 7 }); its label
 //             then shows as a pill, a button to its routings
-//             (modsources.js). pad: xmod, the same for its x axis. Additive's
+//             (modsources.js). pad: xmod / ymod, the same for its x / y axis. Additive's
 //             spectrum faders get theirs from their picks (addmods.js)
 // Header items: { kind: toggle | pick | segselect | view | switch | steps | modbtn, ... }
 //   steps: the Turing machine's line, one bar per step
@@ -172,14 +172,15 @@ const GLIDE = {
 
 const SYNC_LOOP_TIP = "With Loop on: one loop lasts the Decay fader's note value of the MIDI clock";
 
-/** ADSR envelope control: paths base/1..4, its switches as chips in the graph */
-function envelope(base, col, velocity) {
+/** ADSR envelope control: paths base/1..4, its switches as chips in the graph;
+ * mods: the matrix column of each fader (A, D, S, R), where it has one */
+function envelope(base, col, velocity, mods) {
 	const chips = [
 		{ path: velocity, label: "Velocity" },
 		{ path: `${base}/loop`, label: "Loop" },
 		{ path: `${base}/sync`, label: "Sync", idleOn: `${base}/loop`, tip: SYNC_LOOP_TIP },
 	];
-	return { kind: "envelope", paths: [1, 2, 3, 4].map((i) => `${base}/${i}`), labels: ADSR, col, chips };
+	return { kind: "envelope", paths: [1, 2, 3, 4].map((i) => `${base}/${i}`), labels: ADSR, col, chips, mods };
 }
 
 // The OSC page's modules (VA, Table; per-mode controls inside)
@@ -331,11 +332,11 @@ export const PAGES = [
 					},
 					{
 						kind: "pad", col: "2 / span 4", type: "/filter/{n}/type",
-						x: "/filter/{n}/freq", y: "/filter/{n}/res", xlabel: "Cutoff", ylabel: "Reso", xmod: { 1: 6, 2: 7 },
+						x: "/filter/{n}/freq", y: "/filter/{n}/res", xlabel: "Cutoff", ylabel: "Reso", xmod: { 1: 6, 2: 7 }, ymod: { 1: 17, 2: 18 },
 						faders: [{ path: "/filter/{n}/overload", label: "Drive" }, { path: "/filter/{n}/kbdtracking", label: "Keytrack" }],
 					},
 					{ kind: "fader", path: "/filter/{n}/freq", label: "Cutoff", col: 2, mod: { 1: 6, 2: 7 } },
-					{ kind: "fader", path: "/filter/{n}/res", label: "Reso", col: 3 },
+					{ kind: "fader", path: "/filter/{n}/res", label: "Reso", col: 3, mod: { 1: 17, 2: 18 } },
 					{ kind: "fader", path: "/filter/{n}/overload", label: "Drive", col: 4 },
 					{ kind: "fader", path: "/filter/{n}/kbdtracking", label: "Keytrack", col: 5 },
 				],
@@ -366,7 +367,8 @@ export const PAGES = [
 			},
 			{
 				id: "ampenv", title: "Amp Env", span: 4, core: true,
-				controls: [envelope("/amp/env", 1, "/amp/velocity")],
+				// Decay and Release share the Time column
+				controls: [envelope("/amp/env", 1, "/amp/velocity", [19, 20, undefined, 20])],
 			},
 		],
 	},
@@ -466,7 +468,7 @@ export const PAGES = [
 		],
 	},
 	// MTX: built from MATRIX below (one module per target group)
-	{ id: "mtx", tab: "MTX", tint: "catv", cols: 17, matrix: true, modules: [] },
+	{ id: "mtx", tab: "MTX", tint: "catv", cols: 21, matrix: true, modules: [] },
 ];
 
 /** Modulation matrix: sources (rows of matrix.js PATHS) and target groups,
@@ -481,8 +483,12 @@ export const MATRIX = {
 		["Pitch", [[0, "All"], [1, "OSC 2"]]],
 		// per oscillator: Wave n, PW n (additive: the two targets picked in OSC n, same order)
 		["Shape", [[4, "Wave 1"], [2, "PW 1"], [5, "Wave 2"], [3, "PW 2"]], { add: "Spectrum", exc: "Strings" }],
-		["Filter", [[6, "Cutoff 1"], [7, "Cutoff 2"]]],
+		["Filter", [[6, "Cutoff 1"], [7, "Cutoff 2"], [17, "Reso 1"], [18, "Reso 2"]]],
 		["Level", [[8, "Noise"], [9, "Ringmod"], [13, "OSC 1·2"], [14, "Volume"]]],
 		["Mod", [[10, "Delay Time"], [11, "LFO 1 Depth"], [12, "LFO 1 Rate"], [15, "LFO 2 Depth"], [16, "LFO 2 Rate"]]],
+		["Amp Env", [[19, "Attack"], [20, "Time"]]],
 	],
+	// the Pi shows the matrix in two halves (too narrow for 21 columns):
+	// [switch label, number of groups], left to right; the desktop shows all
+	halves: [["Tone", 3], ["Level · Time", 3]],
 };

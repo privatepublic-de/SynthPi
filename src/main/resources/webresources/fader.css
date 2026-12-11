@@ -995,6 +995,39 @@ body.fui {
   gap: 4px;
   align-self: center;
 }
+/* the Pi: source tabs and the target halves' switch share the top row */
+.mtx-top {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 10px;
+  align-self: center;
+  min-width: 0;
+}
+.mtx-top > .sources {
+  flex: 1;
+  min-width: 0;
+}
+.mtx-halves {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--track);
+  border-radius: 6px;
+}
+.mtx-halves button {
+  height: 28px;
+  padding: 0 8px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--ink);
+  background: transparent;
+  border-color: transparent;
+  margin-left: 0;
+}
+.mtx-halves button.on {
+  background: var(--surface-hi);
+  color: var(--color);
+}
 .mtx .sources button {
   flex: 1;
   height: 32px;

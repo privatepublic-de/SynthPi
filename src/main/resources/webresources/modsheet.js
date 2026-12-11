@@ -5,7 +5,7 @@
 // Target view: every source's depth for one matrix column, a row each
 // ("No route" where the matrix has none). Opened by a tap (click, Enter) on
 // the label of a control the matrix modulates (layout.js `mod` → data-mtx;
-// a pad's x axis name, data-xmod; the Out Volume). Additive: a spectrum
+// a pad's x / y axis name, data-xmod / data-ymod; the Out Volume). Additive: a spectrum
 // control's label or the OSC header's Mod button opens the view of one of
 // the oscillator's two matrix columns, with a switch between the two and
 // the pick of what the shown one modulates (Bright … Comb).
@@ -33,12 +33,13 @@ let makeFader = null;
 const ORDER = MATRIX.groups.flatMap(([, targets]) => targets.map(([c]) => c));
 const mode = () => document.body.dataset.oscMode;
 
-/** a matrix column as the MTX page names it in this mode; Pitch columns
- * with their group ("Pitch All", "Pitch OSC 2") */
+/** a matrix column as the MTX page names it in this mode; Pitch and Amp
+ * Env columns with their group ("Pitch All", "Amp Env Time") */
+const PREFIXED = new Set(["Pitch", "Amp Env"]);
 function colName(c) {
 	const name = document.querySelector(`.page[data-page="mtx"] .tf[data-mtx-col="${c}"] label`)?.textContent ?? "";
-	const pitch = MATRIX.groups[0][1].some(([col]) => col === c);
-	return pitch ? `Pitch ${name}` : name;
+	const group = MATRIX.groups.find(([, targets]) => targets.some(([col]) => col === c))?.[0];
+	return PREFIXED.has(group) ? `${group} ${name}` : name;
 }
 
 /** a column the engine doesn't read in this mode (named "—" on the MTX page) */
@@ -60,7 +61,7 @@ function build() {
 		const r = v.kind === "source" ? v.r : routedTo(v.c)[0] ?? 0;
 		const anchor = sheet.anchor;
 		close();
-		showInMatrix(r, anchor);
+		showInMatrix(r, anchor, v.kind === "source" ? undefined : v.c);
 	});
 	document.body.appendChild(el);
 	Object.assign(sheet, {
@@ -267,10 +268,14 @@ export function initModSheet(fader) {
 		const c = Number(tf.dataset.mtx);
 		wire(l, () => openTarget(c, l), () => isOpen("target", c, l));
 	});
-	document.querySelectorAll(".xypad[data-xmod]").forEach((pad) => {
-		const l = pad.querySelector(".xy-values > span");
-		const c = Number(pad.dataset.xmod);
-		wire(l, () => openTarget(c, l), () => isOpen("target", c, l));
+	document.querySelectorAll(".xypad[data-xmod], .xypad[data-ymod]").forEach((pad) => {
+		const names = pad.querySelectorAll(".xy-values > span");
+		[pad.dataset.xmod, pad.dataset.ymod].forEach((col, k) => {
+			const l = names[k];
+			if (col === undefined || !l) return;
+			const c = Number(col);
+			wire(l, () => openTarget(c, l), () => isOpen("target", c, l));
+		});
 	});
 	// …the additive spectrum (faders, the pad's Formant / Focus) and its Mod button
 	for (const osc of [1, 2]) {

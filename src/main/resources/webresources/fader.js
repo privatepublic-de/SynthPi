@@ -631,6 +631,7 @@ function buildMatrix(isDesk) {
 		mod.className = "mod";
 		mod.style.setProperty("--span", targets.length);
 		const modeTitles = Object.entries(titles ?? {}).map(([m, t]) => ` data-title-${m}="${t}"`).join("");
+		mod.dataset.half = String(halfOf(MTX_GROUPS.findIndex(([t]) => t === title)));
 		mod.innerHTML = `<header><span class="t" data-title="${title}"${modeTitles}>${title}</span></header>`;
 		targets.forEach(([c, label], col) => {
 			MTX_SOURCES.forEach((_name, r) => {
@@ -654,7 +655,75 @@ function buildMatrix(isDesk) {
 	}
 	initSegment(seg, page);
 	map?.select("0");
+	if (!isDesk) matrixHalves(page, seg);
+	layoutMatrix();
 }
+
+/** the Pi's matrix half (MATRIX.halves) of group g */
+function halfOf(g) {
+	let end = 0;
+	for (const [h, [, n]] of MATRIX.halves.entries()) if (g < (end += n)) return h;
+	return MATRIX.halves.length - 1;
+}
+
+const mtx = { half: null, dead: new Set() }; // half: null on the desktop (all groups)
+
+/** the MTX page's grid columns: the shown groups' targets, a dead column
+ * (named "—" in this mode) at half width, its room to the live ones (the
+ * modules and the desktop overview are subgrids of these columns) */
+function layoutMatrix() {
+	const page = document.querySelector('.page[data-page="mtx"]');
+	if (!page) return;
+	page.style.gridTemplateColumns = MTX_GROUPS.filter((_g, i) => mtx.half === null || halfOf(i) === mtx.half)
+		.flatMap(([, targets]) => targets)
+		.map(([c]) => (mtx.dead.has(String(c)) ? "minmax(0, 0.5fr)" : "minmax(0, 1fr)"))
+		.join(" ");
+}
+
+/** Pi: a two-way switch beside the source tabs shows one half of the
+ * target groups; showInMatrix shows the half of a column (an mtx-column event) */
+function matrixHalves(page, seg) {
+	const top = document.createElement("div");
+	top.className = "mtx-top";
+	seg.before(top);
+	top.appendChild(seg);
+	const sw = document.createElement("div");
+	sw.className = "mtx-halves seg";
+	sw.setAttribute("role", "tablist");
+	sw.setAttribute("aria-label", "Matrix targets");
+	MATRIX.halves.forEach(([label], h) => {
+		const b = document.createElement("button");
+		b.type = "button";
+		b.setAttribute("role", "tab");
+		b.dataset.half = String(h);
+		b.textContent = label;
+		sw.appendChild(b);
+	});
+	top.appendChild(sw);
+	const show = (h) => {
+		mtx.half = h;
+		sw.querySelectorAll("button").forEach((b) => {
+			const on = Number(b.dataset.half) === h;
+			b.classList.toggle("on", on);
+			b.ariaSelected = String(on);
+		});
+		page.querySelectorAll(".mod[data-half]").forEach((m) => m.classList.toggle("hidden", Number(m.dataset.half) !== h));
+		layoutMatrix();
+	};
+	sw.addEventListener("click", (e) => {
+		const b = e.target.closest("button");
+		if (b) show(Number(b.dataset.half));
+	});
+	page.addEventListener("mtx-column", (e) => {
+		const m = page.querySelector(`.tf[data-mtx-col="${e.detail}"]`)?.closest(".mod");
+		if (m) show(Number(m.dataset.half));
+	});
+	show(0);
+}
+
+/** column names too wide for a narrow pane's 21 columns, with a soft hyphen
+ * where they may break ("Ring-" "mod") */
+const HEAD_BREAKS = { Ringmod: "Ring\u00admod", Volume: "Vol\u00adume" };
 
 /**
  * Desktop MTX page: every source × target at once, read as a table. The
@@ -687,7 +756,7 @@ function matrixMap(page, seg) {
 			h.className = "mtx-col";
 			h.dataset.c = String(c);
 			h.dataset.label = label;
-			h.textContent = label;
+			h.textContent = HEAD_BREAKS[label] ?? label;
 			h.style.gridArea = `2 / ${k0 + i}`;
 			map.appendChild(h);
 			heads[c] = h;
@@ -809,14 +878,8 @@ function wireMatrixTargets(faders) {
 			});
 			document.querySelectorAll(`.mtx-cell[data-c="${col}"]`).forEach((c) => c.classList.toggle("dead", dead));
 		}
-		// dead columns at half width: their room goes to the live ones (the
-		// modules and the overview are subgrids of these columns)
-		const page = document.querySelector('.page[data-page="mtx"]');
-		if (page) {
-			page.style.gridTemplateColumns = MTX_GROUPS.flatMap(([, targets]) => targets)
-				.map(([c]) => (deadCols.has(String(c)) ? "minmax(0, 0.5fr)" : "minmax(0, 1fr)"))
-				.join(" ");
-		}
+		mtx.dead = deadCols;
+		layoutMatrix();
 		const key = `title${mode ? mode[0].toUpperCase() + mode.slice(1) : ""}`;
 		document.querySelectorAll("[data-title-add], [data-title-exc]").forEach((el) => (el.textContent = el.dataset[key] ?? el.dataset.title));
 	};

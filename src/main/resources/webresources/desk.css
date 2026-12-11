@@ -228,9 +228,10 @@ body.fui.desk {
   line-height: 15px;
   color: var(--ink);
 }
-/* a narrow pane (two columns on a ~1200 px window): 17 columns get about
-   28 px each, too few for "Volume" at 12 px. Smaller names on up to three
-   lines, a slimmer source margin and gaps. */
+/* a narrow pane (two columns on a ~1200 px window): 21 columns get about
+   23 px each, too few for "Volume" at 12 px. Smaller names on up to three
+   lines (Ringmod and Volume break at a soft hyphen, fader.js HEAD_BREAKS),
+   a slimmer source margin and gaps. */
 @container (max-width: 680px) {
   .desk .page.mtx {
     padding-left: 48px;

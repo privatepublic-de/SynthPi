@@ -157,7 +157,7 @@ public class P {
 	}
 
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 288;
+	public static final int PARAM_STORE_SIZE = 324;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -715,6 +715,68 @@ public class P {
 	public static final int CHORUS_RATE = 286;
 	public static final int CHORUS_MOD_DEPTH = 287;
 
+	// Matrix targets Res 1 / Res 2 (filter resonance) and the Amp Env's Attack
+	// and Time (Decay and Release together), one depth per source in the
+	// matrix's source order (LFO 1, LFO 2, Env 1, Env 2, Wheel, Pressure,
+	// Velocity, Key, Turing). Bipolar, .5 = no modulation, so older patches
+	// sound the same. The envelope times take their sources at note-on
+	// (Attack, Decay) and note-off (Release).
+	public static final int MOD_LFO_RES1_AMOUNT = 288;
+	public static final int MOD_LFO2_RES1_AMOUNT = 289;
+	public static final int MOD_ENV1_RES1_AMOUNT = 290;
+	public static final int MOD_ENV2_RES1_AMOUNT = 291;
+	public static final int MOD_WHEEL_RES1_AMOUNT = 292;
+	public static final int MOD_PRESS_RES1_AMOUNT = 293;
+	public static final int MOD_VEL_RES1_AMOUNT = 294;
+	public static final int MOD_KEY_RES1_AMOUNT = 295;
+	public static final int MOD_TURING_RES1_AMOUNT = 296;
+	public static final int MOD_LFO_RES2_AMOUNT = 297;
+	public static final int MOD_LFO2_RES2_AMOUNT = 298;
+	public static final int MOD_ENV1_RES2_AMOUNT = 299;
+	public static final int MOD_ENV2_RES2_AMOUNT = 300;
+	public static final int MOD_WHEEL_RES2_AMOUNT = 301;
+	public static final int MOD_PRESS_RES2_AMOUNT = 302;
+	public static final int MOD_VEL_RES2_AMOUNT = 303;
+	public static final int MOD_KEY_RES2_AMOUNT = 304;
+	public static final int MOD_TURING_RES2_AMOUNT = 305;
+	public static final int MOD_LFO_ATTACK_AMOUNT = 306;
+	public static final int MOD_LFO2_ATTACK_AMOUNT = 307;
+	public static final int MOD_ENV1_ATTACK_AMOUNT = 308;
+	public static final int MOD_ENV2_ATTACK_AMOUNT = 309;
+	public static final int MOD_WHEEL_ATTACK_AMOUNT = 310;
+	public static final int MOD_PRESS_ATTACK_AMOUNT = 311;
+	public static final int MOD_VEL_ATTACK_AMOUNT = 312;
+	public static final int MOD_KEY_ATTACK_AMOUNT = 313;
+	public static final int MOD_TURING_ATTACK_AMOUNT = 314;
+	public static final int MOD_LFO_TIME_AMOUNT = 315;
+	public static final int MOD_LFO2_TIME_AMOUNT = 316;
+	public static final int MOD_ENV1_TIME_AMOUNT = 317;
+	public static final int MOD_ENV2_TIME_AMOUNT = 318;
+	public static final int MOD_WHEEL_TIME_AMOUNT = 319;
+	public static final int MOD_PRESS_TIME_AMOUNT = 320;
+	public static final int MOD_VEL_TIME_AMOUNT = 321;
+	public static final int MOD_KEY_TIME_AMOUNT = 322;
+	public static final int MOD_TURING_TIME_AMOUNT = 323;
+
+	/**
+	 * One of these targets' modulation: every source times its depth (the
+	 * quartic centred VALXC, as all matrix depths), from the target's first
+	 * depth (its LFO 1 one) on. lfo and lfo2 already carry their Amount;
+	 * wheel and pressure are read here. Allocation-free (audio thread).
+	 */
+	public static float matrixSum(final int first, final float lfo, final float lfo2, final float env1, final float env2,
+			final float velocity, final float key, final float turing) {
+		return lfo * VALXC[first]
+			+ lfo2 * VALXC[first + 1]
+			+ env1 * VALXC[first + 2]
+			+ env2 * VALXC[first + 3]
+			+ VAL[MOD_WHEEL] * VALXC[first + 4]
+			+ CHANNEL_PRESSURE * VALXC[first + 5]
+			+ velocity * VALXC[first + 6]
+			+ key * VALXC[first + 7]
+			+ turing * VALXC[first + 8];
+	}
+
 	// Mod wheel as independent matrix source (indices 160-173).
 	// Wheel signal = VAL[MOD_WHEEL] (0..1). Depth knobs are bipolar (0.5 = no mod).
 	// MOD_AMOUNT_COMBINED is now driven by MOD_AMOUNT_BASE only; the wheel no longer
@@ -1100,6 +1162,42 @@ public class P {
 		OSC_PATH[REVERB_PREDELAY] = "/fx/reverb/predelay";
 		OSC_PATH[CHORUS_RATE] = "/fx/chorus/rate";
 		OSC_PATH[CHORUS_MOD_DEPTH] = "/fx/chorus/depth";
+		OSC_PATH[MOD_LFO_RES1_AMOUNT] = "/mod/1/depth/res/1";
+		OSC_PATH[MOD_LFO2_RES1_AMOUNT] = "/mod/2/depth/res/1";
+		OSC_PATH[MOD_ENV1_RES1_AMOUNT] = "/mod/env/depth/res/1";
+		OSC_PATH[MOD_ENV2_RES1_AMOUNT] = "/mod/env/2/depth/res/1";
+		OSC_PATH[MOD_WHEEL_RES1_AMOUNT] = "/mod/wheel/depth/res/1";
+		OSC_PATH[MOD_PRESS_RES1_AMOUNT] = "/mod/press/depth/res/1";
+		OSC_PATH[MOD_VEL_RES1_AMOUNT] = "/mod/vel/depth/res/1";
+		OSC_PATH[MOD_KEY_RES1_AMOUNT] = "/mod/key/depth/res/1";
+		OSC_PATH[MOD_TURING_RES1_AMOUNT] = "/turing/depth/res/1";
+		OSC_PATH[MOD_LFO_RES2_AMOUNT] = "/mod/1/depth/res/2";
+		OSC_PATH[MOD_LFO2_RES2_AMOUNT] = "/mod/2/depth/res/2";
+		OSC_PATH[MOD_ENV1_RES2_AMOUNT] = "/mod/env/depth/res/2";
+		OSC_PATH[MOD_ENV2_RES2_AMOUNT] = "/mod/env/2/depth/res/2";
+		OSC_PATH[MOD_WHEEL_RES2_AMOUNT] = "/mod/wheel/depth/res/2";
+		OSC_PATH[MOD_PRESS_RES2_AMOUNT] = "/mod/press/depth/res/2";
+		OSC_PATH[MOD_VEL_RES2_AMOUNT] = "/mod/vel/depth/res/2";
+		OSC_PATH[MOD_KEY_RES2_AMOUNT] = "/mod/key/depth/res/2";
+		OSC_PATH[MOD_TURING_RES2_AMOUNT] = "/turing/depth/res/2";
+		OSC_PATH[MOD_LFO_ATTACK_AMOUNT] = "/mod/1/depth/attack";
+		OSC_PATH[MOD_LFO2_ATTACK_AMOUNT] = "/mod/2/depth/attack";
+		OSC_PATH[MOD_ENV1_ATTACK_AMOUNT] = "/mod/env/depth/attack";
+		OSC_PATH[MOD_ENV2_ATTACK_AMOUNT] = "/mod/env/2/depth/attack";
+		OSC_PATH[MOD_WHEEL_ATTACK_AMOUNT] = "/mod/wheel/depth/attack";
+		OSC_PATH[MOD_PRESS_ATTACK_AMOUNT] = "/mod/press/depth/attack";
+		OSC_PATH[MOD_VEL_ATTACK_AMOUNT] = "/mod/vel/depth/attack";
+		OSC_PATH[MOD_KEY_ATTACK_AMOUNT] = "/mod/key/depth/attack";
+		OSC_PATH[MOD_TURING_ATTACK_AMOUNT] = "/turing/depth/attack";
+		OSC_PATH[MOD_LFO_TIME_AMOUNT] = "/mod/1/depth/time";
+		OSC_PATH[MOD_LFO2_TIME_AMOUNT] = "/mod/2/depth/time";
+		OSC_PATH[MOD_ENV1_TIME_AMOUNT] = "/mod/env/depth/time";
+		OSC_PATH[MOD_ENV2_TIME_AMOUNT] = "/mod/env/2/depth/time";
+		OSC_PATH[MOD_WHEEL_TIME_AMOUNT] = "/mod/wheel/depth/time";
+		OSC_PATH[MOD_PRESS_TIME_AMOUNT] = "/mod/press/depth/time";
+		OSC_PATH[MOD_VEL_TIME_AMOUNT] = "/mod/vel/depth/time";
+		OSC_PATH[MOD_KEY_TIME_AMOUNT] = "/mod/key/depth/time";
+		OSC_PATH[MOD_TURING_TIME_AMOUNT] = "/turing/depth/time";
 
 		// defaults!
 		setToDefaults();
@@ -1348,6 +1446,9 @@ public class P {
 			d[TURING_JITTER] = .5f;
 			d[TURING_RATE] = .6f;
 			for (int i = MOD_TURING_PITCH_AMOUNT; i <= MOD_TURING_LFO2RATE_AMOUNT; i++) {
+				d[i] = .5f;
+			}
+			for (int i = MOD_LFO_RES1_AMOUNT; i <= MOD_TURING_TIME_AMOUNT; i++) {
 				d[i] = .5f;
 			}
 			// a fixed line, so a fresh sound has steps to play

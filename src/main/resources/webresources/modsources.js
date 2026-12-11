@@ -11,7 +11,7 @@
 // opens the source's routing sheet (modsheet.js).
 //
 // The other end: every control a matrix column modulates (layout.js `mod`,
-// data-mtx; a pad's x axis, data-xmod; the Out Volume) shows its label as a
+// data-mtx; a pad's x / y axis, data-xmod / data-ymod; the Out Volume) shows its label as a
 // pill (.modable): grey while nothing routes there, dashed in colour
 // (.modtarget) while only silent sources do, filled (.modactive) while it
 // is modulated. Its title lists the sources and their depths. Additive's
@@ -62,6 +62,11 @@ function collectTargets() {
 		const el = pad.querySelector(".xy-values > span");
 		if (el) targets.push({ el, c: Number(pad.dataset.xmod), key: "" });
 	});
+	// …and its y axis, the second name ("Reso 0.40")
+	document.querySelectorAll(".xypad[data-ymod]").forEach((pad) => {
+		const el = pad.querySelectorAll(".xy-values > span")[1];
+		if (el) targets.push({ el, c: Number(pad.dataset.ymod), key: "" });
+	});
 	// every target carries a faint wave, routed or not: its label opens its routings
 	for (const t of targets) t.el.classList.add("modable");
 }
@@ -109,7 +114,7 @@ let tabsRef = null; // fader.js initTabs: the panes
 
 /** the MTX page with source r selected: in the pane that shows it, else in
  * another pane than the one tapped in (the Pi: its only one) */
-export function showInMatrix(r, from) {
+export function showInMatrix(r, from, c) {
 	const panes = tabsRef.panes;
 	let pane = panes.find((p) => p.page === "mtx");
 	if (!pane) {
@@ -117,7 +122,10 @@ export function showInMatrix(r, from) {
 		pane = panes.find((p) => p !== here) ?? here;
 		tabsRef.show(pane, "mtx");
 	}
-	document.querySelector(`.page[data-page="mtx"] .sources button[data-sub="${r}"]`)?.click();
+	const page = document.querySelector('.page[data-page="mtx"]');
+	page?.querySelector(`.sources button[data-sub="${r}"]`)?.click();
+	// the Pi shows one half of the targets: the one with this column
+	if (c !== undefined) page?.dispatchEvent(new CustomEvent("mtx-column", { detail: String(c) }));
 }
 
 export function initModSources(tabs) {

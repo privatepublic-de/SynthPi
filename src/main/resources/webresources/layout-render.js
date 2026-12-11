@@ -110,8 +110,7 @@ function control(ctl, n) {
 				["style", `grid-column: ${ctl.col} / span 4`],
 				["data-paths", ctl.paths.map((p) => fill(p, n)).join(",")],
 			])}>${chips}</div>`;
-			const plain = { modes: ctl.modes, ghost: ctl.ghost };
-			const faders = ctl.paths.map((p, i) => fader(plain, n, p, ctl.labels[i], ctl.col + i));
+			const faders = ctl.paths.map((p, i) => fader({ modes: ctl.modes, ghost: ctl.ghost, mod: ctl.mods?.[i] }, n, p, ctl.labels[i], ctl.col + i));
 			return graph + faders.join("");
 		}
 		case "pad":
@@ -128,6 +127,7 @@ function control(ctl, n) {
 					["data-xlabel", ctl.xlabel],
 					["data-ylabel", ctl.ylabel],
 					["data-xmod", mtxCol(ctl.xmod, n)],
+					["data-ymod", mtxCol(ctl.ymod, n)],
 				])}></div>` +
 				`<div class="pad-faders${ctl.vertical ? " vert" : ""}">${ctl.faders
 					.map((f) => `<div${attrs([["class", ctl.vertical ? "tf" : "tf horiz"], ["data-osc", fill(f.path, n)], ["data-label", f.label], ["data-bipolar", !!f.bipolar]])}></div>`)
