@@ -907,13 +907,21 @@ body.fui {
   text-overflow: ellipsis;
 }
 
-/* a target's label carries its wave (modulation marks): it may use half the
-   gap on each side, so "Ringmod" and "OSC 1·2" keep their names whole in a
-   one-column fader with the Pi's wider font */
-.tf.modable > label,
-.tf.modtarget > label {
-  max-width: calc(100% + var(--gap));
-  letter-spacing: -0.2px;
+/* a name too wide for its column with the Pi's wider font, or with a
+   target's wave after it, steps down a size (fitLabels in fader.js) instead
+   of an ellipsis; it stays in its column, so neighbours keep their gap */
+.tf > label.fit-1 {
+  font-size: 12px;
+  letter-spacing: -0.3px;
+}
+.tf > label.fit-2 {
+  font-size: 11px;
+  letter-spacing: -0.4px;
+}
+.tf > label.fit-1::after,
+.tf > label.fit-2::after {
+  width: 10px;
+  margin-left: 2px;
 }
 
 /* MTX columns are too narrow for "Wave 1" or "LFO rate" on one line, and an

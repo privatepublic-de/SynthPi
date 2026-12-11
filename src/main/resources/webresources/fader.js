@@ -153,6 +153,7 @@ class TouchFader {
 	setLabel(text) {
 		this.labelEl.textContent = text;
 		this.el.setAttribute("aria-label", text);
+		fitLabels();
 	}
 
 	_key(e) {
@@ -345,6 +346,7 @@ function initTabs(isDesk) {
 		}
 		pages.forEach((p) => p.classList.toggle("shown", panes.some((q) => q.page === p.dataset.page)));
 		store(key, panes.map((q) => q.page).join(","));
+		fitLabels();
 	};
 	const place = (pane, id) => {
 		pane.page = id;
@@ -409,6 +411,26 @@ function initTabs(isDesk) {
 		timer = setTimeout(layout, 150);
 	});
 	return { get panes() { return panes; }, show };
+}
+
+/** A fader's name too wide for its column (the Pi's font runs wider, a
+ * target's wave takes room too) steps down a size (.fit-1, .fit-2) instead
+ * of ending in an ellipsis. Measured on the pages shown (a hidden one has
+ * no width) once a page shows or a name changes; the MTX labels wrap. */
+let fitQueued = false;
+function fitLabels() {
+	if (fitQueued) return;
+	fitQueued = true;
+	requestAnimationFrame(() => {
+		fitQueued = false;
+		document.querySelectorAll(".page.shown:not(.mtx) .tf > label").forEach((l) => {
+			if (!l.clientWidth) return;
+			l.classList.remove("fit-1", "fit-2");
+			if (l.scrollWidth <= l.clientWidth) return;
+			l.classList.add("fit-1");
+			if (l.scrollWidth > l.clientWidth) l.classList.replace("fit-1", "fit-2");
+		});
+	});
 }
 
 /** Desktop pane grid for the window: columns of at least ~560 px (one below
