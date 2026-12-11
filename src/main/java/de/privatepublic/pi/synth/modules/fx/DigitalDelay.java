@@ -71,7 +71,7 @@ public class DigitalDelay extends DelayBase {
 		final float feedbackR = (float) Math.pow(feedback, rateR / refRate);
 		final float deltaL = (rateL - lastrateL) / bufferLen;
 		final float deltaR = (rateR - lastrateR) / bufferLen;
-		final float wet = P.VAL[P.DELAY_WET];
+		final float wet = P.VAL[P.DELAY_WET] * P.VAL[P.DELAY_WET]; // v² (format 10; was v)
 		final float wetInv = 1-wet;
 		final float[] bufL = buffers[0];
 		final float[] bufR = buffers[1];

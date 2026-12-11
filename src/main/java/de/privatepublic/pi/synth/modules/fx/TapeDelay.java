@@ -58,7 +58,7 @@ public class TapeDelay extends DelayBase {
 					+ P.TURING_GLOBAL * P.VALXC[P.MOD_TURING_DELAY_AMOUNT])
 				+ baseRate*0.5f*P.CHANNEL_PRESSURE*P.VALXC[P.MOD_PRESS_DELAY_AMOUNT]
 				+ baseRate*0.5f*P.VAL[P.MOD_WHEEL]*P.VALXC[P.MOD_WHEEL_DELAY_AMOUNT]));
-		final float wet = P.VAL[P.DELAY_WET];
+		final float wet = P.VAL[P.DELAY_WET] * P.VAL[P.DELAY_WET]; // v² (format 10; was v)
 		final float wetInv = 1-wet;
 		final float[] bufL = buffers[0];
 		final float[] bufR = buffers[1];

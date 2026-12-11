@@ -96,7 +96,7 @@ public class PresetHandler {
 	 *       knob up get the room it set: Size = knob, Damp = 1 − .9 · knob.</li>
 	 * </ul>
 	 */
-	public static final int CURRENT_PATCH_VERSION = 9;
+	public static final int CURRENT_PATCH_VERSION = 10;
 
 	/** Brings a patch's assembled parameter values (defaults + its own) from
 	 * {@code version} up to {@link #CURRENT_PATCH_VERSION}. */
@@ -142,11 +142,21 @@ public class PresetHandler {
 			// Amount was wet = v^0.7, now v²: the same wet level
 			v[P.REVERB_ONE_KNOB] = reverbAmountFrom8(v[P.REVERB_ONE_KNOB]);
 		}
+		if (version < 10) {
+			// Chorus and Delay Amount were wet = v, now v²: the same wet level
+			v[P.CHORUS_DEPTH] = wetFrom9(v[P.CHORUS_DEPTH]);
+			v[P.DELAY_WET] = wetFrom9(v[P.DELAY_WET]);
+		}
 	}
 
 	/** A format-8 reverb Amount (wet = v^0.7) as today's (wet = v²). */
 	public static float reverbAmountFrom8(final float v) {
 		return v <= 0 ? 0 : (float) Math.pow(v, 0.35);
+	}
+
+	/** A format-9 Chorus or Delay Amount (wet = v) as today's (wet = v²). */
+	public static float wetFrom9(final float v) {
+		return v <= 0 ? 0 : (float) Math.sqrt(v);
 	}
 
 	/** Matrix routings to Ring that sum linearly into Pitch 2, as

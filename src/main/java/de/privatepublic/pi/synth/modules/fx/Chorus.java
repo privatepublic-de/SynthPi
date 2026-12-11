@@ -15,7 +15,7 @@ import de.privatepublic.pi.synth.modules.mod.LFO;
  * The pitch wobbles of the taps mostly cancel in the sum and leave the
  * shimmer.</li>
  * </ul>
- * Chorus (wet) sets the taps' level, the dry signal goes 1 → ½. Rate
+ * Chorus (wet) sets the taps' level (v², format 10), the dry signal goes 1 → ½. Rate
  * scales the mode's LFO rates ×⅛ … ×8 (centre ×1), Depth its delay
  * swings ×0 … ×2 (centre ×1, the sweep then reaching 0..50 ms): the centre
  * of both is the sound before they existed.
@@ -88,7 +88,7 @@ public class Chorus implements IProcessor {
 	float[] bufL, bufR;
 	
 	public void process(final int bufferLen, final float[][] buffers) {
-		wet = P.VAL[P.CHORUS_DEPTH];
+		wet = P.VAL[P.CHORUS_DEPTH] * P.VAL[P.CHORUS_DEPTH]; // v² (format 10; was v)
 		dry = 1-wet*.5f;
 		bufL = buffers[0];
 		bufR = buffers[1];

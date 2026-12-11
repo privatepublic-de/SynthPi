@@ -6,7 +6,7 @@
   "hint": "stabs and short chords, velocity = how hard it breaks; the wheel detunes the damage",
   "showcases": "LFO 1 at audio rate as FM, its depth from a velocity envelope; band-pass and drive",
   "origin": "AI wild: Broken Speaker",
-  "version": 9,
+  "version": 10,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -75,7 +75,7 @@
     {"index": 68, "val": 0.0, "path": "/filter/1/env/loop"},
     {"index": 69, "val": 0.0, "path": "/filter/2/env/loop"},
     {"index": 70, "val": 0.0, "path": "/amp/env/loop"},
-    {"index": 71, "val": 0.2, "path": "/fx/delay/wet"},
+    {"index": 71, "val": 0.447214, "path": "/fx/delay/wet"},
     {"index": 72, "val": 0.333333, "path": "/osc/mode"},
     {"index": 73, "val": 0.8, "path": "/osc/gain"},
     {"index": 75, "val": 0.569325, "path": "/fx/reverb/oneknob"},

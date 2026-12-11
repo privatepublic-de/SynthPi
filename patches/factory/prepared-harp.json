@@ -6,7 +6,7 @@
   "hint": "arpeggios and rhythms; every note comes out a little different; the wheel brings in the bright buzz",
   "showcases": "a muted string plucked at the very end against an open one in the middle a semitone off, random excitation",
   "origin": "Bank batch 2: Prepared Harp",
-  "version": 9,
+  "version": 10,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -75,7 +75,7 @@
     {"index": 68, "val": 0.0, "path": "/filter/1/env/loop"},
     {"index": 69, "val": 0.0, "path": "/filter/2/env/loop"},
     {"index": 70, "val": 0.0, "path": "/amp/env/loop"},
-    {"index": 71, "val": 0.07, "path": "/fx/delay/wet"},
+    {"index": 71, "val": 0.264575, "path": "/fx/delay/wet"},
     {"index": 72, "val": 1.0, "path": "/osc/mode"},
     {"index": 73, "val": 0.925663, "path": "/osc/gain"},
     {"index": 75, "val": 0.615572, "path": "/fx/reverb/oneknob"},

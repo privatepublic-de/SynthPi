@@ -568,7 +568,7 @@ public class Randomizer {
 		final boolean struck = a == Archetype.PLUCK || a == Archetype.KEYS;
 		final boolean wild = a == Archetype.WILD;
 		if (enable(spacious ? .5f : .3f)) {
-			P.setDirectly(P.CHORUS_DEPTH, spacious ? range(.2f, .8f) : fullRange());
+			P.setDirectly(P.CHORUS_DEPTH, PresetHandler.wetFrom9(spacious ? range(.2f, .8f) : fullRange())); // ranges picked on the old law
 			if (enable(spacious ? .5f : .3f)) P.setDirectly(P.CHORUS_ENSEMBLE, 1f);
 			if (enable(.4f)) {
 				P.setDirectly(P.CHORUS_RATE, range(.3f, .75f));
@@ -592,7 +592,7 @@ public class Randomizer {
 		if (enable(delayChance)) {
 			// effects never swamp a playable lead or bass
 			final boolean light = a == Archetype.LEAD || a == Archetype.BASS;
-			P.setDirectly(P.DELAY_WET, light ? range(.1f, .25f) : range(.2f, .5f));
+			P.setDirectly(P.DELAY_WET, PresetHandler.wetFrom9(light ? range(.1f, .25f) : range(.2f, .5f))); // ranges picked on the old law
 			P.setDirectly(P.DELAY_FEEDBACK, light ? range(.15f, .35f) : wild ? range(.3f, .85f) : range(.25f, .6f));
 			final float t = logRange(150, 900);
 			P.setDirectly(P.DELAY_RATE, delayMs(t));

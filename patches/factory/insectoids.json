@@ -6,7 +6,7 @@
   "hint": "hold a note and let it talk; the wheel makes it chatter",
   "showcases": "hard sync, S&H band-pass and width, a looping envelope on noise and OSC 2",
   "origin": "Bank batch 1: Insectoids",
-  "version": 9,
+  "version": 10,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -75,7 +75,7 @@
     {"index": 68, "val": 0.0, "path": "/filter/1/env/loop"},
     {"index": 69, "val": 0.0, "path": "/filter/2/env/loop"},
     {"index": 70, "val": 0.0, "path": "/amp/env/loop"},
-    {"index": 71, "val": 0.095133, "path": "/fx/delay/wet"},
+    {"index": 71, "val": 0.308436, "path": "/fx/delay/wet"},
     {"index": 72, "val": 0.0, "path": "/osc/mode"},
     {"index": 73, "val": 0.456164, "path": "/osc/gain"},
     {"index": 75, "val": 0.0, "path": "/fx/reverb/oneknob"},

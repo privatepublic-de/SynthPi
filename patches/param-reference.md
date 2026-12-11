@@ -240,7 +240,7 @@ Chain: overdrive → bass boost → chorus → delay → reverb → ×volume →
 | `/fx/overdrive` | gain 1+5·VAL. out = x·dry + (gx/(1+abs(gx)))·wet, steep blend as filter drive. 2× oversampled (DistortionExp.java:34-36,77) | .15–.3 grit, .5 = half dry/half wet, gain 3.5 |
 | `/amp/bassboost` | + 80 Hz resonant BP × VAL, then × 1/(1+VAL): +10 dB @80 Hz at .5, +14.6 at 1 (BassBooster.java:35-46) | .2–.4 |
 | `/fx/spread` | width = 1−VAL: splits OSC1 → L, OSC2 → R (Parallel with both filters on: F1 → L, F2 → R). Mono in serial routing (AnalogSynthVoice.java:131-353,631) | .3–.7 |
-| `/fx/chorus/drywet` | wet = VAL, dry = 1−VAL/2. Mono sum HP 100 Hz, 0..25 ms delay swept by a fixed **0.067 Hz** sine. R gets −wet, so wet partly cancels in mono (Chorus.java:37-72) | .2–.4 |
+| `/fx/chorus/drywet` | wet = v², dry = 1−wet/2 (format 9 and older: wet = v, migrated as √v). Mono sum HP 100 Hz, 0..25 ms delay swept by a fixed **0.067 Hz** sine. R gets −wet, so wet partly cancels in mono (Chorus.java:37-72) | .45–.63 (wet .2–.4) |
 | `/fx/chorus/rate` | factor 8^(2v−1) on the mode's LFO rates (×⅛ … ×8, .5 = ×1 = as before): Sweep .067 Hz (bottom clamps at the LFO's .03 Hz), Ensemble .63 / 5.9 Hz. Label: the slow rate in Hz | .35–.65 |
 | `/fx/chorus/depth` | factor 2v on the delay swings (.5 = ×1): Sweep ±12.5 ms (0..50 ms at ×2, centred at half its travel), Ensemble ±1.3 / ±0.12 ms; 0 = a static delay. Label: the slow swing in ms | .3–.7 |
 | `/fx/chorus/ensemble` | > 0: **Ensemble** instead of the sweep: three taps around 7 ms, each moved ±1.3 ms at 0.63 Hz and ±0.12 ms at 5.9 Hz, taps 120° apart; L = (t1 + ½t2)·.75·wet, R = (t3 + ½t2)·.75·wet, no inversion (mono-safe). Same level as the sweep within 0.5 dB, same Pi load. Default 0 (older patches unchanged) | on for string machines and choirs |
@@ -250,7 +250,7 @@ Chain: overdrive → bass boost → chorus → delay → reverb → ×volume →
 | `/fx/reverb/width` | Freeverb width: 1 full stereo (default, as before format 8), 0 mono tail | |
 | `/fx/reverb/predelay` | 250·v² ms before the tail (0 off, .2 = 10 ms, .5 = 63 ms, 1 = 250 ms); cleared by Panic | .2–.5 |
 | `/fx/delay/type` | 0 tape, > 0 digital | |
-| `/fx/delay/wet` | out = in·(1−wet) + delayed·wet. **Line input = L+R** (+6 dB for centred sound). wet 1 = no dry | .15–.3 |
+| `/fx/delay/wet` | wet = v² (format 9 and older: wet = v, migrated as √v); out = in·(1−wet) + delayed·wet. **Line input = L+R** (+6 dB for centred sound). wet 1 = no dry | .39–.55 (wet .15–.3) |
 | `/fx/delay/feedback` | linear VAL. Decays for any fb < 1; 1.0 holds forever. Build-up under sustained input: digital 1/(1−fb), tape 1/(1−fb²) | .25–.5 |
 | `/fx/delay/rate` | T = 2000·(.001+.999·v⁴) ms: 125 ms .498, 250 ms .594, 375 ms .657, 500 ms .707, 750 ms .782 | |
 | `/fx/delay/rateright` | right tap time, **digital only** | |
