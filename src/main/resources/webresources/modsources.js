@@ -1,19 +1,21 @@
 // Modulation sources: which matrix sources move something, and what.
 //
-// Every element naming a source ([data-mod-src]: the MTX source tabs, the
-// LFO tabs, the Env 1 / 2 titles) carries a wave mark (.wv) after the name:
-// full (.mod-live) while the source routes somewhere, dim (.mod-dim) while
-// it is routed but does nothing (an LFO at Depth 0 that nothing modulates),
-// none while it routes nowhere. The on/off lamp is a different mark.
+// Every element naming a source ([data-mod-src]: the MTX source names and
+// tabs, the LFO and Env tabs, the Turing title) carries a count badge (.mc):
+// how many targets it drives; filled (.mod-live) while that moves
+// something, outlined (.mod-dim) while it is routed but silent (an LFO at
+// Depth 0 that nothing modulates), a faint 0 while it routes nowhere. The
+// on/off lamp is a different mark.
 //
-// A tap on the shown LFO or Env tab or on the Turing title opens the
-// source's routing sheet (modsheet.js).
+// A tap on the shown LFO or Env tab, on a source's badge or on the Turing
+// title opens the source's routing sheet (modsheet.js).
 //
 // The other end: every control a matrix column modulates (layout.js `mod`,
-// data-mtx; a pad's x axis, data-xmod; the Out Volume) gets the same wave
-// after its label (.modtarget) while a source routes to that column, full
-// (.modactive) unless every such source is a silent LFO. Its title lists the
-// sources and their depths. Additive's spectrum faders: addmods.js.
+// data-mtx; a pad's x axis, data-xmod; the Out Volume) shows its label as a
+// pill (.modable): grey while nothing routes there, dashed in colour
+// (.modtarget) while only silent sources do, filled (.modactive) while it
+// is modulated. Its title lists the sources and their depths. Additive's
+// spectrum faders: addmods.js.
 
 import { socket } from "./socket.js";
 import { PATHS } from "./matrix.js";
@@ -38,9 +40,12 @@ const info = (s) => ({ routed: routedPaths(s).length > 0, muted: isMuted(s) });
 
 function update(s) {
 	const { routed, muted } = info(s);
+	const n = String(routedPaths(s).length);
 	document.querySelectorAll(`[data-mod-src="${s.name}"]`).forEach((el) => {
 		el.classList.toggle("mod-live", routed && !muted);
 		el.classList.toggle("mod-dim", routed && muted);
+		const mc = el.querySelector(".mc");
+		if (mc && mc.textContent !== n) mc.textContent = n;
 	});
 	s.watchers.forEach((cb) => cb({ routed, muted }));
 	markTargets();

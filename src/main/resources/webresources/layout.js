@@ -66,7 +66,7 @@
 //             synth's own value text (units like "st", "¢", "Hz")
 //   mod       fader: the matrix column (matrix.js TARGETS index) that
 //             modulates it, or one per instance ({ 1: 6, 2: 7 }); its label
-//             then gets the modulation wave while a source routes there
+//             then shows as a pill, a button to its routings
 //             (modsources.js). pad: xmod, the same for its x axis. Additive's
 //             spectrum faders get theirs from their picks (addmods.js)
 // Header items: { kind: toggle | pick | segselect | view | switch | steps | modbtn, ... }
@@ -80,9 +80,9 @@
 //   switch = the instance switch, drawn as tabs "<title> 1" / "<title> 2"
 //   in place of the title: onPath = each tab's name dims while that instance is
 //   off (filters); mod = its matrix source name ("LFO {n}"), each tab
-//   gets the modulation wave instead (modsources.js), view = the view toggle
-// modSource: a module that is a matrix source (Env 1 / 2): its title gets
-//   the modulation wave and a tap on it lists the targets (modsources.js)
+//   gets its count badge instead (modsources.js), view = the view toggle
+// modSource: a module that is a matrix source (Turing): its title gets
+//   its count badge and a tap on it opens its routings (modsheet.js)
 
 export const OSC_MODES = ["blep", "wt", "add", "exc"];
 

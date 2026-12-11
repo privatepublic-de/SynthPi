@@ -188,9 +188,10 @@ body.fui.desk {
   background: none;
   cursor: pointer;
 }
-.mtx-map-src > .wv {
-  width: 10px;
-  height: 7px;
+.mtx-map-src > .mc {
+  min-width: 15px;
+  height: 15px;
+  font-size: 10px;
 }
 .mtx-map-src:hover,
 .mtx-map-src.hint {

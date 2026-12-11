@@ -178,13 +178,13 @@ function headerItem(item, mod, n) {
 		case "switch":
 			// tabs that stand in for the module's title: "Filter 1",
 			// "Filter 2", drawn like the MTX source tabs. A matrix source
-			// (LFO) has the modulation wave after its name (modsources.js);
+			// (LFO) has its count badge after its name (modsources.js);
 			// an instance that can be off (filter) dims its name while off,
 			// with no lamp: its one switch is the On lamp in the module
 			return `<div class="seg itabs" role="tablist" data-group="${esc(mod.switch)}">${mod.instances
 				.map((i) =>
 					item.mod
-						? `<button role="tab" data-sub="${i}" data-mod-src="${esc(fill(item.mod, i))}">${esc(mod.title)} ${i}<span class="wv"></span></button>`
+						? `<button role="tab" data-sub="${i}" data-mod-src="${esc(fill(item.mod, i))}">${esc(mod.title)} ${i}<span class="mc">0</span></button>`
 						: `<button role="tab" data-sub="${i}" data-on="${esc(fill(item.onPath, i))}">${esc(mod.title)} ${i}</button>`,
 				)
 				.join("")}</div>`;
@@ -219,8 +219,8 @@ function titles(mod) {
 		}
 		return html;
 	}
-	// a matrix source (Turing): the title takes the wave and lists the targets on a tap
-	if (mod.modSource) return `<button type="button" class="t modsrc" data-mod-src="${esc(mod.modSource)}">${esc(mod.title)}<span class="wv"></span></button>`;
+	// a matrix source (Turing): the title takes the count badge and opens its routing sheet on a tap
+	if (mod.modSource) return `<button type="button" class="t modsrc" data-mod-src="${esc(mod.modSource)}">${esc(mod.title)}<span class="mc">0</span></button>`;
 	return `<span class="t">${esc(mod.title)}</span>`;
 }
 

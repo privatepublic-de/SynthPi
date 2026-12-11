@@ -414,7 +414,7 @@ function initTabs(isDesk) {
 }
 
 /** A fader's name too wide for its column (the Pi's font runs wider, a
- * target's wave takes room too) steps down a size (.fit-1, .fit-2) instead
+ * target's pill takes room too) steps down a size (.fit-1, .fit-2) instead
  * of ending in an ellipsis. Measured on the pages shown (a hidden one has
  * no width) once a page shows or a name changes; the MTX labels wrap. */
 let fitQueued = false;
@@ -619,8 +619,8 @@ function buildMatrix(isDesk) {
 	MTX_SOURCES.forEach((name, r) => {
 		const b = document.createElement("button");
 		b.dataset.sub = String(r);
-		b.dataset.modSrc = name; // the wave while it routes somewhere (modsources.js)
-		b.innerHTML = `${name}<span class="wv"></span>`;
+		b.dataset.modSrc = name; // its count badge (modsources.js)
+		b.innerHTML = `${name}<span class="mc">0</span>`;
 		srcTabs.push(b);
 		seg.appendChild(b);
 	});
@@ -708,8 +708,8 @@ function matrixMap(page, seg) {
 		src.type = "button";
 		src.className = "mtx-map-src";
 		src.dataset.r = String(r);
-		src.dataset.modSrc = name; // the wave while it routes somewhere (modsources.js)
-		src.innerHTML = `${name}<span class="wv"></span>`;
+		src.dataset.modSrc = name; // its count badge (modsources.js)
+		src.innerHTML = `${name}<span class="mc">0</span>`;
 		src.style.gridArea = `${r + ROW0} / 1`;
 		src.addEventListener("click", () => tab(r).click());
 		map.appendChild(src);
@@ -833,7 +833,7 @@ function wireMatrixTargets(faders) {
  * MTX: an LFO's routings only move anything while its Depth (MOD page) is
  * up, or something modulates that Depth (the matrix "LFO n Depth" column).
  * Otherwise its source tab, its faders and its overview row are dimmed
- * (modsources.js works out the state and dims the wave marks).
+ * (modsources.js works out the state and its badges and pills).
  */
 function wireLfoMute(page, tabs, map) {
 	[0, 1].forEach((r) =>
