@@ -996,38 +996,30 @@ body.fui {
   gap: 4px;
   align-self: center;
 }
-/* the Pi: the target halves' switch (fader.js matrixHalves), two tabs
-   stacked at the left edge of the faders, their names running upwards */
-.page.mtx {
-  --halves-w: 28px;
+/* the Pi: the target halves' switch (fader.js matrixHalves), a row of two
+   tabs under the source tabs, the faders below */
+.page.mtx.halves {
+  grid-template-rows: 36px 28px minmax(0, 1fr);
 }
 .fui .mtx-halves {
-  grid-column: 1;
-  grid-row: 2;
+  grid-column: 1 / -1;
   display: flex;
-  flex-direction: column;
   gap: 4px;
-  min-height: 0;
+  min-width: 0;
 }
 .fui .mtx-halves button {
   flex: 1;
   min-width: 0;
-  height: auto;
+  height: 28px;
   padding: 0;
-  overflow: visible;
   font-size: 13px;
   white-space: nowrap;
+  justify-content: center;
   color: var(--ink);
   background: var(--surface-hi);
   border-color: transparent;
   border-radius: 6px;
   margin: 0;
-}
-/* the name turned to run upwards: a rotated span (WPE WebKit, the Pi's
-   kiosk browser, ignores writing-mode on buttons) */
-.mtx-halves button > span {
-  flex: 0 0 auto;
-  transform: rotate(-90deg);
 }
 .fui .mtx-halves button + button {
   margin-left: 0;

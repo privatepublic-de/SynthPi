@@ -670,22 +670,20 @@ const mtx = { half: null, dead: new Set() }; // half: null on the desktop (all g
 
 /** the MTX page's grid columns: the shown groups' targets, a dead column
  * (named "—" in this mode) at half width, its room to the live ones (the
- * modules and the desktop overview are subgrids of these columns); on the
- * Pi first the half switch's column (fader.css .mtx-halves) */
+ * modules and the desktop overview are subgrids of these columns) */
 function layoutMatrix() {
 	const page = document.querySelector('.page[data-page="mtx"]');
 	if (!page) return;
 	const cols = MTX_GROUPS.filter((_g, i) => mtx.half === null || halfOf(i) === mtx.half)
 		.flatMap(([, targets]) => targets)
 		.map(([c]) => (mtx.dead.has(String(c)) ? "minmax(0, 0.5fr)" : "minmax(0, 1fr)"));
-	if (mtx.half !== null) cols.unshift("var(--halves-w)");
 	page.style.gridTemplateColumns = cols.join(" ");
 }
 
-/** Pi: two vertical tabs at the left edge of the faders show one half of
- * the target groups each (the source row needs the full width for its nine
- * tabs and their badges); showInMatrix shows the half of a column (an
- * mtx-column event) */
+/** Pi: a row of two tabs under the source tabs shows one half of the
+ * target groups each (the source row needs its full width for its nine tabs
+ * and their badges): pick a source, then its targets; showInMatrix shows
+ * the half of a column (an mtx-column event) */
 function matrixHalves(page) {
 	const sw = document.createElement("div");
 	sw.className = "mtx-halves seg";
@@ -696,10 +694,11 @@ function matrixHalves(page) {
 		b.type = "button";
 		b.setAttribute("role", "tab");
 		b.dataset.half = String(h);
-		b.innerHTML = `<span>${label}</span>`;
+		b.textContent = label;
 		sw.appendChild(b);
 	});
-	page.appendChild(sw);
+	page.querySelector(".sources").after(sw);
+	page.classList.add("halves");
 	const show = (h) => {
 		mtx.half = h;
 		sw.querySelectorAll("button").forEach((b) => {
