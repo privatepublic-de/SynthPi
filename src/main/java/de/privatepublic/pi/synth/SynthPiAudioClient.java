@@ -499,10 +499,19 @@ public class SynthPiAudioClient implements AudioClient {
 				noteAll(warm, chord, ShortMessage.NOTE_ON);
 				renderBuffers(warm, buffers, wL, wR, 8);
 			}
+			// the shortest Decay, held until the index has died out (its floor)
+			P.set(P.FM_DECAY, .001f);
+			noteAll(warm, chord, ShortMessage.NOTE_OFF);
+			noteAll(warm, chord, ShortMessage.NOTE_ON);
+			renderBuffers(warm, buffers, wL, wR, FM_DECAY_FLOOR_BUFFERS);
 			noteAll(warm, chord, ShortMessage.NOTE_OFF);
 			renderBuffers(warm, buffers, wL, wR, 30);
 		}
 	}
+
+	/** Buffers for the shortest FM Decay (20 ms half-life) to fall below its
+	 * floor of 1e-4 (about 13 half-lives, 0.27 s) at buffer size 128 and up. */
+	private static final int FM_DECAY_FLOOR_BUFFERS = 160;
 
 	private static void renderBuffers(AnalogSynth warm, List<FloatBuffer> buffers, FloatBuffer wL, FloatBuffer wR, int count) {
 		for (int i = 0; i < count; i++) {
@@ -681,7 +690,7 @@ public class SynthPiAudioClient implements AudioClient {
 	 * the progress shown while warming up: update the first from the
 	 * "JIT warmup complete" log line when the warm-up changes.
 	 */
-	private static final int WARMUP_FIXED_BUFFERS = 9424; // measured 2026-12-12, with FM
+	private static final int WARMUP_FIXED_BUFFERS = 9424 + 2 * FM_DECAY_FLOOR_BUFFERS; // measured 2026-12-12, with FM
 	private static final int WARMUP_BUFFERS_PER_PATCH = 32;
 	private static volatile int warmupBuffers = 0;
 	private static int warmupExpected = 1;
