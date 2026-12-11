@@ -530,14 +530,15 @@ body.fui {
   text-overflow: ellipsis;
 }
 .modsheet-go {
-  height: 36px;
-  padding: 0 12px;
+  /* as tight as the header chips; the × beside it keeps a 36 px target */
+  height: 28px;
+  padding: 0 10px;
   color: var(--ink);
   background: transparent;
   border: 1px solid var(--color);
   border-radius: 4px;
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
   cursor: pointer;
 }
 .modsheet-x {
