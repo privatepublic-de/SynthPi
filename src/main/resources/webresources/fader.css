@@ -771,7 +771,7 @@ body.fui {
   }
   .fui .mod > header .seg.itabs button {
     padding: 0 3px;
-    gap: 2px;
+    gap: 5px; /* the count badge clear of the LFO's number */
     font-size: 13px;
   }
 }
