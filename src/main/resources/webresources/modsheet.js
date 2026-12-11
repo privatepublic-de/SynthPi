@@ -294,9 +294,8 @@ export function initModSheet(fader) {
 			sheet.view?.kind === "target" && sheet.anchor === b ? close() : openTarget(addColumn(osc, -1), b),
 		);
 	});
-	// source view: a tap on an LFO / Env tab's count badge or a second tap on
-	// the shown tab (capture: its state before the tab's own handler shows
-	// it), the Turing title
+	// source view: a second tap on the shown LFO / Env tab (capture: its state
+	// before the tab's own handler shows it), the Turing title
 	const sourceIndex = (el) => MATRIX.sources.indexOf(el.dataset.modSrc);
 	document.querySelectorAll(".seg.itabs").forEach((seg) =>
 		seg.addEventListener(
@@ -304,16 +303,14 @@ export function initModSheet(fader) {
 			(e) => {
 				const b = e.target.closest("button[data-mod-src]");
 				if (!b) return;
-				// its count badge opens the sheet from any tab (the tab shows too)
-				const badge = !!e.target.closest(".mc");
-				if (b.classList.contains("on") || badge) isOpen("source", sourceIndex(b), b) ? close() : openSource(sourceIndex(b), b);
+				if (b.classList.contains("on")) isOpen("source", sourceIndex(b), b) ? close() : openSource(sourceIndex(b), b);
 				else close();
 			},
 			true,
 		),
 	);
 	document.querySelectorAll(".seg.itabs button[data-mod-src]").forEach((b) => {
-		b.title = `The number or a second tap: ${b.dataset.modSrc}'s routings`;
+		b.title = `Tap again: ${b.dataset.modSrc}'s routings`;
 		b.addEventListener("pointerdown", (e) => e.stopPropagation());
 	});
 	document.querySelectorAll(".t.modsrc").forEach((b) => {

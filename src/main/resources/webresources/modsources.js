@@ -7,8 +7,8 @@
 // Depth 0 that nothing modulates), a faint 0 while it routes nowhere. The
 // on/off lamp is a different mark.
 //
-// A tap on the shown LFO or Env tab, on a source's badge or on the Turing
-// title opens the source's routing sheet (modsheet.js).
+// A second tap on the shown LFO or Env tab or a tap on the Turing title
+// opens the source's routing sheet (modsheet.js).
 //
 // The other end: every control a matrix column modulates (layout.js `mod`,
 // data-mtx; a pad's x axis, data-xmod; the Out Volume) shows its label as a

@@ -725,21 +725,6 @@ body.fui {
   top: -6px;
   bottom: -6px;
 }
-/* a source tab's count badge is a target of its own (it opens the routing
-   sheet from any tab): over the tab's taller touch area, as tall as it */
-.fui .mod > header .seg button > .mc {
-  position: relative;
-  z-index: 1;
-}
-.fui .mod > header .seg button > .mc::after {
-  content: "";
-  position: absolute;
-  left: -5px;
-  right: -7px;
-  top: -14px;
-  bottom: -14px;
-}
-
 /* instance tabs (Filter 1 / 2, LFO 1 / 2): they stand in for the module's
    title and look like the MTX page's source tabs (.mtx .sources): grey
    pills, the shown one filled in the page colour. After the name the
