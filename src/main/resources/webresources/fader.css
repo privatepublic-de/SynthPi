@@ -412,10 +412,13 @@ body.fui {
    something; on a control's label (every matrix target, modsources.js; the
    additive spectrum, addmods.js; a pad's x axis name) something modulates
    it. Full: moving something now. Dim: wired, but silent (an LFO at Depth 0,
-   an assigned additive matrix column nothing drives). No wave: not involved. The
+   an assigned additive matrix column nothing drives). Faint grey (.modable):
+   a target nothing is routed to yet. No wave: not a target. The
    round lamp only ever means on/off. The space stays reserved so names
    don't shift. */
 .wv,
+.modable > label::after,
+.modable > b::after,
 .modtarget > label::after,
 .modtarget > b::after {
   flex: 0 0 auto;
@@ -425,6 +428,11 @@ body.fui {
   background: transparent;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 4c1.5-4 3.5-4 5 0s3.5 4 5 0' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 4c1.5-4 3.5-4 5 0s3.5 4 5 0' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+/* faint: can be modulated, nothing routed yet (a tap on the name adds one) */
+.modable > label::after,
+.modable > b::after {
+  background: color-mix(in srgb, var(--ink-off) 45%, transparent);
 }
 .mod-live > .wv,
 .modactive > label::after,
@@ -443,6 +451,8 @@ body.fui {
 .on.mod-dim > .wv {
   background: rgba(26, 23, 21, 0.4);
 }
+.modable > label::after,
+.modable > b::after,
 .modtarget > label::after,
 .modtarget > b::after {
   content: "";
@@ -2457,6 +2467,7 @@ body:not(.desk) .tm-steps {
   font-size: 12px;
   letter-spacing: -0.3px; /* the Pi's font runs wider */
 }
+.pad-faders.vert > .tf.modable > label::after,
 .pad-faders.vert > .tf.modtarget > label::after {
   margin-left: 3px;
 }

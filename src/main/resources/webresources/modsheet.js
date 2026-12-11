@@ -295,7 +295,7 @@ export function initModSheet(fader) {
 		);
 	});
 	// source view: a second tap on the shown LFO / Env tab (capture: its state
-	// before the tab's own handler shows it), the Turing title
+	// before the tab's own handler shows it), the Turing title…
 	const sourceIndex = (el) => MATRIX.sources.indexOf(el.dataset.modSrc);
 	document.querySelectorAll(".seg.itabs").forEach((seg) =>
 		seg.addEventListener(
@@ -312,6 +312,14 @@ export function initModSheet(fader) {
 	document.querySelectorAll(".seg.itabs button[data-mod-src]").forEach((b) => {
 		b.title = `Tap again: ${b.dataset.modSrc}'s routings`;
 		b.addEventListener("pointerdown", (e) => e.stopPropagation());
+	});
+	// …and the Mod button in each source's header (the instance shown: its
+	// module's data-shown, fader.js initSegment)
+	document.querySelectorAll("[data-routes]").forEach((b) => {
+		const r = () => MATRIX.sources.indexOf(b.dataset.routes.replace("{n}", b.closest(".mod")?.dataset.shown ?? "1"));
+		b.title = "Its routings: a depth per target";
+		b.addEventListener("pointerdown", (e) => e.stopPropagation());
+		b.addEventListener("click", () => (isOpen("source", r(), b) ? close() : openSource(r(), b)));
 	});
 	document.querySelectorAll(".t.modsrc").forEach((b) => {
 		b.title = `${b.dataset.modSrc}'s routings`;

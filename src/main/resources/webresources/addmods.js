@@ -33,6 +33,7 @@ function mark() {
 			const cols = mine.filter((c) => c.dest === i);
 			const active = cols.some((c) => routed(c).length > 0);
 			document.querySelectorAll(`.page[data-page="add"] [data-osc="${p}"]`).forEach((el) => {
+				el.classList.add("modable"); // any spectrum control can be picked
 				el.classList.toggle("modtarget", cols.length > 0);
 				el.classList.toggle("modactive", active);
 				el.title = cols.length ? (active ? `Modulated by ${cols.map((c) => routed(c).join(", ")).join(", ")}` : "Matrix target, nothing routed yet") : "";

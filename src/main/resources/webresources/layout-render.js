@@ -171,6 +171,9 @@ function headerItem(item, mod, n) {
 			return `<div${attrs([["class", "pick chip"], ["data-osc", item.path], ["data-list", item.options.join(",")], ["title", item.tip]])}></div>`;
 		case "modbtn":
 			return `<button class="chip modbtn" type="button" data-mod-osc="${item.osc}" title="OSC ${item.osc} modulation: its two matrix columns, their targets and depths">Mod</button>`;
+		case "routes":
+			// a matrix source's routing sheet; "{n}": the instance shown (modsheet.js)
+			return `<button class="chip modbtn" type="button" data-routes="${esc(item.source)}">Mod</button>`;
 		case "segselect":
 			return `<div${attrs([["class", "select seg-select"], ["data-osc", item.path], ["data-list", item.options.join(",")]])}></div>`;
 		case "view":

@@ -69,12 +69,14 @@
 //             then gets the modulation wave while a source routes there
 //             (modsources.js). pad: xmod, the same for its x axis. Additive's
 //             spectrum faders get theirs from their picks (addmods.js)
-// Header items: { kind: toggle | pick | segselect | view | switch | steps, ... }
+// Header items: { kind: toggle | pick | segselect | view | switch | steps | modbtn | routes, ... }
 //   steps: the Turing machine's line, one bar per step
 //   toggle: a lamp chip in the header, the last resort for a module's
-//   switch (OSC Sync: Mix has no column for it); idleOn path = drawn dimmed
-//   while that parameter is 0; tip = hover text
+//   switch (OSC 2 Sync: the oscillator's own setting, no column for it);
+//   idleOn path = drawn dimmed while that parameter is 0; tip = hover text
 //   pick: options, tip; modbtn: { osc } the additive "Mod" button
+//   routes: { source } the "Mod" button of a matrix source ("LFO {n}":
+//   the instance shown): its routing sheet (modsheet.js)
 //   modes as for controls; left: true = next to the title (otherwise
 //   pushed to the right edge);
 //   switch = the instance switch, drawn as tabs "<title> 1" / "<title> 2"
@@ -124,7 +126,7 @@ function addOsc(n) {
 		id: `add${n}`, title: `OSC ${n}`, span: 3, scope: n, core: true,
 		view: { id: "addspectrum", kind: "pad", title: "Spectrum Pad / Faders" },
 		// the oscillator's two matrix columns: their targets and depths (modsheet.js)
-		header: [{ kind: "view" }, { kind: "modbtn", osc: n }],
+		header: [...(n === 2 ? [{ kind: "toggle", path: "/osc/2/sync", label: "Sync", tip: "OSC 2 restarts with every cycle of OSC 1" }] : []), { kind: "view" }, { kind: "modbtn", osc: n }],
 		controls: [
 			{
 				kind: "pad", col: "1 / span 3", spectrum: n, vertical: true,
@@ -203,6 +205,7 @@ export const EXC_PATHS = {
 function excString(n) {
 	return {
 		id: `exc${n}`, title: `String ${n}`, span: 2, scope: n, core: true,
+		header: n === 2 ? [{ kind: "toggle", path: "/osc/2/sync", label: "Sync", tip: "String 2 restarts with every cycle of String 1" }] : undefined,
 		controls: [
 			{ kind: "fader", path: EXC_PATHS[n].excite, label: "Excite", col: 1, mod: n === 1 ? 4 : 5 },
 			{ kind: "fader", path: EXC_PATHS[n].damping, label: "Damping", col: 2 },
@@ -213,6 +216,8 @@ function excString(n) {
 }
 const OSC2_STD = {
 	id: "osc2", title: "OSC 2", span: 2, scope: 2, core: true,
+	// Sync acts on OSC 2: it restarts with OSC 1's cycle
+	header: [{ kind: "toggle", path: "/osc/2/sync", label: "Sync", tip: "OSC 2 restarts with every cycle of OSC 1" }],
 	controls: [
 		// only the VA oscillator reads OSC 2 keytracking (BlepOscillator)
 		{
@@ -239,7 +244,6 @@ const SUB = {
 // modulation, noise and the input gain (2×2), plus OSC 2 sync
 const OSC_MIX = {
 	id: "oscmix", title: "Mix", span: 2,
-	header: [{ kind: "toggle", path: "/osc/2/sync", label: "Sync" }],
 	controls: [
 		{ kind: "fader", path: "/osc/mix", label: "OSC 1·2", labels: { exc: "String 1·2" }, mix: true, col: 1, mod: 13 },
 		{ kind: "fader", path: "/osc/2/am", label: "Ringmod", col: 2, mod: 9 },
@@ -425,6 +429,7 @@ export const PAGES = [
 				id: "lfo", title: "LFO", span: 3, core: true, instances: [1, 2], switch: "lfo",
 				header: [
 					{ kind: "switch", mod: "LFO {n}", left: true },
+					{ kind: "routes", source: "LFO {n}" },
 				],
 				controls: [
 					{
@@ -440,13 +445,13 @@ export const PAGES = [
 			},
 			{
 				id: "modenv", title: "Env", span: 4, instances: [1, 2], switch: "env",
-				header: [{ kind: "switch", mod: "Env {n}", left: true }],
+				header: [{ kind: "switch", mod: "Env {n}", left: true }, { kind: "routes", source: "Env {n}" }],
 				controls: [envelope("/mod/env{/n}", 1, "/mod/env{/n}/velsens")],
 			},
 			{
 				// a looping line of step values (TuringMachine.java)
 				id: "turing", title: "Turing", span: 5, modSource: "Turing",
-				header: [{ kind: "steps", left: true }],
+				header: [{ kind: "steps", left: true }, { kind: "routes", source: "Turing" }],
 				controls: [
 					{
 						kind: "stack", label: "Clock", col: 1,

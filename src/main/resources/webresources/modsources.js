@@ -57,6 +57,8 @@ function collectTargets() {
 		const el = pad.querySelector(".xy-values > span");
 		if (el) targets.push({ el, c: Number(pad.dataset.xmod), key: "" });
 	});
+	// every target carries a faint wave, routed or not: its label opens its routings
+	for (const t of targets) t.el.classList.add("modable");
 }
 
 /** the sources routed to matrix column c, with their depths; live = one of
