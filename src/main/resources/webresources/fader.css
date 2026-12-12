@@ -35,6 +35,46 @@
   --color: var(--tint-fx);
   color: var(--color);
 }
+/* the OSC page and its tab take the engine's colour, so the five engines
+   tell apart at a glance: VA keeps the old OSC gold. Hues spread round the
+   wheel (45° 90° 172° 228° 322°), each at least 7:1 under the cap's dark
+   text; OSC_ENGINES order (P.OscillatorMode) */
+:root {
+  --eng-blep: #e9c46a;
+  --eng-wt: #a9d46c;
+  --eng-add: #f08cc8;
+  --eng-exc: #5ed3c5;
+  --eng-fm: #94a6ff;
+}
+body {
+  --engine: var(--eng-blep);
+}
+body[data-osc-mode="wt"] {
+  --engine: var(--eng-wt);
+}
+body[data-osc-mode="add"] {
+  --engine: var(--eng-add);
+}
+body[data-osc-mode="exc"] {
+  --engine: var(--eng-exc);
+}
+body[data-osc-mode="fm"] {
+  --engine: var(--eng-fm);
+}
+.catosc {
+  --color: var(--engine);
+  color: var(--color);
+}
+/* every engine button carries its colour as a bar, so the choice shows
+   before it's made */
+.select[data-osc="/osc/mode"] .option {
+  box-shadow: inset 4px 0 0 var(--eng);
+}
+.select[data-osc="/osc/mode"] .option[data-value="0"] { --eng: var(--eng-blep); }
+.select[data-osc="/osc/mode"] .option[data-value="1"] { --eng: var(--eng-wt); }
+.select[data-osc="/osc/mode"] .option[data-value="2"] { --eng: var(--eng-add); }
+.select[data-osc="/osc/mode"] .option[data-value="3"] { --eng: var(--eng-exc); }
+.select[data-osc="/osc/mode"] .option[data-value="4"] { --eng: var(--eng-fm); }
 
 body.fui {
   margin: 0;

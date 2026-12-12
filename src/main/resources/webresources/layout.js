@@ -313,7 +313,7 @@ const OSC_SLOTS = {
 /** an OSC page: modules in desktop order, each [slot, module] */
 function oscPage(id, modes, mods) {
 	return {
-		id, tab: "OSC", tint: "cat3", cols: 11, modes,
+		id, tab: "OSC", tint: "catosc", cols: 11, modes,
 		piRows: "repeat(2, minmax(0, 1fr))",
 		modules: mods.map(([slot, mod]) => {
 			const [piRow, piCol] = OSC_SLOTS[slot];
