@@ -7,7 +7,7 @@
   "Punchy"
  ],
  "status": "voiced",
- "hint": "a short hit with a falling pitch; play harder for a bigger drop",
+ "hint": "a short hit with a falling pitch; play harder for a bigger drop, the wheel opens the filter",
  "showcases": "the Perc style of the Init picker: everything but the oscillators, on any engine (draft, not heard yet)",
  "origin": "Style templates, 2026-12-12",
  "version": 11,
@@ -115,7 +115,7 @@
   },
   {
    "index": 23,
-   "val": 0.988,
+   "val": 0.955,
    "path": "/amp/volume"
   },
   {
@@ -810,7 +810,7 @@
   },
   {
    "index": 166,
-   "val": 0.5,
+   "val": 0.7,
    "path": "/mod/wheel/depth/filter/1"
   },
   {
