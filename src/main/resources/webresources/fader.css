@@ -2329,6 +2329,21 @@ body.desk #limiter > i {
   background: var(--well);
   border-radius: 6px;
 }
+/* Exciter: a taller display (two panels and their names) */
+body[data-osc-mode="exc"] .mod.has-scope.two-rows {
+  grid-template-rows: var(--head) 58px minmax(0, 1fr) minmax(0, 1fr);
+}
+/* Exciter: Pluck and Ring side by side (fader-scope.js renderExciter,
+   SPLIT_GAP), each in a well of its own */
+body[data-osc-mode="exc"] .mod.has-scope > .scope {
+  --halfgap: 2px;
+  background-image:
+    linear-gradient(var(--well), var(--well)),
+    linear-gradient(var(--well), var(--well));
+  background-size: calc(50% - var(--halfgap)) 100%;
+  background-position: left top, right top;
+  background-repeat: no-repeat;
+}
 .scope canvas {
   display: block;
   width: 100%;
