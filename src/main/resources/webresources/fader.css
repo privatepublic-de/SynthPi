@@ -2188,7 +2188,7 @@ body.connected #midi-led.on {
   min-height: 0;
   display: flex;
   gap: 3px;
-  padding: 0 6px 0 2px;
+  padding: 0 4px; /* even: a meter bar on either side of the fader */
 }
 .out-body .tf {
   flex: 1;
