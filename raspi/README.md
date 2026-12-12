@@ -10,7 +10,7 @@ The setup runs with no desktop environment:
 - `synthpi.service`: the synth (`java -jar /opt/synthpi/SynthPi.jar -headless -disablebrowserstart`) at boot, with the CPU governor set to performance. `synthpi-rt` gives only the audio thread (`AudioServerRunner`) realtime scheduling (`SCHED_FIFO` 70); the rest of the JVM runs at nice −15.
 - `synthpi-kiosk.service`: `cage` (a single-app Wayland compositor) on tty1 running the touch fader page `fader.html?kiosk` full-screen in `cog` (WPE WebKit, a lightweight embedded browser). Chromium is the fallback: set `SYNTHPI_BROWSER=chromium` in `/etc/default/synthpi`, and the launcher also switches to it if cog fails to start. It starts once the synth's web server answers.
 - ALSA default device: the HiFiBerry (`files/asound.conf`). Onboard and HDMI audio are disabled.
-- Tuning: `/etc/default/synthpi` holds the JVM heap, buffer size, the backlight dimming timeout (`-dimdisplay 120`) and the kiosk URL.
+- Tuning: `/etc/default/synthpi` holds the JVM heap, buffer size, the backlight dimming timeout (`-dimdisplay 900`, 15 minutes) and the kiosk URL.
 
 ## Touch UI
 

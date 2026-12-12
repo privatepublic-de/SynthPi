@@ -885,6 +885,19 @@ body.fui {
 .tf.bipolar .tf-mid {
   display: block;
 }
+/* stepped faders (data-steps): a tick where the cap's centre sits at each
+   step, across the track and over the fill, under the cap */
+.tf-tick {
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  height: 2px;
+  margin-bottom: -1px;
+  bottom: calc(13px + var(--t) * (100% - 26px));
+  background: color-mix(in srgb, var(--ink) 30%, transparent);
+  border-radius: 1px;
+  pointer-events: none;
+}
 /* mix faders: which source sits at which end */
 .tf-end {
   position: absolute;

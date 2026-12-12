@@ -64,6 +64,13 @@
 //             the filters' signal flow (routing.js), two columns wide
 //   bipolar   centred value; mix: a two-way balance; serverLabel: show the
 //             synth's own value text (units like "st", "¢", "Hz")
+//   steps     fader: a stepped fader over that many values (step i sends
+//             i / (steps - 1), as the engine rounds it): tick marks, equal
+//             finger travel per step, the wheel and arrow keys one step;
+//             rest: the step a double-tap returns to (default 0). Value
+//             text from the synth (wave and ratio names)
+//   hideLabel select: no label line over the options (Engine's Mode: the
+//             module title says it); still its accessible name
 //   mod       fader: the matrix column (matrix.js TARGETS index) that
 //             modulates it, or one per instance ({ 1: 6, 2: 7 }); its label
 //             then shows as a pill, a button to its routings
@@ -164,7 +171,7 @@ function addOsc(n) {
 const ENGINE = {
 	id: "engine", title: "Engine", span: 1,
 	controls: [
-		{ kind: "select", path: "/osc/mode", label: "Mode", options: OSC_ENGINES.map((e) => e.name), col: 1 },
+		{ kind: "select", path: "/osc/mode", label: "Mode", hideLabel: true, options: OSC_ENGINES.map((e) => e.name), col: 1 },
 	],
 };
 const OSC2_TUNE = {
@@ -229,21 +236,21 @@ function excString(n) {
 }
 // FM: each oscillator a modulator -> carrier pair. Display, then the pair's
 // pitch (Ratio, Fine), its depth (Amount, Feedback: the matrix's Wave n and
-// PW n columns) and the two operators' waves. Ratio and the waves step
-// through their lists (value text from the synth): eight options don't fit
-// a half-height cell as a list.
+// PW n columns) and the two operators' waves. Ratio and the waves are
+// stepped faders (FmOscillator.RATIOS, FmWaves.NAMES; value text from the
+// synth): eight options don't fit a half-height cell as a list.
 function fmOsc(n) {
 	const p = (k) => `/osc/${n}/fm/${k}`;
 	return {
 		id: `fm${n}`, title: `OSC ${n}`, span: 3, scope: n, core: true,
 		header: n === 2 ? [{ kind: "toggle", path: "/osc/2/sync", label: "Sync", tip: "OSC 2 restarts with every cycle of OSC 1" }] : undefined,
 		controls: [
-			{ kind: "fader", path: p("ratio"), label: "Ratio", col: 1 },
+			{ kind: "fader", path: p("ratio"), label: "Ratio", steps: 20, rest: 2, col: 1 },
 			{ kind: "fader", path: p("amount"), label: "Amount", col: 2, mod: n === 1 ? 4 : 5 },
-			{ kind: "fader", path: p("modwave"), label: "Mod Wave", col: 3 },
+			{ kind: "fader", path: p("modwave"), label: "Mod Wave", steps: 8, col: 3 },
 			{ kind: "fader", path: p("fine"), label: "Fine", bipolar: true, serverLabel: true, col: 1, row: 2 },
 			{ kind: "fader", path: p("feedback"), label: "Feedback", col: 2, row: 2, mod: n === 1 ? 2 : 3 },
-			{ kind: "fader", path: p("carwave"), label: "Car Wave", col: 3, row: 2 },
+			{ kind: "fader", path: p("carwave"), label: "Car Wave", steps: 8, col: 3, row: 2 },
 		],
 	};
 }
@@ -349,16 +356,16 @@ export const PAGES = [
 		}],
 		["mix", OSC_MIX],
 	]),
-	// FM: two modulator -> carrier pairs, the index's Decay and Key scaling
-	// as the extra
+	// FM: two modulator -> carrier pairs, the depth's (index's) Decay and Key
+	// scaling as the extra
 	oscPage("oscfm", ["fm"], [
 		["engine", ENGINE], ["glide", GLIDE], ["osc1", fmOsc(1)], ["osc2", fmOsc(2)],
 		["tune", OSC2_TUNE],
 		["extra", {
-			id: "fmindex", title: "Index", span: 2,
+			id: "fmindex", title: "FM Depth", span: 2,
 			controls: [
 				{ kind: "fader", path: "/osc/fm/decay", label: "Decay", col: 1 },
-				{ kind: "fader", path: "/osc/fm/key", label: "Key", bipolar: true, serverLabel: true, col: 2 },
+				{ kind: "fader", path: "/osc/fm/key", label: "Key Scale", bipolar: true, serverLabel: true, col: 2 },
 			],
 		}],
 		["mix", OSC_MIX],

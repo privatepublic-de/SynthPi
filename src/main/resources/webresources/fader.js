@@ -78,6 +78,10 @@ for (const t of ["pointerdown", "pointermove", "pointerup", "pointercancel"]) {
  * Mix faders (OSC 1·2, Filter 1·2) are drawn centred and upside down: the
  * first source at the top ("1"), the second at the bottom ("2"); the value
  * sent is unchanged (0 = first source only).
+ * data-steps N (FM Ratio and waves): a stepped fader. Step i is the value
+ * i / (N - 1), what the engine rounds to; every step gets the same finger
+ * travel (no end detents), ticks mark them, the wheel and the arrow keys
+ * move a step, a double-tap returns to step data-rest (default 0).
  */
 class TouchFader {
 	constructor(el) {
@@ -91,6 +95,9 @@ class TouchFader {
 		this.active = false;
 		this.lastTap = 0;
 		this.horiz = el.classList.contains("horiz");
+		this.steps = this.bipolar ? 0 : parseInt(el.dataset.steps || "0", 10);
+		if (this.steps < 2) this.steps = 0;
+		this.rest = this.steps ? parseInt(el.dataset.rest || "0", 10) / (this.steps - 1) : 0;
 		el.innerHTML = '<div class="tf-track"><div class="tf-fill"></div><div class="tf-mid"></div><div class="tf-cap"></div></div><label></label>';
 		if (this.bipolar) el.classList.add("bipolar");
 		this.track = el.querySelector(".tf-track");
@@ -100,6 +107,15 @@ class TouchFader {
 			el.classList.add("mix");
 			// under the cap (before it in the track), so the cap covers them at the ends
 			this.cap.insertAdjacentHTML("beforebegin", '<span class="tf-end top">1</span><span class="tf-end bottom">2</span>');
+		}
+		if (this.steps) {
+			// tick marks where the cap's centre sits at each step, under the cap
+			el.classList.add("stepped");
+			let ticks = "";
+			for (let i = 0; i < this.steps; i++) {
+				ticks += `<span class="tf-tick" style="--t:${i / (this.steps - 1)}"></span>`;
+			}
+			this.cap.insertAdjacentHTML("beforebegin", ticks);
 		}
 		// a ghost fader's reason, shown in its emptied track while inactive (fader.css)
 		if (el.dataset.why) {
@@ -160,6 +176,7 @@ class TouchFader {
 		let v;
 		if (e.key === "Home") v = 0;
 		else if (e.key === "End") v = 1;
+		else if (steps && this.steps) v = this._step(this.value + Math.sign(steps) / (this.steps - 1));
 		else if (steps) {
 			const dir = this.mix && (e.key === "ArrowUp" || e.key === "ArrowDown") ? -1 : 1; // mix: up = first source
 			v = clamp01(Math.round((this.value + (dir * steps) / 127) * 127) / 127);
@@ -175,7 +192,7 @@ class TouchFader {
 		// double-tap: two short touches that didn't move, so two quick drags
 		// in a row never reset a fader
 		if (!this.pushReturn && now - this.lastTap < TAP_GAP_MS) {
-			this._user(this.bipolar ? 0.5 : 0);
+			this._user(this.bipolar ? 0.5 : this.rest);
 			this.lastTap = 0;
 			return;
 		}
@@ -189,7 +206,8 @@ class TouchFader {
 			? Math.max(40, this.track.clientWidth - this.cap.offsetWidth)
 			: Math.max(40, this.track.clientHeight - this.cap.offsetHeight));
 		this.mid = this.bipolar ? 2 * MID_DETENT : 0;
-		this.span = this.travel + 2 * END_DETENT + this.mid; // finger range, detents included
+		// a stepped fader has no end detents: its end steps are as wide as the others
+		this.span = this.travel + (this.steps ? 0 : 2 * END_DETENT) + this.mid; // finger range, detents included
 		this.pos = this._posOf(this.value);
 	}
 
@@ -208,7 +226,11 @@ class TouchFader {
 		if (v === this.value) return;
 		// arriving at an end (or the centre) snaps into its detent: leaving it
 		// takes the whole detent's travel, however briefly the finger got there
-		if (v === 0) this.pos = Math.min(this.pos, 0);
+		if (this.steps) {
+			// stepped: past an end it holds, like the detents
+			if (v === 0) this.pos = Math.min(this.pos, this.travel / this.steps / 2);
+			else if (v === 1) this.pos = Math.max(this.pos, this.travel - this.travel / this.steps / 2);
+		} else if (v === 0) this.pos = Math.min(this.pos, 0);
 		else if (v === 1) this.pos = Math.max(this.pos, this.span);
 		else if (this.mid && v === 0.5) this.pos = this._posOf(v);
 		this._user(v);
@@ -233,6 +255,11 @@ class TouchFader {
 		if (!steps) return;
 		this.wheel -= steps * per;
 		const dir = this.mix ? -1 : 1;
+		if (this.steps) {
+			const v = this._step(this.value + steps / (this.steps - 1));
+			if (v !== this.value) this._user(v);
+			return;
+		}
 		let v = clamp01(Math.round((this.value + (dir * steps) / 127) * 127) / 127);
 		// bipolar: crossing the centre stops there
 		if (this.bipolar && (this.value - 0.5) * (v - 0.5) < 0) v = 0.5;
@@ -251,7 +278,17 @@ class TouchFader {
 		return v < 1 / 254 ? 0 : v > 1 - 1 / 254 ? 1 : v;
 	}
 
+	/** a stepped fader's value nearest to v */
+	_step(v) {
+		return Math.round(clamp01(v) * (this.steps - 1)) / (this.steps - 1);
+	}
+
 	_rawValueOf(pos) {
+		if (this.steps) {
+			// equal travel per step
+			const i = Math.min(this.steps - 1, Math.max(0, Math.floor((pos / this.travel) * this.steps)));
+			return i / (this.steps - 1);
+		}
 		const u = pos - END_DETENT;
 		const half = this.travel / 2;
 		if (!this.mid) return clamp01(u / this.travel);
@@ -263,6 +300,8 @@ class TouchFader {
 	/** value → finger position; at an end: the far side of its detent, at the
 	 * centre: the middle of it, so a touch ending in a small twitch keeps it */
 	_posOf(v) {
+		// stepped: the middle of its step's travel
+		if (this.steps) return ((Math.round(clamp01(v) * (this.steps - 1)) + 0.5) * this.travel) / this.steps;
 		if (v <= 0) return 0;
 		if (v >= 1) return this.span;
 		const half = this.travel / 2;

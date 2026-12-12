@@ -66,6 +66,8 @@ function fader(ctl, n, path = ctl.path, label = ctl.label, col = ctl.col) {
 		["data-bipolar", !!ctl.bipolar],
 		["data-server-label", !!ctl.serverLabel],
 		["data-mix", !!ctl.mix],
+		["data-steps", ctl.steps ? String(ctl.steps) : undefined],
+		["data-rest", ctl.rest ? String(ctl.rest) : undefined],
 		["data-why", ctl.ghost ? GHOST_WHY[ctl.ghost] : undefined],
 		["data-idle-on", ctl.idleOn ? fill(ctl.idleOn, n) : undefined],
 		["data-idle-when-on", !!ctl.idleWhenOn],
@@ -81,7 +83,8 @@ function control(ctl, n) {
 			return `<div${attrs([
 				...common(ctl, "select vertical col", n),
 				["style", gridCol(ctl.col)],
-				["data-label", ctl.label],
+				["data-label", ctl.hideLabel ? undefined : ctl.label],
+				["aria-label", ctl.hideLabel ? ctl.label : undefined],
 				["data-osc", fill(ctl.path, n)],
 				["data-list", ctl.options.join(",")],
 				["data-step-floor", !!ctl.stepFloor],
