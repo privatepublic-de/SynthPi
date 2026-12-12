@@ -885,6 +885,40 @@ body.fui {
 .tf.bipolar .tf-mid {
   display: block;
 }
+/* the value over the finger while dragging (fader.js dragBubble): placed
+   by a transform, no transition (Pi repaints cost audio) */
+.drag-bubble {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 400; /* over dialogs and sheets, under the idle screen (450) */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 76px;
+  padding: 5px 12px 7px;
+  border-radius: 10px;
+  background: #1a1715;
+  border: 2px solid var(--color, var(--line));
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.drag-bubble[hidden] {
+  display: none;
+}
+.drag-bubble .db-name {
+  font-size: 13px;
+  line-height: 15px;
+  color: var(--ink-dim);
+}
+.drag-bubble .db-value {
+  font-size: 26px;
+  line-height: 30px;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
 /* stepped faders (data-steps): a tick where the cap's centre sits at each
    step, across the track and over the fill, under the cap */
 .tf-tick {

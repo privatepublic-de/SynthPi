@@ -67,6 +67,57 @@ for (const t of ["pointerdown", "pointermove", "pointerup", "pointercancel"]) {
 
 
 /**
+ * The value over the finger while a fader is dragged: the cap under the
+ * finger can't be read. One element for all faders, on the body (outside
+ * zoomed desktop panes, so clientX/Y place it). Touch and pen everywhere,
+ * any pointer on the Pi page (its kiosk may report the touchscreen as a
+ * mouse); a desktop mouse sees the cap. Only text and a transform change
+ * while the finger moves, nothing animates (Pi repaints cost audio).
+ */
+const dragBubble = {
+	el: null,
+	show(fader, e) {
+		if (e.pointerType === "mouse" && document.body.classList.contains("desk")) return false;
+		if (!this.el) {
+			this.el = document.createElement("div");
+			this.el.className = "drag-bubble";
+			this.el.setAttribute("aria-hidden", "true");
+			this.el.innerHTML = '<span class="db-name"></span><span class="db-value"></span>';
+			this.name = this.el.firstChild;
+			this.value = this.el.lastChild;
+			document.body.appendChild(this.el);
+		}
+		// the page's colour (--color is set on the page, the bubble is on the body)
+		this.el.style.setProperty("--color", getComputedStyle(fader.el).getPropertyValue("--color"));
+		this.name.textContent = fader.labelEl.textContent;
+		this.text(fader.cap.textContent);
+		this.el.hidden = false;
+		this.move(e);
+		return true;
+	},
+	text(t) {
+		this.value.textContent = t;
+	},
+	/** above the finger, kept on screen; beside it where there's no room above */
+	move(e) {
+		const w = this.el.offsetWidth;
+		const h = this.el.offsetHeight;
+		const gap = 56; // clears a fingertip
+		let x = e.clientX - w / 2;
+		let y = e.clientY - gap - h;
+		if (y < 4) {
+			y = Math.max(4, e.clientY - h / 2);
+			x = e.clientX + gap / 2 + w < innerWidth ? e.clientX + gap / 2 : e.clientX - gap / 2 - w;
+		}
+		x = Math.min(Math.max(4, x), innerWidth - w - 4);
+		this.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+	},
+	hide() {
+		if (this.el) this.el.hidden = true;
+	},
+};
+
+/**
  * Touch fader, vertical; .horiz: horizontal (left = 0). Drag is relative (moves from the current value, the
  * first touch never jumps; past an end it holds until the finger comes back);
  * double-tap resets to centre (bipolar) or 0; the
@@ -209,12 +260,14 @@ class TouchFader {
 		// a stepped fader has no end detents: its end steps are as wide as the others
 		this.span = this.travel + (this.steps ? 0 : 2 * END_DETENT) + this.mid; // finger range, detents included
 		this.pos = this._posOf(this.value);
+		this.bubble = dragBubble.show(this, e);
 	}
 
 	_move(e) {
 		if (!this.active) return;
 		const dir = this.mix ? -1 : 1; // mix: up = towards the first source (0)
 		const c = this._coord(e);
+		if (this.bubble) dragBubble.move(e);
 		this.moved += Math.abs(c - this.last);
 		// pos is not clamped: dragging past an end keeps counting, and the
 		// value only leaves the end once the finger is back where it got
@@ -239,6 +292,8 @@ class TouchFader {
 	_release() {
 		if (!this.active) return;
 		this.active = false;
+		if (this.bubble) dragBubble.hide();
+		this.bubble = false;
 		const tap = this.moved < TAP_SLOP && performance.now() - this.downAt < TAP_GAP_MS;
 		this.lastTap = tap ? performance.now() : 0;
 		if (this.pushReturn) this._user(this.bipolar ? 0.5 : 0);
@@ -344,6 +399,7 @@ class TouchFader {
 
 	_valueText() {
 		this.el.setAttribute("aria-valuetext", this.cap.textContent);
+		if (this.bubble) dragBubble.text(this.cap.textContent);
 	}
 }
 
