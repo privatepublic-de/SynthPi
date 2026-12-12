@@ -65,10 +65,11 @@ body[data-osc-mode="fm"] {
   --color: var(--engine);
   color: var(--color);
 }
-/* every engine button carries its colour as a bar, so the choice shows
-   before it's made */
+/* every engine button carries its colour as a bar along its foot, so the
+   choice shows before it's made (a side bar crowded "Additive" in the
+   Pi's narrow column) */
 .select[data-osc="/osc/mode"] .option {
-  box-shadow: inset 4px 0 0 var(--eng);
+  box-shadow: inset 0 -3px 0 var(--eng);
 }
 .select[data-osc="/osc/mode"] .option[data-value="0"] { --eng: var(--eng-blep); }
 .select[data-osc="/osc/mode"] .option[data-value="1"] { --eng: var(--eng-wt); }
