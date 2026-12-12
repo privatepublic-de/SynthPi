@@ -341,12 +341,48 @@ public class PresetHandler {
 		currentBank = Math.max(0, Math.min(127, midiBank));
 	}
 
-	/** A slot as shown, counted from 1: "F1·13", "U2·7" ({@code slot} is the program number). */
+	/** A slot as shown: "F1·13", "U2·7", counted from 1 unless Settings' Program
+	 * Numbers From 0 is on ({@code slot} is the program number). The web UI has
+	 * its own copy (banks.js), from the raw numbers. */
 	public static String slotName(int midiBank, int slot) {
 		final String bank = midiBank < FACTORY_BANKS ? "F" + (midiBank + 1)
 				: midiBank < FACTORY_BANKS + USER_BANKS ? "U" + (midiBank - FACTORY_BANKS + 1)
 				: "Bank " + (midiBank + 1);
-		return bank + "·" + (slot + 1);
+		return bank + "·" + (P.PROGRAM_FROM_0 ? slot : slot + 1);
+	}
+
+	/** The loaded patch, if the list still has it at its id under its name:
+	 * {user ? 1 : 0, index}, else null (init, random, deleted, list changed). */
+	private static int[] loadedPatch(PatchLists l) {
+		final String id = P.LAST_LOADED_PATCH_ID;
+		if (id == null || id.length() < 2) {
+			return null;
+		}
+		final boolean user = id.charAt(0) == 'u';
+		final Patch[] in = user ? l.user : id.charAt(0) == 'f' ? l.factory : null;
+		final int ix;
+		try {
+			ix = Integer.parseInt(id.substring(1));
+		} catch (NumberFormatException e) {
+			return null;
+		}
+		if (in == null || ix < 0 || ix >= in.length || in[ix] == null || !in[ix].name.equals(P.LAST_LOADED_PATCH_NAME)) {
+			return null;
+		}
+		return new int[] { user ? 1 : 0, ix };
+	}
+
+	/** Where the loaded patch sits, "midibank slot", or "-" (none):
+	 * /patch/slot for the patch button and the bank view. */
+	public static String loadedPlace() {
+		final PatchLists l = patchLists();
+		final int[] at = loadedPatch(l);
+		if (at == null) {
+			return "-";
+		}
+		final Patch p = (at[0] == 1 ? l.user : l.factory)[at[1]];
+		final int bank = midiBankOf(p, at[0] == 1);
+		return bank >= 0 && p.slot >= 0 ? bank + " " + p.slot : "-";
 	}
 
 	/** The MIDI bank of a patch, or -1 (a user patch not given a slot yet). */
@@ -376,7 +412,7 @@ public class PresetHandler {
 		final String where = slotName(bank, programNo);
 		log.info("Program change: {} is empty", where);
 		SynthPi.uiMessage(where + " is empty");
-		ControlMessageDispatcher.INSTANCE.sendToAll("/patch/empty=" + where);
+		ControlMessageDispatcher.INSTANCE.sendToAll("/patch/empty=" + bank + " " + programNo);
 		return false;
 	}
 
@@ -655,7 +691,8 @@ public class PresetHandler {
 		}
 		try {
 			return saveCurrentPatch(meta.getString(K.PATCH_NAME.key()), PatchTags.of(meta),
-					meta.optString(K.UI_OVERWRITE_ID.key(), null), meta.optString(K.UI_OVERWRITE_NAME.key(), null));
+					meta.optString(K.UI_OVERWRITE_ID.key(), null), meta.optString(K.UI_OVERWRITE_NAME.key(), null),
+					meta.optInt(K.UI_MIDI_BANK.key(), -1), meta.optInt(K.PATCH_SLOT.key(), -1));
 		} catch (JSONException e) {
 			log.warn("Could not save with meta", json, e);
 			return false;
@@ -724,7 +761,7 @@ public class PresetHandler {
 	 * (another browser saved or deleted, the list re-sorted), nothing is
 	 * written. The loaded patch becomes the saved one, at its new position.
 	 */
-	private static boolean saveCurrentPatch(String name, String[] tags, String overWriteId, String overWriteName) {
+	private static boolean saveCurrentPatch(String name, String[] tags, String overWriteId, String overWriteName, int toBank, int toSlot) {
 		JSONArray userData;
 		try {
 			userData = readUserPatches();
@@ -734,26 +771,38 @@ public class PresetHandler {
 		JSONObject patch = createJSONFromCurrentPatch(name, tags);
 
 		final int overWriteIndex = userIndex(overWriteId); // -1 = new patch
+		if ((overWriteId == null || overWriteId.isEmpty()) && toBank >= 0) {
+			// into a slot picked in the dialog: it must still be a free user slot
+			final int ub = toBank - FACTORY_BANKS + 1;
+			boolean free = ub >= 1 && ub <= USER_BANKS && toSlot >= 0 && toSlot < BANK_SLOTS;
+			for (int i = 0; free && i < userData.length(); i++) {
+				final JSONObject p = userData.getJSONObject(i);
+				free = !(p.optInt(K.PATCH_BANK.key(), 0) == ub && p.optInt(K.PATCH_SLOT.key(), -1) == toSlot);
+			}
+			if (!free) {
+				log.warn("Not saved: {} is not a free user slot", slotName(toBank, toSlot));
+				notSaved("Not saved: the list has changed");
+				return false;
+			}
+			patch.put(K.PATCH_BANK.key(), ub);
+			patch.put(K.PATCH_SLOT.key(), toSlot);
+		}
 		if (overWriteId != null && !overWriteId.isEmpty()) {
 			if (overWriteIndex < 0 || overWriteIndex >= userData.length()
 					|| (overWriteName != null && !overWriteName.equals(userData.getJSONObject(overWriteIndex).optString(K.PATCH_NAME.key(), "")))) {
 				log.warn("Not saved: patch {} is no longer \"{}\"", overWriteId, overWriteName);
-				SynthPi.uiMessage("Not saved: the patch list has changed. Open Save again.");
+				notSaved("Not saved: the list has changed");
 				return false;
 			}
 			// it takes the place of the patch it replaces
 			final JSONObject old = userData.getJSONObject(overWriteIndex);
 			patch.put(K.PATCH_BANK.key(), old.getInt(K.PATCH_BANK.key()));
 			patch.put(K.PATCH_SLOT.key(), old.getInt(K.PATCH_SLOT.key()));
-		} else {
-			// the first free slot of the current user bank (U1 while a
-			// factory bank is current), else of the banks after it
-			final int cb = currentBank;
-			final int from = cb >= FACTORY_BANKS && cb < FACTORY_BANKS + USER_BANKS ? cb - FACTORY_BANKS : 0;
-			final int free = freeUserSlot(userData, from * BANK_SLOTS);
+		} else if (toBank < 0) {
+			final int free = newUserSlot(userData);
 			if (free < 0) {
 				log.warn("Not saved: all {} user slots are taken", USER_BANKS * BANK_SLOTS);
-				SynthPi.uiMessage("Not saved: all user slots are taken.");
+				notSaved("Not saved: all user slots are taken");
 				return false;
 			}
 			patch.put(K.PATCH_BANK.key(), free / BANK_SLOTS + 1);
@@ -801,24 +850,29 @@ public class PresetHandler {
 		info.put(K.UI_SELECTED_TAGS.key(), new JSONArray(Arrays.asList(P.LAST_LOADED_PATCH_TAGS)));
 		// the current sound's automatic tags (shown, not editable)
 		info.put(K.UI_AUTO_TAGS.key(), new JSONArray(Arrays.asList(PatchTags.derived(P.VAL))));
+		info.put(K.PREF_PROGRAM_FROM_0.key(), P.PROGRAM_FROM_0);
+		// where Save as New puts it
+		final int free = newUserSlot(l.userJson == null ? new JSONArray() : l.userJson);
+		if (free >= 0) {
+			JSONObject to = new JSONObject();
+			to.put(K.UI_MIDI_BANK.key(), FACTORY_BANKS + free / BANK_SLOTS);
+			to.put(K.PATCH_SLOT.key(), free % BANK_SLOTS);
+			info.put("newslot", to);
+		}
 		// the loaded patch, if the list still has it at its id under its name
-		final String id = P.LAST_LOADED_PATCH_ID;
-		if (id != null && id.length() > 1) {
-			final Patch[] in = id.startsWith("u") ? l.user : id.startsWith("f") ? l.factory : null;
-			int ix = -1;
-			try {
-				ix = Integer.parseInt(id.substring(1));
-			} catch (NumberFormatException e) {
-				// not ours
+		final int[] at = loadedPatch(l);
+		if (at != null) {
+			final Patch p = (at[0] == 1 ? l.user : l.factory)[at[1]];
+			JSONObject loaded = new JSONObject();
+			loaded.put(K.UI_PATCH_ID.key(), P.LAST_LOADED_PATCH_ID);
+			loaded.put(K.PATCH_NAME.key(), p.name);
+			loaded.put("source", at[0] == 1 ? "user" : "factory");
+			final int bank = midiBankOf(p, at[0] == 1);
+			if (bank >= 0 && p.slot >= 0) {
+				loaded.put(K.UI_MIDI_BANK.key(), bank);
+				loaded.put(K.PATCH_SLOT.key(), p.slot);
 			}
-			if (in != null && ix >= 0 && ix < in.length && in[ix] != null
-					&& in[ix].name.equals(P.LAST_LOADED_PATCH_NAME)) {
-				JSONObject loaded = new JSONObject();
-				loaded.put(K.UI_PATCH_ID.key(), id);
-				loaded.put(K.PATCH_NAME.key(), in[ix].name);
-				loaded.put("source", id.startsWith("u") ? "user" : "factory");
-				info.put(K.UI_LOADED.key(), loaded);
-			}
+			info.put(K.UI_LOADED.key(), loaded);
 		}
 		return info;
 	}
@@ -831,6 +885,7 @@ public class PresetHandler {
 			result.put(K.UI_USER_PATCH_LIST.key(), createPatchList(l.userJson, l.user, "u", complete));
 		}
 		result.put(K.UI_TAG_VOCABULARY.key(), PatchTags.vocabulary());
+		result.put(K.PREF_PROGRAM_FROM_0.key(), P.PROGRAM_FROM_0);
 		return result;
 	}
 	
@@ -851,7 +906,7 @@ public class PresetHandler {
 				entry.put(K.UI_PATCH_ID.key(), prefix+i);
 				final int bank = midiBankOf(pp, prefix.equals("u"));
 				if (bank >= 0 && pp.slot >= 0) {
-					entry.put("midibank", bank);
+					entry.put(K.UI_MIDI_BANK.key(), bank);
 					entry.put(K.PATCH_SLOT.key(), pp.slot);
 				}
 				if (complete) {
@@ -941,6 +996,22 @@ public class PresetHandler {
 		return new JSONArray(all);
 	}
 
+	/** A save that was refused: the log window and, for a moment, the patch
+	 * button of every browser (/patch/notice). */
+	private static void notSaved(String why) {
+		SynthPi.uiMessage(why + ".");
+		ControlMessageDispatcher.INSTANCE.sendToAll("/patch/notice=" + why);
+	}
+
+	/** Where Save as New puts a patch: the first free slot of the current user
+	 * bank (U1 while a factory bank is current), else of the banks after it;
+	 * (bank − 1) · 128 + slot, or -1 if all are taken. */
+	private static int newUserSlot(JSONArray userData) {
+		final int cb = currentBank;
+		final int from = cb >= FACTORY_BANKS && cb < FACTORY_BANKS + USER_BANKS ? cb - FACTORY_BANKS : 0;
+		return freeUserSlot(userData, from * BANK_SLOTS);
+	}
+
 	/** First free user slot ((bank − 1) · 128 + slot) from {@code from} on,
 	 * wrapping around once; -1 if all are taken. */
 	private static int freeUserSlot(JSONArray userData, int from) {
@@ -1010,6 +1081,7 @@ public class PresetHandler {
 		settings.put(K.PREF_TRANSFER_PERFORMANCE_DATA.key(), P.HTTP_SEND_PERFORMACE_DATA);
 		settings.put(K.PREF_LIMITER_ENABLED.key(), P.LIMITER_ENABLED);
 		settings.put(K.PREF_MIDI_CLOCK_FOLLOW.key(), P.MIDI_CLOCK_FOLLOW);
+		settings.put(K.PREF_PROGRAM_FROM_0.key(), P.PROGRAM_FROM_0);
 		settings.put(K.PREF_AUDIO_DEVICE_NAME.key(), P.AUDIO_DEVICE_NAME);
 		settings.put(K.PREF_DISPLAY_BRIGHTNESS.key(), DisplayDimmer.getBrightnessPercent());
 		// UI shows the brightness control only when a backlight is controlled
@@ -1155,6 +1227,9 @@ public class PresetHandler {
 		if (settings.has(K.PREF_DISPLAY_BRIGHTNESS.key())) {
 			DisplayDimmer.setBrightnessPercent(settings.getInt(K.PREF_DISPLAY_BRIGHTNESS.key()));
 		}
+		if (settings.has(K.PREF_PROGRAM_FROM_0.key())) {
+			P.PROGRAM_FROM_0 = settings.getBoolean(K.PREF_PROGRAM_FROM_0.key());
+		}
 		if (settings.has(K.PREF_MIDI_CLOCK_FOLLOW.key())) {
 			ClockInput.setFollow(settings.getBoolean(K.PREF_MIDI_CLOCK_FOLLOW.key()));
 		}
@@ -1284,6 +1359,7 @@ public class PresetHandler {
 		PREF_AUDIO_DEVICE_NAME("audiodevicename"),
 		PREF_TEMPO("tempo"),
 		PREF_MIDI_CLOCK_FOLLOW("midiclock"),
+		PREF_PROGRAM_FROM_0("programfrom0"),
 
 		UI_EXISTINGPATCHES("existingPatches"), 
 		UI_TAG_VOCABULARY("tagvocabulary"),
@@ -1299,7 +1375,9 @@ public class PresetHandler {
 		UI_OVERWRITE_NAME("overwritename"),
 		/** save info: the loaded patch, if it is in a list ({id, name, source}) */
 		UI_LOADED("loaded"),
-		UI_LOADED_ID("loadedid");
+		UI_LOADED_ID("loadedid"),
+		/** lists and save: a bank as MIDI Bank Select numbers it (0-3 F1-F4, 4-11 U1-U8) */
+		UI_MIDI_BANK("midibank");
 		
 		private String key;
 		private K(String key) {

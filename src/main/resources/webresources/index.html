@@ -19,7 +19,7 @@
       <span class="topsp"></span>
       <div class="patchnav">
         <button id="patch-prev" class="stepbtn" title="Previous patch" aria-label="Previous patch"><svg viewBox="0 0 24 24"><path d="M15 5 L8 12 L15 19"/></svg></button>
-        <button id="patch-btn" class="patchbtn" title="Load a patch"><span id="patch-name">Init patch</span></button>
+        <button id="patch-btn" class="patchbtn" title="Load a patch"><span id="patch-slot" hidden></span><span id="patch-name">Init patch</span></button>
         <button id="patch-next" class="stepbtn" title="Next patch" aria-label="Next patch"><svg viewBox="0 0 24 24"><path d="M9 5 L16 12 L9 19"/></svg></button>
       </div>
       <button id="btn-learn" class="textbtn" title="Hover a control, then move a MIDI controller">MIDI Learn</button>
@@ -124,6 +124,7 @@
           <button type="button" data-source="all">All</button>
           <button type="button" data-source="user">User</button>
           <button type="button" data-source="factory">Factory</button>
+          <button type="button" data-source="banks">Banks</button>
         </div>
         <button id="btn-random" class="modal-action" type="button">Randomize</button>
         <button id="btn-patch-save" class="modal-action" type="button">Save</button>
@@ -164,14 +165,14 @@
           <p class="save-note"></p>
         </div>
         <div class="save-foot">
-          <button class="save-replace-open" type="button">Save Over Another Patch …</button>
+          <button class="save-replace-open" type="button">Choose a Slot …</button>
           <button id="savebutton" type="button">Save as New</button>
           <button id="saveupdate" class="save-primary" type="button">Save</button>
         </div>
       </div>
       <div class="save-tags"></div>
       <div class="save-replace">
-        <p class="save-note">Tap a patch to replace it with the current sound.</p>
+        <p class="save-note"></p>
         <div class="existing-patches"></div>
       </div>
     </div>

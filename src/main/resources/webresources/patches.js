@@ -14,6 +14,9 @@ import { socket } from "./socket.js";
 import * as modal from "./modal.js";
 import { isKiosk } from "./kiosk.js";
 import { OSC_ENGINES } from "./layout.js";
+import { BankGrid, FACTORY_BANKS, USER_BANKS, isUserBank, parsePlace, setFromZero, slotLabel } from "./banks.js";
+
+const USER_BANK_LIST = Array.from({ length: USER_BANKS }, (_, i) => FACTORY_BANKS + i);
 
 class Patches {
 	constructor() {
@@ -47,6 +50,33 @@ class Patches {
 		// save dialog: the tags picked, kept while the dialog is open
 		this.saveTags = [];
 		this._tagsTouched = false;
+		// where the loaded patch sits ({bank, slot}, from /patch/slot), or null
+		this.place = null;
+		// a slot picked for Save as New (an empty slot tapped), or null
+		this.saveTarget = null;
+		this.newSlot = null;
+		this.slotDisplay = document.getElementById("patch-slot");
+
+		// Banks view of the browser: the source button "Banks" swaps the tag
+		// filter and the list for the bank grid
+		this.browseGrid = new BankGrid({
+			banks: () => this._browseBanks(),
+			cell: (b, p, at) => this._browseCell(b, p, at),
+			title: "Banks",
+			// previous / next steps through the shown bank
+			onShow: () => {
+				if (this.filter && this.filter.source === "banks") this.order = this.browseGrid.patchesOf(this.browseGrid.bank);
+			},
+		});
+		this.browseGrid.el.classList.add("browse-banks");
+		this.loadWindow.querySelector(".listcontent").after(this.browseGrid.el);
+		// save dialog: pick a slot (replace a patch or fill an empty one)
+		this.saveGrid = new BankGrid({
+			banks: () => USER_BANK_LIST,
+			cell: (b, p, at) => this._saveCell(b, p, at),
+			title: "Your banks",
+		});
+		this.saveWindow.querySelector(".existing-patches").appendChild(this.saveGrid.el);
 
 		this._wireToolbar();
 		this._wireServerListeners();
@@ -67,15 +97,16 @@ class Patches {
 	/** Open the save dialog now (cached or "Loading…"), refresh in background.
 	 * Until this open's reply arrives the cached info may name another patch
 	 * as the loaded one, so "Save" (over it) waits for the reply. */
-	openSave() {
+	openSave(target = null) {
+		this.saveTarget = target;
 		this._nameTouched = false;
 		this._tagsTouched = false;
 		this.saveFresh = false;
 		this._showSaveView("main");
-		if (this.saveJSON === null) {
-			this.saveWindow.querySelector(".existing-patches").innerHTML = '<div class="loading">Loading …</div>';
-		} else {
+		if (this.saveJSON !== null) {
 			this._renderSaveInfo(JSON.parse(this.saveJSON));
+		} else {
+			this._renderSaveActions();
 		}
 		modal.open(this.saveWindow);
 		socket.send("/command/getsaveinfo", 1);
@@ -143,21 +174,24 @@ class Patches {
 		// a program change hit an empty slot: the sound stays, the button says
 		// so for a moment, then shows the patch name again
 		socket.onCommand("/patch/empty", (path, value) => {
-			const el = this.patchNameDisplay;
-			if (!el) return;
-			if (!this.emptyTimer) this.nameBeforeEmpty = el.textContent;
-			clearTimeout(this.emptyTimer);
-			el.textContent = `${value} is empty`;
-			this.emptyTimer = setTimeout(() => {
-				this.emptyTimer = null;
-				el.textContent = this.nameBeforeEmpty;
-			}, 2500);
+			const at = parsePlace(value);
+			if (at) this._flash(`${slotLabel(at.bank, at.slot)} is empty`);
+		});
+		// a save was refused (the slot was taken meanwhile, …)
+		socket.onCommand("/patch/notice", (path, value) => this._flash(value));
+		// where the loaded patch sits; comes just before /patch/name
+		socket.onCommand("/patch/slot", (path, value) => {
+			this.place = parsePlace(value);
+			if (this.place) this.browseGrid.showSlot(this.place.bank, this.place.slot);
+			this.browseGrid.mark(this.place);
+			this._renderSlot();
 		});
 		// /patch/name carries a string, not a number — handle as command.
 		socket.onCommand("/patch/name", (path, value) => {
 			if (this.emptyTimer) {
 				clearTimeout(this.emptyTimer);
 				this.emptyTimer = null;
+				this._renderSlot();
 			}
 			if (this.patchNameDisplay) this.patchNameDisplay.textContent = value;
 			// quick taps: the reply to an earlier step can arrive after the next
@@ -170,6 +204,21 @@ class Patches {
 			}
 			this._markCurrent();
 		});
+	}
+
+	/** A short note in place of the patch name, then the name again. */
+	_flash(text) {
+		const el = this.patchNameDisplay;
+		if (!el) return;
+		if (!this.emptyTimer) this.nameBeforeEmpty = el.textContent;
+		clearTimeout(this.emptyTimer);
+		el.textContent = text;
+		if (this.slotDisplay) this.slotDisplay.hidden = true;
+		this.emptyTimer = setTimeout(() => {
+			this.emptyTimer = null;
+			el.textContent = this.nameBeforeEmpty;
+			this._renderSlot();
+		}, 2500);
 	}
 
 	closeAll() {
@@ -188,6 +237,11 @@ class Patches {
 	_currentIndex(list = this.order) {
 		if (this.currentId !== null) {
 			const i = list.findIndex((p) => p.id === this.currentId);
+			if (i >= 0) return i;
+		}
+		const at = this.place;
+		if (at) {
+			const i = list.findIndex((p) => p.midibank === at.bank && p.slot === at.slot);
 			if (i >= 0) return i;
 		}
 		const name = this.patchNameDisplay ? this.patchNameDisplay.textContent : "";
@@ -213,6 +267,8 @@ class Patches {
 	_markCurrent() {
 		const i = this._currentIndex();
 		const id = i >= 0 ? this.order[i].id : null;
+		const p = i >= 0 ? this.order[i] : null;
+		this.browseGrid.mark(p && Number.isInteger(p.slot) ? { bank: p.midibank, slot: p.slot } : this.place);
 		this.loadWindow.querySelectorAll(".patch-entry[data-id]").forEach((el) => {
 			el.classList.toggle("current", el.dataset.id === id);
 		});
@@ -275,6 +331,8 @@ class Patches {
 		const byType = (a, b) => rank(a) - rank(b) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 		section("user", "Your Patches", (data.user || []).slice().sort(byType));
 		section("factory", "Factory Patches", data.factory);
+		setFromZero(data.programfrom0);
+		this.browseGrid.setPatches(this.items);
 		this.noMatch = document.createElement("div");
 		this.noMatch.className = "empty";
 		this.noMatch.textContent = "No patch has all of these tags. Tap a lit tag to drop it, or Clear.";
@@ -288,6 +346,10 @@ class Patches {
 	 * the dialog header stays put; fader.css). */
 	_scrollToCurrent() {
 		if (!this.loadWindow.classList.contains("shown")) return;
+		if (this.filter.source === "banks") {
+			if (this.place) this.browseGrid.showSlot(this.place.bank, this.place.slot);
+			return;
+		}
 		const list = this.loadWindow.querySelector(".listcontent");
 		const el = list.querySelector(".patch-entry.current");
 		if (!el) return;
@@ -334,7 +396,8 @@ class Patches {
 	/** Does the item pass the source and every facet except `except`? */
 	_matches(item, except) {
 		const f = this.filter;
-		if (f.source !== "all" && item.source !== f.source) return false;
+		const source = this._source();
+		if (source !== "all" && item.source !== source) return false;
 		for (const facet of FACETS) {
 			if (facet === except) continue;
 			const sel = f[facet];
@@ -396,11 +459,12 @@ class Patches {
 			box.appendChild(band);
 			this.bands[t.key] = band;
 		}
-		// source: the segmented buttons in the dialog header
+		// source: the segmented buttons in the dialog header (Banks: the grid)
 		this.loadWindow.querySelectorAll(".patch-source button").forEach((b) => {
 			b.onclick = () => {
 				this.filter.source = b.dataset.source;
 				this._applyFilter();
+				this._scrollToCurrent();
 			};
 		});
 	}
@@ -417,6 +481,8 @@ class Patches {
 	_applyFilter() {
 		const f = this.filter;
 		saveFilter(f);
+		const banks = f.source === "banks";
+		this.loadWindow.dataset.view = banks ? "banks" : "list";
 		const groupCount = new Map();
 		this.order = [];
 		for (const item of this.items) {
@@ -425,12 +491,15 @@ class Patches {
 			if (show) {
 				groupCount.set(item.group, (groupCount.get(item.group) || 0) + 1);
 				groupCount.set(item.source, (groupCount.get(item.source) || 0) + 1);
-				this.order.push(item);
+				if (!banks) this.order.push(item);
 			}
 		}
+		// the Banks view steps through the shown bank in slot order, the tag
+		// filter left aside
+		if (banks) this.order = this.browseGrid.patchesOf(this.browseGrid.bank);
 		// section titles only while both sources are listed and both have
 		// patches; the source buttons say it otherwise
-		const both = f.source === "all" && this.items.some((i) => i.source === "user");
+		const both = this._source() === "all" && this.items.some((i) => i.source === "user");
 		for (const h of this.heads || []) {
 			if (h.group === null) h.el.hidden = !both;
 			else if (h.group === "empty") h.el.hidden = f.source !== h.source || this.items.some((i) => i.source === h.source);
@@ -440,15 +509,16 @@ class Patches {
 			}
 		}
 		// nothing passes the tags (but the source has patches)
-		const anyInSource = this.items.some((i) => f.source === "all" || i.source === f.source);
+		const anyInSource = this.items.some((i) => this._source() === "all" || i.source === this._source());
 		if (this.noMatch) this.noMatch.hidden = this.order.length > 0 || !anyInSource;
 		// chips: count of patches the chip adds within the other facets'
 		// selection. Chips never hide (the grid would get holes): a chip no
 		// patch would pass dims.
+		const source = this._source();
 		for (const c of this.chips || []) {
 			let n = 0;
 			for (const item of this.items) {
-				if (f.source !== "all" && item.source !== f.source) continue;
+				if (source !== "all" && item.source !== source) continue;
 				if (!this._facetTags(item, c.facet).includes(c.tag)) continue;
 				if (this._matches(item, c.facet)) n++;
 			}
@@ -473,6 +543,53 @@ class Patches {
 		this._markCurrent();
 	}
 
+	/** The list's source; the Banks view counts as All for the chip counts. */
+	_source() {
+		return this.filter.source === "banks" ? "all" : this.filter.source;
+	}
+
+	// ---- banks ------------------------------------------------------------
+
+	/** Factory banks that hold patches (F1 always), then every user bank. */
+	_browseBanks() {
+		const out = [0];
+		for (let b = 1; b < FACTORY_BANKS; b++) {
+			if (this.browseGrid.patchesOf(b).length) out.push(b);
+		}
+		return out.concat(USER_BANK_LIST);
+	}
+
+	/** A slot of the browser's grid: a patch loads; an empty user slot offers
+	 * to save the current sound there. */
+	_browseCell(b, p, at) {
+		if (p) {
+			b.style.setProperty("--cat", typeColor(p.type));
+			b.title = `${slotLabel(at.bank, at.slot)} ${p.name}`;
+			b.addEventListener("click", () => {
+				this.loadPatch(p);
+				this.browseGrid.mark({ bank: at.bank, slot: at.slot });
+			});
+		} else if (isUserBank(at.bank)) {
+			b.title = `${slotLabel(at.bank, at.slot)} is empty: save the current sound here`;
+			b.querySelector(".pname").textContent = "Save here";
+			b.classList.add("free");
+			b.addEventListener("click", () => {
+				modal.closeAll();
+				this.openSave(at);
+			});
+		} else {
+			b.disabled = true;
+		}
+	}
+
+	/** The loaded patch's slot before its name on the patch button. */
+	_renderSlot() {
+		const el = this.slotDisplay;
+		if (!el) return;
+		el.textContent = this.place ? slotLabel(this.place.bank, this.place.slot) : "";
+		el.hidden = !this.place;
+	}
+
 	// ---- save dialog ------------------------------------------------------
 	//
 	// Three views in one dialog (data-view on #savepatchwindow):
@@ -490,7 +607,8 @@ class Patches {
 			const l = this.saveLoaded;
 			if (l && l.source === "user") this._submitSave(l.id, l.name, true);
 		});
-		document.getElementById("savebutton").addEventListener("click", () => this._submitSave());
+		document.getElementById("savebutton").addEventListener("click", () =>
+			this._submitSave(null, null, false, this.saveTarget));
 		const nameInput = document.getElementById("savename");
 		nameInput.addEventListener("input", () => {
 			this._nameTouched = true;
@@ -499,9 +617,9 @@ class Patches {
 		nameInput.addEventListener("keydown", (e) => {
 			if (e.key !== "Enter") return;
 			e.preventDefault();
-			// Enter does what the first button says
+			// Enter does what the main button says
 			const up = document.getElementById("saveupdate");
-			(up.hidden ? document.getElementById("savebutton") : up).click();
+			(up.hidden || this.saveTarget ? document.getElementById("savebutton") : up).click();
 		});
 	}
 
@@ -509,15 +627,17 @@ class Patches {
 		const w = this.saveWindow;
 		w.dataset.view = view;
 		w.querySelector(".save-title").textContent =
-			view === "tags" ? "Tags" : view === "replace" ? "Save Over Another Patch" : "Save Patch";
+			view === "tags" ? "Tags" : view === "replace" ? "Choose a Slot" : "Save Patch";
 		w.scrollTop = 0;
 		if (view === "main") this._renderSaveSummary();
 	}
 
 	_renderSaveInfo(info) {
 		if (info.tagvocabulary) this.vocab = info.tagvocabulary;
+		setFromZero(info.programfrom0);
 		this.saveAuto = info.auto || [];
 		this.saveLoaded = info.loaded || null;
+		this.newSlot = info.newslot ? { bank: info.newslot.midibank, slot: info.newslot.slot } : null;
 		// A sound started from a template (Init VA, …) is not a template
 		// itself: Template is not handed on, and the name starts empty, so
 		// you have to choose both. Only your own templates keep the tag, and
@@ -538,7 +658,7 @@ class Patches {
 			nameInput.value = fromTemplate || !this.patchNameDisplay ? "" : this.patchNameDisplay.textContent;
 		}
 		this._renderSaveActions();
-		this._renderReplaceList(info.existingPatches || []);
+		this._renderSlots(info.existingPatches || []);
 
 		// Kiosk: no automatic focus, or the on-screen keyboard would cover
 		// the buttons; tapping the name field opens it.
@@ -559,16 +679,24 @@ class Patches {
 		update.disabled = !this.saveFresh || !name;
 		asNew.disabled = !name;
 		asNew.classList.toggle("save-primary", !own);
+		// a slot picked from the grid makes Save as New the main button
+		asNew.classList.toggle("save-primary", !own || !!this.saveTarget);
+		update.classList.toggle("save-primary", own && !this.saveTarget);
 		const note = this.saveWindow.querySelector(".save-main .save-note");
+		const to = this.saveTarget || this.newSlot;
+		const where = to ? slotLabel(to.bank, to.slot) : null;
+		const at = (l) => (Number.isInteger(l.slot) ? ` in ${slotLabel(l.midibank, l.slot)}` : "");
 		let text = "";
 		if (!name) {
 			text = "Type a name to save.";
-		} else if (own) {
+		} else if (own && !this.saveTarget) {
 			text = name === loaded.name
-				? `Save replaces your patch “${loaded.name}”.`
-				: `Save replaces your patch “${loaded.name}” and renames it “${name}”.`;
+				? `Save replaces your patch “${loaded.name}”${at(loaded)}.`
+				: `Save replaces your patch “${loaded.name}”${at(loaded)} and renames it “${name}”.`;
 		} else if (loaded && loaded.source === "factory") {
-			text = `“${loaded.name}” is a factory patch and stays as it is. Your version is saved as a new patch.`;
+			text = `“${loaded.name}” is a factory patch and stays as it is. Save as New puts your version${where ? ` in ${where}` : ""}.`;
+		} else if (where) {
+			text = `Save as New puts it in ${where}.`;
 		} else if (this.saveFresh || this.saveJSON !== null) {
 			text = "This sound is not saved yet.";
 		}
@@ -678,49 +806,50 @@ class Patches {
 		box.appendChild(foot);
 	}
 
-	/** The user patches, to save over one of them, each with a delete button. */
-	_renderReplaceList(patches) {
+	/** The user banks, to save into an empty slot or over a patch (each
+	 * patch with a delete button). Opens on the bank the save goes to. */
+	_renderSlots(patches) {
+		this.saveGrid.setPatches(patches);
+		const l = this.saveLoaded;
+		const to = this.saveTarget
+			|| (l && l.source === "user" && Number.isInteger(l.slot) ? { bank: l.midibank, slot: l.slot } : null)
+			|| this.newSlot;
+		if (to) this.saveGrid.showSlot(to.bank, to.slot);
+		this.saveGrid.mark(l && l.source === "user" && Number.isInteger(l.slot) ? { bank: l.midibank, slot: l.slot } : null);
+		const own = l && l.source === "user";
+		this.saveWindow.querySelector(".save-replace .save-note").textContent = own
+			? "Tap an empty slot to save there (your patch stays where it is), or a patch to replace it."
+			: "Tap an empty slot to save there, or a patch to replace it.";
+	}
+
+	/** A slot of the save dialog's grid. */
+	_saveCell(b, p, at) {
+		const label = slotLabel(at.bank, at.slot);
+		if (!p) {
+			b.querySelector(".pname").textContent = "Save here";
+			b.classList.add("free");
+			b.title = `Save the current sound in ${label}`;
+			b.addEventListener("click", () => this._submitSave(null, null, false, at));
+			return;
+		}
 		const types = (this.vocab && this.vocab.type) || [];
-		const existing = this.saveWindow.querySelector(".existing-patches");
-		existing.textContent = "";
+		b.style.setProperty("--cat", typeColor(types.includes((p.tags || [])[0]) ? p.tags[0] : ""));
 		const loadedId = this.saveLoaded && this.saveLoaded.source === "user" ? this.saveLoaded.id : null;
-		let shown = 0;
-		for (const v of patches) {
-			if (v.id === loadedId) continue; // that's what "Save" does
-			shown++;
-			const type = types.includes((v.tags || [])[0]) ? v.tags[0] : "";
-			const wrap = document.createElement("div");
-			wrap.className = "patch-row";
-			wrap.style.setProperty("--cat", typeColor(type));
-			const overwrite = document.createElement("a");
-			overwrite.href = "#";
-			overwrite.className = "patch-entry overwrite";
-			overwrite.innerHTML = `<span class="category">${escapeHtml(type)}</span><span class="pname">${escapeHtml(v.name)}</span>`;
-			overwrite.addEventListener("click", (ev) => {
-				ev.preventDefault();
-				this._submitSave(v.id, v.name, false);
-			});
-			const del = document.createElement("a");
-			del.href = "#";
-			del.className = "patch-delete";
-			del.textContent = "✕";
-			del.title = `Delete patch ${v.name}`;
-			del.addEventListener("click", async (ev) => {
-				ev.preventDefault();
-				ev.stopPropagation();
-				if (await modal.ask(`Delete your patch “${v.name}”? This can't be undone.`, "Delete")) {
-					// the server answers with a fresh list (stays in this view)
-					socket.send("/command/savepatch", JSON.stringify({action: "delete", overwrite: v.id}));
-				}
-			});
-			wrap.appendChild(overwrite);
-			wrap.appendChild(del);
-			existing.appendChild(wrap);
-		}
-		if (shown === 0) {
-			existing.innerHTML = '<div class="empty"><em>No other patches of yours yet.</em></div>';
-		}
-		this.saveWindow.querySelector(".save-replace-open").hidden = shown === 0;
+		b.title = `Replace ${label} “${p.name}” with the current sound`;
+		b.addEventListener("click", () => this._submitSave(p.id, p.name, p.id === loadedId));
+		const del = document.createElement("span");
+		del.className = "cell-del";
+		del.setAttribute("role", "button");
+		del.textContent = "✕";
+		del.title = `Delete ${label} “${p.name}”`;
+		del.addEventListener("click", async (ev) => {
+			ev.stopPropagation();
+			if (await modal.ask(`Delete your patch “${p.name}” in ${label}? This can't be undone.`, "Delete")) {
+				// the server answers with a fresh list (stays in this view)
+				socket.send("/command/savepatch", JSON.stringify({ action: "delete", overwrite: p.id }));
+			}
+		});
+		b.appendChild(del);
 	}
 
 	/** The picked Type tags in pick order (the first is the primary). */
@@ -737,9 +866,10 @@ class Patches {
 		return h;
 	}
 
-	/** Save as a new patch (no id), or over the user patch `overwriteId`
+	/** Save as a new patch (no id; into `target` {bank, slot} if given, else
+	 * where the server puts it), or over the user patch `overwriteId`
 	 * (`overwriteName` is what it is called now: the server checks it). */
-	async _submitSave(overwriteId, overwriteName, isLoaded) {
+	async _submitSave(overwriteId, overwriteName, isLoaded, target = null) {
 		const name = document.getElementById("savename").value.trim();
 		if (!name) return;
 		const types = this._saveTypes();
@@ -757,13 +887,19 @@ class Patches {
 				: `Replace your patch “${overwriteName}” with the current sound, named “${name}”? “${overwriteName}” will be gone.`;
 			if (!(await modal.ask(message, "Replace"))) return;
 		}
-		socket.send("/command/savepatch", JSON.stringify({
+		const msg = {
 			action: "save",
 			name: name,
 			tags: tags,
 			overwrite: overwriteId,
 			overwritename: overwriteName,
-		}));
+		};
+		// into a picked empty slot (the server checks it is still free)
+		if (!overwriteId && target) {
+			msg.midibank = target.bank;
+			msg.slot = target.slot;
+		}
+		socket.send("/command/savepatch", JSON.stringify(msg));
 		this.closeAll();
 	}
 }
@@ -843,7 +979,7 @@ function loadFilter() {
 	try {
 		const s = JSON.parse(localStorage.getItem(FILTER_KEY));
 		if (s && typeof s === "object") {
-			if (["all", "user", "factory"].includes(s.source)) f.source = s.source;
+			if (["all", "user", "factory", "banks"].includes(s.source)) f.source = s.source;
 			if (FILTER_TABS.some((t) => t.key === s.tab)) f.tab = s.tab;
 			for (const k of FACETS) if (Array.isArray(s[k])) f[k] = s[k].filter((t) => typeof t === "string").map((t) => OLD_ENGINE_TAGS[t] || t);
 		}

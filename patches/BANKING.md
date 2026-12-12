@@ -1,6 +1,6 @@
 # Patch banking
 
-Agreed 2026-12-12. Step 1 (the banking core) is built; steps 2 and 3 are not. This replaces the old scheme, where program changes 0–63 picked factory slots and 64–127 picked user patches by list position. Everything here is settled; the names of the styles and of picked Inits may still change once they are heard.
+Agreed 2026-12-12. Steps 1 (the banking core) and 2 (browser and save) are built; step 3 is not. This replaces the old scheme, where program changes 0–63 picked factory slots and 64–127 picked user patches by list position. Everything here is settled; the names of the styles and of picked Inits may still change once they are heard.
 
 ## Why
 

@@ -97,6 +97,8 @@ public class P {
 	// matters.
 	public static boolean HTTP_SEND_PERFORMACE_DATA = true;
 	public static boolean LIMITER_ENABLED = true;
+	/** Settings' Program Numbers From 0: slots are shown as the MIDI program number (0-127), else counted from 1. */
+	public static boolean PROGRAM_FROM_0 = false;
 	/** Internal tempo in BPM (settings.json "tempo"): synced LFOs, loops and
 	 * delay run at it while no MIDI clock is followed ({@link
 	 * de.privatepublic.pi.synth.sync.ClockInput}). Offline renders keep the

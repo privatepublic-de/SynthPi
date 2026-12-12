@@ -133,6 +133,7 @@ class Settings {
 					<span class="displaybrightness-value">${s.displaybrightness}%</span></span></label>` : ""}
 				<div class="settings-section-label">MIDI Inputs</div>
 				<label class="setting-row"><span>Follow MIDI Clock <small>synced LFOs, loops and delay follow an incoming clock; off: always the tempo under Out</small></span> <input type="checkbox" name="midiclock" ${s.midiclock !== false ? "checked" : ""}><span class="sw-on">On</span></label>
+				<label class="setting-row"><span>Program Numbers From 0 <small>slots show the MIDI program number (0–127) instead of counting from 1</small></span> <input type="checkbox" name="programfrom0" ${s.programfrom0 ? "checked" : ""}><span class="sw-on">On</span></label>
 				${portsSection}
 				<div class="settings-footer">
 					<button class="settings-save" type="button">Save Settings</button>
@@ -192,6 +193,7 @@ class Settings {
 			audiodevicename: newDevice,
 			limiterenabled: get("limiterenabled").checked,
 			midiclock: get("midiclock").checked,
+			programfrom0: get("programfrom0").checked,
 		};
 		if (get("displaybrightness")) {
 			data.displaybrightness = parseInt(get("displaybrightness").value);

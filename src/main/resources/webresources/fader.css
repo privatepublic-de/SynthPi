@@ -157,6 +157,13 @@ body.fui {
   background: var(--surface);
   text-align: left;
 }
+/* the loaded patch's bank and slot (banks.js), before its name */
+#patch-slot {
+  flex: none;
+  font-size: 13px;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
 #patch-name {
   flex: 1;
   overflow: hidden;
@@ -1863,11 +1870,8 @@ body.desk #tempowindow .tempo-hint::before {
 .fui #savepatchwindow .existing-patches {
   flex: 1 1 auto;
   min-height: 0;
-  overflow-y: auto;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-content: start;
-  gap: 5px;
+  display: flex;
+  flex-direction: column;
 }
 .fui #savepatchwindow .existing-patches > .empty,
 .fui #savepatchwindow .existing-patches > .loading {
@@ -3036,4 +3040,138 @@ body.connecting #idle-screen {
 }
 .routing-flow .rt-filter:focus-visible rect {
   stroke-width: 3;
+}
+
+/* ---- banks (banks.js): the browser's Banks view, the save dialog's slots --
+   One page of 32 slots, four columns of eight (1-8 down the first), sized
+   to fill the dialog: no scrolling on the Pi. Bank tabs left, page tabs
+   right, drawn like the facet tabs. */
+.fui #patchlistwindow[data-view="banks"] .patch-filter,
+.fui #patchlistwindow[data-view="banks"] .listcontent,
+.fui #patchlistwindow:not([data-view="banks"]) .browse-banks {
+  display: none;
+}
+.fui .bankview {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.fui .bank-tabs {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  height: 40px;
+  margin-top: 6px;
+  border-bottom: 1px solid var(--surface-hi);
+}
+.fui #savepatchwindow .bank-tabs {
+  margin-top: 0;
+}
+.fui .bank-tabs button {
+  padding: 0 8px;
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  font-family: inherit;
+  font-size: 15px;
+  color: var(--ink-off);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fui .bank-tabs button:first-child {
+  padding-left: 2px;
+}
+.fui .bank-tabs button:last-child {
+  padding-right: 2px;
+}
+.fui .bank-tabs button.on {
+  color: var(--ink);
+  border-bottom-color: var(--hi);
+}
+/* a bank without patches: its name dims */
+.fui .bank-tabs .bank-tab.none:not(.on) {
+  opacity: 0.55;
+}
+.fui .bank-tabs .page-tab {
+  font-size: 13px;
+}
+.fui .bank-tabs .page-tab.first {
+  margin-left: auto;
+}
+.fui .bank-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* fills the Pi's dialog; on a taller screen no higher than a list row */
+  grid-template-rows: repeat(8, minmax(30px, 46px));
+  grid-auto-flow: column;
+  align-content: start;
+  gap: 4px;
+  margin-top: 8px;
+}
+.fui .slot-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 30px;
+  padding: 0 6px 0 7px;
+  background: var(--card);
+  border: 0;
+  border-left: 4px solid var(--cat, var(--line));
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.fui .slot-cell:hover {
+  background: var(--surface-hi);
+}
+.fui .slot-cell .sn {
+  flex: none;
+  min-width: 22px;
+  font-size: 11px;
+  color: var(--ink-off);
+  font-variant-numeric: tabular-nums;
+}
+.fui .slot-cell .pname {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fui .slot-cell.empty {
+  padding-left: 10px;
+  background: none;
+  border: 1px dashed var(--surface-hi);
+  color: var(--ink-off);
+}
+.fui .slot-cell.empty .pname {
+  font-size: 12px;
+}
+.fui .slot-cell.empty:disabled {
+  cursor: default;
+}
+.fui .slot-cell.empty:disabled:hover {
+  background: none;
+}
+.fui .slot-cell.current,
+.fui .slot-cell.current .sn {
+  background: var(--hi);
+  color: #1a1715;
+}
+.fui .slot-cell .cell-del {
+  flex: none;
+  padding: 0 2px 0 4px;
+  font-size: 13px;
+  color: var(--ink-off);
+}
+.fui .slot-cell.current .cell-del {
+  color: #1a1715;
 }
