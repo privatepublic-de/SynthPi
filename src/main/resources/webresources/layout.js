@@ -117,14 +117,15 @@ export const ADD_DESTS = ["Bright", "Odd/Even", "Formant", "Focus", "Stretch", "
  * they differ from MATRIX below. "—" marks a column that engine doesn't
  * read: VA has no wave to sweep (PW n is its Shape fader), Table and
  * Exciter have no pulse width (Exciter: Wave n is string n's Excite, LFO at
- * note start). Exciter calls its oscillators strings. Additive names its
- * Shape columns after their picks (ADD_MTX_COLUMNS). FM: Wave n is pair
- * n's Amount (the index), PW n its Feedback. */
+ * note start). Exciter calls its oscillators strings, FM pairs (each a
+ * modulator → carrier operator pair). Additive names its Shape columns
+ * after their picks (ADD_MTX_COLUMNS). FM: Wave n is pair n's Amount (the
+ * index), PW n its Feedback. */
 export const MTX_MODE_NAMES = {
 	blep: { 2: "Shape 1", 3: "Shape 2", 4: "—", 5: "—" },
 	wt: { 2: "—", 3: "—" },
 	exc: { 4: "Excite 1", 5: "Excite 2", 2: "—", 3: "—", 1: "String 2", 13: "String 1·2" },
-	fm: { 4: "Amount 1", 5: "Amount 2", 2: "Feedback 1", 3: "Feedback 2" },
+	fm: { 4: "Amount 1", 5: "Amount 2", 2: "Feedback 1", 3: "Feedback 2", 1: "Pair 2", 13: "Pair 1·2" },
 };
 /** matrix column (matrix.js TARGETS index) → [its destination pick, oscillator, default] */
 export const ADD_MTX_COLUMNS = {
@@ -180,7 +181,7 @@ const ENGINE = {
 	],
 };
 const OSC2_TUNE = {
-	id: "osc2tune", title: "OSC 2 Tune", titles: { exc: "String 2 Tune" }, span: 2,
+	id: "osc2tune", title: "OSC 2 Tune", titles: { exc: "String 2 Tune", fm: "Pair 2 Tune" }, span: 2,
 	controls: [
 		{ kind: "fader", path: "/osc/2/tuning", label: "Semi", bipolar: true, serverLabel: true, col: 1, mod: 1 },
 		{ kind: "fader", path: "/osc/2/tuning/fine", label: "Fine", bipolar: true, serverLabel: true, col: 2 },
@@ -239,7 +240,8 @@ function excString(n) {
 		],
 	};
 }
-// FM: each oscillator a modulator -> carrier pair. Display, then the pair's
+// FM: each oscillator a modulator -> carrier pair, so FM names them Pair 1
+// and 2 (as Exciter says String). Display, then the pair's
 // pitch (Ratio, Fine), its depth (Amount, Feedback: the matrix's Wave n and
 // PW n columns) and the two operators' waves. Ratio and the waves are
 // stepped faders (FmOscillator.RATIOS, FmWaves.NAMES; value text from the
@@ -247,8 +249,8 @@ function excString(n) {
 function fmOsc(n) {
 	const p = (k) => `/osc/${n}/fm/${k}`;
 	return {
-		id: `fm${n}`, title: `OSC ${n}`, span: 3, scope: n, core: true,
-		header: n === 2 ? [{ kind: "toggle", path: "/osc/2/sync", label: "Sync", tip: "OSC 2 restarts with every cycle of OSC 1" }] : undefined,
+		id: `fm${n}`, title: `Pair ${n}`, span: 3, scope: n, core: true,
+		header: n === 2 ? [{ kind: "toggle", path: "/osc/2/sync", label: "Sync", tip: "Pair 2 restarts with every cycle of Pair 1" }] : undefined,
 		controls: [
 			{ kind: "fader", path: p("ratio"), label: "Ratio", steps: 20, rest: 2, col: 1 },
 			{ kind: "fader", path: p("amount"), label: "Amount", col: 2, mod: n === 1 ? 4 : 5 },
@@ -290,7 +292,7 @@ const SUB = {
 const OSC_MIX = {
 	id: "oscmix", title: "Mix", span: 2,
 	controls: [
-		{ kind: "fader", path: "/osc/mix", label: "OSC 1·2", labels: { exc: "String 1·2" }, mix: true, col: 1, mod: 13 },
+		{ kind: "fader", path: "/osc/mix", label: "OSC 1·2", labels: { exc: "String 1·2", fm: "Pair 1·2" }, mix: true, col: 1, mod: 13 },
 		{ kind: "fader", path: "/osc/2/am", label: "Ringmod", col: 2, mod: 9 },
 		{ kind: "fader", path: "/osc/noiselevel", label: "Noise", col: 1, row: 2, mod: 8 },
 		{ kind: "fader", path: "/osc/gain", label: "Gain", col: 2, row: 2 },
