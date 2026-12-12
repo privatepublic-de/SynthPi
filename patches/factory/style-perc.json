@@ -7,7 +7,7 @@
   "Punchy"
  ],
  "status": "voiced",
- "hint": "a short, dry drum hit that drops an octave; harder hits drop further, the wheel opens it",
+ "hint": "a short, dry drum hit: a noisy attack, an octave drop, every hit a little different; harder hits drop further, the wheel opens it",
  "showcases": "the Perc style of the Init picker: everything but the oscillators, on any engine (draft, not heard yet)",
  "origin": "Style templates, 2026-12-12",
  "version": 12,
@@ -105,17 +105,17 @@
   },
   {
    "index": 20,
-   "val": 0.5,
+   "val": 0.8,
    "path": "/mod/1/depth/filter/1"
   },
   {
    "index": 22,
-   "val": 0.536078,
+   "val": 0.95,
    "path": "/mod/1/rate"
   },
   {
    "index": 23,
-   "val": 0.6857,
+   "val": 0.7024,
    "path": "/amp/volume"
   },
   {
@@ -140,7 +140,7 @@
   },
   {
    "index": 28,
-   "val": 1.0,
+   "val": 0.3,
    "path": "/filter/1/kbdtracking"
   },
   {
@@ -150,7 +150,7 @@
   },
   {
    "index": 30,
-   "val": 0.5,
+   "val": 0.88,
    "path": "/mod/1/depth/pitch"
   },
   {
@@ -305,12 +305,12 @@
   },
   {
    "index": 61,
-   "val": 0.1,
+   "val": 1.0,
    "path": "/mod/1/type"
   },
   {
    "index": 62,
-   "val": 0.0,
+   "val": 1.0,
    "path": "/mod/1/reset"
   },
   {
@@ -420,22 +420,22 @@
   },
   {
    "index": 87,
-   "val": 0.0,
+   "val": 0.1057,
    "path": "/mod/env/2/1"
   },
   {
    "index": 88,
-   "val": 0.0,
+   "val": 0.2475,
    "path": "/mod/env/2/2"
   },
   {
    "index": 89,
-   "val": 1.0,
+   "val": 0.0,
    "path": "/mod/env/2/3"
   },
   {
    "index": 90,
-   "val": 0.0,
+   "val": 0.2475,
    "path": "/mod/env/2/4"
   },
   {
@@ -855,7 +855,7 @@
   },
   {
    "index": 175,
-   "val": 0.5,
+   "val": 1.0,
    "path": "/mod/env/2/depth/lfoamt"
   },
   {
@@ -1195,12 +1195,12 @@
   },
   {
    "index": 243,
-   "val": 0.0,
+   "val": 0.6,
    "path": "/turing/chance"
   },
   {
    "index": 244,
-   "val": 0.5,
+   "val": 0.6,
    "path": "/turing/jitter"
   },
   {
@@ -1215,7 +1215,7 @@
   },
   {
    "index": 247,
-   "val": 0.0,
+   "val": 1.0,
    "path": "/turing/key"
   },
   {
@@ -1250,7 +1250,7 @@
   },
   {
    "index": 254,
-   "val": 0.5,
+   "val": 0.72,
    "path": "/turing/depth/filter/1"
   },
   {
