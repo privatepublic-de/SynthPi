@@ -1,6 +1,6 @@
 # Patch banking
 
-Agreed 2026-12-12. All three steps are built. The eight style templates are drafts (status voiced), not heard yet: they stay out of the release bank until approved. This replaces the old scheme, where program changes 0–63 picked factory slots and 64–127 picked user patches by list position. Everything here is settled; the names of the styles and of picked Inits may still change once they are heard.
+Agreed 2026-12-12. All three steps are built. The eight style templates are in the factory bank (approved 2026-12-12). This replaces the old scheme, where program changes 0–63 picked factory slots and 64–127 picked user patches by list position. Everything here is settled; the names of the styles and of picked Inits may still change once they are heard.
 
 ## Why
 
