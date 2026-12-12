@@ -29,7 +29,7 @@
     {"index": 18, "val": 0.0, "path": "/osc/mix"},
     {"index": 20, "val": 0.5, "path": "/mod/1/depth/filter/1"},
     {"index": 22, "val": 0.536078, "path": "/mod/1/rate"},
-    {"index": 23, "val": 0.63845, "path": "/amp/volume"},
+    {"index": 23, "val": 0.609715, "path": "/amp/volume"},
     {"index": 24, "val": 0.0, "path": "/amp/velocity"},
     {"index": 25, "val": 0.0, "path": "/filter/1/velocity"},
     {"index": 26, "val": 0.0, "path": "/osc/2/sync"},
@@ -339,6 +339,7 @@
     {"index": 334, "val": 0.0, "path": "/osc/1/fm/carwave"},
     {"index": 335, "val": 0.0, "path": "/osc/2/fm/carwave"},
     {"index": 336, "val": 0.0, "path": "/osc/fm/decay"},
-    {"index": 337, "val": 0.5, "path": "/osc/fm/key"}
+    {"index": 337, "val": 0.5, "path": "/osc/fm/key"},
+    {"index": 338, "val": 1.0, "path": "/fx/reverb/type"}
   ]
 }
