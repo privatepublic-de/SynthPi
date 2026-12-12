@@ -290,10 +290,8 @@ class Patches {
 			const headline = this._appendHeadline(list, title);
 			headline.dataset.source = source;
 			this.heads.push({ el: headline, source, group: null });
-			// the server sorts by bank and slot, then primary type: a header for
-			// each run of one type. A type can lead several runs, so the group key
-			// counts runs: a run whose patches are all filtered out hides its
-			// header even when a later run of that type shows
+			// sorted by primary type (below): a header for each run of one type.
+			// The group key counts runs, so a header hides with its run
 			let lastType = null;
 			let run = 0;
 			for (const p of patches || []) {
@@ -332,15 +330,16 @@ class Patches {
 				this.heads.push({ el: empty, source, group: "empty" });
 			}
 		};
-		// user patches come in bank and slot order; listed by primary type,
-		// then name, as the factory types are (the bank view is to come)
+		// both come in bank and slot order; listed by primary type, one header
+		// per type (the Banks view shows the slot order): user patches by
+		// name within a type, factory patches keep their slot order
 		const rank = (p) => {
 			const i = types.indexOf((p.tags || [])[0]);
 			return i < 0 ? types.length : i;
 		};
 		const byType = (a, b) => rank(a) - rank(b) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 		section("user", "Your Patches", (data.user || []).slice().sort(byType));
-		section("factory", "Factory Patches", data.factory);
+		section("factory", "Factory Patches", (data.factory || []).slice().sort((a, b) => rank(a) - rank(b)));
 		setFromZero(data.programfrom0);
 		this.browseGrid.setPatches(this.items);
 		this.initPicker?.setPatches(this.items);
