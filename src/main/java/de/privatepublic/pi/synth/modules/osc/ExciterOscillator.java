@@ -61,12 +61,19 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 	private static final float MAX_DELAY = LEN - 4;
 	/** largest sample on the string (a pluck at full velocity stays well below 1) */
 	private static final float LOOP_BOUND = 4f;
+	/** A string may not ring louder than this × its pluck's peak (see govern) */
+	private static final float CEILING_OVER_PLUCK = 2f, CEILING_FLOOR = .01f;
+	/** govern: falls by this × the overshoot per sample above the ceiling, recovers by
+	 * GOVERN_RECOVER per sample (from 0 to 1 in ~2 s) */
+	private static final float GOVERN_PULL = .01f, GOVERN_RECOVER = 1e-5f;
 	/** Damping above this freezes the loop (1 = no new input at all) */
 	private static final float MAX_DAMPING = 0.97f;
 
 	private final float[] dly = new float[LEN];
 	private int w = 0;
 	private float apX1 = 0, apY1 = 0, lp = 0;
+	/** the pluck's ceiling, and the loop gain that holds the string under it (1 = none) */
+	private float ceiling = LOOP_BOUND, govern = 1;
 	/** string 1: samples into its current period (sync flags) */
 	private float periodPos = 0;
 	/** string 2 sync: output tap offset behind the newest sample, and samples since the last flag */
@@ -176,6 +183,8 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 				dly[i] *= factor;
 			}
 		}
+		ceiling = CEILING_OVER_PLUCK * Math.max(Math.min(maxa, 1), CEILING_FLOOR);
+		govern = 1;
 		// filter state as if the string had been ringing: with it at zero the
 		// first trip lost one burst sample, which spread a click over every
 		// harmonic (and kept Position's notches 10-25 dB shallow). Loop length
@@ -257,6 +266,8 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		final float glide = glideStepSize;
 		int wp = w;
 		float ax1 = apX1, ay1 = apY1, s = lp;
+		float gov = govern;
+		final float ceil = ceiling;
 		float pos = periodPos;
 		float off = tapOff;
 		int since = sinceSync;
@@ -313,7 +324,7 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 				final float frac = dl - n;
 				a = (1 - frac) / (1 + frac) * (1 + apK * frac);
 			}
-			final float x = d[(wp - n) & MASK] * g;
+			final float x = d[(wp - n) & MASK] * g * gov;
 			final float ap = a * x + ax1 - a * ay1;
 			ax1 = x;
 			ay1 = ap;
@@ -324,6 +335,13 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 			// far below it. NaN fails both tests and is reset too.
 			if (!(s <= LOOP_BOUND)) s = s > 0 ? LOOP_BOUND : 0;
 			else if (s < -LOOP_BOUND) s = -LOOP_BOUND;
+			// LOOP_BOUND only stops the overflow: the pumping still creeps a lossless
+			// string up to it over a long held note. A string never rings louder than
+			// twice its pluck: above that the loop gain eases off, and comes back
+			// slowly. A normal string never gets there (gov stays exactly 1, so it
+			// sounds as before). Branch-free: a branch the warm-up never took would
+			// deopt the voice code on the Pi the first time a string got there.
+			gov = Math.max(0, Math.min(1, gov + GOVERN_RECOVER - GOVERN_PULL * Math.max(0, Math.abs(s) - ceil)));
 			d[wp] = s;
 			final int newest = wp;
 			wp = (wp + 1) & MASK;
@@ -359,6 +377,7 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		w = wp;
 		apX1 = ax1;
 		apY1 = ay1;
+		govern = gov;
 		lp = s;
 		periodPos = pos;
 		tapOff = off;
