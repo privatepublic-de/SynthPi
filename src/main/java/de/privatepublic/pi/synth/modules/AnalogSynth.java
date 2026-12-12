@@ -116,6 +116,12 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 			voices[i] = new AnalogSynthVoice(turing);
 		}
 		TempoClock.reset(); // the sample rate is known now
+		// the synth-wide LFOs and the held-key list are static: start them
+		// from zero too, or an engine plays on where the last one stopped
+		// (offline renders differed with what was rendered before them)
+		LFO.GLOBAL.clear();
+		LFO.GLOBAL2.clear();
+		Key.releaseAll();
 		if (receiveMidi) {
 			MidiHandler.registerReceiver(this);
 		}

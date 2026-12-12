@@ -295,6 +295,21 @@ public class LFO {
 		resetPending = true;
 	}
 
+	/** Back to the state of a new LFO: phase, rate, wave, its rendered block
+	 * and the sync origin. For {@link #GLOBAL} / {@link #GLOBAL2}, which
+	 * outlive an engine: a new engine starts them from zero, so offline renders
+	 * repeat (a patch sounded different after another one had run them on).
+	 * Not while an engine is processing. */
+	public void clear() {
+		indexOffset = 0;
+		tableIndexIncrement = 0;
+		currentWave = TABLES[(int)(P.VAL[paraIndexLfoType]*WAVE_COUNT_CALC)];
+		java.util.Arrays.fill(bufferValues, 0f);
+		syncOrigin = 0;
+		resetPending = false;
+		jumpedSeen = 0;
+	}
+
 	/**
 	 * Synced to the MIDI clock: the phase follows from the beat position, so
 	 * every voice and the global LFO agree (a resting voice too, when it
