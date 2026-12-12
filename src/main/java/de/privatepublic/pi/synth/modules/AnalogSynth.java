@@ -58,10 +58,10 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 	public static int overFullScale = 0;
 
 	/**
-	 * Last stage before the converter, after the limiter. The limiter has no
-	 * lookahead (latency), so its 2 ms attack lets note starts and bass peaks
-	 * through: on the Pi typically +0.9 dB over full scale, hard-clipped by the
-	 * 16 bit conversion. Here anything above the knee is rounded off instead:
+	 * Last stage before the converter, after the limiter. The limiter keeps
+	 * the output at full scale; this catches what passes with it off (Settings'
+	 * Output Limiter), which the 16 bit conversion would hard-clip, and rounds
+	 * the top 1 dB under it. Anything above the knee is rounded off:
 	 * y = knee + range·u/(1+u), u = (|x|−knee)/range — slope 1 at the knee,
 	 * never reaching 1.0. Below the knee the signal is untouched.
 	 */
@@ -92,9 +92,10 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 	private final Freeverb reverb = new Freeverb(P.SAMPLE_RATE_HZ, P.SAMPLE_BUFFER_SIZE);
 	private final PlateReverb plate = newPlate();
 	private boolean plateActive = false;
-	// 1 s release as in MK2: a short release rides low notes' waveforms and
-	// sounds distorted; a long one acts like a gentle compressor on peaks.
-	private final IProcessor limiter = new Limiter(2, 1000);
+	// 1.5 ms lookahead (that much latency), so peaks never reach the soft
+	// clip. 1 s release as in MK2: a short release rides low notes' waveforms
+	// and sounds distorted; a long one acts like a gentle compressor on peaks.
+	private final IProcessor limiter = new Limiter(1.5f, 1000);
 	private final TapeDelay tapeDelay = new TapeDelay();
 	private final DigitalDelay digitalDelay = new DigitalDelay();
 	private DelayBase activeDelay = tapeDelay;
