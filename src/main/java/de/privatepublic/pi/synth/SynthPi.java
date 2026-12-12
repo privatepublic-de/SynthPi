@@ -93,7 +93,7 @@ public class SynthPi {
 				Timer timer = new Timer("LoadLog", true);
 				timer.schedule(new TimerTask() {
 					private float sum = 0, peak = 0;
-					private int samples = 0, lastMissed = 0, lastClipped = 0, tickClipped = 0, lastShed = 0;
+					private int samples = 0, lastMissed = 0, lastClipped = 0, tickClipped = 0, lastShed = 0, lastResyncs = 0;
 					private long lastGcCount = 0, lastGcMillis = 0;
 					@Override
 					public void run() {
@@ -113,6 +113,11 @@ public class SynthPi {
 							tickClipped = clipNow;
 						}
 						java.util.Arrays.fill(AnalogSynth.STAGE_PEAK, 0f);
+						final int resyncs = JavaSoundOutput.RESYNCS;
+						if (resyncs != lastResyncs) {
+							logger.info("Audio fell behind and resynced {} time(s) (total {})", resyncs - lastResyncs, resyncs);
+							lastResyncs = resyncs;
+						}
 						final int shedNow = SynthPiAudioClient.SHED_VOICES;
 						if (shedNow != lastShed) {
 							logger.info("Overload guard faded out {} voice(s) (total {})", shedNow - lastShed, shedNow);

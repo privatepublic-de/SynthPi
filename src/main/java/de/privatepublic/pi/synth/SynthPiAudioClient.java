@@ -18,8 +18,6 @@ import org.jaudiolibs.audioservers.AudioServer;
 import org.jaudiolibs.audioservers.AudioServerProvider;
 import org.jaudiolibs.audioservers.ext.ClientID;
 import org.jaudiolibs.audioservers.ext.Connections;
-import org.jaudiolibs.audioservers.ext.Device;
-import org.jaudiolibs.audioservers.javasound.JSTimingMode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -43,50 +41,32 @@ public class SynthPiAudioClient implements AudioClient {
 			P.FINAL_GAIN_FACTOR = 1.1f; // JavaSound: limiter handles peaks, no scaledry boost needed
 		}
 		log.info("Configuring audio client with {}", P.AUDIO_SYSTEM_NAME);
-		AudioServerProvider provider = null;
-		for (AudioServerProvider p : ServiceLoader.load(AudioServerProvider.class)) {
-			if (P.AUDIO_SYSTEM_NAME.equals(p.getLibraryName())) {
-				provider = p;
-				break;
-			}
-		}
-		if (provider == null) {
-			throw new NullPointerException(
-					"No AudioServer found that matches : " + P.AUDIO_SYSTEM_NAME);
-		}
-
 		client = new SynthPiAudioClient();
-
-		// JSAudioServerProvider.findOutputDevice() searches the AudioConfiguration
-		// extensions for a Device instance. JSDevice is package-private, so we
-		// retrieve it via the provider's own findAll() rather than constructing one.
-		Device selectedDevice = null;
-		if ("JavaSound".equals(P.AUDIO_SYSTEM_NAME) && P.AUDIO_DEVICE_NAME != null && !P.AUDIO_DEVICE_NAME.isEmpty()) {
-			for (Device d : provider.findAll(Device.class)) {
-				if (P.AUDIO_DEVICE_NAME.equals(d.getName())) {
-					selectedDevice = d;
+		if ("JavaSound".equals(P.AUDIO_SYSTEM_NAME)) {
+			// our own output loop: JAudioLibs' JSAudioServer never recovers its pacing after a stall
+			server = new JavaSoundOutput(new AudioConfiguration((float) P.SAMPLE_RATE_HZ, 0, 2, P.SAMPLE_BUFFER_SIZE, true),
+					client, P.AUDIO_DEVICE_NAME);
+		}
+		else {
+			AudioServerProvider provider = null;
+			for (AudioServerProvider p : ServiceLoader.load(AudioServerProvider.class)) {
+				if (P.AUDIO_SYSTEM_NAME.equals(p.getLibraryName())) {
+					provider = p;
 					break;
 				}
 			}
-			if (selectedDevice == null) {
-				log.warn("Audio device '{}' not found, using default", P.AUDIO_DEVICE_NAME);
-			} else {
-				log.info("Using audio device: {}", selectedDevice.getName());
+			if (provider == null) {
+				throw new NullPointerException(
+						"No AudioServer found that matches : " + P.AUDIO_SYSTEM_NAME);
 			}
+			AudioConfiguration config = new AudioConfiguration((float)P.SAMPLE_RATE_HZ,
+				0, // input channels
+				2, // output channels
+				P.SAMPLE_BUFFER_SIZE, // buffer size
+				new Object[] { true, new ClientID("SynthPi"), Connections.OUTPUT }
+			);
+			server = provider.createServer(config, client);
 		}
-
-		Object[] extensions = selectedDevice != null
-			? new Object[] { true, new ClientID("SynthPi"), selectedDevice, Connections.OUTPUT, JSTimingMode.Estimated }
-			: new Object[] { true, new ClientID("SynthPi"), Connections.OUTPUT, JSTimingMode.Estimated };
-
-		AudioConfiguration config = new AudioConfiguration((float)P.SAMPLE_RATE_HZ,
-			0, // input channels
-			2, // output channels
-			P.SAMPLE_BUFFER_SIZE, // buffer size
-			extensions
-		);
-
-		server = provider.createServer(config, client);
 
 		Thread runner = new Thread(new Runnable() {
 			public void run() {
@@ -762,9 +742,9 @@ public class SynthPiAudioClient implements AudioClient {
 
 	/**
 	 * Overload guard. When rendering takes most of the buffer time, the sound
-	 * card underruns, and with JSTimingMode.Estimated the loop only refills the
-	 * card's buffer once rendering is clearly faster than real time again: until
-	 * then the output stays silent (seen on the Pi 3B with 8 voices). So above
+	 * card underruns and keeps underrunning while rendering is slower than real
+	 * time (with JAudioLibs' Estimated pacing the output even stayed silent until
+	 * rendering was clearly faster again, seen on the Pi 3B with 8 voices). So above
 	 * OVERLOAD_THRESHOLD (smoothed) one voice is faded out, then the guard waits
 	 * SHED_COOLDOWN_BUFFERS for the load to settle before shedding another.
 	 * Single spikes (patch load, GC) are capped so they alone can't trigger it.
