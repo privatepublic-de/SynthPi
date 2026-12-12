@@ -1243,7 +1243,9 @@ public class PresetHandler {
 			P.LAST_LOADED_PATCH_TAGS = PatchTags.of(patch);
 			// checked against the name before use (patchSaveInfo)
 			P.LAST_LOADED_PATCH_ID = id;
-			selectBank(patch.optInt(K.RECENT_MIDI_BANK.key(), 0));
+			// older recent.json: the bank of the patch it names
+			final int storedBank = stored != null && name.equals(stored.name) ? midiBankOf(stored, id.startsWith("u")) : -1;
+			selectBank(patch.optInt(K.RECENT_MIDI_BANK.key(), Math.max(0, storedBank)));
 			log.debug("Loaded recent patch {}", P.LAST_LOADED_PATCH_NAME);
 			SynthPi.uiMessage("Loaded recent patch: "+P.LAST_LOADED_PATCH_NAME);
 		} catch (JSONException | IOException e) {

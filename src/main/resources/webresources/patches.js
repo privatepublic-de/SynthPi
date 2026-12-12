@@ -266,7 +266,14 @@ class Patches {
 				this.heads.push({ el: empty, source, group: "empty" });
 			}
 		};
-		section("user", "Your Patches", data.user);
+		// user patches come in bank and slot order; listed by primary type,
+		// then name, as the factory types are (the bank view is to come)
+		const rank = (p) => {
+			const i = types.indexOf((p.tags || [])[0]);
+			return i < 0 ? types.length : i;
+		};
+		const byType = (a, b) => rank(a) - rank(b) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+		section("user", "Your Patches", (data.user || []).slice().sort(byType));
 		section("factory", "Factory Patches", data.factory);
 		this.noMatch = document.createElement("div");
 		this.noMatch.className = "empty";
