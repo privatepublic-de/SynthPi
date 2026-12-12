@@ -1,0 +1,121 @@
+# Patch banking
+
+Agreed 2026-12-12, not built yet. This replaces the old scheme, where program changes 0–63 picked factory slots and 64–127 picked user patches by list position. Everything here is settled; the names of the styles and of picked Inits may still change once they are heard.
+
+## Why
+
+- The FM patches pushed the factory bank past slot 63: Init FM sits at 64 and FM patches fill 65–78. Program changes cannot reach any of them, because 64 and up go to user patches.
+- Program changes 64–127 load user patch `(n − 64) % count`, and user ids are positions in a list sorted by name. So every save or delete changes which program number plays which patch, and the modulo wraps, so no number is ever empty.
+- The synth ignores Bank Select.
+- More factory patches are planned (the rework into four families, see `fm-factory-patches`), so the bank needs room to grow.
+
+## Banks
+
+A bank holds 128 slots. MIDI Bank Select (CC 0) picks the bank:
+
+| CC 0 | Bank | Contents |
+|---|---|---|
+| 0 | F1 | Factory: the current bank, slots 0–111 sounds, 112–127 templates (below) |
+| 1–3 | F2–F4 | Factory, reserved for growth (maybe one bank per family) |
+| 4–11 | U1–U8 | User |
+| 12–127 | — | none: a program change there is treated like an empty slot |
+
+- Factory banks come first, so a fresh synth answers program changes even with no user patches. User bank numbers never move when the factory grows.
+- **Bank Select latches.** CC 0 alone loads nothing. It sets the bank used by the following program changes, as the MIDI spec intends. A program change without a Bank Select before it stays in the current bank.
+- **The current bank** is the bank of the patch loaded last. It survives a restart through `recent.json`, and loading a patch from the browser sets it too.
+- **CC 32** (Bank Select LSB) is accepted and ignored. Controllers that send both CCs send 0 there.
+- **CC 0 and 32 are reserved.** MIDI learn skips them, and they are never parameters. Neither is mapped in the current `settings.json`.
+- Program changes from MIDI file playback take the same path.
+
+## Slots
+
+- **Every patch has a fixed bank and slot.** A program change looks the patch up by bank and slot, never by list position. The browser may still sort by name or type. Patch ids (`f<n>`, `u<n>`) stay internal to the browser.
+- **Factory patches:** they keep their `slot` (0–127) and gain `bank` (1–4, missing = 1). The current bank already fits F1.
+- **User patches** gain `bank` (1–8 = U1–U8) and `slot` (0–127).
+  - **Migration:** user patches without a slot get the free slots of U1 in their current order. On the Mac that is VP Choir, Orchestra Pad, FM Tine and FM Bell at U1·0–3. The Pi's patches are migrated the same way when it first runs.
+- **Stored** slots are the MIDI program number, 0–127, in patch files, `tools/patches.py` and the bank editor.
+- **On screen** a slot counts from 1 by default, like the bank names: `F1·1` to `F1·128`, `U2·7`. A setting, **Program Numbers From 0**, shows the raw MIDI value instead (`F1·0` to `F1·127`) for people who read program numbers off a sequencer. It only changes the display. The setting lives in `settings.json` next to the other MIDI settings.
+- Where both matter (the bank view, a slot's title), the other count is shown too, for example "Slot 7 · Program 6".
+
+## Empty slots
+
+A program change on an empty slot (or on a bank that doesn't exist):
+
+- **leaves the sound as it is**: no Init, no nearest patch, no wrapping;
+- **shows a short note** in the UI, such as "U2·17 is empty" (counted as the setting says), and logs it;
+- **still sets the current bank**, so the next program change finds its patches.
+
+The reason: a sudden sound change or silence in the middle of a set is the worst thing a program change can do. Anyone who wants a clean start on a program number can save an Init patch into that slot.
+
+## No factory copies in user banks
+
+User banks start empty. Factory patches are played from their own banks, and their slots stay the same across releases. Copying them into user banks would leave old duplicates behind whenever the factory bank improves. A factory patch you change is saved as a user patch, as it is now. The factory banks stay read-only, and a factory override in `~/synthpi/` is for developing the bank, not a user feature.
+
+There is no "copy to user" action: "Save as new" on a factory patch is the way to take one over.
+
+## Templates at the end of F1
+
+The last 16 slots of F1 hold starting points, not finished sounds. The sounds fill F1 from slot 0 upwards and the templates from 112, so the two never meet. Templates sit in F1 so that a controller without Bank Select reaches them too.
+
+| Slots | Contents |
+|---|---|
+| 112–116 | Init VA, Init Table, Init Additive, Init Exciter, Init FM, in the order of `P.OscillatorMode` (now in slots 60–64) |
+| 117–119 | free, for future engines |
+| 120–127 | style templates |
+
+**Style templates work with any engine.** Each one sets everything except the oscillator part (see below):
+
+- envelopes, filters and their routing, LFOs, the Turing machine;
+- matrix routings to engine-neutral targets (wheel → vibrato, velocity → cutoff…);
+- Mono/Glide and FX.
+
+Saved as a whole patch, a style template carries the OSC part of Init VA, so on a program change it plays as "that style on VA".
+
+The eight styles follow the Type tags: Pad, Strings, Brass, Keys, Bass, Lead, Pluck, Perc (slots 120–127 in that order).
+
+## Init becomes a picker
+
+The Init button (`/command/initpatch`) stops resetting to hard-coded defaults. It opens a small picker:
+
+- **Engine:** VA, Table, Additive, Exciter, FM, in the engine colours, like the OSC page's Engine buttons. The current engine is preselected.
+- **Style:** Plain (just the engine's Init) or one of the eight styles.
+
+Picking loads the engine's Init, then lays the style template's style part over it. Five Inits and eight styles cover 45 starting points without 45 patches.
+
+- **Baseline:** the result counts as the new baseline, like Init today (`P.PATCH_BASELINE`), so the patch button shows no modified dot.
+- **Name:** style and engine, such as "Pad FM"; Plain gives "Init FM".
+- **Hard-coded defaults:** they stay only as the fallback for a factory bank without Init patches.
+
+### OSC part and style part
+
+Layering needs one place that lists which parameters belong to the oscillator part. I'd put it next to `PatchTags` in Java; the patch tools read the same list, so `static_problems` can check that templates don't cross the line.
+
+- **OSC part:**
+  - `/osc/mode`;
+  - everything on every engine's OSC page (waves, tuning, the per-engine parameters, FM 324–337);
+  - OSC 1·2 mix, Sync, ring mod;
+  - matrix depths for oscillator targets (Shape, pitch per oscillator, FM index…), since those targets mean something different on each engine.
+- **Style part:** everything else. That includes Volume, velocity and key tracking, Polyphony/Mono/Glide, the clock Sync switches and the FX.
+- **Level:** the engines differ in output level, so the same style hits a filter or distortion a little differently on each. That's acceptable for starting points, because the Inits are levelled against each other.
+
+This touches the engine side only through patch loading, not the audio thread. It still falls under the engine freeze, so ask before building it.
+
+## Build steps
+
+Each step can ship on its own.
+
+1. **Banking core** (Java):
+   - `bank`/`slot` for user patches, and their migration.
+   - Bank Select latching, the program change lookup, the empty-slot note.
+   - The current bank in `recent.json`; CC 0/32 excluded from learn.
+   - Move the Inits to F1·112–116 in the bank editor; `tools/patches.py` learns banks.
+   - Update `CLAUDE.md` (Persistence, Factory bank).
+2. **Browser and Save** (web UI):
+   - The bank and slot on the patch button; the Program Numbers From 0 setting.
+   - A bank view with empty slots as "Save here" targets.
+   - "Save as new" fills the first free slot of the current user bank, and "save over another patch" picks any slot.
+   - On the Pi, the bank view as 4 pages of 32.
+3. **Init picker:**
+   - The OSC/style split and loading a patch partially (needs the go-ahead under the engine freeze).
+   - The picker replacing `/command/initpatch`.
+   - Designing the eight style templates for 120–127, which is sound design of its own.
