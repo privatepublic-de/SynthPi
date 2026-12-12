@@ -1,5 +1,7 @@
 package de.privatepublic.pi.synth;
 
+import java.lang.management.CompilationMXBean;
+import java.lang.management.ManagementFactory;
 import java.nio.FloatBuffer;
 import java.util.ArrayList;
 import java.util.List;
@@ -147,7 +149,8 @@ public class SynthPiAudioClient implements AudioClient {
 	private void jitWarmup() {
 		log.info("JIT warmup...");
 		warmupBuffers = 0;
-		warmupExpected = WARMUP_FIXED_BUFFERS + WARMUP_BUFFERS_PER_PATCH * PresetHandler.patchCount();
+		warmupExpected = WARMUP_FIXED_BUFFERS + WARMUP_BUFFERS_PER_PATCH * PresetHandler.patchCount()
+				+ 3 * SETTLE_TOUR_BUFFERS + 850; // usually three settle tours, the delay wrap
 		STATE = STATE_WARMING;
 		final long t0 = System.nanoTime();
 		final float[] snapshot = P.VAL.clone();
@@ -231,7 +234,108 @@ public class SynthPiAudioClient implements AudioClient {
 			renderBuffers(warm, buffers, wL, wR, 4); // next switch during the attack
 		});
 		noteAll(warm, chord, ShortMessage.NOTE_OFF);
+		warmupSettle(warm, buffers, wL, wR, chord);
 	}
+
+	/**
+	 * Settle tours: every engine, with both reverbs, both choruses, both
+	 * delays and every filter routing, until a tour passes without the JIT
+	 * compiling anything or renders at the last one's speed.
+	 * The sections above are a fixed script, and a branch one of them takes
+	 * late throws away code an earlier one got compiled; nothing played that
+	 * code again, so it stayed in its slow profiling version until a patch
+	 * used it (Pi 3B: AdditiveOscillator.control, PlateReverb and Chorus left
+	 * so after the patch run; the first Additive patch then ran ~1 s at full
+	 * load while C2 recompiled it, the overload guard fading out voices). The
+	 * tours play that code until it's compiled again; the profile still holds
+	 * every branch seen so far, so the new code covers them.
+	 */
+	private static void warmupSettle(AnalogSynth warm, List<FloatBuffer> buffers, FloatBuffer wL, FloatBuffer wR, int[] chord) {
+		final CompilationMXBean jit = ManagementFactory.getCompilationMXBean();
+		final boolean timed = jit != null && jit.isCompilationTimeMonitoringSupported();
+		// The digital delay's line wraps only after 2 s (DelayBase.FREE_SECONDS)
+		// without a switch to it, which resets it; every section above plays it
+		// shorter, and its first wrap threw DigitalDelay.process away after
+		// every start. Once here, so the tours recompile it.
+		P.setToDefaults();
+		P.setDirectly(P.OSC_MODE, P.modeValue(P.OscillatorMode.BLEP));
+		P.setDirectly(P.AMP_ENV_S, 1f);
+		P.setDirectly(P.DELAY_TYPE, 1f);
+		P.setDirectly(P.DELAY_WET, .3f);
+		noteAll(warm, chord, ShortMessage.NOTE_ON);
+		renderBuffers(warm, buffers, wL, wR, (int) Math.ceil(2.2 * P.SAMPLE_RATE_HZ / P.SAMPLE_BUFFER_SIZE));
+		noteAll(warm, chord, ShortMessage.NOTE_OFF);
+		renderBuffers(warm, buffers, wL, wR, SETTLE_RELEASED_BUFFERS);
+		long lastNanos = Long.MAX_VALUE / 2; // the first tour never matches
+		for (int tour = 1; tour <= SETTLE_TOURS_MAX; tour++) {
+			final long before = timed ? jit.getTotalCompilationTime() : 0;
+			final long t0 = System.nanoTime();
+			settleTour(warm, buffers, wL, wR, chord);
+			final long nanos = System.nanoTime() - t0;
+			final long spent = timed ? jit.getTotalCompilationTime() - before : -1;
+			log.info("JIT warmup settle tour {}: {} ms rendering, {} ms compiling", tour, nanos / 1000000, spent);
+			// Settled when nothing compiled, or when the tour rendered at the
+			// last one's speed: code left slow, or thrown away during a tour,
+			// makes one clearly slower than the next. (The JIT compiles web
+			// and clock code meanwhile too: a UI connected during the warm-up.)
+			final boolean sameSpeed = Math.abs(nanos - lastNanos) < lastNanos * SETTLE_SAME_SPEED;
+			if ((timed && spent < SETTLE_QUIET_MS) || sameSpeed) {
+				return;
+			}
+			lastNanos = nanos;
+		}
+	}
+
+	private static void settleTour(AnalogSynth warm, List<FloatBuffer> buffers, FloatBuffer wL, FloatBuffer wR, int[] chord) {
+		int segment = 0;
+		for (P.OscillatorMode mode : P.OscillatorMode.values()) {
+			for (int fx = 0; fx < 2; fx++) {
+				// each segment another filter routing (the voice's RouteFilters
+				// strategies are methods of their own: Shifter's was left slow)
+				final float[] route = SETTLE_ROUTES[segment++ % SETTLE_ROUTES.length];
+				P.setToDefaults();
+				P.setDirectly(P.OSC_MODE, P.modeValue(mode));
+				P.setDirectly(P.AMP_ENV_S, 1f);
+				P.setDirectly(P.FILTER_PARALLEL, route[0]);
+				P.setDirectly(P.FILTER1_ON, route[1]);
+				P.setDirectly(P.FILTER2_ON, route[2]);
+				P.setDirectly(P.CHORUS_DEPTH, .5f);
+				P.setDirectly(P.DELAY_WET, .3f);
+				P.setDirectly(P.REVERB_ONE_KNOB, .5f);
+				P.setDirectly(P.REVERB_TYPE, fx);
+				P.setDirectly(P.CHORUS_ENSEMBLE, fx);
+				P.setDirectly(P.DELAY_TYPE, fx);
+				noteAll(warm, chord, ShortMessage.NOTE_ON);
+				renderBuffers(warm, buffers, wL, wR, SETTLE_HELD_BUFFERS);
+				noteAll(warm, chord, ShortMessage.NOTE_OFF);
+				renderBuffers(warm, buffers, wL, wR, SETTLE_RELEASED_BUFFERS);
+			}
+		}
+	}
+
+	/** Filter routing (serial, parallel, per oscillator), Filter 1 on, Filter 2 on:
+	 * the ten RouteFilters cases, one per settle tour segment (five engines
+	 * × two FX sets). */
+	private static final float[][] SETTLE_ROUTES = {
+		{0f, 1f, 1f}, {0f, 1f, 0f}, {0f, 0f, 1f}, {0f, 0f, 0f},
+		{.5f, 1f, 1f}, {.5f, 1f, 0f}, {.5f, 0f, 1f},
+		{1f, 1f, 1f}, {1f, 1f, 0f}, {1f, 0f, 1f},
+	};
+
+	/** Buffers per engine and FX set in a settle tour. 120 held: long enough
+	 * for the hot loops to reach C2 again (C2 itself needs up to ~1 s on the
+	 * Pi 3B, while the tour goes on). */
+	private static final int SETTLE_HELD_BUFFERS = 120, SETTLE_RELEASED_BUFFERS = 10;
+	private static final int SETTLE_TOUR_BUFFERS = P.OscillatorMode.values().length * 2 * (SETTLE_HELD_BUFFERS + SETTLE_RELEASED_BUFFERS);
+	/** At most this many tours (~2 s each on the Pi 3B), so a JIT that keeps
+	 * compiling other code (web UI, MIDI clock) can't hold up the start. */
+	private static final int SETTLE_TOURS_MAX = 4;
+	/** A tour with less compiling than this counts as quiet: the odd small
+	 * compile of web or clock code goes on during the warm-up too. */
+	private static final long SETTLE_QUIET_MS = 20;
+	/** Two tours whose times differ by less than this share rendered at
+	 * the same speed. */
+	private static final double SETTLE_SAME_SPEED = 0.03;
 
 	/**
 	 * Additive spectrum stages (AdditiveOscillator), switched on one after the
@@ -703,8 +807,12 @@ public class SynthPiAudioClient implements AudioClient {
 	@Override
 	public boolean process(long time, List<FloatBuffer> inputs, List<FloatBuffer> outputs, int nframes) {
 		final long nowNanos = System.nanoTime();
-		if (lastCallbackNanos > 0 && (nowNanos - lastCallbackNanos) > bufferTimeNS * 3 / 2) {
-			MISSED_DEADLINES++;
+		if (lastCallbackNanos > 0) {
+			// +1 when more than 1.5 buffers late, without an if: the first
+			// miss after a start took a branch C2 had never seen taken and
+			// threw the audio loop's compiled code away just when the audio
+			// was struggling (Pi 3B: ~1.7 s of falling behind)
+			MISSED_DEADLINES += (int) ((bufferTimeNS * 3 / 2 - (nowNanos - lastCallbackNanos)) >>> 63);
 		}
 		lastCallbackNanos = nowNanos;
 		if (synthengine!=null) {
@@ -722,16 +830,22 @@ public class SynthPiAudioClient implements AudioClient {
 					final FloatBuffer out = outputs.get(c);
 					float chPeak = c < 2 ? METER_PEAK[c] : 0;
 					for (int i = 0; i < nframes; i++) {
+						// No branches: the warm-up never runs this method, so C2
+						// compiled it from silence, and an if never seen taken
+						// threw the audio loop's compiled code away at the first
+						// sound after a start (and would again at the first clip).
+						// (A NaN sample, which ParamFuzz rules out, now shows as
+						// NaN in the peaks instead of being skipped.)
 						final float v = Math.abs(out.get(i));
-						if (v > peak) peak = v;
-						if (v > chPeak) chPeak = v;
-						if (v > 1f) clipped++;
+						peak = Math.max(peak, v);
+						chPeak = Math.max(chPeak, v);
+						clipped += Float.floatToRawIntBits(1f - v) >>> 31; // v > 1
 					}
 					if (c < 2) METER_PEAK[c] = chPeak;
 				}
 				OUT_PEAK = peak;
 				clipped += AnalogSynth.overFullScale;
-				if (clipped > 0) CLIPPED_SAMPLES += clipped;
+				CLIPPED_SAMPLES += clipped; // no if: see the meter above
 			}
 			catch (Exception e) {
 				log.error("Error processing", e);

@@ -88,12 +88,14 @@ public class JavaSoundOutput implements AudioServer {
 				line.write(bytes, 0, bytes.length);
 				due += bufferNs;
 				long ahead = due - System.nanoTime();
-				if (ahead < -maxLagNs) {
-					// too late to catch up: what was due is lost, start over from now
-					due -= ahead;
-					RESYNCS++;
-					continue;
-				}
+				// Too late to catch up: what was due is lost, start over from
+				// now. Without an if (behind = -1 or 0): the first resync after
+				// a start took a branch C2 had never seen taken and threw this
+				// loop's compiled code away just when the audio was struggling.
+				final long behind = (ahead + maxLagNs) >> 63;
+				due -= ahead & behind;
+				ahead &= ~behind; // nothing to wait for
+				RESYNCS -= (int) behind;
 				while (ahead > earlyNs) {
 					if (ahead > 1000000) {
 						LockSupport.parkNanos(500000);
