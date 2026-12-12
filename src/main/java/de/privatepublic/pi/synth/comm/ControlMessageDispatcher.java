@@ -127,9 +127,22 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 				Randomizer.randomize();
 				updateAllParams();
 				break;
-			case INIT_PATCH:
-				PresetHandler.initPatch();
+			case INIT_PATCH: {
+				// "/command/initpatch=<engine> <style slot>" from the Init picker
+				// (-1: Plain); without both numbers the current engine, Plain
+				final int eq = msg.indexOf('=');
+				final String[] arg = eq < 0 ? new String[0] : msg.substring(eq + 1).trim().split("\\s+");
+				try {
+					if (arg.length == 2) {
+						PresetHandler.initPatch(Integer.parseInt(arg[0]), Integer.parseInt(arg[1]));
+					} else {
+						PresetHandler.initPatch();
+					}
+				} catch (NumberFormatException e) {
+					PresetHandler.initPatch();
+				}
 				updateAllParams();
+			}
 				break;
 			case LIST_PATCHES:
 				session.sendText("/patchlist="+PresetHandler.listPatchFiles(false), Callback.NOOP);

@@ -14,6 +14,7 @@ import { socket } from "./socket.js";
 import * as modal from "./modal.js";
 import { isKiosk } from "./kiosk.js";
 import { OSC_ENGINES } from "./layout.js";
+import { InitPicker } from "./initpicker.js";
 import { BankGrid, FACTORY_BANKS, USER_BANKS, isUserBank, parsePlace, setFromZero, slotLabel } from "./banks.js";
 
 const USER_BANK_LIST = Array.from({ length: USER_BANKS }, (_, i) => FACTORY_BANKS + i);
@@ -125,8 +126,11 @@ class Patches {
 			this.openSave();
 		});
 		this._wireSaveDialog();
-		// Randomize sits in the patch list's fixed header too. No Init button: the
-		// Template patches (Init VA, Init Table, …) are the starting points.
+		// Init and Randomize sit in the patch list's fixed header too. Init
+		// opens the picker: an engine's Init, plain or with a style template.
+		this.edited = false;
+		this.initPicker = new InitPicker(() => this.edited);
+		onClick("btn-init", () => this.initPicker.open());
 		onClick("patch-prev", () => this.step(-1));
 		onClick("patch-next", () => this.step(1));
 		onClick("btn-random", async () => {
@@ -168,6 +172,7 @@ class Patches {
 			const btn = document.getElementById("patch-btn");
 			if (!btn) return;
 			const on = value === "1";
+			this.edited = on;
 			btn.classList.toggle("modified", on);
 			btn.title = on ? "Load a patch (the current sound is edited)" : "Load a patch";
 		});
@@ -333,6 +338,7 @@ class Patches {
 		section("factory", "Factory Patches", data.factory);
 		setFromZero(data.programfrom0);
 		this.browseGrid.setPatches(this.items);
+		this.initPicker?.setPatches(this.items);
 		this.noMatch = document.createElement("div");
 		this.noMatch.className = "empty";
 		this.noMatch.textContent = "No patch has all of these tags. Tap a lit tag to drop it, or Clear.";

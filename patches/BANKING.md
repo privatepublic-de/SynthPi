@@ -1,6 +1,6 @@
 # Patch banking
 
-Agreed 2026-12-12. Steps 1 (the banking core) and 2 (browser and save) are built; step 3 is not. This replaces the old scheme, where program changes 0–63 picked factory slots and 64–127 picked user patches by list position. Everything here is settled; the names of the styles and of picked Inits may still change once they are heard.
+Agreed 2026-12-12. All three steps are built. The eight style templates are drafts (status voiced), not heard yet: they stay out of the release bank until approved. This replaces the old scheme, where program changes 0–63 picked factory slots and 64–127 picked user patches by list position. Everything here is settled; the names of the styles and of picked Inits may still change once they are heard.
 
 ## Why
 
@@ -95,8 +95,11 @@ Layering needs one place that lists which parameters belong to the oscillator pa
   - everything on every engine's OSC page (waves, tuning, the per-engine parameters, FM 324–337);
   - OSC 1·2 mix, Sync, ring mod;
   - matrix depths for oscillator targets (Shape, pitch per oscillator, FM index…), since those targets mean something different on each engine.
-- **Style part:** everything else. That includes Volume, velocity and key tracking, Polyphony/Mono/Glide, the clock Sync switches and the FX.
+- **Style part:** everything else. That includes velocity and key tracking, Polyphony/Mono/Glide, the clock Sync switches and the FX.
+- **Volume** is where the Inits are levelled against each other (Init VA .694, Exciter 1.0), so a style's Volume counts relative to Init VA's: the result is `Init volume × style volume ÷ Init VA volume`, capped at 1. Gain is v⁴, so an equal ratio is an equal dB offset. Init Exciter has no headroom, so styles that need more level than Init VA come out quieter on Exciter (Pad Exciter −34 dB, Perc Exciter −39 dB in the phrase render).
 - **Level:** the engines differ in output level, so the same style hits a filter or distortion a little differently on each. That's acceptable for starting points, because the Inits are levelled against each other.
+
+Built as `PatchParts` (the split, `layer`), `PresetHandler.initSound` / `initPatch(engine, styleSlot)` (`/command/initpatch=<engine> <slot>`, -1 = Plain; a whole merged value array loaded like a patch, nothing on the audio thread), and `initpicker.js` (the Init button in the patch browser's header). `tools/patches.py` reads the split from `PatchParts.java` and refuses a style template whose OSC part differs from Init VA's. `PatchReport --inits OUT.json` renders every engine × style.
 
 This touches the engine side only through patch loading, not the audio thread. It still falls under the engine freeze, so ask before building it.
 

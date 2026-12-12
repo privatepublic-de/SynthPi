@@ -68,19 +68,25 @@ public final class PatchReport {
 
 	public static void main(String[] args) throws Exception {
 		File wavDir = null;
+		boolean inits = false;
 		final List<String> names = new ArrayList<>();
 		final List<String> files = new ArrayList<>();
 		for (int i = 0; i < args.length; i++) {
 			if (args[i].equals("--wav")) wavDir = new File(args[++i]);
+			else if (args[i].equals("--inits")) inits = true;
 			else if (args[i].equals("--name")) names.add(args[++i]);
 			else files.add(args[i]);
 		}
-		if (files.size() != 2) {
-			System.err.println("usage: PatchReport [--wav DIR] [--name NAME]... IN.json OUT.json");
+		if (files.size() != (inits ? 1 : 2)) {
+			System.err.println("usage: PatchReport [--wav DIR] [--name NAME]... IN.json OUT.json\n"
+				+ "       PatchReport --inits [--wav DIR] [--name NAME]... OUT.json   (every engine × style of the Init picker,\n"
+				+ "       from the factory bank the synth would read: bundled, or ~/synthpi's override)");
 			System.exit(2);
 		}
 		if (wavDir != null) wavDir.mkdirs();
-		final JSONArray in = new JSONArray(new String(Files.readAllBytes(new File(files.get(0)).toPath()), StandardCharsets.UTF_8));
+		final JSONArray in = inits ? initSounds()
+			: new JSONArray(new String(Files.readAllBytes(new File(files.get(0)).toPath()), StandardCharsets.UTF_8));
+		final String outFile = files.get(files.size() - 1);
 		P.POLYPHONY = 6; // the Pi's setting
 		WaveTables.init(); // as SynthPiAudioClient does at startup
 		LFO.init();
@@ -106,8 +112,32 @@ public final class PatchReport {
 			System.err.printf(Locale.ROOT, "%-24s %-9s rms %6.1f dB  peak %5.2f  tail %4.1f s  load %5.1f %%%n",
 				name, r.getString("engine"), r.getDouble("rmsDb"), r.getDouble("peak"), r.getDouble("tailS"), r.getDouble("loadPct"));
 		}
-		Files.write(new File(files.get(1)).toPath(), out.toString(1).getBytes(StandardCharsets.UTF_8));
+		Files.write(new File(outFile).toPath(), out.toString(1).getBytes(StandardCharsets.UTF_8));
 		System.exit(0);
+	}
+
+	/** The Init picker's sounds as patches: each engine Plain, then with each
+	 * style template there is (PresetHandler.initSound). */
+	private static JSONArray initSounds() {
+		final JSONArray in = new JSONArray();
+		for (int e = 0; e < P.OscillatorMode.values().length; e++) {
+			for (int st = -1; st < PresetHandler.STYLE_COUNT; st++) {
+				final int slot = st < 0 ? -1 : PresetHandler.STYLE_SLOT + st;
+				final PresetHandler.InitSound s = PresetHandler.initSound(e, slot);
+				if (st >= 0 && s.name.startsWith("Init ")) continue; // no template in that slot: Plain again
+				final JSONObject p = new JSONObject();
+				p.put("name", s.name);
+				p.put("version", PresetHandler.CURRENT_PATCH_VERSION);
+				p.put("tags", new JSONArray(Arrays.asList(s.tags)));
+				final JSONArray params = new JSONArray();
+				for (int i = 0; i < s.values.length; i++) {
+					params.put(new JSONObject().put("index", i).put("val", s.values[i]));
+				}
+				p.put("params", params);
+				in.put(p);
+			}
+		}
+		return in;
 	}
 
 	private static JSONObject render(JSONObject patch, File wav) throws IOException {

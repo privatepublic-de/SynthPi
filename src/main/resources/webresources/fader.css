@@ -3182,3 +3182,61 @@ body.connecting #idle-screen {
 .fui .slot-cell.current .cell-del {
   color: #1a1715;
 }
+
+/* ---- Init picker (initpicker.js): an engine and a style ----------------- */
+.fui #initwindow {
+  width: 560px;
+  min-width: 0;
+}
+.fui .init-body {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 14px 16px;
+  padding: 16px 20px 18px;
+}
+.fui .init-label {
+  padding-top: 12px;
+  font-size: 14px;
+  color: var(--ink-off);
+}
+.fui .init-engines,
+.fui .init-styles {
+  display: grid;
+  gap: 8px;
+}
+.fui .init-engines { grid-template-columns: repeat(5, 1fr); }
+.fui .init-styles { grid-template-columns: repeat(3, 1fr); }
+.fui .init-engine,
+.fui .init-style {
+  min-height: 44px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 15px;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+/* the engine's colour along its foot, like the OSC page's Engine buttons */
+.fui .init-engine { box-shadow: inset 0 -3px 0 var(--eng); }
+.fui .init-engine[data-engine="blep"] { --eng: var(--eng-blep); }
+.fui .init-engine[data-engine="wt"] { --eng: var(--eng-wt); }
+.fui .init-engine[data-engine="add"] { --eng: var(--eng-add); }
+.fui .init-engine[data-engine="exc"] { --eng: var(--eng-exc); }
+.fui .init-engine[data-engine="fm"] { --eng: var(--eng-fm); }
+.fui .init-engine.on {
+  color: #1a1715;
+  background: var(--eng);
+}
+.fui .init-style.on {
+  color: #1a1715;
+  background: var(--ink);
+}
+.fui .init-note {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--ink-off);
+}

@@ -156,6 +156,7 @@ public class JettyWebServerInterface {
 			"routing.js",
 			"patches.js",
 			"banks.js",
+			"initpicker.js",
 			"settings.js",
 			"tempo.js",
 			"turing.js",

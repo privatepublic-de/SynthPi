@@ -100,6 +100,25 @@ MODES_BEFORE_11 = MODES[:4]
 ENGINES_LATER = {"FM"}
 
 
+def osc_part():
+    """Whether a parameter path is the OSC part (PatchParts.java): what an
+    engine's Init keeps under a style template in the Init picker."""
+    src = (SRC / "PatchParts.java").read_text()
+    style_osc = set(_java_array(src, "STYLE_OSC_PATHS"))
+    targets = set(_java_array(src, "OSC_DEPTH_TARGETS"))
+
+    def is_osc(path):
+        if not path:
+            return False
+        if path.startswith("/osc/"):
+            return path not in style_osc
+        return "/depth/" in path and path.split("/depth/", 1)[1] in targets
+    return is_osc
+
+
+STYLE_SLOTS = range(120, 128)  # style templates: their OSC part is Init VA's (slot 112)
+
+
 def osc_paths():
     src = (SRC / "P.java").read_text()
     consts = {n: int(i) for n, i in re.findall(r"public static final int (\w+)\s*=\s*(\d+);", src)}
@@ -328,10 +347,29 @@ def static_problems(bank, release):
         if p.get("status") not in STATUSES:
             warnings.append(f'{where}: status "{p.get("status")}" (one of {", ".join(STATUSES)})')
         elif release and p.get("status") != "approved":
-            errors.append(f'{where}: status "{p.get("status")}", not approved')
+            warnings.append(f'{where}: status "{p.get("status")}": left out of the release bank until approved')
         if not p.get("hint"):
             warnings.append(f"{where}: no play hint")
+    # a style template plays as "that style on VA": its OSC part is Init VA's,
+    # and the picker lays only the rest over the other engines' Inits
+    init_va = next((p for p in bank if p.get("slot") == TEMPLATE_SLOTS.start), None)
+    if init_va:
+        is_osc, paths = osc_part(), osc_paths()
+        va = {x["index"]: x["val"] for x in init_va.get("params", [])}
+        for p in bank:
+            if p.get("slot") in STYLE_SLOTS:
+                own = {x["index"]: x["val"] for x in p.get("params", [])}
+                off = [paths[i] for i in sorted(paths) if is_osc(paths[i]) and abs(own.get(i, -1) - va.get(i, -1)) > 1e-6]
+                if off:
+                    errors.append(f'"{p.get("name")}" ({p["_file"].name}): a style template keeps Init VA\'s OSC part;'
+                                  f" differs at {', '.join(off[:4])}{' …' if len(off) > 4 else ''}")
     return errors, warnings
+
+
+def released(bank):
+    """The patches of the release bank: approved ones only. Sketches and
+    voiced patches stay in patches/factory/ for staging and listening."""
+    return [p for p in bank if p.get("status") == "approved"]
 
 
 def build(out, release=False):
@@ -344,14 +382,14 @@ def build(out, release=False):
             print("error:", e)
         sys.exit(f"{len(errors)} error(s): not built")
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps([built_patch(p) for p in bank], indent=1) + "\n")
+    out.write_text(json.dumps([built_patch(p) for p in (released(bank) if release else bank)], indent=1) + "\n")
     return bank
 
 
 def cmd_build(a):
     out = RELEASE_FILE if a.release else Path(a.out) if a.out else DRAFT_FILE
     bank = build(out, a.release)
-    print(f"{len(bank)} patches -> {out.relative_to(REPO) if out.is_relative_to(REPO) else out}")
+    print(f"{len(released(bank) if a.release else bank)} patches -> {out.relative_to(REPO) if out.is_relative_to(REPO) else out}")
 
 
 def local_jar():
@@ -565,7 +603,7 @@ class BankEdit:
         if errors:
             self.rollback()
             raise BankError("; ".join(errors))
-        RELEASE_FILE.write_text(json.dumps([built_patch(p) for p in bank], indent=1) + "\n")
+        RELEASE_FILE.write_text(json.dumps([built_patch(p) for p in released(bank)], indent=1) + "\n")
 
 
 def bank_patch(file_name):

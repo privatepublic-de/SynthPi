@@ -76,12 +76,27 @@
           <button type="button" data-source="factory">Factory</button>
           <button type="button" data-source="banks">Banks</button>
         </div>
+        <button id="btn-init" class="modal-action" type="button">Init</button>
         <button id="btn-random" class="modal-action" type="button">Randomize</button>
         <button id="btn-patch-save" class="modal-action" type="button">Save</button>
         <button class="modal-close" type="button">×</button>
       </div>
       <div class="patch-filter"></div>
       <div class="listcontent"></div>
+    </div>
+    <!-- initpicker.js: an engine's Init, plain or with a style template -->
+    <div id="initwindow" class="modal">
+      <div class="modal-header">
+        <span>Init</span>
+        <button class="modal-close" type="button">×</button>
+      </div>
+      <div class="init-body">
+        <span class="init-label">Engine</span>
+        <div class="init-engines" role="radiogroup" aria-label="Engine"></div>
+        <span class="init-label">Style</span>
+        <div class="init-styles" role="radiogroup" aria-label="Style"></div>
+        <p class="init-note">A pick replaces the sound at once. Save as New keeps it.</p>
+      </div>
     </div>
     <!-- tempo.js: internal tempo, or the MIDI clock's -->
     <div id="tempowindow" class="modal" data-state="0">

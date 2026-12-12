@@ -49,13 +49,87 @@ public class PresetHandler {
 		}
 	}
 	
+	/** F1 slots of the templates: engine Inits from 112 in P.OscillatorMode
+	 * order, the eight style templates from 120 (patches/BANKING.md). */
+	public static final int INIT_SLOT = 112, STYLE_SLOT = 120, STYLE_COUNT = 8;
+
+	/** /command/initpatch without a choice: the current engine, Plain. */
 	public static void initPatch() {
-		P.setToDefaults();
-		P.LAST_LOADED_PATCH_NAME = "Init patch";
-		P.LAST_LOADED_PATCH_TAGS = PatchTags.NONE;
-		P.LAST_LOADED_PATCH_ID = null;
+		final int modes = P.OscillatorMode.values().length;
+		initPatch(Math.round(P.VAL[P.OSC_MODE] * (modes - 1)), -1);
+	}
+
+	/**
+	 * The Init picker: the Init of {@code engine} (a P.OscillatorMode
+	 * ordinal), with the style part of the style template in F1 slot
+	 * {@code styleSlot} (120-127) laid over it, or Plain (-1). Not a stored
+	 * patch: the bank stays, Save as New stores it. Without an Init patch in
+	 * the factory bank the hard-coded defaults stand in; a missing style
+	 * gives Plain.
+	 */
+	public static void initPatch(int engine, int styleSlot) {
+		final InitSound init = initSound(engine, styleSlot);
+		P.setAllAtBufferStart(init.values);
 		P.markPatchClean();
-		SynthPi.uiMessage("Patch initialized to defaults");
+		P.LAST_PATCH_LOAD_NANOS = System.nanoTime();
+		P.LAST_LOADED_PATCH_NAME = init.name;
+		P.LAST_LOADED_PATCH_TAGS = init.tags;
+		P.LAST_LOADED_PATCH_ID = null;
+		log.debug("Init: {}", init.name);
+		SynthPi.uiMessage("Init: " + init.name);
+	}
+
+	/** What the Init picker loads: name, tags, every parameter value. */
+	public static final class InitSound {
+		public final String name;
+		public final String[] tags;
+		public final float[] values;
+		InitSound(String name, String[] tags, float[] values) {
+			this.name = name;
+			this.tags = tags;
+			this.values = values;
+		}
+	}
+
+	/** The Init of {@code engine} with the style part of the template in
+	 * F1 slot {@code styleSlot} (or Plain, -1), see {@link #initPatch(int, int)}.
+	 * Also for offline renders (tools.PatchReport --inits). */
+	public static InitSound initSound(int engine, int styleSlot) {
+		final P.OscillatorMode[] modes = P.OscillatorMode.values();
+		final P.OscillatorMode mode = modes[Math.max(0, Math.min(modes.length - 1, engine))];
+		final Patch init = factorySlot(INIT_SLOT + mode.ordinal());
+		final Patch style = styleSlot >= STYLE_SLOT && styleSlot < STYLE_SLOT + STYLE_COUNT ? factorySlot(styleSlot) : null;
+		float[] v;
+		if (init != null) {
+			v = patchValues(init);
+		} else {
+			v = P.defaultValues().clone();
+			v[P.OSC_MODE] = mode.ordinal() / (float) (modes.length - 1);
+		}
+		String name = init != null ? init.name : "Init " + mode.label();
+		String[] tags = PatchTags.NONE;
+		if (style != null) {
+			final Patch base = factorySlot(INIT_SLOT);
+			final float[] s = patchValues(style);
+			v = PatchParts.layer(v, s, base != null ? patchValues(base) : s);
+			name = style.name + " " + mode.label();
+			tags = withoutTemplate(style.tags);
+		}
+		return new InitSound(name, tags, v);
+	}
+
+	/** The patch in slot {@code slot} of F1, or null. */
+	private static Patch factorySlot(int slot) {
+		for (Patch p : patchLists().factory) {
+			if (p != null && p.slot == slot && midiBankOf(p, false) == 0) {
+				return p;
+			}
+		}
+		return null;
+	}
+
+	private static String[] withoutTemplate(String[] tags) {
+		return java.util.Arrays.stream(tags).filter(t -> !"Template".equals(t)).toArray(String[]::new);
 	}
 	
 	/**
