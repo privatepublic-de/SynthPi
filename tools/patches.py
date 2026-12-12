@@ -55,7 +55,7 @@ MIGRATE_CLASS = "de.privatepublic.pi.synth.tools.PatchMigrate"
 MAC_USER = Path.home() / "synthpi" / "user-patches.json"
 OVERRIDE = "synthpi/factory-patches.json"  # relative to the home directory
 
-SLOTS = 64            # program change 0-63
+SLOTS = 128           # slot numbers; program change reaches 0-63 (64-127 load user patches), banking still open
 NAME_MAX = 16
 ENGINE_MIN = 8
 LEVEL_WINDOW_DB = 2.0
