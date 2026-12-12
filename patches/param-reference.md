@@ -250,6 +250,7 @@ Chain: overdrive → bass boost → chorus → delay → reverb → ×volume →
 | `/fx/reverb/damp` | comb damping .4·v: 0 bright, 1 dark. Default .55 | .3–.7 |
 | `/fx/reverb/width` | Freeverb width: 1 full stereo (default, as before format 8), 0 mono tail | |
 | `/fx/reverb/predelay` | 250·v² ms before the tail (0 off, .2 = 10 ms, .5 = 63 ms, 1 = 250 ms); cleared by Panic | .2–.5 |
+| `/fx/reverb/type` | 0 **Room** (Freeverb: 8 parallel combs + 4 allpasses a side; its longest comb flutters at ~30 Hz, the metallic ring), > 0 **Plate** (`PlateReverb`, Mutable Instruments Elements' plate: 4 input allpasses, a modulated figure-eight loop, no comb ring). Same Amount, Width, Pre-delay laws and wet level (±1 dB); Size sets the same RT60 but never below 1.4 s (`PlateReverb.decaySeconds`, the label follows the type); Damp sets the loop low-pass, .97 − .67·v at 32 kHz (0 bright, 1 dark). Pi 3B: Plate 1.8 % of a core, Room 3.5 %. Default 0 (older patches unchanged) | Plate for pads, keys, anything long; Room for short rooms |
 | `/fx/delay/type` | 0 tape, > 0 digital | |
 | `/fx/delay/wet` | wet = v² (format 9 and older: wet = v, migrated as √v); out = in·(1−wet) + delayed·wet. **Line input = L+R** (+6 dB for centred sound). wet 1 = no dry | .39–.55 (wet .15–.3) |
 | `/fx/delay/feedback` | linear VAL. Decays for any fb < 1; 1.0 holds forever. Build-up under sustained input: digital 1/(1−fb), tape 1/(1−fb²) | .25–.5 |
@@ -726,3 +727,4 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 335 | `/osc/2/fm/carwave` | FM2_CARWAVE | 0 |
 | 336 | `/osc/fm/decay` | FM_DECAY | 0 |
 | 337 | `/osc/fm/key` | FM_KEY | 0.5 |
+| 338 | `/fx/reverb/type` | REVERB_TYPE | 0 |

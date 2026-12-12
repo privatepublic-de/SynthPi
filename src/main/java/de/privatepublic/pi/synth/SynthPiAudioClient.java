@@ -609,6 +609,7 @@ public class SynthPiAudioClient implements AudioClient {
 			{P.DELAY_SYNC, 1f, P.DELAY_WET, .4f, P.DELAY_RATE, .9f, P.DELAY_RATE_RIGHT, .4f},
 			{P.DELAY_TYPE, 1f},
 			{P.CHORUS_ENSEMBLE, 1f, P.CHORUS_DEPTH, .5f, P.REVERB_ONE_KNOB, .5f, P.REVERB_PREDELAY, .5f},
+			{P.REVERB_TYPE, 1f, P.REVERB_ONE_KNOB, .5f, P.REVERB_PREDELAY, .5f},
 		};
 		final float[] d = P.defaultValues();
 		for (P.OscillatorMode mode : new P.OscillatorMode[] {P.OscillatorMode.BLEP, P.OscillatorMode.WAVETABLE}) {

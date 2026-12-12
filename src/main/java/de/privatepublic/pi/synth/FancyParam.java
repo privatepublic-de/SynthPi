@@ -5,6 +5,7 @@ import java.text.DecimalFormat;
 import de.privatepublic.pi.synth.modules.fx.MultiModeFilter;
 import de.privatepublic.pi.synth.modules.fx.Chorus;
 import de.privatepublic.pi.synth.modules.fx.Freeverb;
+import de.privatepublic.pi.synth.modules.fx.PlateReverb;
 import de.privatepublic.pi.synth.modules.mod.EnvADSR;
 import de.privatepublic.pi.synth.modules.mod.LFO;
 import de.privatepublic.pi.synth.modules.mod.TuringMachine;
@@ -31,6 +32,7 @@ public class FancyParam {
 		NAME[P.REVERB_DAMP] = "Reverb Damp";
 		NAME[P.REVERB_WIDTH] = "Reverb Width";
 		NAME[P.REVERB_PREDELAY] = "Reverb Pre-delay";
+		NAME[P.REVERB_TYPE] = "Reverb Type";
 		NAME[P.DELAY_WET] = "Delay Mix";
 		NAME[P.DELAY_FEEDBACK] = "Delay Feedback";
 		NAME[P.DELAY_RATE] = "Delay Rate";
@@ -210,6 +212,7 @@ public class FancyParam {
 		case P.TURING_SYNC: return new int[] { P.TURING_RATE };
 		case P.DELAY_SYNC: return new int[] { P.DELAY_RATE, P.DELAY_RATE_RIGHT };
 		case P.CHORUS_ENSEMBLE: return new int[] { P.CHORUS_RATE, P.CHORUS_MOD_DEPTH };
+		case P.REVERB_TYPE: return new int[] { P.REVERB_SIZE };
 		default:
 			for (final EnvADSR.EnvelopeParamConfig c : ENV_CONFS) {
 				if (c.indexSync == paramindex || c.indexLoop == paramindex) return new int[] { c.indexD };
@@ -439,7 +442,7 @@ public class FancyParam {
 			break;
 		case P.REVERB_SIZE: {
 			// the tail's RT60
-			final float t = Freeverb.decaySeconds(value);
+			final float t = P.IS[P.REVERB_TYPE] ? PlateReverb.decaySeconds(value) : Freeverb.decaySeconds(value);
 			result = t < 10 ? FORMAT_FLOAT.format(t) + "s" : Math.round(t) + "s";
 			break;
 		}

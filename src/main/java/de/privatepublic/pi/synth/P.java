@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory;
 import de.privatepublic.pi.synth.comm.ControlMessageDispatcher;
 import de.privatepublic.pi.synth.comm.MidiHandler;
 import de.privatepublic.pi.synth.modules.fx.Freeverb;
+import de.privatepublic.pi.synth.modules.fx.PlateReverb;
 import de.privatepublic.pi.synth.modules.mod.EnvADSR.EnvelopeParamConfig;
 import de.privatepublic.pi.synth.modules.osc.FmOscillator;
 
@@ -175,7 +176,7 @@ public class P {
 	}
 
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 338;
+	public static final int PARAM_STORE_SIZE = 339;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -797,6 +798,9 @@ public class P {
 	public static final int FM2_CARWAVE = 335;
 	public static final int FM_DECAY = 336;
 	public static final int FM_KEY = 337;
+	/** Reverb type: 0 Room (Freeverb), on = Plate (PlateReverb, Mutable
+	 * Instruments Elements' plate); 0 keeps older patches unchanged. */
+	public static final int REVERB_TYPE = 338;
 
 	/**
 	 * One of these targets' modulation: every source times its depth (the
@@ -890,6 +894,7 @@ public class P {
 	public static final String VERSION_STRING = "0.9";
 	
 	public static Freeverb reverbObject = null; // TODO more generic with interface and receiver handler!?
+	public static PlateReverb plateObject = null;
 	
 	public static float limiterReductionValue = 0;
 //	public static Limiter limiterObject = null;
@@ -1146,6 +1151,7 @@ public class P {
 		OSC_PATH[FM2_CARWAVE] = "/osc/2/fm/carwave";
 		OSC_PATH[FM_DECAY] = "/osc/fm/decay";
 		OSC_PATH[FM_KEY] = "/osc/fm/key";
+		OSC_PATH[REVERB_TYPE] = "/fx/reverb/type";
 
 		// LFO 2
 		OSC_PATH[LFO2_RATE] = "/mod/2/rate";
@@ -1729,9 +1735,12 @@ public class P {
 		case REVERB_DAMP:
 		case REVERB_WIDTH:
 		case REVERB_PREDELAY:
-			// notify reverb object
+			// notify the reverb objects (both: switching the type needs no update)
 			if (reverbObject!=null) {
 				reverbObject.updateSettings();
+			}
+			if (plateObject!=null) {
+				plateObject.updateSettings();
 			}
 			break;
 		case MOD_AMOUNT_BASE:

@@ -612,6 +612,8 @@ public class Randomizer {
 			P.setDirectly(P.REVERB_SIZE, Math.max(0, Math.min(1, amount + range(-.2f, .2f))));
 			P.setDirectly(P.REVERB_DAMP, Math.max(0, Math.min(1, 1 - .9f * amount + range(-.15f, .15f))));
 			if (enable(spacious ? .4f : .15f)) P.setDirectly(P.REVERB_PREDELAY, range(.2f, .6f));
+			// the Plate never gets shorter than ~1.4 s: more often on long, spacious sounds
+			if (enable(spacious ? .5f : .3f)) P.setDirectly(P.REVERB_TYPE, 1f);
 		}
 		final float driveChance = wild ? .35f : (a == Archetype.BASS || a == Archetype.LEAD) ? .25f : .12f;
 		if (enable(driveChance)) {

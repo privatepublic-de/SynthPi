@@ -18,6 +18,7 @@ import de.privatepublic.pi.synth.modules.fx.DigitalDelay;
 import de.privatepublic.pi.synth.modules.fx.DistortionExp;
 import de.privatepublic.pi.synth.modules.fx.TapeDelay;
 import de.privatepublic.pi.synth.modules.fx.Freeverb;
+import de.privatepublic.pi.synth.modules.fx.PlateReverb;
 import de.privatepublic.pi.synth.modules.fx.IProcessor;
 import de.privatepublic.pi.synth.modules.fx.Limiter;
 import de.privatepublic.pi.synth.modules.mod.LFO;
@@ -89,6 +90,8 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 	private final IProcessor distort = new DistortionExp();
 	private final IProcessor bassBooster = new BassBooster();
 	private final Freeverb reverb = new Freeverb(P.SAMPLE_RATE_HZ, P.SAMPLE_BUFFER_SIZE);
+	private final PlateReverb plate = newPlate();
+	private boolean plateActive = false;
 	// 1 s release as in MK2: a short release rides low notes' waveforms and
 	// sounds distorted; a long one acts like a gentle compressor on peaks.
 	private final IProcessor limiter = new Limiter(2, 1000);
@@ -96,6 +99,13 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 	private final DigitalDelay digitalDelay = new DigitalDelay();
 	private DelayBase activeDelay = tapeDelay;
 	
+	private static PlateReverb newPlate() {
+		final PlateReverb p = new PlateReverb(P.SAMPLE_RATE_HZ, P.SAMPLE_BUFFER_SIZE, 1f);
+		P.plateObject = p;
+		p.updateSettings();
+		return p;
+	}
+
 	public AnalogSynth() {
 		this(true);
 	}
@@ -179,7 +189,16 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		}
 		activeDelay.process(nframes, outputs);
 		stagePeak(4, outputL, outputR, nframes);
-		reverb.process(nframes, outputs);
+		// Room or Plate (P.REVERB_TYPE); only the selected one runs. On a swap
+		// the newly selected one is emptied, as the delays are, so a tail it
+		// held from before can't come back.
+		final boolean wantPlate = P.IS[P.REVERB_TYPE];
+		if (wantPlate != plateActive) {
+			if (wantPlate) plate.clear(); else reverb.clear();
+			plateActive = wantPlate;
+		}
+		if (plateActive) plate.process(nframes, outputs);
+		else reverb.process(nframes, outputs);
 		stagePeak(5, outputL, outputR, nframes);
 		// Master volume first, then the limiter: it protects the output at
 		// 0 dBFS. (Limiting before the volume squashed the internal mix as soon
@@ -208,6 +227,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 			if (soundOffLeft == 0) {
 				activeDelay.initPatch();
 				reverb.clear();
+				plate.clear();
 			}
 		}
 		if (switchesSeen != P.PATCH_SWITCHES) {
@@ -228,6 +248,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 			if (switchLeft == 0) {
 				activeDelay.initPatch();
 				reverb.clear();
+				plate.clear();
 				switchLeft = -switchFrames;
 			}
 		}

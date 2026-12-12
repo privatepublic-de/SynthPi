@@ -435,8 +435,11 @@ export const PAGES = [
 		],
 	},
 	{
-		// two rows, two stacks: Color over Chorus, Delay over Reverb
-		id: "fx", tab: "FX", tint: "catfx", cols: 9,
+		// two rows, two stacks: Color over Chorus, Delay over Reverb; the
+		// reverb's Type makes it one column wider than the delay above it,
+		// whose columns line up with the reverb's (Type over Type, Amount
+		// over Amount)
+		id: "fx", tab: "FX", tint: "catfx", cols: 10,
 		piRows: "repeat(2, minmax(0, 1fr))",
 		modules: [
 			{
@@ -473,13 +476,15 @@ export const PAGES = [
 				],
 			},
 			{
-				id: "reverb", title: "Reverb", span: 5, piRow: 2, piCol: "5 / span 5",
+				// its type first, like the chorus's and the delay's
+				id: "reverb", title: "Reverb", span: 6, piRow: 2, piCol: "5 / span 6",
 				controls: [
-					{ kind: "fader", path: "/fx/reverb/oneknob", label: "Amount", col: 1 },
-					{ kind: "fader", path: "/fx/reverb/size", label: "Size", col: 2 },
-					{ kind: "fader", path: "/fx/reverb/damp", label: "Damp", col: 3 },
-					{ kind: "fader", path: "/fx/reverb/width", label: "Width", col: 4 },
-					{ kind: "fader", path: "/fx/reverb/predelay", label: "Pre-delay", col: 5 },
+					{ kind: "select", path: "/fx/reverb/type", label: "Type", options: ["Room", "Plate"], col: 1 },
+					{ kind: "fader", path: "/fx/reverb/oneknob", label: "Amount", col: 2 },
+					{ kind: "fader", path: "/fx/reverb/size", label: "Size", col: 3 },
+					{ kind: "fader", path: "/fx/reverb/damp", label: "Damp", col: 4 },
+					{ kind: "fader", path: "/fx/reverb/width", label: "Width", col: 5 },
+					{ kind: "fader", path: "/fx/reverb/predelay", label: "Pre-delay", col: 6 },
 				],
 			},
 		],
