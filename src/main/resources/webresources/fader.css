@@ -3166,10 +3166,17 @@ body.connecting #idle-screen {
   background: var(--hi);
   color: #1a1715;
 }
+/* a finger-wide strip down the cell's right end: a miss there replaces */
 .fui .slot-cell .cell-del {
   flex: none;
-  padding: 0 2px 0 4px;
-  font-size: 13px;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  margin-right: -6px;
+  border-left: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 15px;
   color: var(--ink-off);
 }
 .fui .slot-cell.current .cell-del {
