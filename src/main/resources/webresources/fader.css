@@ -65,11 +65,13 @@ body[data-osc-mode="fm"] {
   --color: var(--engine);
   color: var(--color);
 }
-/* every engine button carries its colour as a bar along its foot, so the
-   choice shows before it's made (a side bar crowded "Additive" in the
-   Pi's narrow column) */
-.select[data-osc="/osc/mode"] .option {
-  box-shadow: inset 0 -3px 0 var(--eng);
+/* every engine button names its engine in its colour, so the choice shows
+   before it's made; the picked one is filled with it */
+.fui .select[data-osc="/osc/mode"] .option {
+  color: var(--eng);
+}
+.fui .select[data-osc="/osc/mode"] .option.selected {
+  color: #1a1715;
 }
 .select[data-osc="/osc/mode"] .option[data-value="0"] { --eng: var(--eng-blep); }
 .select[data-osc="/osc/mode"] .option[data-value="1"] { --eng: var(--eng-wt); }
@@ -3219,8 +3221,8 @@ body.connecting #idle-screen {
   border-radius: 6px;
   cursor: pointer;
 }
-/* the engine's colour along its foot, like the OSC page's Engine buttons */
-.fui .init-engine { box-shadow: inset 0 -3px 0 var(--eng); }
+/* the engine's name in its colour, like the OSC page's Engine buttons */
+.fui .init-engine { color: var(--eng); }
 .fui .init-engine[data-engine="blep"] { --eng: var(--eng-blep); }
 .fui .init-engine[data-engine="wt"] { --eng: var(--eng-wt); }
 .fui .init-engine[data-engine="add"] { --eng: var(--eng-add); }
