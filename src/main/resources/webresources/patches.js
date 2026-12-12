@@ -290,8 +290,12 @@ class Patches {
 			const headline = this._appendHeadline(list, title);
 			headline.dataset.source = source;
 			this.heads.push({ el: headline, source, group: null });
-			// the server sorts by primary type, then name: a header per type
-			let lastGroup = null;
+			// the server sorts by bank and slot, then primary type: a header for
+			// each run of one type. A type can lead several runs, so the group key
+			// counts runs: a run whose patches are all filtered out hides its
+			// header even when a later run of that type shows
+			let lastType = null;
+			let run = 0;
 			for (const p of patches || []) {
 				const item = {
 					...p,
@@ -300,8 +304,9 @@ class Patches {
 					auto: p.auto || [],
 				};
 				item.type = types.includes(item.tags[0]) ? item.tags[0] : "";
-				const group = `${source}:${item.type}`;
-				if (group !== lastGroup) {
+				if (item.type !== lastType) run++;
+				const group = `${source}:${run}`;
+				if (item.type !== lastType) {
 					const head = document.createElement("div");
 					head.className = "cat-head";
 					head.style.setProperty("--cat", typeColor(item.type));
@@ -311,7 +316,7 @@ class Patches {
 					head.textContent = item.type || "Untagged";
 					list.appendChild(head);
 					this.heads.push({ el: head, source, group });
-					lastGroup = group;
+					lastType = item.type;
 				}
 				item.el = this._patchRow(item);
 				item.group = group;
