@@ -38,7 +38,22 @@ export function watchSource(r, cb) {
 
 const info = (s) => ({ routed: routedPaths(s).length > 0, muted: isMuted(s) });
 
+/** sources whose depths changed: their badges and the target marks are
+ * redrawn once per update (a patch load sets ~200 depths) */
+const dirty = new Set();
+const redraw = socket.batched(() => {
+	const list = [...dirty];
+	dirty.clear();
+	list.forEach(refresh);
+	markTargets();
+});
+
 function update(s) {
+	dirty.add(s);
+	redraw();
+}
+
+function refresh(s) {
 	const { routed, muted } = info(s);
 	const n = String(routedPaths(s).length);
 	document.querySelectorAll(`[data-mod-src="${s.name}"]`).forEach((el) => {
@@ -48,7 +63,6 @@ function update(s) {
 		if (mc && mc.textContent !== n) mc.textContent = n;
 	});
 	s.watchers.forEach((cb) => cb({ routed, muted }));
-	markTargets();
 }
 
 // ---- target marks ------------------------------------------------------------

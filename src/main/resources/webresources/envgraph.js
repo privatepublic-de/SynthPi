@@ -76,11 +76,18 @@ class EnvGraph {
 		const mod = el.closest(".mod");
 		for (const p of this.paths) mod.querySelector(`.tf[data-osc="${p}"]`)?.classList.add("env-fader");
 
+		// once per update, and only on a page shown: draw() measures the graph,
+		// a forced layout each time (the ResizeObserver below draws a graph
+		// whose page comes up)
+		const page = el.closest(".page");
+		const redraw = socket.batched(() => {
+			if (!page || page.classList.contains("shown")) this.draw();
+		});
 		this.paths.forEach((path, i) => {
 			socket.onParam(path, (v) => {
 				if (this.drag) return; // own echo while dragging
 				this.values[i] = v;
-				this.draw();
+				redraw();
 			});
 		});
 		// value labels, e.g. /label/amp/env/1=0,46s (prefix sub: the faders

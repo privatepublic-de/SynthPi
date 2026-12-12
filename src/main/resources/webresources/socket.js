@@ -3,6 +3,8 @@
 // or path-prefix groups; outbound user changes go through send() / sendCommand().
 
 const RECONNECT_MS = 2000;
+// ?perf in the page's address: log the cost of full updates (_dispatchTimed)
+const PERF = new URLSearchParams(location.search).has("perf");
 
 class Socket {
 	constructor() {
@@ -14,6 +16,8 @@ class Socket {
 		this.commandSubs = new Map();  // path -> single callback (exact match)
 		this.prefixSubs = [];          // [prefix, callback]: e.g. /play/note/
 		this.labelSubs = new Map();    // param path -> array of callbacks
+		this.later = new Set();        // batched work waiting for the end of the dispatch
+		this.dispatching = false;
 	}
 
 	connect() {
@@ -165,36 +169,114 @@ class Socket {
 		this.prefixSubs.push([prefix, cb]);
 	}
 
+	/**
+	 * Work derived from many parameters (marks, column names, graphs): the
+	 * returned function asks for fn to run once after the frame being
+	 * dispatched, outside a dispatch at the next microtask. A patch load is
+	 * one frame of ~700 messages: run per message, such work cost the Pi's
+	 * kiosk about two seconds of JavaScript per load.
+	 */
+	batched(fn) {
+		return () => {
+			this.later.add(fn);
+			if (!this.dispatching && this.later.size === 1) queueMicrotask(() => this._flush());
+		};
+	}
+
+	_flush() {
+		// what runs may ask for more (a mark for a watcher): run that too
+		while (this.later.size) {
+			const fns = [...this.later];
+			this.later.clear();
+			for (const fn of fns) fn();
+		}
+	}
+
 	_dispatch(text) {
 		// Server frames may contain multiple newline-separated messages.
 		const lines = text.split("\n");
-		for (let i = 0; i < lines.length; i++) {
-			const msg = lines[i];
-			if (!msg) continue;
-			const eq = msg.indexOf("=");
-			if (eq < 0) continue;
-			const path = msg.slice(0, eq);
-			const value = msg.slice(eq + 1);
-			if (path === "/patch/name") document.body.classList.remove("loading");
-			for (let k = 0; k < this.prefixSubs.length; k++) {
-				if (path.startsWith(this.prefixSubs[k][0])) this.prefixSubs[k][1](path, value);
+		if (PERF && lines.length > 50) {
+			this._dispatchTimed(lines);
+			return;
+		}
+		this.dispatching = true;
+		try {
+			for (let i = 0; i < lines.length; i++) {
+				this._line(lines[i]);
 			}
+		} finally {
+			this.dispatching = false;
+			this._flush();
+		}
+	}
 
-			// Command-style exact-path subscribers win over numeric-parameter
-			// subscribers, so e.g. /label/osc/1/wave doesn't fall through
-			// to the /osc/1/wave rotary's parseFloat path.
-			const cmdCb = this.commandSubs.get(path);
-			if (cmdCb) {
-				cmdCb(path, value);
-				continue;
+	/**
+	 * ?perf: times a full update (a patch load) and logs it to the console
+	 * (the Pi's kiosk writes it to its journal): the handlers' JavaScript,
+	 * the style and layout it causes, the time until the frame is painted,
+	 * and the costliest paths.
+	 */
+	_dispatchTimed(lines) {
+		const byPath = new Map();
+		const t0 = performance.now();
+		this.dispatching = true;
+		try {
+			for (let i = 0; i < lines.length; i++) {
+				const t = performance.now();
+				this._line(lines[i]);
+				const key = lines[i].slice(0, Math.max(0, lines[i].indexOf("="))).replace(/\d+/g, "#");
+				byPath.set(key, (byPath.get(key) || 0) + performance.now() - t);
 			}
+		} finally {
+			this.dispatching = false;
+		}
+		while (this.later.size) { // _flush, timed per function
+			const fns = [...this.later];
+			this.later.clear();
+			for (const fn of fns) {
+				const t = performance.now();
+				fn();
+				const key = `(batched ${fn.name || String(fn).split("\n")[0].slice(0, 40)})`;
+				byPath.set(key, (byPath.get(key) || 0) + performance.now() - t);
+			}
+		}
+		const t1 = performance.now();
+		void document.body.offsetHeight; // style + layout now
+		const t2 = performance.now();
+		requestAnimationFrame(() => setTimeout(() => {
+			const t3 = performance.now();
+			const top = [...byPath].sort((a, b) => b[1] - a[1]).slice(0, 8)
+				.map(([k, ms]) => `${k} ${ms.toFixed(1)}`).join(", ");
+			console.log(`perf: full update ${lines.length} lines: js ${(t1 - t0).toFixed(0)} ms, `
+				+ `style+layout ${(t2 - t1).toFixed(0)} ms, painted after ${(t3 - t0).toFixed(0)} ms; top: ${top}`);
+		}, 0));
+	}
 
-			const num = parseFloat(value);
-			if (!Number.isNaN(num)) this.values.set(path, num);
-			const subs = this.paramSubs.get(path);
-			if (subs) {
-				for (let j = 0; j < subs.length; j++) subs[j](num);
-			}
+	_line(msg) {
+		if (!msg) return;
+		const eq = msg.indexOf("=");
+		if (eq < 0) return;
+		const path = msg.slice(0, eq);
+		const value = msg.slice(eq + 1);
+		if (path === "/patch/name") document.body.classList.remove("loading");
+		for (let k = 0; k < this.prefixSubs.length; k++) {
+			if (path.startsWith(this.prefixSubs[k][0])) this.prefixSubs[k][1](path, value);
+		}
+
+		// Command-style exact-path subscribers win over numeric-parameter
+		// subscribers, so e.g. /label/osc/1/wave doesn't fall through
+		// to the /osc/1/wave rotary's parseFloat path.
+		const cmdCb = this.commandSubs.get(path);
+		if (cmdCb) {
+			cmdCb(path, value);
+			return;
+		}
+
+		const num = parseFloat(value);
+		if (!Number.isNaN(num)) this.values.set(path, num);
+		const subs = this.paramSubs.get(path);
+		if (subs) {
+			for (let j = 0; j < subs.length; j++) subs[j](num);
 		}
 	}
 }

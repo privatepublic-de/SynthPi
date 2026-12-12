@@ -217,6 +217,7 @@ class TouchFader {
 	}
 
 	setLabel(text) {
+		if (this.labelEl.textContent === text) return; // every load sets them all
 		this.labelEl.textContent = text;
 		this.el.setAttribute("aria-label", text);
 		fitLabels();
@@ -948,8 +949,12 @@ function matrixMap(page, seg) {
  */
 function wireMatrixTargets(faders) {
 	const dest = {};
+	let drawn = null; // mode and picks last named: a patch load of the same engine changes nothing
 	const relabel = () => {
 		const mode = document.body.dataset.oscMode;
+		const state = `${mode} ${JSON.stringify(dest)}`;
+		if (state === drawn) return;
+		drawn = state;
 		const add = mode === "add";
 		const cols = new Set([...Object.keys(ADD_MTX_COLUMNS), ...Object.values(MTX_MODE_NAMES).flatMap(Object.keys)]);
 		const deadCols = new Set();
@@ -976,13 +981,15 @@ function wireMatrixTargets(faders) {
 		const key = `title${mode ? mode[0].toUpperCase() + mode.slice(1) : ""}`;
 		document.querySelectorAll(OSC_MODES.map((m) => `[data-title-${m}]`).join(", ")).forEach((el) => (el.textContent = el.dataset[key] ?? el.dataset.title));
 	};
+	// once per update: it runs after wireModes' label reset either way
+	const soon = socket.batched(relabel);
 	for (const [path] of Object.values(ADD_MTX_COLUMNS)) {
 		socket.onParam(path, (v) => {
 			dest[path] = Math.round(v * (ADD_DESTS.length - 1));
-			relabel();
+			soon();
 		});
 	}
-	socket.onParam("/osc/mode", relabel);
+	socket.onParam("/osc/mode", soon);
 }
 
 /**
@@ -1018,8 +1025,13 @@ function wireInactive() {
 }
 
 function wireModes(faders, tabs) {
+	let shown = null;
 	socket.onParam("/osc/mode", (v) => {
 		const key = modeKeyOf(v);
+		// every load sends the mode: only another engine renames and moves
+		// (wireMatrixTargets' relabel keeps its own names in step)
+		if (key === shown) return;
+		shown = key;
 		document.body.dataset.oscMode = key;
 		// a pane shows a page of another mode: go to its counterpart (the
 		// tab of the same name, e.g. additive OSC <-> OSC), else to the first
