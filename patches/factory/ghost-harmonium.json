@@ -6,7 +6,7 @@
   "hint": "slow chords; the wheel makes the reeds beat and the bellows pump faster",
   "showcases": "hollow reeds a hair apart beating slowly, a bellows that pumps unevenly, a nasal band-pass",
   "origin": "Bank batch 2: Ghost Harmonium",
-  "version": 11,
+  "version": 12,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

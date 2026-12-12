@@ -175,9 +175,12 @@ public class PresetHandler {
 	 *       loads are rescaled from four steps to five and keep their engine
 	 *       ({@link #modeFrom10}); steps before read the four-step value
 	 *       ({@link #isExciterBefore11}).</li>
+	 *   <li>12 — the Exciter's output is ×4 (+12 dB, {@link P#EXCITER_OUTPUT_TRIM})
+	 *       so it has the other engines' headroom. Older Exciter patches get
+	 *       Volume × 4^-¼, the same level.</li>
 	 * </ul>
 	 */
-	public static final int CURRENT_PATCH_VERSION = 11;
+	public static final int CURRENT_PATCH_VERSION = 12;
 
 	/** Brings a patch's assembled parameter values (defaults + its own) from
 	 * {@code version} up to {@link #CURRENT_PATCH_VERSION}. */
@@ -229,10 +232,18 @@ public class PresetHandler {
 			v[P.DELAY_WET] = wetFrom9(v[P.DELAY_WET]);
 		}
 		if (version < 11) {
-			// last: the steps above read the four-engine value
+			// the steps above read the four-engine value
 			v[P.OSC_MODE] = modeFrom10(v[P.OSC_MODE]);
 		}
+		if (version < 12 && P.selectedOscillatorMode(v[P.OSC_MODE]) == P.OscillatorMode.EXITER) {
+			// the Exciter's output went up ×4 (P.EXCITER_OUTPUT_TRIM); master
+			// gain is Volume⁴, so Volume × 4^-¼ keeps the patch's level
+			v[P.VOLUME] *= EXCITER_VOLUME_FROM_11;
+		}
 	}
+
+	/** Volume factor of an Exciter patch from format 11 or older: 4^-¼. */
+	static final float EXCITER_VOLUME_FROM_11 = (float) Math.pow(P.EXCITER_OUTPUT_TRIM, -0.25);
 
 	/** A format-10 OSC_MODE (four engines, n/3) as today's (n/4, FM appended). */
 	static float modeFrom10(final float oldVal) {

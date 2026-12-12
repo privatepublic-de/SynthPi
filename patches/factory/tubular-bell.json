@@ -6,7 +6,7 @@
   "hint": "single notes and slow chords; the wheel bends the bell out of tune",
   "showcases": "",
   "origin": "FM probes 2026-12-12 (Pi user patch): Tubular Bell",
-  "version": 11,
+  "version": 12,
   "date": 1797076276101,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

@@ -6,7 +6,7 @@
   "hint": "strummed chords and arpeggios; the wheel is a palm mute: short, dull notes",
   "showcases": "",
   "origin": "FM probes 2026-12-12 (Pi user patch): Twelve String",
-  "version": 11,
+  "version": 12,
   "date": 1797078527079,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

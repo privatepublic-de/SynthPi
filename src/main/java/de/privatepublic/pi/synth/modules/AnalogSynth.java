@@ -185,7 +185,8 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		// 0 dBFS. (Limiting before the volume squashed the internal mix as soon
 		// as it exceeded 1.0 — at typical volume ~7 dB below full scale — and
 		// its fast gain riding on bass-heavy patches sounded like distortion.)
-		final float gain =  P.VALX[P.VOLUME]*FINAL_GAIN;
+		final float gain = P.VALX[P.VOLUME] * FINAL_GAIN
+			* (P.VAL_OSCILLATOR_MODE == P.OscillatorMode.EXITER ? P.EXCITER_OUTPUT_TRIM : 1f);
 		for (int i=0;i<nframes;i++) {
 			outputL[i] *= gain;
 			outputR[i] *= gain;

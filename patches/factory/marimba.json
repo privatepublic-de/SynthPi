@@ -6,7 +6,7 @@
   "hint": "melodies and fast runs; the wheel stretches it into a gamelan",
   "showcases": "a soft additive body with fast partial decay and a sine two octaves up; the wheel stretches the partials",
   "origin": "Bank batch 1: Marimba",
-  "version": 11,
+  "version": 12,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

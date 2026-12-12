@@ -6,7 +6,7 @@
   "hint": "long chords; the wheel brightens the glass and lifts the octave",
   "showcases": "exciter strings that never decay under a slow swell, so no pluck is heard; a slow filter drift and chorus",
   "origin": "Bank batch 2: Bowed Glass",
-  "version": 11,
+  "version": 12,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -29,7 +29,7 @@
     {"index": 18, "val": 0.5, "path": "/osc/mix"},
     {"index": 20, "val": 0.5, "path": "/mod/1/depth/filter/1"},
     {"index": 22, "val": 0.536078, "path": "/mod/1/rate"},
-    {"index": 23, "val": 1.0, "path": "/amp/volume"},
+    {"index": 23, "val": 0.707107, "path": "/amp/volume"},
     {"index": 24, "val": 0.0, "path": "/amp/velocity"},
     {"index": 25, "val": 0.0, "path": "/filter/1/velocity"},
     {"index": 26, "val": 0.0, "path": "/osc/2/sync"},

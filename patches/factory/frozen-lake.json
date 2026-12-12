@@ -6,7 +6,7 @@
   "hint": "single plucked notes, let them ring into each other; the wheel bends the echoes",
   "showcases": "exciter strings that never stop ringing, tape echo with wow, a wall of reverb",
   "origin": "AI wild: Frozen Lake",
-  "version": 11,
+  "version": 12,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -29,7 +29,7 @@
     {"index": 18, "val": 0.45, "path": "/osc/mix"},
     {"index": 20, "val": 0.5, "path": "/mod/1/depth/filter/1"},
     {"index": 22, "val": 0.218108, "path": "/mod/1/rate"},
-    {"index": 23, "val": 0.938917, "path": "/amp/volume"},
+    {"index": 23, "val": 0.663915, "path": "/amp/volume"},
     {"index": 24, "val": 1.0, "path": "/amp/velocity"},
     {"index": 25, "val": 1.0, "path": "/filter/1/velocity"},
     {"index": 26, "val": 0.0, "path": "/osc/2/sync"},

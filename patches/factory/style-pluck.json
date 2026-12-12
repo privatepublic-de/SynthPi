@@ -4,13 +4,13 @@
  "tags": [
   "Template",
   "Pluck",
-  "Punchy"
+  "Bright"
  ],
  "status": "voiced",
- "hint": "a short pluck into an echo; velocity sets brightness",
+ "hint": "a ringing pluck into ping-pong echoes; velocity sets brightness",
  "showcases": "the Pluck style of the Init picker: everything but the oscillators, on any engine (draft, not heard yet)",
  "origin": "Style templates, 2026-12-12",
- "version": 11,
+ "version": 12,
  "date": 0,
  "params": [
   {
@@ -40,12 +40,12 @@
   },
   {
    "index": 6,
-   "val": 0.38,
+   "val": 0.4,
    "path": "/filter/1/freq"
   },
   {
    "index": 7,
-   "val": 0.14,
+   "val": 0.12,
    "path": "/filter/1/res"
   },
   {
@@ -65,7 +65,7 @@
   },
   {
    "index": 11,
-   "val": 0.3344,
+   "val": 0.4095,
    "path": "/filter/1/env/2"
   },
   {
@@ -75,17 +75,17 @@
   },
   {
    "index": 13,
-   "val": 0.3344,
+   "val": 0.4095,
    "path": "/filter/1/env/4"
   },
   {
    "index": 14,
-   "val": 0.117,
+   "val": 0.1057,
    "path": "/amp/env/1"
   },
   {
    "index": 15,
-   "val": 0.487,
+   "val": 0.5623,
    "path": "/amp/env/2"
   },
   {
@@ -95,7 +95,7 @@
   },
   {
    "index": 17,
-   "val": 0.4401,
+   "val": 0.487,
    "path": "/amp/env/4"
   },
   {
@@ -115,7 +115,7 @@
   },
   {
    "index": 23,
-   "val": 0.955,
+   "val": 0.8973,
    "path": "/amp/volume"
   },
   {
@@ -140,7 +140,7 @@
   },
   {
    "index": 28,
-   "val": 0.7,
+   "val": 0.8,
    "path": "/filter/1/kbdtracking"
   },
   {
@@ -315,7 +315,7 @@
   },
   {
    "index": 65,
-   "val": 0.0,
+   "val": 0.4,
    "path": "/fx/chorus/drywet"
   },
   {
@@ -345,7 +345,7 @@
   },
   {
    "index": 71,
-   "val": 0.42,
+   "val": 0.48,
    "path": "/fx/delay/wet"
   },
   {
@@ -360,7 +360,7 @@
   },
   {
    "index": 75,
-   "val": 0.4,
+   "val": 0.45,
    "path": "/fx/reverb/oneknob"
   },
   {
@@ -390,7 +390,7 @@
   },
   {
    "index": 81,
-   "val": 0.3,
+   "val": 0.42,
    "path": "/fx/delay/feedback"
   },
   {
@@ -1374,7 +1374,7 @@
   },
   {
    "index": 282,
-   "val": 0.5,
+   "val": 0.6,
    "path": "/fx/reverb/size"
   },
   {

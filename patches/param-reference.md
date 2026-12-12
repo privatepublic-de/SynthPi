@@ -201,7 +201,7 @@ Raw oscillator RMS:
 | Exciter | burst peak ≤ 1, then decays | |
 
 - **Noise** (`/osc/noiselevel`): uniform ±0.5·v⁴, **not scaled by gain or mix**. It is **added to both osc buses**, so in serial / all-off routing it sums to ±1·v⁴ (AnalogSynthVoice.java:571,677-686).
-- **Master:** `(/amp/volume)⁴·1.6` (.79 → .623, .85 → .835, .9 → 1.05). Then the limiter, then the soft clip (§11).
+- **Master:** `(/amp/volume)⁴·1.6` (.79 → .623, .85 → .835, .9 → 1.05), **×4 on the Exciter** (`P.EXCITER_OUTPUT_TRIM`, +12 dB, since patch format 12: its strings are that much quieter at full Gain; older Exciter patches load with Volume × 4^-¼). Then the limiter, then the soft clip (§11).
 
 ### 4.3 Sub oscillator (BLEP, OSC1 only)
 

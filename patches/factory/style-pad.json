@@ -10,7 +10,7 @@
  "hint": "slow swell and long tail; the wheel is a gentle vibrato",
  "showcases": "the Pad style of the Init picker: everything but the oscillators, on any engine (draft, not heard yet)",
  "origin": "Style templates, 2026-12-12",
- "version": 11,
+ "version": 12,
  "date": 0,
  "params": [
   {
@@ -115,7 +115,7 @@
   },
   {
    "index": 23,
-   "val": 0.7262,
+   "val": 0.722,
    "path": "/amp/volume"
   },
   {

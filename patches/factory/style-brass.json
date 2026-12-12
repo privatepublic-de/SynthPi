@@ -10,7 +10,7 @@
  "hint": "a filter swell and a small scoop on each note; play harder for brighter",
  "showcases": "the Brass style of the Init picker: everything but the oscillators, on any engine (draft, not heard yet)",
  "origin": "Style templates, 2026-12-12",
- "version": 11,
+ "version": 12,
  "date": 0,
  "params": [
   {
@@ -115,7 +115,7 @@
   },
   {
    "index": 23,
-   "val": 0.8538,
+   "val": 0.8562,
    "path": "/amp/volume"
   },
   {

@@ -81,6 +81,11 @@ public class P {
 	public static float SAMPLE_RATE_HZ = 48000;
 	public static float MILLIS_PER_SAMPLE_FRAME = 1000f/SAMPLE_RATE_HZ;
 	public static float FINAL_GAIN_FACTOR = 1.6f;
+	/** The Exciter's strings are about 12 dB quieter than the other engines
+	 * at full Gain: its output is raised ×4 at the master (after the FX, so
+	 * nothing it drives changes). Patch format 12 lowered the Volume of older
+	 * Exciter patches to match (PresetHandler.migrate). */
+	public static final float EXCITER_OUTPUT_TRIM = 4f;
 	public static int SAMPLE_BUFFER_SIZE = 128;
 	/** Number of samples per control-rate tick. Must divide {@link #SAMPLE_BUFFER_SIZE} evenly. */
 	public static final int CONTROL_BUFFER_SIZE = 16;
