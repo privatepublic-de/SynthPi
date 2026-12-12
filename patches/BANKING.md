@@ -1,6 +1,6 @@
 # Patch banking
 
-Agreed 2026-12-12, not built yet. This replaces the old scheme, where program changes 0–63 picked factory slots and 64–127 picked user patches by list position. Everything here is settled; the names of the styles and of picked Inits may still change once they are heard.
+Agreed 2026-12-12. Step 1 (the banking core) is built; steps 2 and 3 are not. This replaces the old scheme, where program changes 0–63 picked factory slots and 64–127 picked user patches by list position. Everything here is settled; the names of the styles and of picked Inits may still change once they are heard.
 
 ## Why
 
@@ -32,7 +32,7 @@ A bank holds 128 slots. MIDI Bank Select (CC 0) picks the bank:
 - **Every patch has a fixed bank and slot.** A program change looks the patch up by bank and slot, never by list position. The browser may still sort by name or type. Patch ids (`f<n>`, `u<n>`) stay internal to the browser.
 - **Factory patches:** they keep their `slot` (0–127) and gain `bank` (1–4, missing = 1). The current bank already fits F1.
 - **User patches** gain `bank` (1–8 = U1–U8) and `slot` (0–127).
-  - **Migration:** user patches without a slot get the free slots of U1 in their current order. On the Mac that is VP Choir, Orchestra Pad, FM Tine and FM Bell at U1·0–3. The Pi's patches are migrated the same way when it first runs.
+  - **Migration:** user patches without a slot get the free slots of U1 in their current list order (type, then name) when the file is first read. On the Mac that is Orchestra Pad, FM Bell, FM Tine and VP Choir at U1·1–4. The Pi's patches are migrated the same way when it first runs. Two patches in one slot are repaired the same way: the second moves to the first free slot.
 - **Stored** slots are the MIDI program number, 0–127, in patch files, `tools/patches.py` and the bank editor.
 - **On screen** a slot counts from 1 by default, like the bank names: `F1·1` to `F1·128`, `U2·7`. A setting, **Program Numbers From 0**, shows the raw MIDI value instead (`F1·0` to `F1·127`) for people who read program numbers off a sequencer. It only changes the display. The setting lives in `settings.json` next to the other MIDI settings.
 - Where both matter (the bank view, a slot's title), the other count is shown too, for example "Slot 7 · Program 6".

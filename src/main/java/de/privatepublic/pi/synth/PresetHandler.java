@@ -322,46 +322,70 @@ public class PresetHandler {
 		return newOrdinal / 3f;
 	}
 	
-	public static void loadPatchFromProgramNumber(int programNo) {
-		final PatchLists l = patchLists();
-		if (programNo<64) {
-			// 0-63 factory presets: by slot when the bank has slots (stable
-			// across releases), else by list position
-			final int bySlot = factorySlotIndex(l, programNo);
-			if (bySlot >= 0) {
-				loadPatchWithId("f"+bySlot);
-			} else if (bySlot == -1 && l.factory.length>0) {
-				loadPatchWithId("f"+(programNo%l.factory.length));
-			} else {
-				log.info("No factory patch in slot {}", programNo);
-			}
-		}
-		else {
-			// 64-127 user presets
-			if (l.user.length>0) {
-				loadPatchWithId("u"+((programNo-64)%l.user.length));
-			}
-		}
+	/*
+	 * Banks (patches/BANKING.md). A bank holds 128 slots; MIDI Bank Select
+	 * (CC 0) numbers them: 0-3 are the factory banks F1-F4, 4-11 the user
+	 * banks U1-U8. Patches store their bank as F/U number (1-based, factory
+	 * patches without one are in F1) and their slot as the program number.
+	 */
+	public static final int FACTORY_BANKS = 4;
+	public static final int USER_BANKS = 8;
+	public static final int BANK_SLOTS = 128;
+
+	/** MIDI bank the next program change uses: set by Bank Select and by
+	 * loading a patch, kept in recent.json. */
+	private static volatile int currentBank = 0;
+
+	/** Bank Select (CC 0): latched until the next program change. */
+	public static void selectBank(int midiBank) {
+		currentBank = Math.max(0, Math.min(127, midiBank));
 	}
 
-	/** List index of the factory patch in {@code slot}; -1 if the bank has
-	 * no slots at all, -2 if it has slots but none in {@code slot}. */
-	private static int factorySlotIndex(PatchLists l, int slot) {
-		boolean slotted = false;
-		for (int i = 0; i < l.factory.length; i++) {
-			final Patch p = l.factory[i];
-			if (p != null && p.slot >= 0) {
-				slotted = true;
-				if (p.slot == slot) return i;
+	/** A slot as shown, counted from 1: "F1·13", "U2·7" ({@code slot} is the program number). */
+	public static String slotName(int midiBank, int slot) {
+		final String bank = midiBank < FACTORY_BANKS ? "F" + (midiBank + 1)
+				: midiBank < FACTORY_BANKS + USER_BANKS ? "U" + (midiBank - FACTORY_BANKS + 1)
+				: "Bank " + (midiBank + 1);
+		return bank + "·" + (slot + 1);
+	}
+
+	/** The MIDI bank of a patch, or -1 (a user patch not given a slot yet). */
+	private static int midiBankOf(Patch p, boolean user) {
+		if (!user) {
+			return Math.max(1, p.bank) - 1;
+		}
+		return p.bank >= 1 ? FACTORY_BANKS + p.bank - 1 : -1;
+	}
+
+	/**
+	 * Program change: loads the patch in that slot of the current bank. An
+	 * empty slot (or a bank that does not exist) leaves the sound as it is
+	 * and says so. Returns whether a patch was loaded.
+	 */
+	public static boolean loadPatchFromProgramNumber(int programNo) {
+		final int bank = currentBank;
+		final PatchLists l = patchLists();
+		final boolean user = bank >= FACTORY_BANKS;
+		final Patch[] list = user ? l.user : l.factory;
+		for (int i = 0; i < list.length; i++) {
+			final Patch p = list[i];
+			if (p != null && p.slot == programNo && midiBankOf(p, user) == bank) {
+				return loadPatchWithId((user ? "u" : "f") + i);
 			}
 		}
-		return slotted ? -2 : -1;
+		final String where = slotName(bank, programNo);
+		log.info("Program change: {} is empty", where);
+		SynthPi.uiMessage(where + " is empty");
+		ControlMessageDispatcher.INSTANCE.sendToAll("/patch/empty=" + where);
+		return false;
 	}
 
 	/** One patch, parameters pre-parsed so loading touches no JSON. */
 	private static final class Patch {
 		final String name;
-		/** factory bank slot = MIDI program number, or -1 (no slot) */
+		/** factory 1-4 (0 = none: F1) or user 1-8 (0 = none yet) */
+		final int bank;
+		/** slot in the bank = MIDI program number, or -1 (no slot) */
 		final int slot;
 		/** hand-set tags, normalised (PatchTags) */
 		final String[] tags;
@@ -373,6 +397,7 @@ public class PresetHandler {
 
 		Patch(JSONObject p) {
 			name = p.getString(K.PATCH_NAME.key());
+			bank = p.optInt(K.PATCH_BANK.key(), 0);
 			slot = p.optInt(K.PATCH_SLOT.key(), -1);
 			tags = PatchTags.of(p);
 			version = p.optInt("version", 1);
@@ -442,12 +467,23 @@ public class PresetHandler {
 					factory = parse(factoryJson);
 				}
 				JSONArray userJson = null;
+				long ustamp = stamp;
 				try {
-					userJson = readContent(userDataInputStream());
+					final JSONArray stored = readContent(userDataInputStream());
+					userJson = withUserSlots(stored);
+					if (userJson != stored) {
+						// patches got their bank and slot: keep them
+						try {
+							FileUtils.write(userDataFile(), userJson.toString(2), "utf-8");
+							ustamp = userFileStamp();
+						} catch (IOException e) {
+							log.error("Could not write user patch slots", e);
+						}
+					}
 				} catch (FileNotFoundException e) {
 					log.warn("No user patches file found!");
 				}
-				l = new PatchLists(factoryJson, factory, fstamp, userJson, stamp);
+				l = new PatchLists(factoryJson, factory, fstamp, userJson, ustamp);
 				patchLists = l;
 			}
 			return l;
@@ -536,6 +572,11 @@ public class PresetHandler {
 		P.LAST_LOADED_PATCH_NAME = patch.name;
 		P.LAST_LOADED_PATCH_TAGS = patch.tags;
 		P.LAST_LOADED_PATCH_ID = pid;
+		// the next program change stays in this patch's bank
+		final int bank = midiBankOf(patch, pid.charAt(0) == 'u');
+		if (bank >= 0) {
+			currentBank = bank;
+		}
 		log.debug("Loaded patch {}", P.LAST_LOADED_PATCH_NAME);
 		SynthPi.uiMessage("Loaded patch: "+P.LAST_LOADED_PATCH_NAME);
 		return true;
@@ -624,11 +665,11 @@ public class PresetHandler {
 	private static boolean deletePatch(String id) {
 		JSONArray userData;
 		try {
-			userData = readContent(userDataInputStream());
+			userData = readUserPatches();
 		} catch (FileNotFoundException e) {
 			userData = new JSONArray();
 		}
-		
+
 		final int deleteIndex;
 		try {
 			deleteIndex = Integer.valueOf(id.substring(1));
@@ -686,12 +727,12 @@ public class PresetHandler {
 	private static boolean saveCurrentPatch(String name, String[] tags, String overWriteId, String overWriteName) {
 		JSONArray userData;
 		try {
-			userData = readContent(userDataInputStream());
+			userData = readUserPatches();
 		} catch (FileNotFoundException e) {
 			userData = new JSONArray();
 		}
 		JSONObject patch = createJSONFromCurrentPatch(name, tags);
-		
+
 		final int overWriteIndex = userIndex(overWriteId); // -1 = new patch
 		if (overWriteId != null && !overWriteId.isEmpty()) {
 			if (overWriteIndex < 0 || overWriteIndex >= userData.length()
@@ -700,6 +741,23 @@ public class PresetHandler {
 				SynthPi.uiMessage("Not saved: the patch list has changed. Open Save again.");
 				return false;
 			}
+			// it takes the place of the patch it replaces
+			final JSONObject old = userData.getJSONObject(overWriteIndex);
+			patch.put(K.PATCH_BANK.key(), old.getInt(K.PATCH_BANK.key()));
+			patch.put(K.PATCH_SLOT.key(), old.getInt(K.PATCH_SLOT.key()));
+		} else {
+			// the first free slot of the current user bank (U1 while a
+			// factory bank is current), else of the banks after it
+			final int cb = currentBank;
+			final int from = cb >= FACTORY_BANKS && cb < FACTORY_BANKS + USER_BANKS ? cb - FACTORY_BANKS : 0;
+			final int free = freeUserSlot(userData, from * BANK_SLOTS);
+			if (free < 0) {
+				log.warn("Not saved: all {} user slots are taken", USER_BANKS * BANK_SLOTS);
+				SynthPi.uiMessage("Not saved: all user slots are taken.");
+				return false;
+			}
+			patch.put(K.PATCH_BANK.key(), free / BANK_SLOTS + 1);
+			patch.put(K.PATCH_SLOT.key(), free % BANK_SLOTS);
 		}
 		final List<JSONObject> list = new ArrayList<>(userData.length() + 1);
 		for (int i = 0; i < userData.length(); i++) {
@@ -726,6 +784,7 @@ public class PresetHandler {
 			P.LAST_LOADED_PATCH_NAME = name;
 			P.LAST_LOADED_PATCH_TAGS = tags;
 			P.LAST_LOADED_PATCH_ID = "u" + newIndex;
+			currentBank = FACTORY_BANKS + patch.getInt(K.PATCH_BANK.key()) - 1;
 			P.markPatchClean();
 			ControlMessageDispatcher.INSTANCE.updateAllParams();
 		} catch (IOException e) {
@@ -790,6 +849,11 @@ public class PresetHandler {
 				entry.put(K.PATCH_TAGS.key(), new JSONArray(Arrays.asList(pp.tags)));
 				entry.put(K.UI_AUTO_TAGS.key(), new JSONArray(Arrays.asList(pp.auto)));
 				entry.put(K.UI_PATCH_ID.key(), prefix+i);
+				final int bank = midiBankOf(pp, prefix.equals("u"));
+				if (bank >= 0 && pp.slot >= 0) {
+					entry.put("midibank", bank);
+					entry.put(K.PATCH_SLOT.key(), pp.slot);
+				}
 				if (complete) {
 					entry.put("version", p.optInt("version", 1));
 					entry.put(K.PATCH_PARAMS_LIST.key(), p.getJSONArray(K.PATCH_PARAMS_LIST.key()));
@@ -800,11 +864,14 @@ public class PresetHandler {
 		return outlist;
 	}
 	
-	/** List order (ids are positions in it): slot (factory bank), then
-	 * primary type, then name. */
+	/** List order (ids are positions in it): bank and slot, then primary
+	 * type, then name (patches without a slot go last). */
 	private static final Comparator<JSONObject> PATCH_ORDER = new Comparator<JSONObject>() {
 		@Override
 		public int compare(JSONObject a, JSONObject b) {
+			int bankComp = Integer.compare(bankKey(a), bankKey(b));
+			if (bankComp!=0)
+				return bankComp;
 			int slotComp = Integer.compare(a.optInt(K.PATCH_SLOT.key(), Integer.MAX_VALUE), b.optInt(K.PATCH_SLOT.key(), Integer.MAX_VALUE));
 			if (slotComp!=0)
 				return slotComp;
@@ -816,6 +883,84 @@ public class PresetHandler {
 			return aName.compareTo(bName);
 		}
 	};
+
+	private static int bankKey(JSONObject p) {
+		return p.has(K.PATCH_SLOT.key()) ? Math.max(1, p.optInt(K.PATCH_BANK.key(), 1)) : Integer.MAX_VALUE;
+	}
+
+	/** The user patch file, sorted, every patch with a bank and slot of its own. */
+	private static JSONArray readUserPatches() throws FileNotFoundException {
+		return withUserSlots(readContent(userDataInputStream()));
+	}
+
+	/**
+	 * Gives each user patch without a valid bank and slot of its own (older
+	 * files, two patches in one slot) the first free slot from U1·1 on, in
+	 * list order, and sorts again. Returns {@code list} itself if every patch
+	 * already had one.
+	 */
+	private static JSONArray withUserSlots(JSONArray list) {
+		if (list == null) {
+			return null;
+		}
+		final boolean[] used = new boolean[USER_BANKS * BANK_SLOTS];
+		final List<JSONObject> all = new ArrayList<>(list.length());
+		final List<JSONObject> placeless = new ArrayList<>();
+		for (int i = 0; i < list.length(); i++) {
+			final JSONObject p = list.getJSONObject(i);
+			all.add(p);
+			final int b = p.optInt(K.PATCH_BANK.key(), 0);
+			final int s = p.optInt(K.PATCH_SLOT.key(), -1);
+			if (b >= 1 && b <= USER_BANKS && s >= 0 && s < BANK_SLOTS && !used[(b - 1) * BANK_SLOTS + s]) {
+				used[(b - 1) * BANK_SLOTS + s] = true;
+			} else {
+				placeless.add(p);
+			}
+		}
+		if (placeless.isEmpty()) {
+			return list;
+		}
+		int next = 0;
+		for (JSONObject p : placeless) {
+			while (next < used.length && used[next]) {
+				next++;
+			}
+			if (next >= used.length) {
+				log.warn("No free user slot for \"{}\"", p.optString(K.PATCH_NAME.key()));
+				p.remove(K.PATCH_BANK.key());
+				p.remove(K.PATCH_SLOT.key());
+				continue;
+			}
+			used[next] = true;
+			p.put(K.PATCH_BANK.key(), next / BANK_SLOTS + 1);
+			p.put(K.PATCH_SLOT.key(), next % BANK_SLOTS);
+			log.info("User patch \"{}\" is now in {}", p.optString(K.PATCH_NAME.key()),
+					slotName(FACTORY_BANKS + next / BANK_SLOTS, next % BANK_SLOTS));
+		}
+		Collections.sort(all, PATCH_ORDER);
+		return new JSONArray(all);
+	}
+
+	/** First free user slot ((bank − 1) · 128 + slot) from {@code from} on,
+	 * wrapping around once; -1 if all are taken. */
+	private static int freeUserSlot(JSONArray userData, int from) {
+		final boolean[] used = new boolean[USER_BANKS * BANK_SLOTS];
+		for (int i = 0; i < userData.length(); i++) {
+			final JSONObject p = userData.getJSONObject(i);
+			final int b = p.optInt(K.PATCH_BANK.key(), 0);
+			final int s = p.optInt(K.PATCH_SLOT.key(), -1);
+			if (b >= 1 && b <= USER_BANKS && s >= 0 && s < BANK_SLOTS) {
+				used[(b - 1) * BANK_SLOTS + s] = true;
+			}
+		}
+		for (int k = 0; k < used.length; k++) {
+			final int i = (from + k) % used.length;
+			if (!used[i]) {
+				return i;
+			}
+		}
+		return -1;
+	}
 
 	private static JSONArray readContent(InputStream in) {
 		JSONArray result = null;
@@ -1045,6 +1190,7 @@ public class PresetHandler {
 		if (P.LAST_LOADED_PATCH_ID != null) {
 			current.put(K.UI_LOADED_ID.key(), P.LAST_LOADED_PATCH_ID);
 		}
+		current.put(K.RECENT_MIDI_BANK.key(), currentBank);
 		try {
 			FileUtils.write(userRecentFile(), current.toString(2), "utf-8");
 		} catch (JSONException | IOException e) {
@@ -1097,6 +1243,7 @@ public class PresetHandler {
 			P.LAST_LOADED_PATCH_TAGS = PatchTags.of(patch);
 			// checked against the name before use (patchSaveInfo)
 			P.LAST_LOADED_PATCH_ID = id;
+			selectBank(patch.optInt(K.RECENT_MIDI_BANK.key(), 0));
 			log.debug("Loaded recent patch {}", P.LAST_LOADED_PATCH_NAME);
 			SynthPi.uiMessage("Loaded recent patch: "+P.LAST_LOADED_PATCH_NAME);
 		} catch (JSONException | IOException e) {
@@ -1109,7 +1256,12 @@ public class PresetHandler {
 	public static enum K {
 		PATCH_NAME("name"), 
 		PATCH_TAGS("tags"),
+		/** factory 1-4 (missing: 1) or user 1-8 */
+		PATCH_BANK("bank"),
+		/** slot in the bank, 0-127 = MIDI program number */
 		PATCH_SLOT("slot"),
+		/** recent.json: the MIDI bank program changes use (0-3 F1-F4, 4-11 U1-U8) */
+		RECENT_MIDI_BANK("midibank"),
 		PATCH_DATE("date"), 
 		PATCH_PARAM_INDEX("index"), 
 		PATCH_PARAM_VAL("val"), 

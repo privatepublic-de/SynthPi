@@ -434,6 +434,12 @@ public class MidiHandler {
 				} else if (command == ShortMessage.CONTROL_CHANGE && data1 >= CC_ALL_SOUND_OFF) {
 					// channel mode messages: never learnable, never a parameter
 					onChannelModeMessage(data1);
+				} else if (command == ShortMessage.CONTROL_CHANGE && (data1 == CC_BANK_SELECT || data1 == CC_BANK_SELECT_LSB)) {
+					// Bank Select: never learnable, never a parameter; the
+					// bank holds until the next program change (LSB ignored)
+					if (data1 == CC_BANK_SELECT) {
+						PresetHandler.selectBank(data2);
+					}
 				} else if (command == ShortMessage.CONTROL_CHANGE) {
 					if (isLearnMode) {
 						storeLearnedCCNumber(data1);
@@ -483,8 +489,9 @@ public class MidiHandler {
 					sendPitchBendNotification();
 				} else if (command == ShortMessage.PROGRAM_CHANGE) {
 					log.debug("Program change to {}", data1);
-					PresetHandler.loadPatchFromProgramNumber(data1);
-					ControlMessageDispatcher.INSTANCE.updateAllParams();
+					if (PresetHandler.loadPatchFromProgramNumber(data1)) {
+						ControlMessageDispatcher.INSTANCE.updateAllParams();
+					}
 				} else if (command == ShortMessage.CHANNEL_PRESSURE) {
 					P.CHANNEL_PRESSURE_TARGET = data1 / 127f;
 				}
@@ -502,6 +509,8 @@ public class MidiHandler {
 	private static final int CC_MOD_WHEEL = 1;
 	private static final int CC_SUSTAIN = 64;
 	// channel mode messages
+	private static final int CC_BANK_SELECT = 0;
+	private static final int CC_BANK_SELECT_LSB = 32;
 	private static final int CC_ALL_SOUND_OFF = 120;
 	private static final int CC_RESET_ALL_CONTROLLERS = 121;
 	private static final int CC_LOCAL_CONTROL = 122;

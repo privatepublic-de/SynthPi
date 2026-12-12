@@ -140,8 +140,25 @@ class Patches {
 			btn.classList.toggle("modified", on);
 			btn.title = on ? "Load a patch (the current sound is edited)" : "Load a patch";
 		});
+		// a program change hit an empty slot: the sound stays, the button says
+		// so for a moment, then shows the patch name again
+		socket.onCommand("/patch/empty", (path, value) => {
+			const el = this.patchNameDisplay;
+			if (!el) return;
+			if (!this.emptyTimer) this.nameBeforeEmpty = el.textContent;
+			clearTimeout(this.emptyTimer);
+			el.textContent = `${value} is empty`;
+			this.emptyTimer = setTimeout(() => {
+				this.emptyTimer = null;
+				el.textContent = this.nameBeforeEmpty;
+			}, 2500);
+		});
 		// /patch/name carries a string, not a number — handle as command.
 		socket.onCommand("/patch/name", (path, value) => {
+			if (this.emptyTimer) {
+				clearTimeout(this.emptyTimer);
+				this.emptyTimer = null;
+			}
 			if (this.patchNameDisplay) this.patchNameDisplay.textContent = value;
 			// quick taps: the reply to an earlier step can arrive after the next
 			// step was sent, so drop pending names up to the one reported

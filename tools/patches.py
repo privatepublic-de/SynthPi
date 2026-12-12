@@ -55,7 +55,8 @@ MIGRATE_CLASS = "de.privatepublic.pi.synth.tools.PatchMigrate"
 MAC_USER = Path.home() / "synthpi" / "user-patches.json"
 OVERRIDE = "synthpi/factory-patches.json"  # relative to the home directory
 
-SLOTS = 128           # slot numbers; program change reaches 0-63 (64-127 load user patches), banking still open
+SLOTS = 128           # slots of factory bank F1 = program numbers (patches/BANKING.md)
+TEMPLATE_SLOTS = range(112, 128)  # engine Inits 112-116 (117-119 free), style templates 120-127
 NAME_MAX = 16
 ENGINE_MIN = 8
 LEVEL_WINDOW_DB = 2.0
@@ -223,9 +224,9 @@ def cmd_pull(a):
         used = {q.get("slot") for q in bank}
         slot = a.slot
         if slot is None:
-            slot = next((s for s in range(SLOTS) if s not in used), None)
+            slot = next((s for s in range(SLOTS) if s not in used and s not in TEMPLATE_SLOTS), None)
             if slot is None:
-                sys.exit("All 64 slots are taken; pass --slot.")
+                sys.exit(f"All {SLOTS} slots are taken; pass --slot.")
         elif slot in used:
             sys.exit(f'Slot {slot} is taken by "{next(q["name"] for q in bank if q.get("slot") == slot)}".')
         p = {"slot": slot, "name": target_name, "tags": tags, "status": "sketch", "hint": src.get("hint", ""),
@@ -307,6 +308,9 @@ def static_problems(bank, release):
         else:
             slots[s] = n
         tags = p.get("tags", [])
+        if isinstance(s, int) and (s in TEMPLATE_SLOTS) != (tags[:1] == ["Template"]):
+            errors.append(f"{where}: slots {TEMPLATE_SLOTS.start}-{TEMPLATE_SLOTS.stop - 1} hold the templates, and only templates"
+                          " (primary tag Template)")
         types = [t for t in tags if t in vocab["type"]]
         if not types:
             errors.append(f"{where}: no Type tag")
