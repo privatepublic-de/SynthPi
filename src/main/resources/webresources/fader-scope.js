@@ -80,8 +80,9 @@ function drawSpectrumPad(ctx, W, H, color, mags, s, grid, ink) {
 				ctx.fillRect(x0, y, bw, H - y);
 			}
 			if (g < 1) {
-				ctx.strokeStyle = color;
-				ctx.globalAlpha = 0.9;
+				// grey, a step above the slot: there, but not sounding
+				ctx.strokeStyle = grid;
+				ctx.globalAlpha = 1;
 				ctx.lineWidth = 1;
 				ctx.strokeRect(x0 + 0.5, y + 0.5, bw - 1, H - y);
 			}
