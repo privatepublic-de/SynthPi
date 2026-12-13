@@ -179,6 +179,7 @@ public class SynthPiAudioClient implements AudioClient {
 		P.LAST_LOADED_PATCH_TAGS = patchTags;
 		P.LAST_LOADED_PATCH_ID = patchId;
 		P.PATCH_BASELINE = patchBaseline;
+		de.privatepublic.pi.synth.modules.osc.AdditiveOscillator.forgetPlayedNotes(); // the warm-up's notes
 		log.info("JIT warmup complete in {} ms ({} buffers, {} estimated).",
 				(System.nanoTime() - t0) / 1000000, warmupBuffers, warmupExpected);
 	}

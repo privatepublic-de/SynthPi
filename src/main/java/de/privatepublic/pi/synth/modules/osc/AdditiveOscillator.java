@@ -141,8 +141,19 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 	/** OSC 2: ring mod depth per sample (held per control block) */
 	private final float[] ringBuf = new float[P.SAMPLE_BUFFER_SIZE];
 
+	/** Highest fundamental (Hz) oscillator 1 / 2 played since the display last
+	 * looked ({@link #nyquistView}), written at control rate by every
+	 * sounding voice; the display resets it. Index 0 unused. */
+	private static final float[] PEAK_F0 = new float[3];
+	/** the fundamental the display shows the cut for: the highest of the last
+	 * look that heard a note, so it stays after the notes end */
+	private static final float[] VIEW_F0 = new float[3];
+	/** 1 for OSC 1, 2 for OSC 2 (PEAK_F0's index) */
+	private final int oscNo;
+
 	public AdditiveOscillator(boolean primaryOrSecondary, LFO lfo, LFO lfo2) {
 		super(primaryOrSecondary);
+		oscNo = primaryOrSecondary ? 1 : 2;
 		this.lfo = lfo;
 		this.lfo2 = lfo2;
 		MidiHandler.registerReceiver(this);
@@ -407,6 +418,7 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 		}
 		final float f0 = pitch > 0 ? pitch : 0;
 		fundInc = f0 * invSr;
+		PEAK_F0[oscNo] = Math.max(PEAK_F0[oscNo], f0); // for the display (no branch)
 
 		// spectrum controls: fader + the Wave / PW matrix columns at their destinations
 		final float waveMod = lfoMod * wfLfo + modEnvVal * wfEnv1 + env2v * wfEnv2
@@ -692,6 +704,39 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 	 * bars scaled to the strongest), from the unmodulated settings. Reads
 	 * TARGET_VAL: interpolated parameters are still ramping when this runs.
 	 */
+	/**
+	 * "/add/nyquist=a,b,…;a,b,…": per oscillator, how much of each partial the
+	 * Nyquist fade lets through (10 = all, 0 = nothing, in tenths) for the
+	 * highest note it played since the last call, or the last one heard
+	 * before (all 10 until a note is played). Stretch from the fader, as in
+	 * {@link #renderVolumes}; Shimmer's ±1 % ignored. Resets the peaks: one
+	 * caller (P's display timer) and the full update.
+	 */
+	public static String nyquistView() {
+		final StringBuilder b = new StringBuilder(16 + PARTIALS * 6).append("/add/nyquist=");
+		final float fadeStart = NYQ_FADE_START * P.SAMPLE_RATE_HZ, fadeEnd = NYQ_FADE_END * P.SAMPLE_RATE_HZ;
+		for (int n = 1; n <= 2; n++) {
+			final float peak = PEAK_F0[n];
+			PEAK_F0[n] = 0;
+			if (peak > 0) VIEW_F0[n] = peak;
+			if (n == 2) b.append(';');
+			final double s1 = 1 + stretchOf(P.TARGET_VAL[n == 1 ? P.ADD1_STRETCH : P.ADD2_STRETCH]);
+			for (int i = 0; i < PARTIALS; i++) {
+				if (i > 0) b.append(',');
+				final float fk = VIEW_F0[n] * (float) Math.pow(i + 1, s1);
+				final float g = fk <= fadeStart ? 1 : fk >= fadeEnd ? 0 : (fadeEnd - fk) / (fadeEnd - fadeStart);
+				b.append(Math.round(g * 10));
+			}
+		}
+		return b.append('\n').toString();
+	}
+
+	/** The display forgets the notes played so far (after the JIT warm-up). */
+	public static void forgetPlayedNotes() {
+		java.util.Arrays.fill(PEAK_F0, 0);
+		java.util.Arrays.fill(VIEW_F0, 0);
+	}
+
 	public static int[] renderVolumes(int oscno) {
 		final boolean one = oscno == 1;
 		final float alpha = alphaOf(P.TARGET_VAL[one ? P.OSC1_WAVE : P.OSC2_WAVE]);

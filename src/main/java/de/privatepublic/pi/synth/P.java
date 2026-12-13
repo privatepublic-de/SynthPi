@@ -1292,6 +1292,13 @@ public class P {
 						turingViewSent = tm;
 						ControlMessageDispatcher.INSTANCE.sendToAll(tm);
 					}
+					// additive pad: which partials the sounding note's Nyquist
+					// fade cuts, when that changed (most notes cut nothing)
+					final String nq = de.privatepublic.pi.synth.modules.osc.AdditiveOscillator.nyquistView();
+					if (!nq.equals(nyquistViewSent)) {
+						nyquistViewSent = nq;
+						ControlMessageDispatcher.INSTANCE.sendToAll(nq);
+					}
 					float val = limiterReductionValue;
 					if (val>1) {
 						val = (val-1)*.2f+1;
@@ -1537,6 +1544,7 @@ public class P {
 	}
 
 	private static String turingViewSent = "";
+	private static String nyquistViewSent = "";
 
 	/** "/turing/view=step;v1,v2,..." (the loop's values, -1..1, two decimals). */
 	public static String turingView() {

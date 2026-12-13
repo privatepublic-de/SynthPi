@@ -8,7 +8,7 @@
 //    The large spectrum in the additive pad view (canvas[data-pad], inside
 //    the XY pad of fader-pads.js) draws them as 24 bands, one per partial,
 //    laid out like the Formant control, in dB, with the formant window
-//    over them.
+//    over them; partials the sounding note puts past Nyquist hollow.
 //  - Exciter (plucked string): calculated here like the engine does it
 //    (ExciterOscillator), in two panels side by side. Pluck: one cycle of
 //    the burst Excite puts into the string on each note, notched by
@@ -30,8 +30,8 @@ import { fmCycle } from "./fm-wave.js";
 import { INSET } from "./fader-pads.js";
 
 const state = {
-	1: { wave: 0, pw: 0.5, csv: null, formant: 0.5, focus: 0 },
-	2: { wave: 0, pw: 0.5, csv: null, formant: 0.5, focus: 0 },
+	1: { wave: 0, pw: 0.5, csv: null, formant: 0.5, focus: 0, nyq: null },
+	2: { wave: 0, pw: 0.5, csv: null, formant: 0.5, focus: 0, nyq: null },
 };
 
 // Additive formant (AdditiveOscillator): Formant 0..1 is the partial number
@@ -49,7 +49,10 @@ const NUMBERED_NARROW = new Set([1, 4, 8, 12, 16, 20, 24]);
 /** the pad's large spectrum: one band per partial, 1…24 left to right (x as
  * the Formant control, so the window's peak sits under the point), bar
  * height in dB, the formant window as a line. Every band shows its slot,
- * so a silent partial reads as an empty bar, not as missing space. */
+ * so a silent partial reads as an empty bar, not as missing space. A
+ * partial the sounding note puts past the Nyquist fade (s.nyq, tenths from
+ * the engine) is drawn hollow at the height it would have; one in the fade
+ * fainter, with the outline. */
 function drawSpectrumPad(ctx, W, H, color, mags, s, grid, ink) {
 	const span = W - 2 * INSET;
 	const step = span / (FORMANT_TOP - 1);
@@ -70,9 +73,18 @@ function drawSpectrumPad(ctx, W, H, color, mags, s, grid, ink) {
 		const v = mags && i < mags.length ? mags[i] : 0;
 		if (v > 0) {
 			const r = v / max, y = Math.round(yOf(20 * Math.log10(r)));
-			ctx.fillStyle = color;
-			ctx.globalAlpha = 0.45 + 0.55 * r;
-			ctx.fillRect(x0, y, bw, H - y);
+			const g = s.nyq && i < s.nyq.length ? s.nyq[i] / 10 : 1;
+			if (g > 0) {
+				ctx.fillStyle = color;
+				ctx.globalAlpha = (0.45 + 0.55 * r) * g;
+				ctx.fillRect(x0, y, bw, H - y);
+			}
+			if (g < 1) {
+				ctx.strokeStyle = color;
+				ctx.globalAlpha = 0.9;
+				ctx.lineWidth = 1;
+				ctx.strokeRect(x0 + 0.5, y + 0.5, bw - 1, H - y);
+			}
 		}
 		ctx.globalAlpha = 1;
 		if (numbered.has(k)) {
@@ -404,6 +416,12 @@ export function initFaderScopes() {
 			});
 		}
 	}
+	// which partials the sounding note's Nyquist fade cuts, per oscillator
+	socket.onCommand("/add/nyquist", (_p, value) => {
+		const parts = String(value).trim().split(";");
+		for (const num of [1, 2]) state[num].nyq = (parts[num - 1] || "").split(",").map(Number);
+		if (mode() === "add") scheduleRender();
+	});
 	for (const num of [1, 2]) {
 		for (const key of ["excite", "damping", "decay", "position"]) {
 			socket.onParam(EXC_PATHS[num][key], (v) => {
