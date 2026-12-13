@@ -147,10 +147,11 @@ function addOsc(n) {
 		view: { id: "addspectrum", kind: "pad", title: "Spectrum Pad / Faders" },
 		// the view chip (shared, both switch together) only on OSC 1: OSC 2's
 		// header holds Sync instead, and with all four the Pi's wider font
-		// pushed Mod out; Mod: the oscillator's two matrix columns, their
-		// targets and depths (modsheet.js)
+		// pushed Mod out; Sync last, at the right edge as on every engine's
+		// page; Mod: the oscillator's two matrix columns, their targets and
+		// depths (modsheet.js)
 		header: n === 2
-			? [{ kind: "toggle", path: "/osc/2/sync", label: "Sync", tip: "OSC 2 restarts with every cycle of OSC 1" }, { kind: "modbtn", osc: n }]
+			? [{ kind: "modbtn", osc: n }, { kind: "toggle", path: "/osc/2/sync", label: "Sync", tip: "OSC 2 restarts with every cycle of OSC 1" }]
 			: [{ kind: "view" }, { kind: "modbtn", osc: n }],
 		controls: [
 			{
