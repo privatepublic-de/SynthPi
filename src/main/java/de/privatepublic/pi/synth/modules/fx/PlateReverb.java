@@ -27,7 +27,7 @@ import de.privatepublic.pi.synth.P;
  * Size sets the same RT60 as {@link Freeverb#decaySeconds(float)} down to
  * {@link #MIN_RT60}, Damp the loop low-pass, and the wet level matches.
  */
-public final class PlateReverb implements IProcessor {
+public final class PlateReverb implements IProcessor, Clearable {
 
 	/** Line lengths at 32 kHz (Elements): ap1-4, dap1a, dap1b, del1, dap2a, dap2b, del2. */
 	private static final int[] LEN32 = { 150, 214, 319, 527, 2182, 2690, 4501, 2525, 2197, 6312 };
@@ -84,6 +84,7 @@ public final class PlateReverb implements IProcessor {
 		lfoInit(0, 0.5f / sampleRate * 32);
 		lfoInit(1, 0.3f / sampleRate * 32);
 		preDelayLine = new float[(int) (0.25f * sampleRate) + 1];
+		lines = new float[][] { buf, preDelayLine };
 		wetL = new float[maxBufferSize];
 		wetR = new float[maxBufferSize];
 		monoIn = new float[maxBufferSize];
@@ -244,6 +245,18 @@ public final class PlateReverb implements IProcessor {
 	public void clear() {
 		Arrays.fill(buf, 0);
 		Arrays.fill(preDelayLine, 0);
+		afterClear();
+	}
+
+	private final float[][] lines;
+
+	@Override
+	public float[][] lines() {
+		return lines;
+	}
+
+	@Override
+	public void afterClear() {
 		lp1 = lp2 = 0;
 	}
 }

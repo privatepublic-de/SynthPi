@@ -33,10 +33,20 @@ public class DigitalDelay extends DelayBase {
 
 	@Override
 	public void initPatch() {
-		for (int i=0; i<delayLineSize; i++) {
-			delayLineL[i] = 0;
-			delayLineR[i] = 0;
-		}
+		java.util.Arrays.fill(delayLineL, 0);
+		java.util.Arrays.fill(delayLineR, 0);
+		afterClear();
+	}
+
+	private final float[][] lines = { delayLineL, delayLineR };
+
+	@Override
+	public float[][] lines() {
+		return lines;
+	}
+
+	@Override
+	public void afterClear() {
 		writeIndex = 0;
 		lastrateL = 0;
 		lastrateR = 0;

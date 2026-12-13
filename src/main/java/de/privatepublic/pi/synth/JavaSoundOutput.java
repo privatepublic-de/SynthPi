@@ -40,6 +40,23 @@ public class JavaSoundOutput implements AudioServer {
 	private static final int LINE_BUFFERS = 16;
 	/** How far behind the schedule may fall and still be caught up. */
 	private static final int MAX_LAG_BUFFERS = 4;
+	/**
+	 * Buffers kept queued in the line beyond the one being played (+5.3 ms
+	 * latency at 128 frames). Without them one buffer rendered late (3.6 ms
+	 * of 2.7 at a patch switch, Pi 3B) emptied the sound card. Then the JDK's
+	 * write waits a fixed quarter of the line's length (10 ms) whenever the
+	 * card can't take the whole buffer, the card ran empty again in each
+	 * wait, and the output stuttered for ~250 ms (17 resyncs). Written at the
+	 * start and again after every resync, by setting the schedule this far
+	 * back: the loop renders them at once to catch up. Kept by steering the
+	 * schedule towards it from the line's fill: paced by System.nanoTime
+	 * alone, the Pi's card ran ~7 ppm faster and the cushion was gone after
+	 * ~20 minutes (and a slower card would fill the line until write waits).
+	 */
+	private static final int CUSHION_BUFFERS = 2;
+	/** The fill error is corrected by 1/2^this per buffer (~0.7 s at 128
+	 * frames): the fill read after a write jitters by ±60 frames. */
+	private static final int STEER_SHIFT = 8;
 
 	/** Times the schedule was moved because the loop fell too far behind. */
 	public static volatile int RESYNCS = 0;
@@ -71,12 +88,18 @@ public class JavaSoundOutput implements AudioServer {
 		final long bufferNs = (long) (frames * 1e9 / config.getSampleRate());
 		final long maxLagNs = bufferNs * MAX_LAG_BUFFERS;
 		final long earlyNs = bufferNs / 16;
+		final long cushionNs = bufferNs * CUSHION_BUFFERS;
+		final int frameSize = format.getFrameSize();
+		final int lineFrames = line.getBufferSize() / frameSize;
+		// queued right after a write: the cushion plus the buffer just written
+		final int targetFrames = frames * (CUSHION_BUFFERS + 1);
+		final double frameNs = 1e9 / config.getSampleRate();
 
 		client.configure(config);
 		active = true;
 		try {
 			line.start();
-			long due = System.nanoTime(); // when the buffer being rendered is due
+			long due = System.nanoTime() - cushionNs; // when the buffer being rendered is due
 			while (!stop) {
 				for (int c = 0; c < channels; c++) {
 					outputs.get(c).clear(); // the engine writes with relative puts
@@ -86,14 +109,17 @@ public class JavaSoundOutput implements AudioServer {
 				}
 				interleave(outputs, channels, frames, bytes);
 				line.write(bytes, 0, bytes.length);
-				due += bufferNs;
+				final int queued = lineFrames - line.available() / frameSize;
+				// more queued than the cushion: render later; less: sooner
+				due += bufferNs + ((long) ((queued - targetFrames) * frameNs) >> STEER_SHIFT);
 				long ahead = due - System.nanoTime();
 				// Too late to catch up: what was due is lost, start over from
-				// now. Without an if (behind = -1 or 0): the first resync after
-				// a start took a branch C2 had never seen taken and threw this
-				// loop's compiled code away just when the audio was struggling.
+				// now, the cushion behind. Without an if (behind = -1 or 0): the
+				// first resync after a start took a branch C2 had never seen
+				// taken and threw this loop's compiled code away just when the
+				// audio was struggling.
 				final long behind = (ahead + maxLagNs) >> 63;
-				due -= ahead & behind;
+				due -= (ahead + cushionNs) & behind;
 				ahead &= ~behind; // nothing to wait for
 				RESYNCS -= (int) behind;
 				while (ahead > earlyNs) {

@@ -8,7 +8,7 @@ import org.slf4j.LoggerFactory;
 
 import de.privatepublic.pi.synth.P;
 
-public final class Freeverb implements IProcessor {
+public final class Freeverb implements IProcessor, Clearable {
 
 	@SuppressWarnings("unused")
 	private static final Logger log = LoggerFactory.getLogger(Freeverb.class);
@@ -139,6 +139,18 @@ public final class Freeverb implements IProcessor {
             allpassL[i].setfeedback(0.5f);
             allpassR[i].setfeedback(0.5f);
         }
+
+        lines = new float[2 * numcombs + 2 * numallpasses + 1][];
+        int k = 0;
+        for (int i = 0; i < numcombs; i++) {
+            lines[k++] = combL[i].buffer;
+            lines[k++] = combR[i].buffer;
+        }
+        for (int i = 0; i < numallpasses; i++) {
+            lines[k++] = allpassL[i].buffer;
+            lines[k++] = allpassR[i].buffer;
+        }
+        lines[k] = preDelayLine;
 
         /*
          * Init scratch buffers
@@ -329,6 +341,18 @@ public final class Freeverb implements IProcessor {
     /** Empties the reverb tail (All Sound Off). Audio thread only. */
     public void clear() {
         mute();
+    }
+
+    private float[][] lines; // built in initialize()
+
+    @Override
+    public float[][] lines() {
+        return lines;
+    }
+
+    @Override
+    public void afterClear() {
+        // as mute(): the buffers only
     }
 
     public boolean isInputRequired(boolean outputRequired) {

@@ -13,6 +13,7 @@ import de.privatepublic.pi.synth.comm.IMidiNoteReceiver;
 import de.privatepublic.pi.synth.comm.MidiHandler;
 import de.privatepublic.pi.synth.modules.fx.BassBooster;
 import de.privatepublic.pi.synth.modules.fx.Chorus;
+import de.privatepublic.pi.synth.modules.fx.Clearable;
 import de.privatepublic.pi.synth.modules.fx.DelayBase;
 import de.privatepublic.pi.synth.modules.fx.DigitalDelay;
 import de.privatepublic.pi.synth.modules.fx.DistortionExp;
@@ -136,13 +137,65 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 	/** Frames left in the All Sound Off fade (audio thread only). */
 	private int soundOffLeft = 0;
 	/** Patch switch: the output dips for 2 × this (10 ms out, 10 ms in), and
-	 * the delay and reverb lines are emptied at the bottom, so the old
-	 * patch's tails don't ring on in the new one. Voices keep playing. */
+	 * the delay and reverb lines are emptied at the bottom (silent for the
+	 * ~4 buffers that takes), so the old patch's tails don't ring on in the
+	 * new one. Voices keep playing. */
 	private final int switchFrames = Math.max(1, (int) (P.SAMPLE_RATE_HZ * 0.01f));
 	/** Patch switches seen ({@link P#PATCH_SWITCHES}). */
 	private int switchesSeen = P.PATCH_SWITCHES;
 	/** Frames left in the fade out (> 0), then in (< 0, counting up). */
 	private int switchLeft = 0;
+	/** Patch switch: silent between the fade out and in while the lines are emptied. */
+	private boolean switchHold = false;
+
+	/**
+	 * Effects whose lines are being emptied, a slice per buffer (see
+	 * {@link Clearable}); an effect in here is not processed. The first is
+	 * the one being cleared, at line {@link #clearLine}, sample {@link #clearPos}.
+	 */
+	private final Clearable[] clearQueue = new Clearable[4];
+	private int clearCount = 0, clearLine = 0, clearPos = 0;
+	/** Samples zeroed per buffer: ~0.15 ms on the Pi 3B; a delay (2 × 120000)
+	 * takes 4 buffers, a reverb 1. */
+	private static final int CLEAR_PER_BUFFER = 65536;
+
+	private void queueClear(final Clearable c) {
+		for (int i = 0; i < clearCount; i++) {
+			if (clearQueue[i] == c) return; // not processed since: it stays empty
+		}
+		clearQueue[clearCount++] = c;
+	}
+
+	private boolean isClearing(final Clearable c) {
+		for (int i = 0; i < clearCount; i++) {
+			if (clearQueue[i] == c) return true;
+		}
+		return false;
+	}
+
+	private void clearStep() {
+		int budget = CLEAR_PER_BUFFER;
+		while (budget > 0 && clearCount > 0) {
+			final float[][] lines = clearQueue[0].lines();
+			if (clearLine >= lines.length) {
+				clearQueue[0].afterClear();
+				clearCount--;
+				for (int i = 0; i < clearCount; i++) clearQueue[i] = clearQueue[i + 1];
+				clearQueue[clearCount] = null;
+				clearLine = clearPos = 0;
+				continue;
+			}
+			final float[] a = lines[clearLine];
+			final int n = Math.min(budget, a.length - clearPos);
+			java.util.Arrays.fill(a, clearPos, clearPos + n, 0f);
+			clearPos += n;
+			budget -= n;
+			if (clearPos >= a.length) {
+				clearLine++;
+				clearPos = 0;
+			}
+		}
+	}
 
 	@Override
 	public void process(final List<FloatBuffer> outbuffers, final int nframes) {
@@ -160,6 +213,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		// (~3 kHz at default settings) — a finer modulation grain than the previous
 		// per-buffer rate (~375 Hz) — without changing the FX chain, which still runs
 		// once per audio buffer on the assembled stereo output.
+		clearStep();
 		final int chunkLen = P.CONTROL_BUFFER_SIZE;
 		TempoClock.beginBuffer(); // MIDI clock: beat position for synced LFOs, loops, delay
 		for (int chunkStart = 0; chunkStart < nframes; chunkStart += chunkLen) {
@@ -186,26 +240,30 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		chorus.process(nframes, outputs);
 		stagePeak(3, outputL, outputR, nframes);
 		// Select between tape and digital delay based on P.DELAY_TYPE.
-		// On a swap, clear the newly-selected delay's buffer so stale audio
-		// from a prior selection can't leak through. Both instances are
-		// preallocated so the switch itself never allocates.
+		// On a swap, the newly-selected delay is emptied (a slice per buffer,
+		// not processed meanwhile) so stale audio from a prior selection
+		// can't leak through. Both instances are preallocated so the switch
+		// itself never allocates.
 		final DelayBase wantDelay = P.IS[P.DELAY_TYPE] ? digitalDelay : tapeDelay;
 		if (activeDelay != wantDelay) {
-			wantDelay.initPatch();
+			queueClear(wantDelay);
 			activeDelay = wantDelay;
 		}
-		activeDelay.process(nframes, outputs);
+		if (!isClearing(activeDelay)) activeDelay.process(nframes, outputs);
 		stagePeak(4, outputL, outputR, nframes);
 		// Room or Plate (P.REVERB_TYPE); only the selected one runs. On a swap
 		// the newly selected one is emptied, as the delays are, so a tail it
 		// held from before can't come back.
 		final boolean wantPlate = P.IS[P.REVERB_TYPE];
 		if (wantPlate != plateActive) {
-			if (wantPlate) plate.clear(); else reverb.clear();
+			queueClear(wantPlate ? plate : reverb);
 			plateActive = wantPlate;
 		}
-		if (plateActive) plate.process(nframes, outputs);
-		else reverb.process(nframes, outputs);
+		final Clearable activeReverb = plateActive ? plate : reverb;
+		if (!isClearing(activeReverb)) {
+			if (plateActive) plate.process(nframes, outputs);
+			else reverb.process(nframes, outputs);
+		}
 		stagePeak(5, outputL, outputR, nframes);
 		// Master volume first, then the limiter: it protects the output at
 		// 0 dBFS. (Limiting before the volume squashed the internal mix as soon
@@ -232,14 +290,14 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 				if (soundOffLeft > 0) soundOffLeft--;
 			}
 			if (soundOffLeft == 0) {
-				activeDelay.initPatch();
-				reverb.clear();
-				plate.clear();
+				// the other reverb and delay are emptied when picked
+				queueClear(activeDelay);
+				queueClear(activeReverb);
 			}
 		}
 		if (switchesSeen != P.PATCH_SWITCHES) {
 			switchesSeen = P.PATCH_SWITCHES;
-			if (switchLeft <= 0) {
+			if (switchLeft <= 0 && !switchHold) { // in the hold: silent already, the lines are being emptied
 				// from the current gain when a fade in was still running
 				switchLeft = switchLeft < 0 ? Math.max(1, switchFrames + switchLeft) : switchFrames;
 			}
@@ -253,13 +311,23 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 				if (switchLeft > 0) switchLeft--;
 			}
 			if (switchLeft == 0) {
-				activeDelay.initPatch();
-				reverb.clear();
-				plate.clear();
+				// the other reverb and delay are emptied when picked
+				queueClear(activeDelay);
+				queueClear(activeReverb);
+				switchHold = true;
+			}
+		}
+		else if (switchHold) {
+			if (clearCount > 0) {
+				java.util.Arrays.fill(outputL, 0, nframes, 0f);
+				java.util.Arrays.fill(outputR, 0, nframes, 0f);
+			}
+			else {
+				switchHold = false;
 				switchLeft = -switchFrames;
 			}
 		}
-		else if (switchLeft < 0) {
+		if (switchLeft < 0) {
 			for (int i = 0; i < nframes; i++) {
 				final float g = 1f - (float) -switchLeft / switchFrames;
 				outputL[i] *= g;

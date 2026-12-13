@@ -13,7 +13,7 @@ import de.privatepublic.pi.synth.sync.TempoClock;
  * subclasses opt in (used by the chunked-dispatch path introduced in a later
  * phase).
  */
-public abstract class DelayBase implements IProcessor, IControlProcessor {
+public abstract class DelayBase implements IProcessor, IControlProcessor, Clearable {
 
 	/**
 	 * Reset internal delay-line state. Called by {@code AnalogSynth} when this
