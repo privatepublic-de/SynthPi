@@ -190,7 +190,7 @@ echo "[jpackage] building SynthPi.dmg (arm64)..."
   --dest "$DEST" \
   --app-version "$APP_VERSION" \
   --icon "${project.basedir}/src/main/resources/SynthPi.icns" \
-  --java-options "-Xmx512m"
+  --java-options "-Xmx512m -XX:-UseCodeCacheFlushing"
 echo "[jpackage] done: dist/arm64/SynthPi.dmg"
 										]]></argument>
 									</arguments>
@@ -256,7 +256,7 @@ arch -x86_64 "$JDK_DIR/Contents/Home/bin/jpackage" \
   --dest "$DEST" \
   --app-version "$APP_VERSION" \
   --icon "${project.basedir}/src/main/resources/SynthPi.icns" \
-  --java-options "-Xmx512m"
+  --java-options "-Xmx512m -XX:-UseCodeCacheFlushing"
 echo "[jpackage] done: dist/x64/SynthPi.dmg"
 										]]></argument>
 									</arguments>
