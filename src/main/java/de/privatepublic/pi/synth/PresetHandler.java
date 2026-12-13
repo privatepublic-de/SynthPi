@@ -178,9 +178,13 @@ public class PresetHandler {
 	 *   <li>12 — the Exciter's output is ×4 (+12 dB, {@link P#EXCITER_OUTPUT_TRIM})
 	 *       so it has the other engines' headroom. Older Exciter patches get
 	 *       Volume × 4^-¼, the same level.</li>
+	 *   <li>13 — the additive Formant is linear in partial number (1..24, was
+	 *       2^(5v), 1..32) and its width counts in partials. Formant keeps its
+	 *       centre partial, Focus stays; matrix depths on a Formant column keep
+	 *       their reach at that centre ({@link #formantFrom12}).</li>
 	 * </ul>
 	 */
-	public static final int CURRENT_PATCH_VERSION = 12;
+	public static final int CURRENT_PATCH_VERSION = 13;
 
 	/** Brings a patch's assembled parameter values (defaults + its own) from
 	 * {@code version} up to {@link #CURRENT_PATCH_VERSION}. */
@@ -239,6 +243,68 @@ public class PresetHandler {
 			// the Exciter's output went up ×4 (P.EXCITER_OUTPUT_TRIM); master
 			// gain is Volume⁴, so Volume × 4^-¼ keeps the patch's level
 			v[P.VOLUME] *= EXCITER_VOLUME_FROM_11;
+		}
+		if (version < 13) {
+			formantFrom12(v);
+		}
+	}
+
+	/** The matrix cells of each additive oscillator's Wave and PW columns,
+	 * {osc 1 wave, osc 1 pw, osc 2 wave, osc 2 pw}, in the order LFO, LFO 2,
+	 * Turing (bipolar sources), Env 1, Env 2, pressure, key, velocity, wheel. */
+	private static final int[][] ADD_COLUMNS = {
+		{ P.MOD_WAVE1_AMOUNT, P.MOD_LFO2_WAVE1_AMOUNT, P.MOD_TURING_WAVE1_AMOUNT, P.MOD_ENV1_WAVE_AMOUNT, P.MOD_ENV2_WAVE1_AMOUNT,
+			P.MOD_PRESS_WAVE1_AMOUNT, P.MOD_KEY_WAVE1_AMOUNT, P.MOD_VEL_WAVE1_AMOUNT, P.MOD_WHEEL_WAVE1_AMOUNT },
+		{ P.MOD_PW1_AMOUNT, P.MOD_LFO2_PW1_AMOUNT, P.MOD_TURING_PW1_AMOUNT, P.MOD_ENV1_PW1_AMOUNT, P.MOD_ENV2_PW1_AMOUNT,
+			P.MOD_PRESS_PW1_AMOUNT, P.MOD_KEY_PW1_AMOUNT, P.MOD_VEL_PW1_AMOUNT, P.MOD_WHEEL_PW1_AMOUNT },
+		{ P.MOD_WAVE2_AMOUNT, P.MOD_LFO2_WAVE2_AMOUNT, P.MOD_TURING_WAVE2_AMOUNT, P.MOD_ENV1_WAVE2_AMOUNT, P.MOD_ENV2_WAVE2_AMOUNT,
+			P.MOD_PRESS_WAVE2_AMOUNT, P.MOD_KEY_WAVE2_AMOUNT, P.MOD_VEL_WAVE2_AMOUNT, P.MOD_WHEEL_WAVE2_AMOUNT },
+		{ P.MOD_PW2_AMOUNT, P.MOD_LFO2_PW2_AMOUNT, P.MOD_TURING_PW2_AMOUNT, P.MOD_ENV1_PW2_AMOUNT, P.MOD_ENV2_PW2_AMOUNT,
+			P.MOD_PRESS_PW2_AMOUNT, P.MOD_KEY_PW2_AMOUNT, P.MOD_VEL_PW2_AMOUNT, P.MOD_WHEEL_PW2_AMOUNT },
+	};
+	/** the first three sources of a column swing both ways */
+	private static final int ADD_BIPOLAR = 3;
+	/** the additive matrix pick that is Formant (round(v · 5)) */
+	private static final int ADD_DEST_FORMANT = 2;
+
+	/**
+	 * Version 12 → 13 additive formant. Old centre: partial k = 2^(5v); now
+	 * partial 1 + v · 23. Formant moves to the same k (past 24 to the top).
+	 * A matrix depth d on a Formant column (Additive patches only: the cells
+	 * are the Wave / PW columns of the other engines) reached k · 2^(5d);
+	 * now it is a linear d' · 23 partials. A one-way source keeps its far
+	 * end, a bipolar one (LFO, LFO 2, Turing) its span from low to high.
+	 * Env 1 / 2 on the PW columns are linear depths (VALC), the rest
+	 * quartic (VALXC). Focus stays: its depth is the same, the width now
+	 * counts in partials (close at the centres the bank uses).
+	 */
+	static void formantFrom12(final float[] v) {
+		final int[] formant = { P.ADD1_FORMANT, P.ADD2_FORMANT };
+		final int[] wDest = { P.ADD1_WAVE_DEST, P.ADD2_WAVE_DEST };
+		final int[] pDest = { P.ADD1_PW_DEST, P.ADD2_PW_DEST };
+		final boolean additive = P.selectedOscillatorMode(v[P.OSC_MODE]) == P.OscillatorMode.ADDITIVE;
+		final int top = AdditiveOscillator.FORMANT_TOP - 1;
+		for (int o = 0; o < 2; o++) {
+			final double k = Math.pow(2, 5 * v[formant[o]]);
+			v[formant[o]] = (float) Math.min(1, (k - 1) / top);
+			if (!additive) continue;
+			for (int col = 0; col < 2; col++) {
+				final float dest = col == 0 ? v[wDest[o]] : v[pDest[o]];
+				if (Math.round(dest * 5) != ADD_DEST_FORMANT) continue;
+				final int[] cells = ADD_COLUMNS[o * 2 + col];
+				for (int c = 0; c < cells.length; c++) {
+					final int cell = cells[c];
+					if (Math.abs(v[cell] - .5f) <= 1e-4f) continue;
+					final boolean linear = col == 1 && (c == 3 || c == 4);
+					final double d = linear ? (v[cell] - .5) * 2 : xc(v[cell]);
+					final double up = Math.pow(2, 5 * Math.abs(d));
+					final double reach = c < ADD_BIPOLAR
+							? k * (up - 1 / up) / 2   // half the span low … high
+							: k * (up - 1);           // the far end
+					final double nd = Math.signum(d) * reach / top;
+					v[cell] = linear ? (float) (.5 + Math.max(-1, Math.min(1, nd)) / 2) : fromXc(nd);
+				}
+			}
 		}
 	}
 

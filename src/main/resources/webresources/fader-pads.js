@@ -7,8 +7,8 @@
 //   frequency axis laid out like the cutoff control, so its peak sits under
 //   the point.
 // <div class="xypad" data-spectrum="n" ...>: the additive oscillator n's
-//   formant: Formant (x) and Focus (y). Behind the point: its partials on a
-//   log axis laid out like the Formant control, and the formant window
+//   formant: Formant (x) and Focus (y). Behind the point: its partials as
+//   24 bands laid out like the Formant control, and the formant window
 //   (fader-scope.js draws both into the canvas[data-scope]). At Focus 0 the
 //   formant is off: the point is drawn hollow.
 // The row of faders below it (.pad-faders: horizontal .tf.horiz, or short

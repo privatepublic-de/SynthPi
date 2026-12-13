@@ -313,6 +313,15 @@ public class FancyParam {
 				result = seconds +"s";
 			}
 			break;
+		case P.ADD1_FORMANT:
+		case P.ADD2_FORMANT:
+			// the partial number the peak sits on, like the pad's bars
+			result = "#" + FORMAT_FLOAT.format(1 + value * (AdditiveOscillator.FORMANT_TOP - 1));
+			break;
+		case P.ADD1_FOCUS:
+		case P.ADD2_FOCUS:
+			result = value > 0 ? Math.round(value * 100) + "%" : "OFF";
+			break;
 		case P.ADD_DECAY: {
 			// time for a partial an octave above the fundamental to halve
 			final float r = AdditiveOscillator.decayRate(value);

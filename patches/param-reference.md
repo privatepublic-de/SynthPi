@@ -304,8 +304,8 @@ A looping line of step values; its matrix row has LFO 2's targets (plus LFO 2 am
 |---|---|---|
 | Bright | `/osc/n/wave` | level k^−α, α = 6·(1−v)² (:188-191). v = 1 flat, **.592 ≈ saw (α 1)**, .423 α 2 (tri-like slope), 0 ≈ sine |
 | Odd/Even | `/osc/n/pw` | b = c. b < 0: even × (1+b), so 0 = **odd only**. b > 0: odd (k ≥ 3) × (1−b), so 1 = **fundamental + evens**. .5 neutral (:194-203) |
-| Formant | `/osc/n/add/formant` | peak centre at partial 2^(5v): .2 → k 2, .4 → 4, .6 → 8, .8 → 16, 1 → 32 (:224) |
-| Focus | `/osc/n/add/focus` | 0 = formant **off**. Width 1.5 → 0.3 octaves of partial number. Off-peak floor (1−.98·focus), −34 dB at 1 (:213-219,225-227) |
+| Formant | `/osc/n/add/formant` | peak centre at partial 1 + 23v, linear (format 13; was 2^(5v)): 0 → k 1, .13 → 4, .3 → 8, .5 → 12.5, .65 → 16, 1 → 24 |
+| Focus | `/osc/n/add/focus` | 0 = formant **off**. Width (exp(−x²) scale) 6 − 5.55·focus partials: ±6 … 0.45 (one partial alone). Off-peak floor (1−.98·focus), −34 dB at 1 |
 | Stretch | `/osc/n/add/stretch` | ratio k^(1+.35c³). .5 harmonic, .75 → k^1.044, 1 → k^1.35 (bell), 0 → k^0.65 (:229-233) |
 | Comb | `/osc/n/add/comb` | gain .5+.5cos(2π·i·.5v²), i = k−1, fundamental kept. 1 = even partials notched (:220,229) |
 | Decay | `/osc/add/decay` | 0 = off; else partial k × 2^(−r·t·log2 k), r = 40·(0.1/40)^v halvings/s per octave of k: .1 → 22, .3 → 6.6, .5 → 2, 1 → 0.1 (higher = longer; label = 1/r, the halving time of partial 2) |
@@ -318,7 +318,7 @@ A looping line of step values; its matrix row has LFO 2's targets (plus LFO 2 am
 Starting points (unmeasured; check with PatchReport):
 - **Organ:** bright .45–.55, odd/even .15–.3 (odd-heavy), focus 0, stretch .5, comb 0, decay 0, amp S 1.
 - **Bell:** bright .6–.7, stretch .85–.95 (k^1.12–1.25), decay .2–.35, shimmer .2, amp A ~.15, S ~.5 (−24 dB), R .6.
-- **Choir/vowel:** bright .55, formant .35–.55, focus .5–.7, shimmer .3–.5, LFO 1 slow, delay/reverb.
+- **Choir/vowel:** bright .55, formant .1–.25 (partials 3–7), focus .5–.7, shimmer .3–.5, LFO 1 slow, delay/reverb.
 
 ## 9. Exciter (modules/osc/ExciterOscillator.java)
 

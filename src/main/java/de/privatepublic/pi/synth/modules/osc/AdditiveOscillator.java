@@ -24,8 +24,8 @@ import de.privatepublic.pi.synth.modules.mod.LFO;
  * <ul>
  * <li>Bright (Wave fader): level k^-alpha, flat … saw … almost sine</li>
  * <li>Odd/Even (PW fader): odd partials only … neutral … even only</li>
- * <li>Formant + Focus: a peak at a position across the partials (log scale,
- *   follows the key); Focus 0 = off, 1 = a narrow band of partials</li>
+ * <li>Formant + Focus: a peak at a partial number 1..24 (linear, like the
+ *   bars of the pad; follows the key); Focus 0 = off, 1 = one partial alone</li>
  * <li>Stretch (bipolar): partial k at k^(1+s), compressed … harmonic … bell</li>
  * <li>Comb: notches spaced across the partials (the fundamental stays)</li>
  * </ul>
@@ -55,10 +55,13 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 	private static final float NORM_RMS = 0.8165f, NORM_PEAK = 3f, MAX_MAKEUP = 4f;
 	/** Bright: alpha = MAX_TILT * (1 - bright)^2 → 0 flat … ~1 saw … 6 almost sine. */
 	private static final float MAX_TILT = 6f;
-	/** Formant position 0..1 spans partials 1..32 (log2 0..5), whatever PARTIALS is. */
-	private static final float FORMANT_SPAN = 5f;
-	/** Formant width in octaves (of partial number) at Focus 0 and 1. */
-	private static final float FORMANT_WIDE = 1.5f, FORMANT_NARROW = 0.3f;
+	/** Formant position 0..1 spans partials 1..FORMANT_TOP, linear in partial
+	 * number, whatever PARTIALS is (so a patch keeps its sound). */
+	public static final int FORMANT_TOP = 24;
+	/** Formant width in partials (the Gaussian's exp(-x²) scale) at Focus 0
+	 * and 1: a broad hump of about ±6 partials … one partial alone (its
+	 * neighbours at about −27 dB, before the depth's floor). */
+	private static final float FORMANT_WIDE = 6f, FORMANT_NARROW = 0.45f;
 	/** Focus 1 keeps the rest of the spectrum at −34 dB, so a dull sound with a
 	 * high formant fades rather than going silent. */
 	private static final float FOCUS_DEPTH = 0.98f;
@@ -232,7 +235,7 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 	private static float shapeGain(final int i, final float fmCenter, final float focus, final float fmInvW, final float combP) {
 		float g = 1f;
 		if (focus > 0) {
-			final float x = (LOG2K[i] - fmCenter) * fmInvW;
+			final float x = (i - fmCenter) * fmInvW;
 			final float d = focus * FOCUS_DEPTH;
 			g = (1 - d) + d * exp2(-LOG2E * x * x);
 		}
@@ -240,7 +243,8 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 		return g;
 	}
 
-	private static float formantCenterOf(final float formant) { return formant * FORMANT_SPAN; }
+	/** Formant fader → centre as a partial index (0 = the fundamental). */
+	private static float formantCenterOf(final float formant) { return formant * (FORMANT_TOP - 1); }
 	private static float formantInvWidthOf(final float focus) {
 		return 1f / (FORMANT_WIDE + (FORMANT_NARROW - FORMANT_WIDE) * focus);
 	}

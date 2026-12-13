@@ -6,7 +6,7 @@
   "hint": "hold single keys and chords: each key plays its own little riff; the wheel speeds it up and brightens it",
   "showcases": "a looping pluck envelope while OSC 2 jumps a fifth on a square LFO whose rate drifts",
   "origin": "Bank batch 4: Two-Note Box",
-  "version": 12,
+  "version": 13,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -183,8 +183,8 @@
     {"index": 178, "val": 0.5, "path": "/mod/key/depth/lfoamt"},
     {"index": 179, "val": 0.5, "path": "/mod/vel/depth/lfoamt"},
     {"index": 180, "val": 0.0, "path": "/amp/bassboost"},
-    {"index": 181, "val": 0.5, "path": "/osc/1/add/formant"},
-    {"index": 182, "val": 0.5, "path": "/osc/2/add/formant"},
+    {"index": 181, "val": 0.202472, "path": "/osc/1/add/formant"},
+    {"index": 182, "val": 0.202472, "path": "/osc/2/add/formant"},
     {"index": 183, "val": 0.0, "path": "/osc/1/add/focus"},
     {"index": 184, "val": 0.0, "path": "/osc/2/add/focus"},
     {"index": 185, "val": 0.5, "path": "/osc/1/add/stretch"},
@@ -339,6 +339,7 @@
     {"index": 334, "val": 0.0, "path": "/osc/1/fm/carwave"},
     {"index": 335, "val": 0.0, "path": "/osc/2/fm/carwave"},
     {"index": 336, "val": 0.0, "path": "/osc/fm/decay"},
-    {"index": 337, "val": 0.5, "path": "/osc/fm/key"}
+    {"index": 337, "val": 0.5, "path": "/osc/fm/key"},
+    {"index": 338, "val": 0.0, "path": "/fx/reverb/type"}
   ]
 }

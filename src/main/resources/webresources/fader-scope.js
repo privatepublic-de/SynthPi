@@ -6,9 +6,9 @@
 //  - Wavetable: the engine pushes /waveform/oscN = 50 samples -> trace.
 //  - Additive: the engine pushes the partials' volumes (negative) -> bars.
 //    The large spectrum in the additive pad view (canvas[data-pad], inside
-//    the XY pad of fader-pads.js) draws them on a log axis laid out like
-//    the Formant control, in dB, as one outline through the partials'
-//    tops, with the formant window over them.
+//    the XY pad of fader-pads.js) draws them as 24 bands, one per partial,
+//    laid out like the Formant control, in dB, with the formant window
+//    over them.
 //  - Exciter (plucked string): calculated here like the engine does it
 //    (ExciterOscillator), in two panels side by side. Pluck: one cycle of
 //    the burst Excite puts into the string on each note, notched by
@@ -34,94 +34,54 @@ const state = {
 	2: { wave: 0, pw: 0.5, csv: null, formant: 0.5, focus: 0 },
 };
 
-// Additive formant (AdditiveOscillator): Formant 0..1 spans partials 1..32
-// (log2 0..5); window width in octaves of partial number from WIDE (Focus 0+)
-// to NARROW (Focus 1); depth Focus × 0.98; Focus 0 = off.
-const FORMANT_SPAN = 5, FORMANT_WIDE = 1.5, FORMANT_NARROW = 0.3, FOCUS_DEPTH = 0.98;
+// Additive formant (AdditiveOscillator): Formant 0..1 is the partial number
+// 1..24 (FORMANT_TOP), linear, like the bars; the window's width in partials
+// from WIDE (Focus 0+) to NARROW (Focus 1, one partial alone); depth
+// Focus × 0.98; Focus 0 = off.
+const FORMANT_TOP = 24, FORMANT_WIDE = 6, FORMANT_NARROW = 0.45, FOCUS_DEPTH = 0.98;
 const PAD_DB = 40; // pad height: 0 dB (strongest partial) … −40 dB (the volumes come in 1 % steps)
 const PAD_TOP = 22; // px above 0 dB: the partial numbers
+const OCTAVES = new Set([1, 2, 4, 8, 16]); // partials an octave apart: their numbers stand out
+// numbered partials: with room for them, the octaves too; else every 4th
+const NUMBERED_WIDE = new Set([1, 2, 4, 8, 12, 16, 20, 24]);
+const NUMBERED_NARROW = new Set([1, 4, 8, 12, 16, 20, 24]);
 
-/** Smooth curve through points (x increasing) as cubic Béziers: monotone
- * (Fritsch–Carlson) tangents, so it never swings above or below its
- * points (no peaks that aren't there). move: start with moveTo, else lineTo. */
-function monotoneCurve(path, p, move) {
-	const n = p.length;
-	move ? path.moveTo(p[0][0], p[0][1]) : path.lineTo(p[0][0], p[0][1]);
-	if (n < 2) return;
-	const d = [], m = new Array(n);
-	for (let k = 0; k < n - 1; k++) d.push((p[k + 1][1] - p[k][1]) / Math.max(p[k + 1][0] - p[k][0], 1e-6));
-	m[0] = d[0];
-	m[n - 1] = d[n - 2];
-	for (let k = 1; k < n - 1; k++) m[k] = d[k - 1] * d[k] <= 0 ? 0 : (d[k - 1] + d[k]) / 2;
-	for (let k = 0; k < n - 1; k++) {
-		if (d[k] === 0) {
-			m[k] = m[k + 1] = 0;
-			continue;
-		}
-		const a = m[k] / d[k], b = m[k + 1] / d[k], q = a * a + b * b;
-		if (q > 9) {
-			const t = 3 / Math.sqrt(q);
-			m[k] = t * a * d[k];
-			m[k + 1] = t * b * d[k];
-		}
-	}
-	for (let k = 0; k < n - 1; k++) {
-		const h = (p[k + 1][0] - p[k][0]) / 3;
-		path.bezierCurveTo(p[k][0] + h, p[k][1] + m[k] * h, p[k + 1][0] - h, p[k + 1][1] - m[k + 1] * h, p[k + 1][0], p[k + 1][1]);
-	}
-}
-
-/** the pad's large spectrum: partials on a log axis (x as the Formant
- * control, so the window's peak sits under the point), bar height in dB,
- * the formant window as a line */
+/** the pad's large spectrum: one band per partial, 1…24 left to right (x as
+ * the Formant control, so the window's peak sits under the point), bar
+ * height in dB, the formant window as a line. Every band shows its slot,
+ * so a silent partial reads as an empty bar, not as missing space. */
 function drawSpectrumPad(ctx, W, H, color, mags, s, grid, ink) {
 	const span = W - 2 * INSET;
-	const xOf = (lg) => INSET + (lg / FORMANT_SPAN) * span;
+	const step = span / (FORMANT_TOP - 1);
+	const xOf = (i) => INSET + i * step; // centre of partial i + 1
 	const yOf = (db) => PAD_TOP + (Math.max(-PAD_DB, Math.min(0, db)) / -PAD_DB) * (H - PAD_TOP);
-	// partial numbers 1, 2, 4 … 32
+	const bw = Math.max(2, Math.round(step * 0.72));
 	ctx.font = "12px sans-serif";
-	ctx.lineWidth = 1;
-	for (let o = 0; o <= FORMANT_SPAN; o++) {
-		const x = Math.round(xOf(o)) + 0.5;
-		ctx.strokeStyle = grid;
-		ctx.beginPath();
-		ctx.moveTo(x, PAD_TOP - 4);
-		ctx.lineTo(x, H);
-		ctx.stroke();
-		ctx.fillStyle = ink;
-		ctx.textAlign = o === FORMANT_SPAN ? "right" : o === 0 ? "left" : "center";
-		ctx.fillText(String(2 ** o), o === 0 ? x + 3 : o === FORMANT_SPAN ? x - 3 : x, 14);
-	}
-	// partials: one smooth outline through their tops (a filled area), and a
-	// faint stem at each, so odd/even and comb gaps still read as single
-	// partials. Past the last partial the outline eases down to the floor at
-	// the right edge (drawn, not measured: nothing sounds there).
-	if (mags) {
-		const max = Math.max(...mags) || 1;
-		const pts = mags.map((v, i) => [xOf(Math.log2(i + 1)), yOf(v > 0 ? 20 * Math.log10(v / max) : -PAD_DB)]);
-		ctx.fillStyle = color;
-		ctx.globalAlpha = 0.3;
-		for (const [x, y] of pts) ctx.fillRect(Math.round(x) - 0.5, y, 1, H - y);
-		const [xl] = pts[pts.length - 1];
-		const knots = [[0, pts[0][1]], ...pts];
-		if (xl < W - 4) knots.push([W, H]);
-		const curve = new Path2D();
-		monotoneCurve(curve, knots, true);
-		const area = new Path2D();
-		area.moveTo(0, H);
-		monotoneCurve(area, knots, false);
-		area.lineTo(knots[knots.length - 1][0], H);
-		area.closePath();
-		ctx.globalAlpha = 0.28;
-		ctx.fill(area);
+	ctx.textAlign = "center";
+	const max = mags ? Math.max(...mags) || 1 : 1;
+	const numbered = step >= 16 ? NUMBERED_WIDE : NUMBERED_NARROW;
+	for (let i = 0; i < FORMANT_TOP; i++) {
+		const k = i + 1, x0 = Math.round(xOf(i) - bw / 2);
+		// the slot
+		ctx.fillStyle = grid;
+		ctx.globalAlpha = 0.35;
+		ctx.fillRect(x0, PAD_TOP, bw, H - PAD_TOP);
+		// the partial
+		const v = mags && i < mags.length ? mags[i] : 0;
+		if (v > 0) {
+			const r = v / max, y = Math.round(yOf(20 * Math.log10(r)));
+			ctx.fillStyle = color;
+			ctx.globalAlpha = 0.45 + 0.55 * r;
+			ctx.fillRect(x0, y, bw, H - y);
+		}
 		ctx.globalAlpha = 1;
-		ctx.strokeStyle = color;
-		ctx.lineWidth = 2;
-		ctx.lineJoin = "round";
-		ctx.stroke(curve);
+		if (numbered.has(k)) {
+			ctx.fillStyle = OCTAVES.has(k) ? "#fff" : ink;
+			ctx.fillText(String(k), xOf(i), 14);
+		}
 	}
 	// formant window: flat at 0 dB while Focus is 0 (off)
-	const c = s.formant * FORMANT_SPAN;
+	const c = s.formant * (FORMANT_TOP - 1);
 	const w = FORMANT_WIDE + (FORMANT_NARROW - FORMANT_WIDE) * s.focus;
 	const d = s.focus * FOCUS_DEPTH;
 	ctx.strokeStyle = "#fff";
@@ -130,7 +90,7 @@ function drawSpectrumPad(ctx, W, H, color, mags, s, grid, ink) {
 	ctx.setLineDash([4, 4]);
 	ctx.beginPath();
 	for (let px = 0; px <= W; px += 2) {
-		const x = (((px - INSET) / span) * FORMANT_SPAN - c) / w;
+		const x = ((px - INSET) / step - c) / w;
 		const g = 1 - d + d * Math.exp(-x * x);
 		const y = yOf(20 * Math.log10(g));
 		px === 0 ? ctx.moveTo(px, y) : ctx.lineTo(px, y);
