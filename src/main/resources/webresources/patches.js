@@ -180,8 +180,9 @@ class Patches {
 			socket.onCommand("/patch/kept", (path, value) => {
 				this.keptName = value;
 				kept.hidden = !value;
-				kept.querySelector("span").textContent = value;
-				kept.title = value ? `Back to ${value}, as you left it` : "";
+				const t = value ? `Back to ${value}, as you left it` : "";
+				kept.title = t;
+				kept.setAttribute("aria-label", t);
 				this._renderPatchButton();
 			});
 		}

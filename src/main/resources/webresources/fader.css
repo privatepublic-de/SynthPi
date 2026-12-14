@@ -155,20 +155,16 @@ body.fui {
   border-radius: 50%;
   border: 1.5px solid var(--ink);
 }
-/* patch browser header: back to the kept edited sound, named (cut short) */
+/* patch browser header: back to the kept edited sound (an icon: the
+   header has no room for its name; the top bar's ring says one is kept) */
 .fui .modal-header .keptbtn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 170px;
-  padding: 0 12px 0 8px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
 }
 .fui .modal-header .keptbtn[hidden] {
   display: none;
-}
-.keptbtn span {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .keptbtn svg {
   flex: none;
