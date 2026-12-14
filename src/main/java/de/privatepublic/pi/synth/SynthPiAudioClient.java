@@ -476,7 +476,7 @@ public class SynthPiAudioClient implements AudioClient {
 				final int k = (int) (wave * 4); // 0..3
 				P.set(P.OSC_SUB_VOLUME, .5f);
 				P.set(P.OSC_SUB_DIVIDE, k / 3f);
-				P.set(P.OSC_SUB_SQUARE, (k + pass) % 2);
+				P.set(P.OSC_SUB_WAVE, ((k + pass) % 3) / 2f); // every wave over the two passes
 				P.set(P.OSC1_PULSE_WIDTH, .5f);
 				P.set(P.OSC2_PULSE_WIDTH, .5f);
 				P.set(P.MOD_AMOUNT_BASE, 1f);
@@ -491,7 +491,7 @@ public class SynthPiAudioClient implements AudioClient {
 				noteAll(warm, high, ShortMessage.NOTE_OFF);
 				final float[] d = P.defaultValues();
 				for (final int i : new int[] {P.MOD_AMOUNT_BASE, P.MOD_PW1_AMOUNT, P.MOD_PW2_AMOUNT, P.OSC2_SYNC,
-						P.OSC_SUB_VOLUME, P.OSC_SUB_DIVIDE, P.OSC_SUB_SQUARE}) P.set(i, d[i]);
+						P.OSC_SUB_VOLUME, P.OSC_SUB_DIVIDE, P.OSC_SUB_WAVE}) P.set(i, d[i]);
 			}
 			renderBuffers(warm, buffers, wL, wR, 30);
 		}

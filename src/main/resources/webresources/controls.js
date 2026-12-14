@@ -41,6 +41,14 @@ export class Toggle {
 	}
 }
 
+// option glyphs of a strip select (layout.js strip): two cycles of the wave
+const glyph = (d) => `<svg viewBox="0 0 28 14" aria-hidden="true"><path d="${d}"/></svg>`;
+const GLYPHS = {
+	Tri: glyph("M1 7 L4.5 3 L11.5 11 L18.5 3 L25.5 11 L27 9.3"),
+	Saw: glyph("M1 11 L14 3 L14 11 L27 3 L27 11"),
+	Square: glyph("M1 11 L1 3 L7.5 3 L7.5 11 L14 11 L14 3 L20.5 3 L20.5 11 L27 11"),
+};
+
 export class Select {
 	constructor(element) {
 		this.element = element;
@@ -54,8 +62,11 @@ export class Select {
 		this.optionCount = options.length;
 		// the switches under the options (a .lamps well, layout.js foot) stay last
 		const foot = element.querySelector(":scope > .lamps");
+		const glyphs = element.dataset.glyphs !== undefined;
 		options.forEach((opt, i) => {
-			const html = `<div class="option" data-value="${i}">${opt}</div>`;
+			const html = glyphs && GLYPHS[opt]
+				? `<div class="option" data-value="${i}" title="${opt}" aria-label="${opt}">${GLYPHS[opt]}</div>`
+				: `<div class="option" data-value="${i}">${opt}</div>`;
 			if (foot) foot.insertAdjacentHTML("beforebegin", html);
 			else element.insertAdjacentHTML("beforeend", html);
 		});
@@ -64,8 +75,8 @@ export class Select {
 		if (element.dataset.label) element.setAttribute("aria-label", element.dataset.label);
 		this.optionElements.forEach((optEl) => {
 			pressable(optEl, "radio");
-			optEl.addEventListener("click", (ev) => {
-				this._userSetValue(parseInt(ev.target.dataset.value));
+			optEl.addEventListener("click", () => {
+				this._userSetValue(parseInt(optEl.dataset.value));
 			});
 		});
 		this._setSelected(0);

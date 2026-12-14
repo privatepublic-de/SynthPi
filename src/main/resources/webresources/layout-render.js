@@ -80,9 +80,12 @@ function control(ctl, n) {
 		case "fader":
 			return fader(ctl, n);
 		case "select":
+			// strip: the options in a row of glyphs in one dark well, over
+			// every column of the module (the Sub's Wave)
 			return `<div${attrs([
-				...common(ctl, "select vertical col", n),
+				...common(ctl, ctl.strip ? "select strip" : "select vertical col", n),
 				["style", gridCol(ctl.col)],
+				["data-glyphs", !!ctl.strip],
 				["data-label", ctl.hideLabel ? undefined : ctl.label],
 				["aria-label", ctl.hideLabel ? ctl.label : undefined],
 				["data-osc", fill(ctl.path, n)],
@@ -240,6 +243,7 @@ function module(mod) {
 	if (mod.span === 1) cls.push("one-col"); // title centred over its one column
 	if (mod.header === false) cls.push("headless");
 	if (mod.controls.some((c) => c.row === 2)) cls.push("two-rows");
+	if (mod.controls.some((c) => c.strip)) cls.push("has-strip");
 	if (mod.ghost) cls.push(GHOST_CLASS[mod.ghost]);
 	// envelopes: always the graph; on the Pi with its ADSR faders below
 	if (mod.controls.some((c) => c.kind === "envelope")) cls.push("graph-view", "has-env");

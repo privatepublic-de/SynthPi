@@ -470,8 +470,9 @@ public class P {
 	 * ÷3 (an octave and a fifth down), ÷4 (−2 oct), ÷5 (two octaves and a
 	 * major third down); patch format 14, was the −2 oct switch */
 	public static final int OSC_SUB_DIVIDE = 105;
-	/** BlepOscillator sub-oscillator wave: false = triangle, true = square */
-	public static final int OSC_SUB_SQUARE = 106;
+	/** BlepOscillator sub-oscillator wave, 3 steps 0, ½, 1: triangle, saw,
+	 * square (was the Square switch: its 0 and 1 kept their waves) */
+	public static final int OSC_SUB_WAVE = 106;
 
 	/** LFO osc1 pulse-width modulation amount (use centered) */
 	public static final int MOD_PW1_AMOUNT = 107;
@@ -1032,7 +1033,7 @@ public class P {
 		OSC_PATH[OSC2_PULSE_WIDTH] = "/osc/2/pw";
 		OSC_PATH[OSC_SUB_VOLUME] = "/osc/sub/volume";
 		OSC_PATH[OSC_SUB_DIVIDE] = "/osc/sub/divide";
-		OSC_PATH[OSC_SUB_SQUARE] = "/osc/sub/square";
+		OSC_PATH[OSC_SUB_WAVE] = "/osc/sub/wave";
 
 		OSC_PATH[MOD_PW1_AMOUNT] = "/mod/1/depth/pw/1";
 		OSC_PATH[MOD_PW2_AMOUNT] = "/mod/1/depth/pw/2";

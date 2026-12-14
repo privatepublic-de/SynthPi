@@ -916,6 +916,54 @@ body.fui {
   margin-top: auto;
 }
 
+/* a strip select (layout.js strip: the Sub's Wave): its options as glyphs
+   in a row, in one dark well over every column of the module, where the
+   OSC modules show their scope */
+.mod.has-strip {
+  grid-template-rows: var(--head) auto minmax(0, 1fr);
+}
+.mod.has-strip > .strip {
+  grid-row: 2;
+  grid-column: 1 / -1;
+}
+.mod.has-strip > :not(header):not(.strip) {
+  grid-row: 3;
+}
+.fui .select.strip {
+  display: flex;
+  gap: 3px;
+  margin: 0 6px;
+  padding: 2px 3px;
+  border-radius: 6px;
+  background: var(--well);
+}
+.fui .select.strip .option {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+  border-radius: 5px;
+  cursor: pointer;
+}
+.fui .select.strip .option.selected {
+  background: var(--color);
+  color: #1a1715;
+}
+.fui .select.strip svg {
+  width: 28px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
 /* keyboard focus (desktop; Pi taps never show it): the page highlight,
    not the browser's blue */
 .fui :focus-visible {

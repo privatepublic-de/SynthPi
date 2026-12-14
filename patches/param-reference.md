@@ -207,7 +207,7 @@ Raw oscillator RMS:
 
 - `/osc/sub/volume`: linear VAL, added to OSC1 before osc1Vol (1 = as loud as OSC1).
 - `/osc/sub/divide`: divisor N = 2 + round(3·VAL): 0 = ÷2 (−1 oct), ⅓ = ÷3 (−19 semitones, an octave and a fifth), ⅔ = ÷4 (−2 oct), 1 = ÷5 (−27.9 semitones, two octaves and a major third). A divider: OSC1's wraps are counted 0..N−1 and the sub's phase is (count + OSC1 phase) / N, so it stays locked to OSC1. Patch format 14; before, `/osc/sub/low` > 0 meant −2 oct (migrated to ⅔).
-- `/osc/sub/square`: > 0 = PolyBLEP square ±1, else naive triangle ±1.
+- `/osc/sub/wave`: 3 steps, VAL < .25 naive triangle ±1, < .75 PolyBLEP saw ±1 (rising, its drop on an OSC1 wrap), else PolyBLEP square ±1. Was `/osc/sub/square` (0 triangle, 1 square, the same values; no format change).
 - It follows OSC1's modulated pitch, and it is part of the ring-mod carrier (BlepOscillator.java processBuffer1st).
 
 ### 4.4 Ring (`/osc/2/am`)
@@ -511,7 +511,7 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 103 | `/osc/2/pw` | OSC2_PULSE_WIDTH | 0.5 |
 | 104 | `/osc/sub/volume` | OSC_SUB_VOLUME | 0 |
 | 105 | `/osc/sub/divide` | OSC_SUB_DIVIDE | 0 |
-| 106 | `/osc/sub/square` | OSC_SUB_SQUARE | 0 |
+| 106 | `/osc/sub/wave` | OSC_SUB_WAVE | 0 |
 | 107 | `/mod/1/depth/pw/1` | MOD_PW1_AMOUNT | 0.5 |
 | 108 | `/mod/1/depth/pw/2` | MOD_PW2_AMOUNT | 0.5 |
 | 109 | `/mod/press/depth/pitch` | MOD_PRESS_PITCH_AMOUNT | 0.5 |

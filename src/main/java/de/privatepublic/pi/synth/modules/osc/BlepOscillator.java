@@ -318,18 +318,21 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 	}
 
 	/**
-	 * Sub oscillator: square (or triangle) at 1/N of the primary frequency
-	 * ({@link #subDivisor}), {@code p} its phase, {@code dt} its own phase
-	 * increment. The square is PolyBLEP'd like the main
-	 * pulse (a naive square added 10-14 dB of aliasing in the audible band).
+	 * Sub oscillator: triangle, saw or square ({@link P#OSC_SUB_WAVE}) at 1/N
+	 * of the primary frequency ({@link #subDivisor}), {@code p} its phase,
+	 * {@code dt} its own phase increment. Saw and square are PolyBLEP'd like
+	 * the main ones (a naive square added 10-14 dB of aliasing in the audible
+	 * band); the triangle's corners alias little at sub pitches.
 	 */
 	private float generateSubSample(final float p, final float dt) {
-		final boolean useSquare = P.IS[P.OSC_SUB_SQUARE];
-		if (useSquare) {
-			return bandlimitedPulse(p, dt, 0.5f);
-		} else {
+		final float w = P.VAL[P.OSC_SUB_WAVE];
+		if (w < .25f) {
 			// Triangle: rising 0..0.5, falling 0.5..1
 			return p < 0.5f ? (4f*p - 1f) : (3f - 4f*p);
+		} else if (w < .75f) {
+			return bandlimitedSaw(p, dt);
+		} else {
+			return bandlimitedPulse(p, dt, 0.5f);
 		}
 	}
 

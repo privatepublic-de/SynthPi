@@ -277,16 +277,15 @@ const OSC2_STD = {
 		{ kind: "select", path: "/osc/2/waveset", label: "Set", options: WAVESETS, stepFloor: true, col: 2, modes: ["wt"] },
 	],
 };
-// the level fader next to its divider, Square under it: ÷3 and ÷5 are
-// subharmonics, an octave and a fifth, two octaves and a major third down
+// the wave as a strip of glyphs over the level fader and its divider (where
+// the OSC modules show their scope): ÷3 and ÷5 are subharmonics, an octave and a fifth, two octaves and a
+// major third down
 const SUB = {
 	id: "sub", title: "Sub", span: 2,
 	controls: [
 		{ kind: "fader", path: "/osc/sub/volume", label: "Level", col: 1 },
-		{
-			kind: "select", path: "/osc/sub/divide", label: "Divide", options: ["−1 Oct", "÷3", "−2 Oct", "÷5"], col: 2,
-			foot: [{ path: "/osc/sub/square", label: "Square", tip: "Square wave (off: triangle)" }],
-		},
+		{ kind: "select", path: "/osc/sub/divide", label: "Divide", options: ["−1 Oct", "÷3", "−2 Oct", "÷5"], col: 2 },
+		{ kind: "select", path: "/osc/sub/wave", label: "Wave", options: ["Tri", "Saw", "Square"], strip: true, hideLabel: true },
 	],
 };
 // everything that goes into the filters: the oscillators' balance, ring

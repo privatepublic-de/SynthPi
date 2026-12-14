@@ -183,6 +183,9 @@ public class Randomizer {
 			// mostly an octave or two down, now and then a subharmonic (÷3, ÷5)
 			final float d = RANDOM.nextFloat();
 			P.setDirectly(P.OSC_SUB_DIVIDE, d < .55f ? 0f : d < .85f ? 2f / 3f : d < .93f ? 1f / 3f : 1f);
+			// triangle, square, now and then a saw's buzz
+			final float w = RANDOM.nextFloat();
+			P.setDirectly(P.OSC_SUB_WAVE, w < .45f ? 0f : w < .8f ? 1f : .5f);
 		}
 
 		// Noise: mostly a breath of air, now and then a lot of it
