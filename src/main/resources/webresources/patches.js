@@ -3,7 +3,8 @@
 // Patches carry tags (PatchTags.java): Type (1-2, the first is the primary
 // type: colour and grouping), Character and Behaviour (any number), plus
 // automatic ones (engine, Mono, Glide) the server derives from the values.
-// The list filters by source and tags; the save dialog sets the hand-set ones.
+// The list filters by tags and source (User / Factory, a facet like the
+// others) or shows the Banks grid; the save dialog sets the hand-set tags.
 //
 // Wires the four buttons in the status bar to commands, then handles the
 // /patchlist and /saveinfo JSON responses by populating the matching modal
@@ -13,7 +14,7 @@
 import { socket } from "./socket.js";
 import * as modal from "./modal.js";
 import { isKiosk } from "./kiosk.js";
-import { OSC_ENGINES } from "./layout.js";
+import { OSC_ENGINES, modeKeyOf } from "./layout.js";
 import { InitPicker } from "./initpicker.js";
 import { BankGrid, FACTORY_BANKS, USER_BANKS, isUserBank, parsePlace, setFromZero, slotLabel } from "./banks.js";
 
@@ -42,8 +43,8 @@ class Patches {
 		this.order = [];
 		this.currentId = null;
 		this.pendingNames = []; // names of loads sent, not yet reported back
-		// Tag filter of the patch list (PLAN.md §2a in patches/triage-2026-12-04.zip): source plus one
-		// set per facet. OR inside a facet, AND across facets. Previous/next
+		// Tag filter of the patch list (PLAN.md §2a in patches/triage-2026-12-04.zip): one set per
+		// facet, the source (User / Factory) one of them. OR inside a facet, AND across facets. Previous/next
 		// steps through what the filter shows.
 		this.items = []; // every listed patch, display order, with its row
 		this.vocab = null;
@@ -58,15 +59,15 @@ class Patches {
 		this.newSlot = null;
 		this.slotDisplay = document.getElementById("patch-slot");
 
-		// Banks view of the browser: the source button "Banks" swaps the tag
-		// filter and the list for the bank grid
+		// Banks view of the browser: the header's List / Banks switch swaps
+		// the tag filter and the list for the bank grid
 		this.browseGrid = new BankGrid({
 			banks: () => this._browseBanks(),
 			cell: (b, p, at) => this._browseCell(b, p, at),
 			title: "Banks",
 			// previous / next steps through the shown bank
 			onShow: () => {
-				if (this.filter && this.filter.source === "banks") this.order = this.browseGrid.patchesOf(this.browseGrid.bank);
+				if (this.filter && this.filter.view === "banks") this.order = this.browseGrid.patchesOf(this.browseGrid.bank);
 			},
 		});
 		this.browseGrid.el.classList.add("browse-banks");
@@ -137,8 +138,36 @@ class Patches {
 				if (!(await modal.ask("Randomize all parameters of the current patch?", "Randomize"))) return;
 				this.warnRandomize = false;
 			}
-			socket.send("/command/randomize", 1);
+			socket.send("/command/randomize", this.engineLock ? "engine" : 1);
 		});
+		this._wireEngineLock();
+	}
+
+	/** The lock beside Randomize: pressed, a roll stays in the loaded
+	 * sound's engine (named on it, in its colour). Kept per browser. */
+	_wireEngineLock() {
+		const lock = document.getElementById("btn-random-lock");
+		if (!lock) return;
+		const name = lock.querySelector(".lockname");
+		let engine = OSC_ENGINES[0].name;
+		this.engineLock = loadFlag(LOCK_KEY);
+		const render = () => {
+			name.textContent = engine;
+			lock.setAttribute("aria-pressed", this.engineLock ? "true" : "false");
+			lock.title = this.engineLock
+				? `Randomize stays in ${engine}. Tap to roll any engine.`
+				: `Randomize rolls any engine. Tap to stay in ${engine}.`;
+		};
+		lock.addEventListener("click", () => {
+			this.engineLock = !this.engineLock;
+			saveFlag(LOCK_KEY, this.engineLock);
+			render();
+		});
+		socket.onParam("/osc/mode", (v) => {
+			engine = OSC_ENGINES.find((e) => e.key === modeKeyOf(v)).name;
+			render();
+		});
+		render();
 	}
 
 	_wireServerListeners() {
@@ -413,7 +442,7 @@ class Patches {
 	 * the dialog header stays put; fader.css). */
 	_scrollToCurrent() {
 		if (!this.loadWindow.classList.contains("shown")) return;
-		if (this.filter.source === "banks") {
+		if (this.filter.view === "banks") {
 			if (this.place) this.browseGrid.showSlot(this.place.bank, this.place.slot);
 			return;
 		}
@@ -455,16 +484,22 @@ class Patches {
 
 	// ---- tag filter -------------------------------------------------------
 
-	/** Tags of an item in one facet (the automatic ones count as a facet). */
+	/** Tags of an item in one facet (the automatic ones and the source
+	 * count as facets). */
 	_facetTags(item, facet) {
+		if (facet === "source") return [SOURCE_TAGS[item.source]];
 		return facet === "auto" ? item.auto : item.tags;
 	}
 
-	/** Does the item pass the source and every facet except `except`? */
+	/** Does the source filter let this source's patches through? */
+	_sourceShown(source) {
+		const sel = this.filter.source;
+		return sel.length === 0 || sel.includes(SOURCE_TAGS[source]);
+	}
+
+	/** Does the item pass every facet except `except`? */
 	_matches(item, except) {
 		const f = this.filter;
-		const source = this._source();
-		if (source !== "all" && item.source !== source) return false;
 		for (const facet of FACETS) {
 			if (facet === except) continue;
 			const sel = f[facet];
@@ -475,7 +510,7 @@ class Patches {
 		return true;
 	}
 
-	/** Builds the facet tabs, the chip bands and the source buttons (once per
+	/** Builds the facet tabs, the chip bands and the List / Banks switch (once per
 	 * list). One band shows at a time, always two chip rows high, so the list
 	 * below never moves when a tab or a chip is tapped. */
 	_renderFilter() {
@@ -504,7 +539,7 @@ class Patches {
 		const clear = document.createElement("button");
 		clear.type = "button";
 		clear.className = "tag-clear";
-		clear.title = "Clear the tag filter";
+		clear.title = "Clear the filter";
 		clear.textContent = "Clear";
 		clear.addEventListener("click", () => {
 			for (const facet of FACETS) this.filter[facet] = [];
@@ -526,10 +561,10 @@ class Patches {
 			box.appendChild(band);
 			this.bands[t.key] = band;
 		}
-		// source: the segmented buttons in the dialog header (Banks: the grid)
-		this.loadWindow.querySelectorAll(".patch-source button").forEach((b) => {
+		// List / Banks: the segmented switch in the dialog header
+		this.loadWindow.querySelectorAll(".patch-view button").forEach((b) => {
 			b.onclick = () => {
-				this.filter.source = b.dataset.source;
+				this.filter.view = b.dataset.view;
 				this._applyFilter();
 				this._scrollToCurrent();
 			};
@@ -548,7 +583,7 @@ class Patches {
 	_applyFilter() {
 		const f = this.filter;
 		saveFilter(f);
-		const banks = f.source === "banks";
+		const banks = f.view === "banks";
 		this.loadWindow.dataset.view = banks ? "banks" : "list";
 		this._layout();
 		const groupCount = new Map();
@@ -566,27 +601,27 @@ class Patches {
 		// filter left aside
 		if (banks) this.order = this.browseGrid.patchesOf(this.browseGrid.bank);
 		// section titles only while both sources are listed and both have
-		// patches; the source buttons say it otherwise
-		const both = this._source() === "all" && this.items.some((i) => i.source === "user");
+		// patches; the Source chips say it otherwise
+		const hasUser = this.items.some((i) => i.source === "user");
+		const both = this._sourceShown("user") && this._sourceShown("factory") && hasUser;
+		// User alone picked and none there: say how to make one
+		const userEmpty = !hasUser && f.source.length === 1 && f.source[0] === SOURCE_TAGS.user;
 		for (const h of this.heads || []) {
 			if (h.group === null) h.el.hidden = !both;
-			else if (h.group === "empty") h.el.hidden = f.source !== h.source || this.items.some((i) => i.source === h.source);
+			else if (h.group === "empty") h.el.hidden = !userEmpty;
 			else {
 				const n = groupCount.get(h.group) || 0;
 				h.el.hidden = n === 0;
 			}
 		}
-		// nothing passes the tags (but the source has patches)
-		const anyInSource = this.items.some((i) => this._source() === "all" || i.source === this._source());
-		if (this.noMatch) this.noMatch.hidden = this.order.length > 0 || !anyInSource;
+		// nothing passes the filter (unless the User note says why)
+		if (this.noMatch) this.noMatch.hidden = this.order.length > 0 || userEmpty;
 		// chips: count of patches the chip adds within the other facets'
 		// selection. Chips never hide (the grid would get holes): a chip no
 		// patch would pass dims.
-		const source = this._source();
 		for (const c of this.chips || []) {
 			let n = 0;
 			for (const item of this.items) {
-				if (source !== "all" && item.source !== source) continue;
 				if (!this._facetTags(item, c.facet).includes(c.tag)) continue;
 				if (this._matches(item, c.facet)) n++;
 			}
@@ -605,15 +640,12 @@ class Patches {
 			this.bands[t.key].hidden = !on;
 		}
 		if (this.clearBtn) this.clearBtn.classList.toggle("zero", !FACETS.some((k) => f[k].length > 0));
-		this.loadWindow.querySelectorAll(".patch-source button").forEach((b) => {
-			b.classList.toggle("on", b.dataset.source === f.source);
+		this.loadWindow.querySelectorAll(".patch-view button").forEach((b) => {
+			const on = b.dataset.view === f.view;
+			b.classList.toggle("on", on);
+			b.setAttribute("aria-pressed", on ? "true" : "false");
 		});
 		this._markCurrent();
-	}
-
-	/** The list's source; the Banks view counts as All for the chip counts. */
-	_source() {
-		return this.filter.source === "banks" ? "all" : this.filter.source;
 	}
 
 	// ---- banks ------------------------------------------------------------
@@ -972,13 +1004,17 @@ class Patches {
 	}
 }
 
-const FACETS = ["type", "character", "behaviour", "auto"];
+const FACETS = ["type", "character", "behaviour", "auto", "source"];
+
+// the source facet's chips: where a patch comes from
+const SOURCE_TAGS = { user: "User", factory: "Factory" };
 
 // The filter shows one band of chips at a time, chosen by these tabs.
 const FILTER_TABS = [
 	{ key: "type", label: "Type", title: "What kind of sound", facets: ["type"] },
 	{ key: "sound", label: "Sound", title: "How it sounds and how it plays", facets: ["character", "behaviour"] },
 	{ key: "engine", label: "Engine", title: "Oscillator mode, Mono and Glide (set by the sound)", facets: ["auto"] },
+	{ key: "source", label: "Source", title: "Your patches or the factory's", facets: ["source"] },
 ];
 
 // Chips sit on one grid of GRID_COLUMNS columns and two rows, the same in
@@ -1000,9 +1036,10 @@ function displayOrder(vocab, facet) {
 	return [...pref.filter((t) => tags.includes(t)), ...tags.filter((t) => !pref.includes(t))];
 }
 
-/** One band of chips for a filter tab ("type", "sound", "engine"), placed on
- * the shared grid. `make(facet, tag)` returns the chip element. Sound puts
- * Plays at the right edge; Engine puts Mono and Glide there. */
+/** One band of chips for a filter tab ("type", "sound", "engine", "source"),
+ * placed on the shared grid. `make(facet, tag)` returns the chip element.
+ * Sound puts Plays at the right edge; Engine puts Mono and Glide there;
+ * Source stands User over Factory. */
 function tagBand(vocab, key, make) {
 	const band = document.createElement("div");
 	band.className = `tag-band tag-band-${key}`;
@@ -1031,6 +1068,8 @@ function tagBand(vocab, key, make) {
 		pairs("auto", engines, 1);
 		const voice = tags.filter((t) => t === "Mono" || t === "Glide");
 		pairs("auto", voice, right(voice.length));
+	} else if (key === "source") {
+		pairs("source", Object.values(SOURCE_TAGS), 1);
 	}
 	return band;
 }
@@ -1043,11 +1082,14 @@ const FILTER_KEY = "synthpi.patchfilter";
 
 /** The list filter of this browser (a view setting, not synth state). */
 function loadFilter() {
-	const f = { source: "all", tab: "type", type: [], character: [], behaviour: [], auto: [] };
+	const f = { view: "list", tab: "type", type: [], character: [], behaviour: [], auto: [], source: [] };
 	try {
 		const s = JSON.parse(localStorage.getItem(FILTER_KEY));
 		if (s && typeof s === "object") {
-			if (["all", "user", "factory", "banks"].includes(s.source)) f.source = s.source;
+			if (["list", "banks"].includes(s.view)) f.view = s.view;
+			// saved before Source was a facet: one string, Banks among them
+			if (s.source === "banks") f.view = "banks";
+			else if (SOURCE_TAGS[s.source]) s.source = [SOURCE_TAGS[s.source]];
 			if (FILTER_TABS.some((t) => t.key === s.tab)) f.tab = s.tab;
 			for (const k of FACETS) if (Array.isArray(s[k])) f[k] = s[k].filter((t) => typeof t === "string").map((t) => OLD_ENGINE_TAGS[t] || t);
 		}
@@ -1055,6 +1097,25 @@ function loadFilter() {
 		// no storage (private mode, kiosk without profile): defaults
 	}
 	return f;
+}
+
+// the engine lock beside Randomize, kept like the filter
+const LOCK_KEY = "synthpi.randomlock";
+
+function loadFlag(key) {
+	try {
+		return localStorage.getItem(key) === "1";
+	} catch (_e) {
+		return false;
+	}
+}
+
+function saveFlag(key, on) {
+	try {
+		localStorage.setItem(key, on ? "1" : "0");
+	} catch (_e) {
+		// not persisted, still works
+	}
 }
 
 function saveFilter(f) {

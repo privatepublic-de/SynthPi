@@ -51,6 +51,11 @@ public class Randomizer {
 	private static final int LP24 = 0, LP12 = 1, BP = 2, HP = 3, NOTCH = 4, ALLPASS = 5;
 
 	public static void randomize() {
+		randomize(null);
+	}
+
+	/** A random patch in the given engine, or in a weighted random one (null). */
+	public static void randomize(P.OscillatorMode engine) {
 		P.setToDefaults();
 
 		// ── Archetype — drives envelope, filter sweep, motion and space ────────
@@ -67,7 +72,8 @@ public class Randomizer {
 		else if (modeRoll < 0.78f) oscMode = P.OscillatorMode.ADDITIVE;
 		else if (modeRoll < 0.90f) oscMode = P.OscillatorMode.EXITER;
 		else                       oscMode = P.OscillatorMode.FM;
-		P.setDirectly(P.OSC_MODE, P.modeValue(oscMode));
+		// the roll is taken either way, so seeded runs stay the same
+		P.setDirectly(P.OSC_MODE, P.modeValue(engine != null ? engine : oscMode));
 		final boolean exciter = P.VAL_OSCILLATOR_MODE == P.OscillatorMode.EXITER;
 		// VA reads no Wave column: its timbre control is Shape, the PW column
 		final boolean va = P.VAL_OSCILLATOR_MODE == P.OscillatorMode.BLEP;

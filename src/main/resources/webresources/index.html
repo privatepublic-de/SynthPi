@@ -120,15 +120,16 @@
     <div id="dimmer"></div>
     <div id="patchlistwindow" class="modal">
       <div class="modal-header">
-        <div class="patch-source" role="group" aria-label="Patch source">
-          <button type="button" data-source="all">All</button>
-          <button type="button" data-source="user">User</button>
-          <button type="button" data-source="factory">Factory</button>
-          <button type="button" data-source="banks">Banks</button>
+        <div class="patch-view" role="group" aria-label="Show patches as">
+          <button type="button" data-view="list">List</button>
+          <button type="button" data-view="banks">Banks</button>
         </div>
         <button id="patch-kept" class="modal-action keptbtn" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="fill" cx="5" cy="9" r="2.4"/><path d="M19 19v-3.5a6.5 6.5 0 0 0-6.5-6.5H10"/><path d="M13 5.5 9.5 9 13 12.5"/></svg></button>
         <button id="btn-init" class="modal-action" type="button">Init</button>
-        <button id="btn-random" class="modal-action" type="button">Randomize</button>
+        <div class="randgroup modal-action">
+          <button id="btn-random" type="button">Randomize</button>
+          <button id="btn-random-lock" type="button" aria-pressed="false"><span class="lockdot"></span><span class="lockname">VA</span></button>
+        </div>
         <button id="btn-patch-save" class="modal-action" type="button">Save</button>
         <button class="modal-close" type="button">×</button>
       </div>

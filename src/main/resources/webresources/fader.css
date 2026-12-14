@@ -1462,10 +1462,10 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
    columns and 2 rows (GRID_COLUMNS, tagBand): Type fills it, Sound stands in
    opposite pairs with Plays at the right edge, Engine likewise with Mono and
    Glide. Chips never hide (holes in the grid); one no patch passes dims. */
-.fui .patch-source {
+.fui .patch-view {
   display: flex;
 }
-.fui .patch-source button {
+.fui .patch-view button {
   height: 40px;
   padding: 0 16px;
   font-family: inherit;
@@ -1477,16 +1477,16 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
   border-radius: 0;
   cursor: pointer;
 }
-.fui .patch-source button:first-child {
+.fui .patch-view button:first-child {
   border-radius: 6px 0 0 6px;
 }
-.fui .patch-source button:last-child {
+.fui .patch-view button:last-child {
   border-radius: 0 6px 6px 0;
 }
-.fui .patch-source button + button {
+.fui .patch-view button + button {
   border-left: 0;
 }
-.fui .patch-source button.on {
+.fui .patch-view button.on {
   background: var(--hi);
   border-color: var(--hi);
   color: #1a1715;
@@ -1624,6 +1624,47 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
 }
 .fui .tag-band-labels + .tag-band {
   margin-top: 6px;
+}
+
+/* Randomize and its engine lock: one button shape, two parts. The lock
+   names the loaded sound's engine in its colour; pressed, it fills with
+   it and Randomize stays in that engine. */
+.fui .modal-header .randgroup {
+  display: flex;
+  padding: 0;
+  overflow: hidden;
+}
+.fui .randgroup button {
+  height: 100%;
+  padding: 0 14px;
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.fui .randgroup #btn-random-lock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px 0 10px;
+  border-left: 1px solid var(--line);
+  color: var(--engine);
+}
+.fui .randgroup .lockdot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+}
+.fui .randgroup #btn-random-lock[aria-pressed="true"] {
+  background: var(--engine);
+  border-left-color: var(--engine);
+  color: #1a1715;
+}
+.fui .randgroup #btn-random-lock[aria-pressed="true"] .lockdot {
+  background: currentColor;
 }
 
 /* the second header button (Save) sits right of Randomize */

@@ -124,10 +124,13 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 			case UPDATE_REQUEST:
 				updateAllParams();
 				break;
-			case RANDOMIZE_PATCH:
+			case RANDOMIZE_PATCH: {
+				// "/command/randomize=engine": stay in the loaded sound's engine
+				final P.OscillatorMode engine = msg.endsWith("=engine") ? P.VAL_OSCILLATOR_MODE : null;
 				PresetHandler.keepEditedSound();
-				Randomizer.randomize();
+				Randomizer.randomize(engine);
 				updateAllParams();
+			}
 				break;
 			case INIT_PATCH: {
 				// "/command/initpatch=<engine> <style slot>" from the Init picker
