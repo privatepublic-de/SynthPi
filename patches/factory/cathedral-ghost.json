@@ -6,7 +6,7 @@
   "hint": "hold chords for long; the wheel lets the ghosts breathe faster",
   "showcases": "additive formants a fifth apart drifting against each other, huge digital space",
   "origin": "AI wild: Cathedral Ghost",
-  "version": 14,
+  "version": 15,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

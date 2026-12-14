@@ -6,7 +6,7 @@
   "hint": "hold low notes and let it sputter; the wheel makes it spit faster and hiss",
   "showcases": "pulses two octaves apart under an S&H band of a driven ladder, a looping envelope throwing in noise and speeding the S&H",
   "origin": "Bank batch 4: Electric Mayhem",
-  "version": 14,
+  "version": 15,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

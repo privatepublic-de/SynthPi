@@ -6,7 +6,7 @@
   "hint": "hold chords; the tide comes and goes on its own, the wheel freezes it bright",
   "showcases": "",
   "origin": "FM probes 2026-12-12 (Pi user patch): Glass Tide",
-  "version": 14,
+  "version": 15,
   "date": 1797076276101,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

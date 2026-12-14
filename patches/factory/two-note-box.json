@@ -6,7 +6,7 @@
   "hint": "hold single keys and chords: each key plays its own little riff; the wheel speeds it up and brightens it",
   "showcases": "a looping pluck envelope while OSC 2 jumps a fifth on a square LFO whose rate drifts",
   "origin": "Bank batch 4: Two-Note Box",
-  "version": 14,
+  "version": 15,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -51,7 +51,7 @@
     {"index": 42, "val": 0.0, "path": "/filter/2/env/3"},
     {"index": 43, "val": 0.0, "path": "/filter/2/env/4"},
     {"index": 44, "val": 0.0, "path": "/filter/2/velocity"},
-    {"index": 45, "val": 0.920092, "path": "/mod/1/depth/pitch/2"},
+    {"index": 45, "val": 0.808983, "path": "/mod/1/depth/pitch/2"},
     {"index": 46, "val": 0.5, "path": "/osc/2/tuning/fine"},
     {"index": 47, "val": 0.5, "path": "/mod/1/depth/wave/1"},
     {"index": 48, "val": 0.4375, "path": "/osc/1/waveset"},

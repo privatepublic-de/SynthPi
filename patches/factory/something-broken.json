@@ -6,7 +6,7 @@
   "hint": "hold notes and let them stutter; the wheel breaks it further",
   "showcases": "a sine ring-modulated at an odd ratio, the ratio jumping by S&H, a looping envelope throwing in the second oscillator and noise",
   "origin": "Bank batch 3: Something Broken",
-  "version": 14,
+  "version": 15,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -51,7 +51,7 @@
     {"index": 42, "val": 0.0, "path": "/filter/2/env/3"},
     {"index": 43, "val": 0.0, "path": "/filter/2/env/4"},
     {"index": 44, "val": 0.0, "path": "/filter/2/velocity"},
-    {"index": 45, "val": 0.853553, "path": "/mod/1/depth/pitch/2"},
+    {"index": 45, "val": 0.769189, "path": "/mod/1/depth/pitch/2"},
     {"index": 46, "val": 0.902421, "path": "/osc/2/tuning/fine"},
     {"index": 47, "val": 0.5, "path": "/mod/1/depth/wave/1"},
     {"index": 48, "val": 0.0, "path": "/osc/1/waveset"},

@@ -26,6 +26,17 @@ public final class FastCalc {
 		return x * (1f - x2 * (1f / 6f - x2 * (1f / 120f - x2 * (1f / 5040f - x2 * (1f / 362880f)))));
 	}
 
+	/** OSC 2's Pitch 2 ratio 2^x (P.PITCH2_OCTAVES): x clamped to ±32 octaves
+	 * (no overflow for out-of-range depths), branch-free, continuous at whole
+	 * octaves (the cubic ends at exactly 2), 1 at 0; relative error ~2e-4. */
+	public static float exp2Pitch(final float x) {
+		final float xc = Math.max(-32f, Math.min(32f, x));
+		final float fl = (float) Math.floor(xc);
+		final float f = xc - fl;
+		final float p = 1f + f * (0.6951786f + f * (0.2261850f + f * 0.0786364f));
+		return Float.intBitsToFloat(((int) fl + 127) << 23) * p;
+	}
+
 	/** 2^x for x <= 0 (and small positive x), relative error ~1e-4; 0 below 2^-126. */
 	public static float exp2(final float x) {
 		if (x < -126f) return 0f;

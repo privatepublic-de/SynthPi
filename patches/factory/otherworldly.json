@@ -6,7 +6,7 @@
   "hint": "slow notes and fifths; velocity opens it; the wheel bends the ring into metal and opens the ladder",
   "showcases": "sine fifths ring-modulated through a ladder at the edge of self-oscillation, a slow tremolo, a deep echo",
   "origin": "Bank batch 3: Otherworldly",
-  "version": 14,
+  "version": 15,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -163,7 +163,7 @@
     {"index": 157, "val": 0.5, "path": "/mod/vel/depth/ring"},
     {"index": 158, "val": 0.5, "path": "/mod/vel/depth/noise"},
     {"index": 160, "val": 0.5, "path": "/mod/wheel/depth/pitch"},
-    {"index": 161, "val": 1.0, "path": "/mod/wheel/depth/pitch/2"},
+    {"index": 161, "val": 0.853553, "path": "/mod/wheel/depth/pitch/2"},
     {"index": 162, "val": 0.5, "path": "/mod/wheel/depth/pw/1"},
     {"index": 163, "val": 0.5, "path": "/mod/wheel/depth/pw/2"},
     {"index": 164, "val": 0.5, "path": "/mod/wheel/depth/wave/1"},

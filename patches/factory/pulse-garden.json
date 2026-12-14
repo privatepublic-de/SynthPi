@@ -6,7 +6,7 @@
   "hint": "hold chords; two loops at different speeds make the rhythm; the wheel speeds up the vowels",
   "showcases": "looping amp and filter envelopes out of step, LFO 2 morphing the vowel tables",
   "origin": "AI wild: Pulse Garden",
-  "version": 14,
+  "version": 15,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

@@ -433,14 +433,27 @@ public class FancyParam {
 		case P.FILTER1_ENV_DEPTH:
 		case P.FILTER2_ENV_DEPTH:
 		case P.MOD_ENV1_NOISE_AMOUNT:
+		case P.MOD_PITCH2_AMOUNT:
+		case P.MOD_LFO2_PITCH2_AMOUNT:
+		case P.MOD_TURING_PITCH2_AMOUNT:
 		case P.MOD_ENV1_PITCH2_AMOUNT:
+		case P.MOD_ENV2_PITCH2_AMOUNT:
+		case P.MOD_PRESS_PITCH2_AMOUNT:
+		case P.MOD_KEY_PITCH2_AMOUNT:
+		case P.MOD_WHEEL_PITCH2_AMOUNT: {
+			// Pitch 2 reads as semitones at source 1 (P.PITCH2_OCTAVES)
+			final float pc = (value-.5f)*2;
+			float st = Math.signum(pc)*pc*pc*pc*pc*P.PITCH2_OCTAVES*12;
+			if (Math.abs(st) < 0.05f) st = 0;
+			result = (st > 0 ? "+" : "") + (Math.abs(st) < 9.95f ? FORMAT_FLOAT.format(st) : FORMAT_INT.format(Math.round(st))) + " st";
+			break;
+		}
 		case P.MOD_ENV1_PITCH_AMOUNT:
 		case P.MOD_ENV1_WAVE_AMOUNT:
 		case P.MOD_FILTER1_AMOUNT:
 		case P.MOD_FILTER2_AMOUNT:
 		case P.MOD_WAVE1_AMOUNT:
 		case P.MOD_PITCH_AMOUNT:
-		case P.MOD_PITCH2_AMOUNT:
 			result = FORMAT_FLOAT.format(((value-.5)*2)*100);
 			break;
 		case P.OSC_1_2_MIX:

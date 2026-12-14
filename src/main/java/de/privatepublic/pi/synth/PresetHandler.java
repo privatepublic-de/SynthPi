@@ -185,9 +185,17 @@ public class PresetHandler {
 	 *   <li>14 — the VA sub's −2 oct switch became its divider
 	 *       ({@link P#OSC_SUB_DIVIDE}: ÷2, ÷3, ÷4, ÷5 at 0, ⅓, ⅔, 1): a
 	 *       switch that was on (−2 oct) is ⅔, ÷4.</li>
+	 *   <li>15 — Pitch 2 is exponential, up to ±4 octaves
+	 *       ({@link P#PITCH2_OCTAVES}; was linear, 1 + Σ source · depth, at
+	 *       most +1 octave), and the VA sub joins after the OSC 1·2 mix, so it
+	 *       no longer follows it. Older loads keep each Pitch 2 depth's reach
+	 *       at source 1 ({@link #pitch2From14}) and get Sub × √(1 − Mix), the
+	 *       level it had. Not kept: two sources stacked on Pitch 2 (they added
+	 *       ratios, now octaves), depths below about −94 % (they went down to
+	 *       0 Hz, now −4 octaves), and a sub under a modulated mix.</li>
 	 * </ul>
 	 */
-	public static final int CURRENT_PATCH_VERSION = 14;
+	public static final int CURRENT_PATCH_VERSION = 15;
 
 	/** Brings a patch's assembled parameter values (defaults + its own) from
 	 * {@code version} up to {@link #CURRENT_PATCH_VERSION}. */
@@ -253,6 +261,42 @@ public class PresetHandler {
 		if (version < 14) {
 			v[P.OSC_SUB_DIVIDE] = v[P.OSC_SUB_DIVIDE] > 0 ? 2f / 3f : 0f;
 		}
+		// last: earlier steps (ringFromV6) write Pitch 2 depths in the old law
+		if (version < 15) {
+			for (final int cell : PITCH2_CELLS) {
+				// an LFO's swing is its depth times its Amount: keep the swing's reach
+				final float amount = cell == P.MOD_PITCH2_AMOUNT ? v[P.MOD_AMOUNT_BASE]
+						: cell == P.MOD_LFO2_PITCH2_AMOUNT ? v[P.LFO2_AMOUNT_BASE] : 1f;
+				v[cell] = pitch2From14(v[cell], amount);
+			}
+			// the sub was scaled by OSC 1's share of the mix, √(1 − mix)
+			final float mix = Math.max(0f, Math.min(1f, v[P.OSC_1_2_MIX]));
+			v[P.OSC_SUB_VOLUME] *= (float) Math.sqrt(1 - mix);
+		}
+	}
+
+	/** the matrix cells of Pitch 2, one per source */
+	private static final int[] PITCH2_CELLS = {
+		P.MOD_PITCH2_AMOUNT, P.MOD_LFO2_PITCH2_AMOUNT, P.MOD_TURING_PITCH2_AMOUNT,
+		P.MOD_ENV1_PITCH2_AMOUNT, P.MOD_ENV2_PITCH2_AMOUNT, P.MOD_PRESS_PITCH2_AMOUNT,
+		P.MOD_KEY_PITCH2_AMOUNT, P.MOD_WHEEL_PITCH2_AMOUNT,
+	};
+
+	/**
+	 * Version 14 → 15 Pitch 2 depth. A depth d (VALXC, signed quartic) moved
+	 * OSC 2 to 1 + a · d at the source's top, a its LFO's Amount (1 for the
+	 * other sources); now to 2^(PITCH2_OCTAVES · a · d'). d' keeps that ratio,
+	 * clamped to ±1 (−4 octaves where the old one reached 0 Hz). A square LFO
+	 * keeps its interval; values in between move to the exponential law.
+	 */
+	static float pitch2From14(final float v, final float amount) {
+		final double c = 2.0 * v - 1.0;
+		final double d = Math.copySign(c * c * c * c, c);
+		final double a = Math.max(1e-3, Math.min(1, amount));
+		final double ad = a * d;
+		final double oct = ad > -1 ? Math.log(1 + ad) / Math.log(2) / a : -P.PITCH2_OCTAVES;
+		final double d2 = Math.max(-1, Math.min(1, oct / P.PITCH2_OCTAVES));
+		return (float) (.5 + Math.copySign(Math.pow(Math.abs(d2), .25), d2) / 2);
 	}
 
 	/** The matrix cells of each additive oscillator's Wave and PW columns,

@@ -628,6 +628,8 @@ public class AnalogSynthVoice {
 		final float gain = P.VALX[P.OSC_GAIN] * .75f;
 		final float osc2Vol = (float) Math.sqrt(0.5 * (1.0 + mixCv)) * gain;
 		final float osc1Vol = (float) Math.sqrt(0.5 * (1.0 - mixCv)) * gain;
+		// the VA sub joins after the mix, at OSC 1's full level
+		osc1_blep.subGain = gain;
 		noiseLevel = P.VALX[P.OSC_NOISE_LEVEL];
 		noiseModAmount = P.VALXC[P.MOD_ENV1_NOISE_AMOUNT];
 		// Hoist extra noise sources (control-rate; LFO is sampled per-sample in the loop)

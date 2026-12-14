@@ -6,7 +6,7 @@
   "hint": "bass lines, dig in for the thump; the wheel opens the tone",
   "showcases": "a plucked exciter string with an octave below for weight, velocity on the filter",
   "origin": "Bank batch 1: Finger Bass",
-  "version": 14,
+  "version": 15,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

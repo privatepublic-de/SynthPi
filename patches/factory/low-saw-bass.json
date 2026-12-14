@@ -6,7 +6,7 @@
   "hint": "mono bass lines; hit harder to split the saw; the wheel opens it",
   "showcases": "mono saw + sub on a ladder; velocity pulls the double saw apart (Shape)",
   "origin": "Bank batch 1: Low Saw Bass",
-  "version": 14,
+  "version": 15,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -107,7 +107,7 @@
     {"index": 101, "val": 0.5, "path": "/mod/env/depth/pw/2"},
     {"index": 102, "val": 0.5, "path": "/osc/1/pw"},
     {"index": 103, "val": 0.5, "path": "/osc/2/pw"},
-    {"index": 104, "val": 0.35, "path": "/osc/sub/volume"},
+    {"index": 104, "val": 0.292831, "path": "/osc/sub/volume"},
     {"index": 105, "val": 0.0, "path": "/osc/sub/divide"},
     {"index": 106, "val": 1.0, "path": "/osc/sub/wave"},
     {"index": 107, "val": 0.5, "path": "/mod/1/depth/pw/1"},

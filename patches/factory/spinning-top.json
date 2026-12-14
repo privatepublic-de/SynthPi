@@ -6,7 +6,7 @@
   "hint": "single notes, held: each spins up and slows down; the wheel whips it faster",
   "showcases": "the metal set's position under a fast LFO that slows over seconds like a top, its rate wobbling",
   "origin": "Bank batch 4: Spinning Top",
-  "version": 14,
+  "version": 15,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -163,7 +163,7 @@
     {"index": 157, "val": 0.5, "path": "/mod/vel/depth/ring"},
     {"index": 158, "val": 0.5, "path": "/mod/vel/depth/noise"},
     {"index": 160, "val": 0.5, "path": "/mod/wheel/depth/pitch"},
-    {"index": 161, "val": 0.68803, "path": "/mod/wheel/depth/pitch/2"},
+    {"index": 161, "val": 0.645355, "path": "/mod/wheel/depth/pitch/2"},
     {"index": 162, "val": 0.5, "path": "/mod/wheel/depth/pw/1"},
     {"index": 163, "val": 0.5, "path": "/mod/wheel/depth/pw/2"},
     {"index": 164, "val": 0.5, "path": "/mod/wheel/depth/wave/1"},

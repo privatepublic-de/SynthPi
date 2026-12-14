@@ -3,6 +3,7 @@ package de.privatepublic.pi.synth.modules.osc;
 import java.util.Random;
 
 import de.privatepublic.pi.synth.P;
+import de.privatepublic.pi.synth.util.FastCalc;
 import de.privatepublic.pi.synth.comm.IPitchBendReceiver;
 import de.privatepublic.pi.synth.comm.MidiHandler;
 import de.privatepublic.pi.synth.modules.mod.EnvADSR;
@@ -410,10 +411,11 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 					+ env2v * amEnv2 + pressure * amPress + kn * amKey + nv * amVel + wheel * amWheel
 					+ amLfo2);
 			glide();
-			final float pitch2 = ((lfoVal + 1) * modAmount * 0.5f * pitch2Depth) + 1
+			// Pitch 2: octaves (P.PITCH2_OCTAVES)
+			final float pitch2 = FastCalc.exp2Pitch(P.PITCH2_OCTAVES * (((lfoVal + 1) * modAmount * 0.5f * pitch2Depth)
 					+ modEnvVal * pitch2Env1 + env2v * pitch2Env2
 					+ pressure * pitch2Press + kn * pitch2Key + wheel * pitch2Wheel
-					+ pitch2Lfo2Half;
+					+ pitch2Lfo2Half));
 			pitch = effectiveFrequency * pitchLfo * pitchBend * pitch2;
 		}
 		final float f0 = pitch > 0 ? pitch : 0;

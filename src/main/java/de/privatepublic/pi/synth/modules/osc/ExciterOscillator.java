@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.Random;
 
 import de.privatepublic.pi.synth.P;
+import de.privatepublic.pi.synth.util.FastCalc;
 import de.privatepublic.pi.synth.comm.IPitchBendReceiver;
 import de.privatepublic.pi.synth.comm.MidiHandler;
 import de.privatepublic.pi.synth.modules.mod.EnvADSR;
@@ -308,10 +309,11 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 					+ pressure*pitchModPressDepth + kn*pitchModKeyDepth + wh*pitchWheelDepth
 					- pitchLfo2;
 			final float pitchAsymm = second
-					? ((lfoVal+1)*modAmount*0.5f*pitch2Depth) + 1
+					// Pitch 2: octaves (P.PITCH2_OCTAVES)
+					? FastCalc.exp2Pitch(P.PITCH2_OCTAVES * (((lfoVal+1)*modAmount*0.5f*pitch2Depth)
 						+ modEnvVal*pitch2ModEnvDepth + env2v*pitch2ModEnv2Depth
 						+ pressure*pitch2ModPressDepth + kn*pitch2ModKeyDepth + wh*pitch2WheelDepth
-						+ pitch2Lfo2Half
+						+ pitch2Lfo2Half))
 					: 1;
 			final float freq = effFreq * pitchLfo * pitchBend * pitchAsymm;
 			if (freq != lastFreq) {

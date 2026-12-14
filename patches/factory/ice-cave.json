@@ -6,7 +6,7 @@
   "hint": "hold chords and let the cave answer; the wheel makes the ice glint, faster and brighter",
   "showcases": "the hollow set scanned slowly in opposite directions, ping-pong delay into a cold reverb",
   "origin": "Bank batch 2: Ice Cave",
-  "version": 14,
+  "version": 15,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

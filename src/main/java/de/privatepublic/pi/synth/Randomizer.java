@@ -179,7 +179,8 @@ public class Randomizer {
 
 		// Sub oscillator — occasional bass weight, more often on basses
 		if (enable(archetype == Archetype.BASS ? .5f : .2f)) {
-			P.setDirectly(P.OSC_SUB_VOLUME, range(0.1f, 0.4f));
+			// after the OSC 1·2 mix (format 15): the old 0.1–0.4 under a typical mix
+			P.setDirectly(P.OSC_SUB_VOLUME, range(0.07f, 0.28f));
 			// mostly an octave or two down, now and then a subharmonic (÷3, ÷5)
 			final float d = RANDOM.nextFloat();
 			P.setDirectly(P.OSC_SUB_DIVIDE, d < .55f ? 0f : d < .85f ? 2f / 3f : d < .93f ? 1f / 3f : 1f);
@@ -543,9 +544,9 @@ public class Randomizer {
 						done = !exciter && neutral(P.MOD_WHEEL_WAVE1_AMOUNT) && set(P.MOD_WHEEL_WAVE1_AMOUNT, xc(signed(.3f, .6f)));
 					}
 					break;
-				case 4: // the second oscillator: in, or up (sync sweeps)
+				case 4: // the second oscillator: in, or up (sync sweeps, 1–3 octaves)
 					if (P.VAL[P.OSC2_SYNC] > 0 && !exciter) {
-						done = neutral(P.MOD_WHEEL_PITCH2_AMOUNT) && set(P.MOD_WHEEL_PITCH2_AMOUNT, xc(range(.5f, 1)));
+						done = neutral(P.MOD_WHEEL_PITCH2_AMOUNT) && set(P.MOD_WHEEL_PITCH2_AMOUNT, xc(range(1f, 3f) / P.PITCH2_OCTAVES));
 					} else {
 						done = neutral(P.MOD_WHEEL_OSC2VOL_AMOUNT) && set(P.MOD_WHEEL_OSC2VOL_AMOUNT, xc(signed(.4f, .8f)));
 					}

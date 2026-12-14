@@ -6,7 +6,7 @@
   "hint": "a plain plucked string to start from; the wheel is a gentle vibrato",
   "showcases": "one string excited by a soft sine/saw burst, plucked a fifth of the way along, a three-second decay, an open filter, no effects",
   "origin": "Bank inits: Init Exciter",
-  "version": 14,
+  "version": 15,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

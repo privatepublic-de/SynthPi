@@ -40,6 +40,9 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 	/** the sub's divider: OSC 1 cycles counted 0..N−1, the sub's phase is
 	 * (subCount + phase) / N, so it stays locked to OSC 1 */
 	private int subCount = 0;
+	/** the sub's gain, set by the voice each buffer: OSC 1's level before
+	 * the OSC 1·2 mix (Gain), so the sub doesn't follow the mix */
+	public float subGain = 0f;
 
 	// Drift state — slow random walk added to phase increment, stepped once per
 	// processBuffer call (one control chunk). One-pole lowpassed noise with
@@ -375,14 +378,14 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		final float waveSel = P.VAL[paramOscWave];
 		final float val = generateSample(waveSel, phase, dt, pw);
 		// Sub-osc (primary only)
-		float out = val;
+		float subS = 0f;
 		final int subN = subDivisor();
 		subCount %= subN;
 		if (isBase && P.IS[P.OSC_SUB_VOLUME]) {
 			final float invN = 1f / subN;
-			out += generateSubSample((subCount + phase) * invN, dt * invN) * P.VAL[P.OSC_SUB_VOLUME];
+			subS = generateSubSample((subCount + phase) * invN, dt * invN) * P.VAL[P.OSC_SUB_VOLUME];
 		}
-		am_buffer[sampleNo] = out;
+		am_buffer[sampleNo] = val + subS;
 		// Advance phase
 		phase += dt;
 		if (phase >= 1f) {
@@ -393,7 +396,7 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		} else {
 			syncOnFrameBuffer[sampleNo] = false;
 		}
-		return out * volume;
+		return val * volume + subS * subGain;
 	}
 
 	@Override
@@ -412,12 +415,12 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		final float modAmount = P.MOD_AMOUNT_COMBINED;
 		final float pitchModLfo = 1 - lfoVal*modAmount*P.VALXC[P.MOD_PITCH_AMOUNT];
 		final float pitchModEnv = modEnvelope.outValue * P.VALXC[P.MOD_ENV1_PITCH_AMOUNT];
-		final float pitch2Lfo = ((lfoVal+1)*modAmount*0.5f*P.VALXC[paramModPitch]) + 1;
-		final float pitch2Env = modEnvelope.outValue * P.VALXC[paramModEnv1Pitch]
+		// Pitch 2: octaves (P.PITCH2_OCTAVES)
+		final float pitch2 = FastCalc.exp2Pitch(P.PITCH2_OCTAVES * (((lfoVal+1)*modAmount*0.5f*P.VALXC[paramModPitch])
+				+ modEnvelope.outValue * P.VALXC[paramModEnv1Pitch]
 				+ env2.outValue * P.VALXC[paramModEnv2Pitch]
-				+ P.CHANNEL_PRESSURE * P.VALXC[paramModPressPitch];
-		final float freq = effectiveFrequency * (pitchModLfo + pitchModEnv) * P.PITCH_BEND_FACTOR
-				* (pitch2Lfo + pitch2Env);
+				+ P.CHANNEL_PRESSURE * P.VALXC[paramModPressPitch]));
+		final float freq = effectiveFrequency * (pitchModLfo + pitchModEnv) * P.PITCH_BEND_FACTOR * pitch2;
 		final float dt = safeDt(freq / P.SAMPLE_RATE_HZ);
 		final float pwBase = P.VAL[paramOscPW];
 		final float pwMod = lfoVal*modAmount*P.VALXC[paramModPW]
@@ -478,6 +481,7 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		final float subVol = subOn ? P.VAL[P.OSC_SUB_VOLUME] : 0f;
 		final int subN = subDivisor();
 		final float invN = 1f / subN;
+		final float sg = subGain;
 		// Drift: one step of the slow random walk per chunk, applied as a ratio to phase increment.
 		driftValue = driftValue * DRIFT_POLE + (driftRng.nextFloat() - 0.5f) * DRIFT_STEP;
 		final float driftRatio = 1f + driftValue;
@@ -508,12 +512,14 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 					+ pwLfo2;
 			final float pw = FastCalc.ensureRange(pwBase + pwMod, 0.05f, 0.95f);
 			final float val = generateSample(waveSel, p, dt, pw);
-			float out = val;
+			float subS = 0f;
 			if (subOn) {
-				out += generateSubSample((sc + p) * invN, dt * invN) * subVol;
+				subS = generateSubSample((sc + p) * invN, dt * invN) * subVol;
 			}
-			am_buffer[sampleNo] = out;
-			outBuf[sampleNo] = out * vol;
+			// the sub is part of the ring carrier, but it joins the voice after
+			// the OSC 1·2 mix, so it stays at full mix to OSC 2
+			am_buffer[sampleNo] = val + subS;
+			outBuf[sampleNo] = val * vol + subS * sg;
 			p += dt;
 			if (p >= 1f) {
 				p -= 1f;
@@ -603,10 +609,11 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 			}
 			final float pitchModLfo = 1 - lfoVal*modAmount*pitchDepth - pitchLfo2;
 			final float pitchModEnv = modEnvVal*pitchModEnv1Depth;
-			final float pitch2Lfo = ((lfoVal+1)*modAmount*0.5f*pitch2Depth) + 1 + pitch2Lfo2Half;
-			final float pitch2Env = modEnvVal*pitch2ModEnv1Depth + env2Val*pitch2ModEnv2Depth
-					+ channelPressure*pitch2ModPressDepth + kn*pitch2ModKeyDepth + wh*pitch2WheelDepth;
-			final float freq = effFreq * (pitchModLfo + pitchModEnv) * pitchBend * (pitch2Lfo + pitch2Env);
+			// Pitch 2: octaves (P.PITCH2_OCTAVES)
+			final float pitch2 = FastCalc.exp2Pitch(P.PITCH2_OCTAVES * (((lfoVal+1)*modAmount*0.5f*pitch2Depth) + pitch2Lfo2Half
+					+ modEnvVal*pitch2ModEnv1Depth + env2Val*pitch2ModEnv2Depth
+					+ channelPressure*pitch2ModPressDepth + kn*pitch2ModKeyDepth + wh*pitch2WheelDepth));
+			final float freq = effFreq * (pitchModLfo + pitchModEnv) * pitchBend * pitch2;
 			final float dt = safeDt(freq * invSampleRate);
 			final float pwMod = lfoVal*modAmount*pwLfoDepth + modEnvVal*pwModEnv1Depth + env2Val*pwModEnv2Depth
 					+ channelPressure*pwModPressDepth + kn*pwModKeyDepth + nv*pwModVelDepth + wh*pwModWheelDepth

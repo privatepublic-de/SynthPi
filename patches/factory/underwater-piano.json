@@ -6,7 +6,7 @@
   "hint": "chords and slow melodies; the wheel brings it up to the surface",
   "showcases": "e-piano frames under a slowly sweeping resonant low-pass, every voice wobbling on its own, deep chorus",
   "origin": "Bank batch 2: Underwater Piano",
-  "version": 14,
+  "version": 15,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

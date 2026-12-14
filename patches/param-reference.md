@@ -93,7 +93,7 @@ LFO 2 works the same way with `/mod/2/amount` and the `*/lfo2amt` cells.
 | target | formula (per-voice) | full depth (abs(VALXC) = 1) | file:line |
 |---|---|---|---|
 | Pitch All | `f·(1 − lfo1·amt1·d − lfo2·amt2·d + env1·d + env2·d + press·d + key·d + wheel·d)` · bend | LFO: ×0..×2 (inverted: +depth → down while LFO > 0). env: +100 % (+1 oct) at env 1; −depth → toward 0 Hz | WaveTableOscillator.java:126-129 |
-| Pitch 2 (OSC2 only, ×Pitch All) | `1 + (lfo+1)/2·amt·d + env1·d + env2·d + press·d + key·d + wheel·d` | LFO **unipolar upward**: ×1..×(1+d). env +1 oct | WaveTableOscillator.java:258-262 |
+| Pitch 2 (OSC2 only, ×Pitch All) | `2^(4·((lfo+1)/2·amt·d + env1·d + env2·d + press·d + key·d + wheel·d))` (`P.PITCH2_OCTAVES`; format 15, was linear `1 + Σ`, +1 oct max) | LFO **unipolar upward**: ×1..×2^(4d). env ±4 oct | WaveTableOscillator.java:247-251 |
 | PW n (BLEP Width on every wave; additive pwdest) | `pw + Σ src·d`, clamped .05–.95 | ±1 pulse-width units. env uses VALC | BlepOscillator.java:402-405 |
 | Wave n (WT position; additive wavedest; exciter Excite) | `wave + Σ src·d`, clamped 0..1 | ±1 of the full travel | WaveTableOscillator.java:130-133 |
 | Filter n | `MAXF·(VALX(freq) + fenv·VALXC(envamt) + Σ src·d)` · keytrack · `(1 − lfo1·amt1·d − lfo2·amt2·d)`, clamped 20..21600 | env, key, vel, wheel, press: **+21600 Hz linear** at full. LFOs: **×0..×2 (multiplicative, inverted)** | MultiModeFilter.java:104-118 |
@@ -133,6 +133,7 @@ LFO 2 works the same way with `/mod/2/amount` and the `*/lfo2amt` cells.
 - **Res:** ±.1 resonance .78, ±.25 .854, ±.5 .92.
 - **Amp Env Attack / Time:** octaves o (at source 1) → VALXC = o/6: ×2 .819, ×4 .88, ×8 .92, ×16 .952; mirrored below .5 (÷4 .12). Soft notes slower, hard ones faster: base attack slow, `/mod/vel/depth/attack` < .5. Piano-like low notes longer: `/mod/key/depth/time` < .5 (key is +1 four octaves up).
 - **Pitch env:** +1 oct = 1.0, +7 st .92, +1 st .747. Pitch drops use v < .5.
+- **Pitch 2** (any source, format 15): semitones s at source 1 → VALXC = s/48: +8 ¢ .6, +¼ st .634, +1 st .69, +3 st .75, +7 st .81, +12 st .854, +24 st .92, +36 st .965, +48 st 1. Pitch drops use v < .5. The fader reads in st.
 - **PW:** LFO ±.2 = .834; env ±.2 = .6 (VALC).
 - **LFO rate mod:** ±1 Hz .606, ±5 Hz .658.
 
@@ -205,10 +206,10 @@ Raw oscillator RMS:
 
 ### 4.3 Sub oscillator (BLEP, OSC1 only)
 
-- `/osc/sub/volume`: linear VAL, added to OSC1 before osc1Vol (1 = as loud as OSC1).
+- `/osc/sub/volume`: linear VAL, added after the OSC 1·2 mix at OSC 1's full level (Gain, not osc1Vol: 1 = as loud as OSC 1 with the mix on OSC 1), so it stays at any mix. Format 15; before, it was added to OSC1 before osc1Vol and went silent with the mix on OSC 2 (migrated: × √(1 − mix)).
 - `/osc/sub/divide`: divisor N = 2 + round(3·VAL): 0 = ÷2 (−1 oct), ⅓ = ÷3 (−19 semitones, an octave and a fifth), ⅔ = ÷4 (−2 oct), 1 = ÷5 (−27.9 semitones, two octaves and a major third). A divider: OSC1's wraps are counted 0..N−1 and the sub's phase is (count + OSC1 phase) / N, so it stays locked to OSC1. Patch format 14; before, `/osc/sub/low` > 0 meant −2 oct (migrated to ⅔).
 - `/osc/sub/wave`: 3 steps, VAL < .25 naive triangle ±1, < .75 PolyBLEP saw ±1 (rising, its drop on an OSC1 wrap), else PolyBLEP square ±1. Was `/osc/sub/square` (0 triangle, 1 square, the same values; no format change).
-- It follows OSC1's modulated pitch, and it is part of the ring-mod carrier (BlepOscillator.java processBuffer1st).
+- It follows OSC1's modulated pitch, and it is part of the ring-mod carrier at its fader level (BlepOscillator.java processBuffer1st). With Per-Osc routing it goes through Filter 1 with OSC 1.
 
 ### 4.4 Ring (`/osc/2/am`)
 

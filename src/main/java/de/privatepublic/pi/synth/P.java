@@ -87,6 +87,12 @@ public class P {
 	 * nothing it drives changes). Patch format 12 lowered the Volume of older
 	 * Exciter patches to match (PresetHandler.migrate). */
 	public static final float EXCITER_OUTPUT_TRIM = 4f;
+	/** Pitch 2 (OSC 2's own pitch targets) is exponential: OSC 2 runs at
+	 * 2^(PITCH2_OCTAVES · Σ source · depth) of its tuned pitch, depth the
+	 * quartic VALXC. A depth of 100 % at source 1 is +4 octaves (wide enough
+	 * for sync sweeps), 75 % +3 semitones, 60 % +8 cents (vibrato). Before
+	 * patch format 15 it was linear, 1 + Σ source · depth, +1 octave at most. */
+	public static final float PITCH2_OCTAVES = 4f;
 	public static int SAMPLE_BUFFER_SIZE = 128;
 	/** Number of samples per control-rate tick. Must divide {@link #SAMPLE_BUFFER_SIZE} evenly. */
 	public static final int CONTROL_BUFFER_SIZE = 16;

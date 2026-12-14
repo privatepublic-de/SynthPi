@@ -6,7 +6,7 @@
   "hint": "chords that swell; velocity bites, the wheel blares",
   "showcases": "",
   "origin": "FM probes 2026-12-12 (Pi user patch): Feedback Brass",
-  "version": 14,
+  "version": 15,
   "date": 1797076798314,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
