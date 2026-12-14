@@ -55,22 +55,34 @@ function initIdleScreen() {
 	const el = document.createElement("div");
 	el.id = "idle-screen";
 	el.hidden = true;
+	// a station bug in the corner, the loaded patch as the title of the screen
 	el.innerHTML = `
-		<svg class="idle-mark" viewBox="0 0 800 480" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-			<circle class="idle-disc" cx="400" cy="188" r="112" stroke-width="8"/>
-			<path class="idle-wave idle-wave-edge" d="M-2000 210 H366 V128 L456 210 H2800" stroke-width="32"/>
-			<path class="idle-wave idle-wave-line" d="M-2000 210 H366 V128 L456 210 H2800" stroke-width="15"/>
-		</svg>
-		<div class="idle-text">
-			<div class="idle-name">SynthPi</div>
+		<div class="idle-bug" aria-hidden="true">
+			<svg viewBox="272 60 256 256">
+				<circle class="idle-disc" cx="400" cy="188" r="112" stroke-width="8"/>
+				<path class="idle-wave idle-wave-edge" d="M272 210 H366 V128 L456 210 H528" stroke-width="32"/>
+				<path class="idle-wave idle-wave-line" d="M272 210 H366 V128 L456 210 H528" stroke-width="15"/>
+			</svg>
+			<span>SynthPi</span>
+		</div>
+		<div class="idle-title">
+			<div class="idle-slot"></div>
 			<div class="idle-patch"></div>
 		</div>
 		<div class="idle-hint">Tap the screen or play a note</div>`;
 	document.body.appendChild(el);
+	const slot = el.querySelector(".idle-slot");
 	const patch = el.querySelector(".idle-patch");
 
 	const show = (on) => {
-		if (on) patch.textContent = document.getElementById("patch-name")?.textContent || "";
+		if (on) {
+			const name = document.getElementById("patch-name")?.textContent || "";
+			const slotEl = document.getElementById("patch-slot");
+			patch.textContent = name;
+			// long names step down a size instead of being cut off
+			patch.dataset.len = name.length > 26 ? "long" : name.length > 15 ? "mid" : "short";
+			slot.textContent = slotEl && !slotEl.hidden ? slotEl.textContent : "";
+		}
 		el.hidden = !on;
 	};
 	socket.onCommand("/display/idle", (path, value) => show(value === "1"));
