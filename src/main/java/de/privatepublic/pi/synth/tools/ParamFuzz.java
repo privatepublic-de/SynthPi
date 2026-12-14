@@ -55,7 +55,8 @@ import de.privatepublic.pi.synth.util.Seeds;
  * full, then notes 0 and 127. A run is broken if it throws, puts out a
  * non-finite sample, goes above 10⁴ × full scale anywhere inside, keeps
  * growing (holds of 10 s and more: the loudest stage in the last quarter of
- * the hold above 4 × the first, and above 4 × full scale), or if the same
+ * the hold above 4 × the first, and above 4 × full scale, and still so when
+ * played again with a hold {@link #RECHECK_HOLDS} times as long), or if the same
  * engine doesn't play a clean note after the defaults are loaded again
  * (state poisoned until restart). Loud but bounded sounds are listed as
  * "hot" and slow renders as "slow", without failing the run. Exit code 1 if
@@ -67,6 +68,12 @@ public final class ParamFuzz {
 	private static final float HOT = 64f;
 	/** Growth over a long hold that counts as divergence, and the level it must reach. */
 	private static final float GROWTH = 4f, GROWTH_MIN = 4f;
+	/** A run that grows over its hold is played again with a hold this many
+	 * times as long, and is broken only if it still grows there: a slow fill-up
+	 * (a long delay with high feedback, an endless tape loop saturating at its
+	 * ceiling, a Turing line landing on resonant steps) takes longer than 30 s
+	 * to reach its level, then holds it. */
+	private static final int RECHECK_HOLDS = 4;
 	/** Holds at least this long are judged for growth (shorter ones change wheel and pressure inside the windows). */
 	private static final int GROWTH_HOLD_MS = 10000;
 	/** No sound reaches this inside the engine (× full scale): exploded, whatever the hold. */
@@ -81,6 +88,8 @@ public final class ParamFuzz {
 
 	/** Chord hold time. */
 	private static int holdMs = 1000;
+	/** set while a run is played again with a longer hold: that one isn't rechecked */
+	private static boolean rechecking = false;
 	/** Only runs whose label contains this (to look at one case). */
 	private static String match = null;
 	private static final List<Double> TIMES = new ArrayList<>();
@@ -97,9 +106,13 @@ public final class ParamFuzz {
 		String recovery; // null = fine
 
 		boolean longHold;
-		boolean diverging() { return longHold && late > GROWTH_MIN && late > GROWTH * Math.max(early, 0.25f); }
+		/** the same run with a {@link #RECHECK_HOLDS} times longer hold, made when this one grew */
+		Result recheck;
+		boolean grows() { return longHold && late > GROWTH_MIN && late > GROWTH * Math.max(early, 0.25f); }
+		boolean diverging() { return grows() && (recheck == null || recheck.grows()); }
 		boolean exploded() { return peak > EXPLODED; }
-		boolean bad() { return !skipped && (exception != null || nonFinite > 0 || exploded() || diverging() || recovery != null); }
+		boolean bad() { return !skipped && (exception != null || nonFinite > 0 || exploded() || diverging() || recovery != null
+				|| (recheck != null && recheck.bad())); }
 		boolean hot() { return !skipped && peak > HOT; }
 
 		String problems() {
@@ -109,12 +122,14 @@ public final class ParamFuzz {
 			if (exploded() && nonFinite == 0) p.add("exploded");
 			if (diverging()) p.add("diverging");
 			if (recovery != null) p.add("no recovery: " + recovery);
+			if (recheck != null && recheck.bad() && !diverging()) p.add("×" + RECHECK_HOLDS + " hold: " + recheck.problems());
 			return String.join(", ", p);
 		}
 
 		String levels() {
 			final StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "hold %.3g → %.3g |", early, late));
 			for (int i = 0; i < stage.length; i++) b.append(String.format(Locale.ROOT, " %s %.3g", AnalogSynth.STAGE_NAMES[i], stage[i]));
+			if (recheck != null) b.append(String.format(Locale.ROOT, " | ×%d hold %.3g → %.3g", RECHECK_HOLDS, recheck.early, recheck.late));
 			return b.toString();
 		}
 	}
@@ -350,6 +365,20 @@ public final class ParamFuzz {
 		if (s != null) r.recovery = recovery(s);
 		forgetReceivers();
 		if (r.exception == null && !r.skipped && !label.startsWith("warm") && !label.startsWith("shr") && holdMs == 1000) TIMES.add(r.renderMs);
+		// grew: still growing over a longer hold, or only filling up slowly?
+		// (not with automation: its changes are timed in buffers)
+		if (r.grows() && auto == null && !rechecking) {
+			final int keep = holdMs;
+			rechecking = true;
+			holdMs = keep * RECHECK_HOLDS;
+			try {
+				r.recheck = run(label, values, null, rnd);
+			}
+			finally {
+				holdMs = keep;
+				rechecking = false;
+			}
+		}
 		return r;
 	}
 
@@ -475,16 +504,18 @@ public final class ParamFuzz {
 		final double[] ts = TIMES.stream().mapToDouble(Double::doubleValue).sorted().toArray();
 		final double median = ts.length == 0 ? 0 : ts[ts.length / 2];
 		final Map<String, List<Result>> groups = new LinkedHashMap<>();
-		int bad = 0, hot = 0, slow = 0, ran = 0;
+		int bad = 0, hot = 0, slow = 0, ran = 0, levels = 0;
 		for (Result r : rs) {
 			if (r.skipped) continue;
 			ran++;
 			if (r.bad()) { bad++; groups.computeIfAbsent(r.problems(), k -> new ArrayList<>()).add(r); }
+			else if (r.recheck != null) { levels++; groups.computeIfAbsent(String.format(Locale.ROOT, "levels off (grew over the hold, not over ×%d, not broken)", RECHECK_HOLDS), k -> new ArrayList<>()).add(r); }
 			else if (r.hot()) { hot++; groups.computeIfAbsent(String.format(Locale.ROOT, "hot (above %.0f× full scale inside, bounded)", HOT), k -> new ArrayList<>()).add(r); }
 			else if (match != null) System.out.printf(Locale.ROOT, "  ok: %s  %.0f ms  %s%n", r.label, r.renderMs, r.levels());
 			if (holdMs == 1000 && median > 0 && r.renderMs > SLOW_FACTOR * median) slow++;
 		}
-		System.out.printf(Locale.ROOT, "%n== %s: %d runs, %d broken, %d hot, %d slow (median render %.0f ms)%n", phase, ran, bad, hot, slow, median);
+		System.out.printf(Locale.ROOT, "%n== %s: %d runs, %d broken, %d hot, %d slow%s (median render %.0f ms)%n", phase, ran, bad, hot, slow,
+			levels > 0 ? ", " + levels + " levelling off" : "", median);
 		for (Map.Entry<String, List<Result>> g : groups.entrySet()) {
 			System.out.printf(Locale.ROOT, "  %s  [%d]%n", g.getKey(), g.getValue().size());
 			g.getValue().stream().limit(10).forEach(r -> System.out.println("      " + r.label + "  " + r.levels()));
