@@ -1652,40 +1652,21 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
   background: var(--line);
 }
 
-/* User / Factory: chips at the start of the facet tab row, before the tabs */
-/* (.facet-tabs button styles the tabs: the chip's look is restored here) */
-.fui .facet-tabs .tag.src {
-  align-self: center;
-  gap: 8px;
-  height: 30px;
-  margin-right: 6px;
-  padding: 0 10px;
-  color: var(--ink);
-  background: var(--surface-hi);
-  border: 1px solid var(--line);
-  box-shadow: none;
-}
-.fui .facet-tabs .tag.src.on {
-  color: #1a1715;
-  background: var(--hi);
-  border-color: var(--hi);
-}
-.fui .facet-tabs .tag.src + button:not(.src) {
-  margin-left: 8px;
+/* User / Factory: tabs like the facet tabs, before them past a rule; the
+   underline marks the source shown, none: both. The count is plain text. */
+.fui .facet-tabs .src + button:not(.src) {
+  margin-left: 6px;
   padding-left: 14px;
   border-left: 1px solid var(--surface-hi);
 }
-.fui .facet-tabs .tag.src .n {
+.fui .facet-tabs .src .n {
   min-width: 0;
-  height: auto;
   padding: 0;
   background: none;
-  border-radius: 0;
-  line-height: inherit;
-  color: var(--ink-off);
+  color: var(--ink-dim);
 }
-.fui .facet-tabs .tag.src.on .n {
-  color: inherit;
+.fui .facet-tabs .src.zero {
+  opacity: 0.38;
 }
 
 /* the second header button (Save) sits right of Randomize */

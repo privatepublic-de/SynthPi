@@ -507,14 +507,19 @@ class Patches {
 		const tabs = document.createElement("div");
 		tabs.className = "facet-tabs";
 		tabs.setAttribute("role", "tablist");
-		// the source first, as two chips of its own before the tabs: no band
+		// the source first, two tabs of its own before the facet tabs (no
+		// band): one picks only that source, picked again shows both
 		for (const tag of Object.values(SOURCE_TAGS)) {
 			const b = document.createElement("button");
 			b.type = "button";
-			b.className = "tag src";
-			b.title = tag === SOURCE_TAGS.user ? "Your patches" : "The factory's patches";
-			b.innerHTML = `<span class="t">${tag}</span><span class="n"></span>`;
-			b.addEventListener("click", () => this._toggleFilter("source", tag));
+			b.className = "src";
+			b.title = tag === SOURCE_TAGS.user ? "Only your patches" : "Only the factory's patches";
+			b.innerHTML = `${tag}<span class="n"></span>`;
+			b.addEventListener("click", () => {
+				const only = this.filter.source.length === 1 && this.filter.source[0] === tag;
+				this.filter.source = only ? [] : [tag];
+				this._applyFilter();
+			});
 			this.chips.push({ el: b, facet: "source", tag });
 			tabs.appendChild(b);
 		}
