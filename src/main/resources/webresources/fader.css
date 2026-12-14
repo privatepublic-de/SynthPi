@@ -1626,9 +1626,8 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
   margin-top: 6px;
 }
 
-/* Randomize and its engine lock: one button shape, two parts. The lock
-   names the loaded sound's engine in its colour; pressed, it fills with
-   it and Randomize stays in that engine. */
+/* Randomize and its engine roll: one button shape, two parts. The second
+   names the loaded sound's engine in its colour and rolls within it. */
 .fui .modal-header .randgroup {
   display: flex;
   padding: 0;
@@ -1644,27 +1643,49 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
   border: 0;
   cursor: pointer;
 }
-.fui .randgroup #btn-random-lock {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 12px 0 10px;
+.fui .randgroup #btn-random-engine {
+  padding: 0 12px;
   border-left: 1px solid var(--line);
   color: var(--engine);
 }
-.fui .randgroup .lockdot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  border: 2px solid currentColor;
+.fui .randgroup button:active {
+  background: var(--line);
 }
-.fui .randgroup #btn-random-lock[aria-pressed="true"] {
-  background: var(--engine);
-  border-left-color: var(--engine);
+
+/* User / Factory: chips at the start of the facet tab row, before the tabs */
+/* (.facet-tabs button styles the tabs: the chip's look is restored here) */
+.fui .facet-tabs .tag.src {
+  align-self: center;
+  gap: 8px;
+  height: 30px;
+  margin-right: 6px;
+  padding: 0 10px;
+  color: var(--ink);
+  background: var(--surface-hi);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+.fui .facet-tabs .tag.src.on {
   color: #1a1715;
+  background: var(--hi);
+  border-color: var(--hi);
 }
-.fui .randgroup #btn-random-lock[aria-pressed="true"] .lockdot {
-  background: currentColor;
+.fui .facet-tabs .tag.src + button:not(.src) {
+  margin-left: 8px;
+  padding-left: 14px;
+  border-left: 1px solid var(--surface-hi);
+}
+.fui .facet-tabs .tag.src .n {
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  background: none;
+  border-radius: 0;
+  line-height: inherit;
+  color: var(--ink-off);
+}
+.fui .facet-tabs .tag.src.on .n {
+  color: inherit;
 }
 
 /* the second header button (Save) sits right of Randomize */

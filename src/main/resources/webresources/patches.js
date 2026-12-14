@@ -133,41 +133,25 @@ class Patches {
 		onClick("btn-init", () => this.initPicker.open());
 		onClick("patch-prev", () => this.step(-1));
 		onClick("patch-next", () => this.step(1));
-		onClick("btn-random", async () => {
+		// Randomize rolls any engine; its second part, named after the
+		// loaded sound's engine in its colour, rolls within that engine
+		const roll = async (engineOnly) => {
 			if (this.warnRandomize) {
 				if (!(await modal.ask("Randomize all parameters of the current patch?", "Randomize"))) return;
 				this.warnRandomize = false;
 			}
-			socket.send("/command/randomize", this.engineLock ? "engine" : 1);
-		});
-		this._wireEngineLock();
-	}
-
-	/** The lock beside Randomize: pressed, a roll stays in the loaded
-	 * sound's engine (named on it, in its colour). Kept per browser. */
-	_wireEngineLock() {
-		const lock = document.getElementById("btn-random-lock");
-		if (!lock) return;
-		const name = lock.querySelector(".lockname");
-		let engine = OSC_ENGINES[0].name;
-		this.engineLock = loadFlag(LOCK_KEY);
-		const render = () => {
-			name.textContent = engine;
-			lock.setAttribute("aria-pressed", this.engineLock ? "true" : "false");
-			lock.title = this.engineLock
-				? `Randomize stays in ${engine}. Tap to roll any engine.`
-				: `Randomize rolls any engine. Tap to stay in ${engine}.`;
+			socket.send("/command/randomize", engineOnly ? "engine" : 1);
 		};
-		lock.addEventListener("click", () => {
-			this.engineLock = !this.engineLock;
-			saveFlag(LOCK_KEY, this.engineLock);
-			render();
-		});
-		socket.onParam("/osc/mode", (v) => {
-			engine = OSC_ENGINES.find((e) => e.key === modeKeyOf(v)).name;
-			render();
-		});
-		render();
+		onClick("btn-random", () => roll(false));
+		onClick("btn-random-engine", () => roll(true));
+		const engineBtn = document.getElementById("btn-random-engine");
+		if (engineBtn) {
+			socket.onParam("/osc/mode", (v) => {
+				const name = OSC_ENGINES.find((e) => e.key === modeKeyOf(v)).name;
+				engineBtn.querySelector(".enginename").textContent = name;
+				engineBtn.title = `A random ${name} patch`;
+			});
+		}
 	}
 
 	_wireServerListeners() {
@@ -523,6 +507,17 @@ class Patches {
 		const tabs = document.createElement("div");
 		tabs.className = "facet-tabs";
 		tabs.setAttribute("role", "tablist");
+		// the source first, as two chips of its own before the tabs: no band
+		for (const tag of Object.values(SOURCE_TAGS)) {
+			const b = document.createElement("button");
+			b.type = "button";
+			b.className = "tag src";
+			b.title = tag === SOURCE_TAGS.user ? "Your patches" : "The factory's patches";
+			b.innerHTML = `<span class="t">${tag}</span><span class="n"></span>`;
+			b.addEventListener("click", () => this._toggleFilter("source", tag));
+			this.chips.push({ el: b, facet: "source", tag });
+			tabs.appendChild(b);
+		}
 		for (const t of FILTER_TABS) {
 			const b = document.createElement("button");
 			b.type = "button";
@@ -1006,7 +1001,7 @@ class Patches {
 
 const FACETS = ["type", "character", "behaviour", "auto", "source"];
 
-// the source facet's chips: where a patch comes from
+// the source facet's chips (in the tab row): where a patch comes from
 const SOURCE_TAGS = { user: "User", factory: "Factory" };
 
 // The filter shows one band of chips at a time, chosen by these tabs.
@@ -1014,7 +1009,6 @@ const FILTER_TABS = [
 	{ key: "type", label: "Type", title: "What kind of sound", facets: ["type"] },
 	{ key: "sound", label: "Sound", title: "How it sounds and how it plays", facets: ["character", "behaviour"] },
 	{ key: "engine", label: "Engine", title: "Oscillator mode, Mono and Glide (set by the sound)", facets: ["auto"] },
-	{ key: "source", label: "Source", title: "Your patches or the factory's", facets: ["source"] },
 ];
 
 // Chips sit on one grid of GRID_COLUMNS columns and two rows, the same in
@@ -1036,10 +1030,9 @@ function displayOrder(vocab, facet) {
 	return [...pref.filter((t) => tags.includes(t)), ...tags.filter((t) => !pref.includes(t))];
 }
 
-/** One band of chips for a filter tab ("type", "sound", "engine", "source"),
- * placed on the shared grid. `make(facet, tag)` returns the chip element.
- * Sound puts Plays at the right edge; Engine puts Mono and Glide there;
- * Source stands User over Factory. */
+/** One band of chips for a filter tab ("type", "sound", "engine"), placed on
+ * the shared grid. `make(facet, tag)` returns the chip element. Sound puts
+ * Plays at the right edge; Engine puts Mono and Glide there. */
 function tagBand(vocab, key, make) {
 	const band = document.createElement("div");
 	band.className = `tag-band tag-band-${key}`;
@@ -1068,8 +1061,6 @@ function tagBand(vocab, key, make) {
 		pairs("auto", engines, 1);
 		const voice = tags.filter((t) => t === "Mono" || t === "Glide");
 		pairs("auto", voice, right(voice.length));
-	} else if (key === "source") {
-		pairs("source", Object.values(SOURCE_TAGS), 1);
 	}
 	return band;
 }
@@ -1097,25 +1088,6 @@ function loadFilter() {
 		// no storage (private mode, kiosk without profile): defaults
 	}
 	return f;
-}
-
-// the engine lock beside Randomize, kept like the filter
-const LOCK_KEY = "synthpi.randomlock";
-
-function loadFlag(key) {
-	try {
-		return localStorage.getItem(key) === "1";
-	} catch (_e) {
-		return false;
-	}
-}
-
-function saveFlag(key, on) {
-	try {
-		localStorage.setItem(key, on ? "1" : "0");
-	} catch (_e) {
-		// not persisted, still works
-	}
 }
 
 function saveFilter(f) {
