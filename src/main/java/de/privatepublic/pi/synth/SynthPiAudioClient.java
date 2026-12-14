@@ -445,8 +445,11 @@ public class SynthPiAudioClient implements AudioClient {
 	 * VA (BlepOscillator): every wave at Width 0.5 (the plain shapes, the
 	 * double saw's shortcut) and at both ends, low and high notes (the bent
 	 * sine's steepness limit, the two-point BLEP / BLAMP above 12 kHz), then
-	 * Width swept by the LFO, with sync. Random patches roll Width only
-	 * between 0.35 and 0.65: same reason as {@link #warmupAdditive}.
+	 * Width swept by the LFO, with sync, and the sub on: each wave with
+	 * another division and the shapes alternating, so every division and
+	 * both shapes play (the default has the sub off, random patches only
+	 * sometimes turn it on). Random patches roll Width only between 0.35
+	 * and 0.65: same reason as {@link #warmupAdditive}.
 	 */
 	private static void warmupVa(AnalogSynth warm, List<FloatBuffer> buffers, FloatBuffer wL, FloatBuffer wR, int[] chord) {
 		final int[] high = {96, 103, 108, 115, 120, 127};
@@ -469,7 +472,11 @@ public class SynthPiAudioClient implements AudioClient {
 					renderBuffers(warm, buffers, wL, wR, 8);
 					noteAll(warm, high, ShortMessage.NOTE_OFF);
 				}
-				// Width swept through 0.5 and both ends, with sync
+				// Width swept through 0.5 and both ends, with sync and the sub
+				final int k = (int) (wave * 4); // 0..3
+				P.set(P.OSC_SUB_VOLUME, .5f);
+				P.set(P.OSC_SUB_DIVIDE, k / 3f);
+				P.set(P.OSC_SUB_SQUARE, (k + pass) % 2);
 				P.set(P.OSC1_PULSE_WIDTH, .5f);
 				P.set(P.OSC2_PULSE_WIDTH, .5f);
 				P.set(P.MOD_AMOUNT_BASE, 1f);
@@ -483,7 +490,8 @@ public class SynthPiAudioClient implements AudioClient {
 				renderBuffers(warm, buffers, wL, wR, 12);
 				noteAll(warm, high, ShortMessage.NOTE_OFF);
 				final float[] d = P.defaultValues();
-				for (final int i : new int[] {P.MOD_AMOUNT_BASE, P.MOD_PW1_AMOUNT, P.MOD_PW2_AMOUNT, P.OSC2_SYNC}) P.set(i, d[i]);
+				for (final int i : new int[] {P.MOD_AMOUNT_BASE, P.MOD_PW1_AMOUNT, P.MOD_PW2_AMOUNT, P.OSC2_SYNC,
+						P.OSC_SUB_VOLUME, P.OSC_SUB_DIVIDE, P.OSC_SUB_SQUARE}) P.set(i, d[i]);
 			}
 			renderBuffers(warm, buffers, wL, wR, 30);
 		}
