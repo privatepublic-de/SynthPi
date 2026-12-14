@@ -45,6 +45,7 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 		INIT_PATCH("/command/initpatch"),
 		LIST_PATCHES("/command/listpatches"),
 		LOAD_PATCH("/command/loadpatch"),
+		RESTORE_EDITED("/command/restoreedited"),
 		SAVE_INFO("/command/getsaveinfo"),
 		SAVE_PATCH("/command/savepatch"),
 		OSC1_TOGGLE_WAVESET("/command/osc/1/togglewaveset"),
@@ -124,6 +125,7 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 				updateAllParams();
 				break;
 			case RANDOMIZE_PATCH:
+				PresetHandler.keepEditedSound();
 				Randomizer.randomize();
 				updateAllParams();
 				break;
@@ -132,6 +134,7 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 				// (-1: Plain); without both numbers the current engine, Plain
 				final int eq = msg.indexOf('=');
 				final String[] arg = eq < 0 ? new String[0] : msg.substring(eq + 1).trim().split("\\s+");
+				PresetHandler.keepEditedSound();
 				try {
 					if (arg.length == 2) {
 						PresetHandler.initPatch(Integer.parseInt(arg[0]), Integer.parseInt(arg[1]));
@@ -153,6 +156,11 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 					if (PresetHandler.loadPatchWithId(matcher.group(1))) {
 						updateAllParams();
 					}
+				}
+				break;
+			case RESTORE_EDITED:
+				if (PresetHandler.restoreEditedSound()) {
+					updateAllParams();
 				}
 				break;
 			case SAVE_INFO:
@@ -285,6 +293,7 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 		completeMsg.append(P.turingView());
 		completeMsg.append(AdditiveOscillator.nyquistView());
 		completeMsg.append("/config/programfrom0="+(P.PROGRAM_FROM_0?1:0)+"\n");
+		completeMsg.append("/patch/kept="+PresetHandler.keptName()+"\n");
 		completeMsg.append("/patch/slot="+PresetHandler.loadedPlace()+"\n");
 		completeMsg.append("/patch/name="+P.LAST_LOADED_PATCH_NAME);
 		String completeMessage = completeMsg.toString();

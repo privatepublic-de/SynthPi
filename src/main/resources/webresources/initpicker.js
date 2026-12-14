@@ -13,10 +13,8 @@ const STYLE_COUNT = 8;
 const PLAIN = -1;
 
 export class InitPicker {
-	/** isEdited(): whether the current sound has unsaved edits */
-	constructor(isEdited) {
+	constructor() {
 		this.win = document.getElementById("initwindow");
-		this.isEdited = isEdited;
 		this.engine = 0;
 		this.style = null; // the style slot picked while open, PLAIN, or null
 		this.styles = []; // [{ slot, name }] of the style templates there are
@@ -58,32 +56,23 @@ export class InitPicker {
 		modal.open(this.win);
 	}
 
-	async _pickEngine(i) {
-		const was = this.engine;
+	_pickEngine(i) {
 		this.engine = i;
 		this._mark();
 		// with a pick shown, another engine loads that pick on it
-		if (this.style !== null && !(await this._load(this.style))) {
-			this.engine = was;
-			this._mark();
-		}
+		if (this.style !== null) this._load(this.style);
 	}
 
-	async _pickStyle(slot) {
-		if (await this._load(slot)) {
-			this.style = slot;
-			this._mark();
-		}
+	_pickStyle(slot) {
+		this._load(slot);
+		this.style = slot;
+		this._mark();
 	}
 
-	async _load(slot) {
-		// the first pick over an edited sound asks; the picks after it replace
-		// only what the picker loaded
-		if (this.isEdited() && !(await modal.ask("Replace the edited sound with an Init?", "Replace"))) {
-			return false;
-		}
+	/** No question over an edited sound: the server keeps it, and the top
+	 * bar's back button brings it back. */
+	_load(slot) {
 		socket.send("/command/initpatch", `${this.engine} ${slot}`);
-		return true;
 	}
 
 	_renderStyles() {

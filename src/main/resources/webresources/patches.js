@@ -128,8 +128,7 @@ class Patches {
 		this._wireSaveDialog();
 		// Init and Randomize sit in the patch list's fixed header too. Init
 		// opens the picker: an engine's Init, plain or with a style template.
-		this.edited = false;
-		this.initPicker = new InitPicker(() => this.edited);
+		this.initPicker = new InitPicker();
 		onClick("btn-init", () => this.initPicker.open());
 		onClick("patch-prev", () => this.step(-1));
 		onClick("patch-next", () => this.step(1));
@@ -169,13 +168,23 @@ class Patches {
 		});
 		// the sound was edited since it was loaded, saved or initialised
 		socket.onCommand("/patch/modified", (path, value) => {
-			const btn = document.getElementById("patch-btn");
-			if (!btn) return;
-			const on = value === "1";
-			this.edited = on;
-			btn.classList.toggle("modified", on);
-			btn.title = on ? "Load a patch (the current sound is edited)" : "Load a patch";
+			this.edited = value === "1";
+			this._renderPatchButton();
 		});
+		// an edited sound a load, Init or Randomize replaced: a ring on the
+		// patch button, and Back in the browser's header brings it back (a
+		// swap, so nothing is lost)
+		const kept = document.getElementById("patch-kept");
+		if (kept) {
+			kept.addEventListener("click", () => socket.send("/command/restoreedited", 1));
+			socket.onCommand("/patch/kept", (path, value) => {
+				this.keptName = value;
+				kept.hidden = !value;
+				kept.querySelector("span").textContent = value;
+				kept.title = value ? `Back to ${value}, as you left it` : "";
+				this._renderPatchButton();
+			});
+		}
 		// a program change hit an empty slot: the sound stays, the button says
 		// so for a moment, then shows the patch name again
 		socket.onCommand("/patch/empty", (path, value) => {
@@ -209,6 +218,17 @@ class Patches {
 			}
 			this._markCurrent();
 		});
+	}
+
+	/** The patch button's dot (edited) or ring (an edited sound is kept). */
+	_renderPatchButton() {
+		const btn = document.getElementById("patch-btn");
+		if (!btn) return;
+		btn.classList.toggle("modified", !!this.edited);
+		btn.classList.toggle("kept", !!this.keptName);
+		btn.title = this.edited ? "Load a patch (the current sound is edited)"
+			: this.keptName ? `Load a patch (${this.keptName}, edited, is kept: Back in the list)`
+			: "Load a patch";
 	}
 
 	/** A short note in place of the patch name, then the name again. */

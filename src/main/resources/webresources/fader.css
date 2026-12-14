@@ -144,6 +144,46 @@ body.fui {
 #patch-next {
   border-radius: 0 6px 6px 0;
 }
+/* an edited sound is kept (a load replaced it): a ring where the modified
+   dot sits; the patch browser's Back button brings it back */
+#patch-btn.kept:not(.modified)::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+}
+/* patch browser header: back to the kept edited sound, named (cut short) */
+.fui .modal-header .keptbtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 170px;
+  padding: 0 12px 0 8px;
+}
+.fui .modal-header .keptbtn[hidden] {
+  display: none;
+}
+.keptbtn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.keptbtn svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.keptbtn svg .fill {
+  fill: currentColor;
+  stroke: none;
+}
 #topbar .patchnav .patchbtn {
   border-radius: 0;
   margin: 0 -1px;

@@ -754,11 +754,64 @@ public class PresetHandler {
 		return out.toArray(new Patch[0]);
 	}
 
+	/** An edited sound that a load, Init or Randomize replaced: one, the
+	 * latest. Values as set (TARGET_VAL), the baseline it was edited from
+	 * (so it comes back edited, and Save still means its patch), name, tags,
+	 * id and bank. */
+	private record KeptSound(float[] values, float[] baseline, String name, String[] tags, String id, int bank) {}
+
+	private static volatile KeptSound kept = null;
+
+	/**
+	 * Before the sound is replaced (a patch load, a program change, Init,
+	 * Randomize): keeps it if it is edited, so the top bar can bring it back.
+	 * An unedited sound leaves the kept one as it is, so stepping through
+	 * patches doesn't lose it. Not for offline renders or the warm-up.
+	 */
+	public static synchronized void keepEditedSound() {
+		if (!P.isPatchModified()) {
+			return;
+		}
+		kept = new KeptSound(P.TARGET_VAL.clone(), P.PATCH_BASELINE, P.LAST_LOADED_PATCH_NAME,
+				P.LAST_LOADED_PATCH_TAGS, P.LAST_LOADED_PATCH_ID, currentBank);
+	}
+
+	/** The kept edited sound's name, or "" (/patch/kept). */
+	public static String keptName() {
+		final KeptSound k = kept;
+		return k == null ? "" : k.name;
+	}
+
+	/**
+	 * Brings the kept edited sound back, still edited. A swap: the sound it
+	 * replaces is kept in its place if that is edited too. Returns whether
+	 * there was one.
+	 */
+	public static synchronized boolean restoreEditedSound() {
+		final KeptSound k = kept;
+		if (k == null) {
+			return false;
+		}
+		kept = null;
+		keepEditedSound();
+		P.setAllAtBufferStart(k.values);
+		P.PATCH_BASELINE = k.baseline;
+		P.LAST_PATCH_LOAD_NANOS = System.nanoTime();
+		P.LAST_LOADED_PATCH_NAME = k.name;
+		P.LAST_LOADED_PATCH_TAGS = k.tags;
+		P.LAST_LOADED_PATCH_ID = k.id;
+		currentBank = k.bank;
+		log.debug("Restored edited sound {}", k.name);
+		SynthPi.uiMessage("Back to edited sound: " + k.name);
+		return true;
+	}
+
 	public static boolean loadPatchWithId(String pid) {
 		final Patch patch = findPatch(pid);
 		if (patch == null) {
 			return false;
 		}
+		keepEditedSound();
 		P.setAllAtBufferStart(patchValues(patch));
 		P.markPatchClean();
 		P.LAST_PATCH_LOAD_NANOS = System.nanoTime();
