@@ -135,9 +135,13 @@ class Patches {
 		onClick("patch-next", () => this.step(1));
 		// Randomize rolls any engine; its second part, named after the
 		// loaded sound's engine in its colour, rolls within that engine
+		let engineName = OSC_ENGINES[0].name;
 		const roll = async (engineOnly) => {
 			if (this.warnRandomize) {
-				if (!(await modal.ask("Randomize all parameters of the current patch?", "Randomize"))) return;
+				const q = engineOnly
+					? `Randomize all parameters of the current patch, staying in ${engineName}?`
+					: "Randomize all parameters of the current patch?";
+				if (!(await modal.ask(q, "Randomize"))) return;
 				this.warnRandomize = false;
 			}
 			socket.send("/command/randomize", engineOnly ? "engine" : 1);
@@ -147,9 +151,9 @@ class Patches {
 		const engineBtn = document.getElementById("btn-random-engine");
 		if (engineBtn) {
 			socket.onParam("/osc/mode", (v) => {
-				const name = OSC_ENGINES.find((e) => e.key === modeKeyOf(v)).name;
-				engineBtn.querySelector(".enginename").textContent = name;
-				engineBtn.title = `A random ${name} patch`;
+				engineName = OSC_ENGINES.find((e) => e.key === modeKeyOf(v)).name;
+				engineBtn.querySelector(".enginename").textContent = engineName;
+				engineBtn.title = `A random ${engineName} patch`;
 			});
 		}
 	}
