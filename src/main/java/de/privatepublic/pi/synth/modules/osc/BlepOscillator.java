@@ -37,7 +37,9 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 
 	// Phase accumulators (0..1)
 	private float phase = 0f;
-	private float subPhase = 0f;
+	/** the sub's divider: OSC 1 cycles counted 0..N−1, the sub's phase is
+	 * (subCount + phase) / N, so it stays locked to OSC 1 */
+	private int subCount = 0;
 
 	// Drift state — slow random walk added to phase increment, stepped once per
 	// processBuffer call (one control chunk). One-pole lowpassed noise with
@@ -99,7 +101,7 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 	public void trigger(final float frequency, final float velocity) {
 		super.trigger(frequency, velocity);
 		phase = 0f;
-		subPhase = 0f;
+		subCount = 0;
 	}
 
 	@Override
@@ -316,8 +318,9 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 	}
 
 	/**
-	 * Sub oscillator: square (or triangle) at half or quarter primary frequency,
-	 * {@code dt} its own phase increment. The square is PolyBLEP'd like the main
+	 * Sub oscillator: square (or triangle) at 1/N of the primary frequency
+	 * ({@link #subDivisor}), {@code p} its phase, {@code dt} its own phase
+	 * increment. The square is PolyBLEP'd like the main
 	 * pulse (a naive square added 10-14 dB of aliasing in the audible band).
 	 */
 	private float generateSubSample(final float p, final float dt) {
@@ -328,6 +331,13 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 			// Triangle: rising 0..0.5, falling 0.5..1
 			return p < 0.5f ? (4f*p - 1f) : (3f - 4f*p);
 		}
+	}
+
+	/** the sub's divisor from {@link P#OSC_SUB_DIVIDE}: 2, 3, 4 or 5
+	 * (−1 oct, ÷3, −2 oct, ÷5) */
+	private static int subDivisor() {
+		// clamped: a raw value past 0..1 would divide by zero below
+		return 2 + Math.max(0, Math.min(3, Math.round(P.VAL[P.OSC_SUB_DIVIDE] * 3f)));
 	}
 
 	// --- IOscillator: per-sample variants (used by USE_BUFFER_PATH=false fallback) ---
@@ -363,8 +373,11 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		final float val = generateSample(waveSel, phase, dt, pw);
 		// Sub-osc (primary only)
 		float out = val;
+		final int subN = subDivisor();
+		subCount %= subN;
 		if (isBase && P.IS[P.OSC_SUB_VOLUME]) {
-			out += generateSubSample(subPhase, dt * (P.IS[P.OSC_SUB_LOW] ? 0.25f : 0.5f)) * P.VAL[P.OSC_SUB_VOLUME];
+			final float invN = 1f / subN;
+			out += generateSubSample((subCount + phase) * invN, dt * invN) * P.VAL[P.OSC_SUB_VOLUME];
 		}
 		am_buffer[sampleNo] = out;
 		// Advance phase
@@ -372,13 +385,11 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		if (phase >= 1f) {
 			phase -= 1f;
 			syncOnFrameBuffer[sampleNo] = true;
+			// the sub's divider counts OSC 1's cycles
+			if (++subCount >= subN) subCount = 0;
 		} else {
 			syncOnFrameBuffer[sampleNo] = false;
 		}
-		// Sub at half (or quarter) frequency
-		final float subDt = dt * (P.IS[P.OSC_SUB_LOW] ? 0.25f : 0.5f);
-		subPhase += subDt;
-		if (subPhase >= 1f) subPhase -= 1f;
 		return out * volume;
 	}
 
@@ -462,14 +473,16 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		final float wh = P.VAL[P.MOD_WHEEL];
 		final boolean subOn = isBase && P.IS[P.OSC_SUB_VOLUME];
 		final float subVol = subOn ? P.VAL[P.OSC_SUB_VOLUME] : 0f;
-		final float subFactor = P.IS[P.OSC_SUB_LOW] ? 0.25f : 0.5f;
+		final int subN = subDivisor();
+		final float invN = 1f / subN;
 		// Drift: one step of the slow random walk per chunk, applied as a ratio to phase increment.
 		driftValue = driftValue * DRIFT_POLE + (driftRng.nextFloat() - 0.5f) * DRIFT_STEP;
 		final float driftRatio = 1f + driftValue;
 
 		float effFreq = effectiveFrequency;
 		float p = phase;
-		float sp = subPhase;
+		// a smaller divisor since the last buffer: back into 0..N−1
+		int sc = subCount % subN;
 		final float targetFreq = targetFrequency;
 		final float glide = glideStepSize;
 		final float invSampleRate = 1f / P.SAMPLE_RATE_HZ;
@@ -494,7 +507,7 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 			final float val = generateSample(waveSel, p, dt, pw);
 			float out = val;
 			if (subOn) {
-				out += generateSubSample(sp, dt * subFactor) * subVol;
+				out += generateSubSample((sc + p) * invN, dt * invN) * subVol;
 			}
 			am_buffer[sampleNo] = out;
 			outBuf[sampleNo] = out * vol;
@@ -502,15 +515,15 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 			if (p >= 1f) {
 				p -= 1f;
 				syncOnFrameBuffer[sampleNo] = true;
+				// the sub's divider counts OSC 1's cycles
+				if (++sc >= subN) sc = 0;
 			} else {
 				syncOnFrameBuffer[sampleNo] = false;
 			}
-			sp += dt * subFactor;
-			if (sp >= 1f) sp -= 1f;
 		}
 		effectiveFrequency = effFreq;
 		phase = p;
-		subPhase = sp;
+		subCount = sc;
 	}
 
 	public void processBuffer2nd(final int nframes, final float vol,

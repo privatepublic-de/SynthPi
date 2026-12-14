@@ -6,7 +6,7 @@
   "hint": "mono bass lines; hit hard for the ring; the wheel moves up the FM frames and opens it",
   "showcases": "a low frame of the FM set, ring-modulated by velocity, a driven ladder",
   "origin": "Bank batch 3: Ring Bass",
-  "version": 13,
+  "version": 14,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -108,7 +108,7 @@
     {"index": 102, "val": 0.5, "path": "/osc/1/pw"},
     {"index": 103, "val": 0.5, "path": "/osc/2/pw"},
     {"index": 104, "val": 0.0, "path": "/osc/sub/volume"},
-    {"index": 105, "val": 0.0, "path": "/osc/sub/low"},
+    {"index": 105, "val": 0.0, "path": "/osc/sub/divide"},
     {"index": 106, "val": 0.0, "path": "/osc/sub/square"},
     {"index": 107, "val": 0.5, "path": "/mod/1/depth/pw/1"},
     {"index": 108, "val": 0.5, "path": "/mod/1/depth/pw/2"},

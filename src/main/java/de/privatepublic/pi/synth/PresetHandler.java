@@ -182,9 +182,12 @@ public class PresetHandler {
 	 *       2^(5v), 1..32) and its width counts in partials. Formant keeps its
 	 *       centre partial, Focus stays; matrix depths on a Formant column keep
 	 *       their reach at that centre ({@link #formantFrom12}).</li>
+	 *   <li>14 — the VA sub's −2 oct switch became its divider
+	 *       ({@link P#OSC_SUB_DIVIDE}: ÷2, ÷3, ÷4, ÷5 at 0, ⅓, ⅔, 1): a
+	 *       switch that was on (−2 oct) is ⅔, ÷4.</li>
 	 * </ul>
 	 */
-	public static final int CURRENT_PATCH_VERSION = 13;
+	public static final int CURRENT_PATCH_VERSION = 14;
 
 	/** Brings a patch's assembled parameter values (defaults + its own) from
 	 * {@code version} up to {@link #CURRENT_PATCH_VERSION}. */
@@ -246,6 +249,9 @@ public class PresetHandler {
 		}
 		if (version < 13) {
 			formantFrom12(v);
+		}
+		if (version < 14) {
+			v[P.OSC_SUB_DIVIDE] = v[P.OSC_SUB_DIVIDE] > 0 ? 2f / 3f : 0f;
 		}
 	}
 

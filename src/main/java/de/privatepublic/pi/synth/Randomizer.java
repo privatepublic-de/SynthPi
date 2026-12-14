@@ -180,6 +180,9 @@ public class Randomizer {
 		// Sub oscillator — occasional bass weight, more often on basses
 		if (enable(archetype == Archetype.BASS ? .5f : .2f)) {
 			P.setDirectly(P.OSC_SUB_VOLUME, range(0.1f, 0.4f));
+			// mostly an octave or two down, now and then a subharmonic (÷3, ÷5)
+			final float d = RANDOM.nextFloat();
+			P.setDirectly(P.OSC_SUB_DIVIDE, d < .55f ? 0f : d < .85f ? 2f / 3f : d < .93f ? 1f / 3f : 1f);
 		}
 
 		// Noise: mostly a breath of air, now and then a lot of it

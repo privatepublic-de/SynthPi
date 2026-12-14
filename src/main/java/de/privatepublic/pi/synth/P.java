@@ -466,8 +466,10 @@ public class P {
 	public static final int OSC2_PULSE_WIDTH = 103;
 	/** BlepOscillator sub-oscillator volume (0..1) */
 	public static final int OSC_SUB_VOLUME = 104;
-	/** BlepOscillator sub-oscillator octave: false = -1 oct, true = -2 oct */
-	public static final int OSC_SUB_LOW = 105;
+	/** BlepOscillator sub-oscillator divider, 4 steps 0, ⅓, ⅔, 1: ÷2 (−1 oct),
+	 * ÷3 (an octave and a fifth down), ÷4 (−2 oct), ÷5 (two octaves and a
+	 * major third down); patch format 14, was the −2 oct switch */
+	public static final int OSC_SUB_DIVIDE = 105;
 	/** BlepOscillator sub-oscillator wave: false = triangle, true = square */
 	public static final int OSC_SUB_SQUARE = 106;
 
@@ -1029,7 +1031,7 @@ public class P {
 		OSC_PATH[OSC1_PULSE_WIDTH] = "/osc/1/pw";
 		OSC_PATH[OSC2_PULSE_WIDTH] = "/osc/2/pw";
 		OSC_PATH[OSC_SUB_VOLUME] = "/osc/sub/volume";
-		OSC_PATH[OSC_SUB_LOW] = "/osc/sub/low";
+		OSC_PATH[OSC_SUB_DIVIDE] = "/osc/sub/divide";
 		OSC_PATH[OSC_SUB_SQUARE] = "/osc/sub/square";
 
 		OSC_PATH[MOD_PW1_AMOUNT] = "/mod/1/depth/pw/1";
