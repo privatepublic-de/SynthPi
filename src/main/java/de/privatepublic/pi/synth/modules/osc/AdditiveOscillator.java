@@ -604,12 +604,20 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 		final float[] acc = isBase ? am_buffer : accBuf;
 		boolean syncNow = false;
 		int s = from;
+		// blockLeft through a local: trigger() runs on the MIDI thread and sets
+		// it to 0. Read and written back around a block, a reset between the
+		// two drove it to -16; s then walked backwards and the buffer was
+		// indexed at -16 (an exception per occurrence, the buffer lost and the
+		// kernel's compiled code thrown away: dropouts on the Pi 4B, any
+		// polyphony and buffer size). Now a reset in that window is overwritten
+		// at worst, and the next control step comes at the block's end (<1 ms).
+		int left = blockLeft;
 		while (s < to) {
-			if (blockLeft == 0) {
+			if (left <= 0) {
 				control(s, modEnvBuf[s]);
-				blockLeft = BLOCK;
+				left = BLOCK;
 			}
-			int end = Math.min(to, s + blockLeft);
+			int end = Math.min(to, s + left);
 			if (isSecond) {
 				syncNow = syncIs;
 				if (syncNow) {
@@ -637,9 +645,10 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 				}
 				fundPhase = p;
 			}
-			blockLeft -= end - s;
+			left -= end - s;
 			s = end;
 		}
+		blockLeft = left;
 		if (isBase) {
 			for (int k = from; k < to; k++) outBuf[k] = acc[k] * volume;
 		}
