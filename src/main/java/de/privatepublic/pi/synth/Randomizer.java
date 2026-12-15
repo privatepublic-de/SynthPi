@@ -752,7 +752,10 @@ public class Randomizer {
 			adj2 = RANDOM.nextInt(adjectives.length);
 		}
 		String[] nouns = archetypeNouns[archetype.ordinal()];
-		return adjectives[adj1] + " " + adjectives[adj2] + " " + nouns[RANDOM.nextInt(nouns.length)];
+		// sentence case, like the factory patches' names: "Nasty odd blade"
+		final String first = adjectives[adj1];
+		return Character.toUpperCase(first.charAt(0)) + first.substring(1)
+				+ " " + adjectives[adj2] + " " + nouns[RANDOM.nextInt(nouns.length)];
 	}
 
 	private static final String[] adjectives = new String[]{
