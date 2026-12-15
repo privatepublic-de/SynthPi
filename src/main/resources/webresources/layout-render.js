@@ -90,7 +90,7 @@ function control(ctl, n) {
 				["data-osc", fill(ctl.path, n)],
 				["data-list", ctl.options.join(",")],
 				["data-step-floor", !!ctl.stepFloor],
-			])}>${ctl.lead ? lamps(ctl.lead, n, "lead") : ""}${ctl.foot ? lamps(ctl.foot, n) : ""}</div>`;
+			])}>${ctl.lead ? switches(ctl.lead, n, "lead") : ""}${ctl.foot ? switches(ctl.foot, n) : ""}</div>`;
 		case "routing":
 			// the options in a row over the signal-flow drawing (routing.js)
 			return `<div${attrs([...common(ctl, "col routing", n), ["style", gridCol(ctl.col)], ["data-label", ctl.label]])}><div${attrs([
@@ -99,13 +99,9 @@ function control(ctl, n) {
 				["data-list", ctl.options.join(",")],
 			])}></div><div class="routing-flow"></div></div>`;
 		case "stack":
-			// lamp items (switches) in one well, the others as big buttons
 			return `<div${attrs([...common(ctl, "col stack", n), ["style", gridCol(ctl.col)], ["data-label", ctl.label]])}>${
-				ctl.items.some((it) => it.lamp) ? lamps(ctl.items.filter((it) => it.lamp), n) : ""
-			}${ctl.items
-				.filter((it) => !it.lamp)
-				.map((it) => `<div class="toggle" data-osc="${esc(fill(it.path, n))}">${esc(it.label)}</div>`)
-				.join("")}</div>`;
+				switches(ctl.items, n)
+			}</div>`;
 		case "envelope": {
 			// graph over the four columns + the faders it replaces (envgraph.js),
 			// its switches as lamps in the graph's corner
@@ -143,9 +139,18 @@ function control(ctl, n) {
 	}
 }
 
-/** a module's switches: lamp chips in one dark well, the same wherever they
- * sit (over or under a select's options, a stack column, the envelope graph's
- * corner, a header); extra = attributes of the well (an instance's data-sub) */
+/** switches in a column (over or under a select's options, a stack): the
+ * name over a rounded frame with a pill in it that says On or Off */
+function switches(items, n, cls = "") {
+	return `<div class="switches${cls ? ` ${cls}` : ""}">${items
+		.map((it) => `<div${attrs([["class", "toggle sw"], ...switchAttrs(it, n), ["aria-label", it.label]])}>${
+			it.bare ? "" : `<span class="sw-name">${esc(it.label)}</span>`
+		}<span class="sw-track"></span></div>`)
+		.join("")}</div>`;
+}
+
+/** switches on a display (the envelope graph's corner) or in a header: lamp
+ * chips in one dark well; extra = attributes of the well (an instance's data-sub) */
 function lamps(items, n, cls = "", extra = []) {
 	return `<div${attrs([["class", "lamps" + (cls ? ` ${cls}` : "") + (extra.length ? " sub" : "")], ...extra])}>${items
 		.map((it) => chip(it, n))
@@ -154,14 +159,15 @@ function lamps(items, n, cls = "", extra = []) {
 
 /** an on/off lamp chip */
 function chip(item, n) {
-	return `<div${attrs([
-		["class", "toggle chip"],
-		["data-osc", fill(item.path, n)],
-		["title", item.tip],
-		["data-idle-on", item.idleOn ? fill(item.idleOn, n) : undefined],
-		["data-idle-when-on", !!item.idleWhenOn],
-	])}>${esc(item.label)}</div>`;
+	return `<div${attrs([["class", "toggle chip"], ...switchAttrs(item, n)])}>${esc(item.label)}</div>`;
 }
+
+const switchAttrs = (item, n) => [
+	["data-osc", fill(item.path, n)],
+	["title", item.tip],
+	["data-idle-on", item.idleOn ? fill(item.idleOn, n) : undefined],
+	["data-idle-when-on", !!item.idleWhenOn],
+];
 
 function headerItem(item, mod, n) {
 	switch (item.kind) {

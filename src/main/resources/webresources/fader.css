@@ -351,20 +351,6 @@ body.fui {
 .mod.one-col > header .sp {
   display: none;
 }
-/* Voice: Mono and Sync 2 over the Glide fader, with the upper row's room
-   for taller switches */
-.fui .mod[data-mod="glide"] > .col.stack {
-  padding: 0 2px;
-}
-.fui .mod[data-mod="glide"] > .col.stack .lamps {
-  align-self: stretch;
-  padding: 4px 1px;
-}
-.fui .mod[data-mod="glide"] > .col.stack .toggle.chip {
-  height: 44px;
-  padding: 0 1px;
-  gap: 3px;
-}
 
 /* a page's main module(s) (layout.js core: the oscillators, the filter, the
    amp envelope, the LFO), lit like a backlit panel so it reads first: a
@@ -425,7 +411,8 @@ body.fui {
   border-color: var(--color);
   color: #1a1715;
 }
-/* on/off switches (On, Loop, Velocity, Retrig, Sync, Mono…): the lamp
+/* on/off switches on a display (the envelope graph's Velocity, Loop, Sync;
+   in a column they are slide switches: .toggle.sw): the lamp
    alone says it's a switch, no frame and no fill, so they don't read as
    the selected tab or option next to them and a row of them doesn't crowd
    a header. Off: a dark ring, dim label. On: the lamp lit in the page
@@ -453,9 +440,8 @@ body.fui {
   background: var(--color);
   box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--color) 35%, transparent);
 }
-/* a module's switches, wherever they sit (layout-render lamps(): under a
-   select's options, a stack column, the envelope graph's corner, a header):
-   one dark well, the envelope display's, its lamps in left-aligned rows */
+/* a display's switches (layout-render lamps()): one dark well,
+   its lamps in left-aligned rows */
 .fui .lamps {
   display: flex;
   flex-direction: column;
@@ -1011,8 +997,7 @@ body:not(.same-engine) .both {
   text-align: center;
   color: var(--ink);
 }
-.fui .col .option,
-.fui .col .toggle:not(.chip) {
+.fui .col .option {
   flex: 0 1 40px;
   min-height: 0;
   margin: 0;
@@ -1029,30 +1014,81 @@ body:not(.same-engine) .both {
   cursor: pointer;
   overflow: hidden;
 }
-.fui .col .option.selected,
-.fui .col .toggle:not(.chip).selected {
+.fui .col .option.selected {
   background: var(--color);
   color: var(--on-color, #1a1715);
 }
-/* a well under a select's options (LFO Sync and Retrig under Shape) sits at
-   the column's foot; in a stack column (the Turing clock) right under its
-   label; one that switches the whole module (.lead: the filter's On) heads
-   the column, over the label */
-.fui .col > .lamps {
+/* switches in a column (layout-render switches()): the name on top like a
+   fader's, under it a rounded frame with a pill in it: left and grey = off,
+   right and in colour = on. One width, however wide the column. No
+   transition (Pi repaints cost audio). Under a select's options they sit at
+   the column's foot; one that switches the whole module (.lead: the
+   filter's On) heads the column, over the label. */
+.fui .switches {
   flex: 0 0 auto;
-  margin: 0 -2px; /* over the column's padding: room for "Retrig" in the
-                     LFO's narrow column on the Pi */
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
 }
-.fui .col.select > .lamps:not(.lead) {
+.fui .col.select > .switches:not(.lead) {
   margin-top: auto;
 }
-.fui .col.select > .lamps.lead {
+.fui .col.select > .switches.lead {
   order: -1; /* before the label (::before) */
-  margin: 0;
+  margin-bottom: 3px;
 }
-.fui .lamps.lead .toggle.chip {
-  height: 30px;
-  padding: 0 5px;
+.fui .toggle.sw {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+.sw-name {
+  font-size: 13px;
+  line-height: 15px;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.sw-track {
+  position: relative;
+  align-self: center;
+  box-sizing: border-box;
+  width: min(58px, 100%);
+  height: 28px;
+  border: 1.5px solid var(--unlit);
+  border-radius: 14px;
+  background: var(--well);
+}
+.sw-track::after {
+  content: "Off";
+  position: absolute;
+  top: 2.5px;
+  bottom: 2.5px;
+  left: 2.5px;
+  width: 58%;
+  border-radius: 10px;
+  background: var(--unlit);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+}
+.toggle.sw.selected .sw-track {
+  border-color: var(--color);
+  background: color-mix(in srgb, var(--color) 32%, var(--well));
+}
+.toggle.sw.selected .sw-track::after {
+  content: "On";
+  left: auto;
+  right: 2.5px;
+  background: var(--color);
+  color: #1a1715;
 }
 
 /* a strip select (layout.js strip: the Sub's Wave): its options as glyphs
@@ -1455,7 +1491,7 @@ body:not([data-delay-type="digital"]) .digital-only .tf-why {
   background: color-mix(in srgb, var(--color) 14%, var(--surface));
 }
 /* Sync while OSC 2 ring-modulates: the engine skips it */
-.fui .toggle.chip.idle {
+.fui .toggle.idle {
   opacity: 0.4;
 }
 /* MTX: a matrix column the engine doesn't read ("—"), and the routings of an

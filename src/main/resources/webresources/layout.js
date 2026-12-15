@@ -58,15 +58,15 @@
 //             with Key)
 //   row       2: a second row of controls under the first
 //   col       fader-UI column inside the module (1-based), or "2 / span 3"
-//   foot      select only: [{ path, label, tip, idleOn }] lamp chips
+//   foot      select only: [{ path, label, tip, idleOn }] switches
 //             (on/off, like Mono) under its options: the module's switches,
 //             kept out of the header (LFO Sync and Retrig under Shape, the
 //             OSC 2 Key under Wave)
 //   lead      select only: as foot, but at the top of the column, over the
-//             label: a switch for the whole module (the filter's On)
-//   stack     items: [{ path, label, lamp, tip, idleOn }]: toggles in a
-//             column; lamp = a lamp chip (on/off) instead of a big button
-//             (Mono, the Turing clock's Sync and Key)
+//             label: a switch for the whole module (the filter's On;
+//             bare: no name over it)
+//   stack     items: [{ path, label, tip, idleOn }]: switches in a
+//             column (Mono, the Turing clock's Sync and Key)
 //   routing   options (path, like a select) in a row over the drawing of
 //             the filters' signal flow (routing.js), two columns wide
 //   bipolar   centred value; mix: a two-way balance; serverLabel: show the
@@ -202,8 +202,8 @@ const GLIDE = {
 		{
 			kind: "stack", col: 1,
 			items: [
-				{ path: "/osc/mono", label: "Mono", lamp: true },
-				{ path: "/osc/2/sync", label: "Sync 2", lamp: true, tip: "OSC 2 restarts with every cycle of OSC 1" },
+				{ path: "/osc/mono", label: "Mono" },
+				{ path: "/osc/2/sync", label: "Sync 2", tip: "OSC 2 restarts with every cycle of OSC 1" },
 			],
 		},
 		{ kind: "fader", path: "/osc/gliderate", label: "Glide", col: 1, row: 2 },
@@ -360,7 +360,7 @@ export const PAGES = [
 				controls: [
 					{
 						kind: "select", path: "/filter/{n}/type", label: "Type", options: FILTER_TYPES, col: 1,
-						lead: [{ path: "/filter/{n}/enable", label: "On" }],
+						lead: [{ path: "/filter/{n}/enable", label: "On", bare: true }],
 					},
 					{
 						kind: "pad", col: "2 / span 5", type: "/filter/{n}/type",
@@ -484,10 +484,10 @@ export const PAGES = [
 				header: [{ kind: "steps", left: true }],
 				controls: [
 					{
-						kind: "stack", label: "Clock", col: 1,
+						kind: "stack", col: 1,
 						items: [
-							{ path: "/turing/sync", label: "Sync", lamp: true, idleOn: "/turing/key", idleWhenOn: true, tip: "Rate in note values of the MIDI clock, step 1 on the bar" },
-							{ path: "/turing/key", label: "Key", lamp: true, tip: "A step per note instead of the clock: each note holds its step" },
+							{ path: "/turing/sync", label: "Sync", idleOn: "/turing/key", idleWhenOn: true, tip: "Rate in note values of the MIDI clock, step 1 on the bar" },
+							{ path: "/turing/key", label: "Key", tip: "A step per note instead of the clock: each note holds its step" },
 						],
 					},
 					{ kind: "fader", path: "/turing/rate", label: "Rate", serverLabel: true, idleOn: "/turing/key", idleWhenOn: true, col: 2 },

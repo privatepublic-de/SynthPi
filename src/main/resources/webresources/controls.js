@@ -60,9 +60,9 @@ export class Select {
 		this.stepFloor = element.dataset.stepFloor !== undefined;
 		const options = element.dataset.list.split(",");
 		this.optionCount = options.length;
-		// the switches under the options (a .lamps well, layout.js foot) stay last;
+		// the switches under the options (.switches, layout.js foot) stay last;
 		// one over them (.lead) is first already
-		const foot = element.querySelector(":scope > .lamps:not(.lead)");
+		const foot = element.querySelector(":scope > .switches:not(.lead)");
 		const glyphs = element.dataset.glyphs !== undefined;
 		options.forEach((opt, i) => {
 			const html = glyphs && GLYPHS[opt]
