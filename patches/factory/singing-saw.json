@@ -6,7 +6,7 @@
   "hint": "slow mono melodies, legato; the vibrato grows by itself, pressure deepens it, the wheel makes it sing harder",
   "showcases": "an almost pure additive sine, mono with a slow glide, vibrato fading in (additive, not exciter: legato re-plucks the exciter's string)",
   "origin": "Bank batch 2: Singing Saw",
-  "version": 16,
+  "version": 17,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -342,6 +342,9 @@
     {"index": 337, "val": 0.5, "path": "/osc/fm/key"},
     {"index": 338, "val": 0.0, "path": "/fx/reverb/type"},
     {"index": 339, "val": 0.5, "path": "/osc/2/mode"},
-    {"index": 340, "val": 0.5, "path": "/osc/1/exc/damping"}
+    {"index": 340, "val": 0.5, "path": "/osc/1/exc/damping"},
+    {"index": 341, "val": 0.0, "path": "/osc/2/sub/volume"},
+    {"index": 342, "val": 0.0, "path": "/osc/2/sub/divide"},
+    {"index": 343, "val": 0.0, "path": "/osc/2/sub/wave"}
   ]
 }

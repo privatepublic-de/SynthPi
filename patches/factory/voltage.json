@@ -6,7 +6,7 @@
   "hint": "bass lines and drones; velocity bites; the wheel throws it into ring-mod buzz",
   "showcases": "a triangle ring-modulated by a pulse, a square sub two octaves down, all overdriven, an envelope bringing the ring in",
   "origin": "Bank batch 4: Voltage",
-  "version": 16,
+  "version": 17,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -342,6 +342,9 @@
     {"index": 337, "val": 0.5, "path": "/osc/fm/key"},
     {"index": 338, "val": 0.0, "path": "/fx/reverb/type"},
     {"index": 339, "val": 0.0, "path": "/osc/2/mode"},
-    {"index": 340, "val": 0.875, "path": "/osc/1/exc/damping"}
+    {"index": 340, "val": 0.875, "path": "/osc/1/exc/damping"},
+    {"index": 341, "val": 0.0, "path": "/osc/2/sub/volume"},
+    {"index": 342, "val": 0.0, "path": "/osc/2/sub/divide"},
+    {"index": 343, "val": 0.0, "path": "/osc/2/sub/wave"}
   ]
 }

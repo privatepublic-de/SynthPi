@@ -7,7 +7,7 @@ Paths relative to `src/main/java/de/privatepublic/pi/synth/`. `v` = raw 0..1 val
 
 ## 0. Gotchas, and defaults that aren't neutral
 
-- **`"version": 16` (the current format) is required in the patch JSON.** A missing version reads as 1. Then `migrate()` remaps `/osc/mode` (v1→v2→v3, v10→v11: four engines in steps of ⅓ become five in steps of ¼, and before v16, where it was both oscillators' engine, copies it to `/osc/2/mode`) and overwrites `EXC2_EXCITE`/`EXC2_DAMPING` with OSC1/OSC2 wave. In Exciter mode it also copies Wave1-LFO depth into Wave2 (PresetHandler.java:80-98, 194-196, 378-389). The patch values are laid over `P.defaultValues()`, not over the current state.
+- **`"version": 17` (the current format) is required in the patch JSON.** A missing version reads as 1. Then `migrate()` remaps `/osc/mode` (v1→v2→v3, v10→v11: four engines in steps of ⅓ become five in steps of ¼, and before v16, where it was both oscillators' engine, copies it to `/osc/2/mode`) and overwrites `EXC2_EXCITE`/`EXC2_DAMPING` with OSC1/OSC2 wave. In Exciter mode it also copies Wave1-LFO depth into Wave2 (PresetHandler.java:80-98, 194-196, 378-389). The patch values are laid over `P.defaultValues()`, not over the current state.
 - **LFO Depth (`/mod/1/amount`, `/mod/2/amount`, "Depth" in the UI) defaults to 1.** Every LFO matrix cell defaults to neutral 0.5, so a cell works as soon as it is set. A patch that wants a source (e.g. the wheel) to bring the LFO in sets Depth to 0. Patches written before 2026-12-05 store their Depth, so they are unchanged.
 - **Ring is a depth (since patch format v7).** `/osc/2/am` crossfades OSC2 from itself (0) into OSC1·OSC2 (1); the ratio comes from OSC2's Tune. Before v7 it set OSC2's frequency to target·4·amount and switched to the full product; `migrate()` converts (§4.4).
 - **Filters 1 and 2 are both off by default.** `/filter/n/enable` = 0. The filter env ADSR is all 0 (2 ms blip), and mod env 1 is all 0 with S = 0.
@@ -94,7 +94,7 @@ LFO 2 works the same way with `/mod/2/amount` and the `*/lfo2amt` cells.
 |---|---|---|---|
 | Pitch All | `f·(1 − lfo1·amt1·d − lfo2·amt2·d + env1·d + env2·d + press·d + key·d + wheel·d)` · bend | LFO: ×0..×2 (inverted: +depth → down while LFO > 0). env: +100 % (+1 oct) at env 1; −depth → toward 0 Hz | WaveTableOscillator.java:126-129 |
 | Pitch 2 (OSC2 only, ×Pitch All) | `2^(4·((lfo+1)/2·amt·d + env1·d + env2·d + press·d + key·d + wheel·d))` (`P.PITCH2_OCTAVES`; format 15, was linear `1 + Σ`, +1 oct max) | LFO **unipolar upward**: ×1..×2^(4d). env ±4 oct | WaveTableOscillator.java:247-251 |
-| PW n (BLEP Width on every wave; additive pwdest) | `pw + Σ src·d`, clamped .05–.95 | ±1 pulse-width units. env uses VALC | BlepOscillator.java:402-405 |
+| PW n (BLEP Width on every wave; additive pwdest; exciter Position, clamped 0..1) | `pw + Σ src·d`, clamped .05–.95 | ±1 pulse-width units. env uses VALC | BlepOscillator.java:402-405 |
 | Wave n (WT position; additive wavedest; exciter Excite) | `wave + Σ src·d`, clamped 0..1 | ±1 of the full travel | WaveTableOscillator.java:130-133 |
 | Filter n | `MAXF·(VALX(freq) + fenv·VALXC(envamt) + Σ src·d)` · keytrack · `(1 − lfo1·amt1·d − lfo2·amt2·d)`, clamped 20..21600 | env, key, vel, wheel, press: **+21600 Hz linear** at full. LFOs: **×0..×2 (multiplicative, inverted)** | MultiModeFilter.java:104-118 |
 | Noise | `max(0, VALX(noise) + Σ src·d)` | +1.0 level (= noise fader at 1) | AnalogSynthVoice.java:675-684 |
@@ -121,7 +121,7 @@ LFO 2 works the same way with `/mod/2/amount` and the `*/lfo2amt` cells.
 | target | BLEP | Wavetable | Additive | Exciter | FM |
 |---|---|---|---|---|---|
 | Pitch All via env2/press/key/wheel | **OSC1 only**: OSC2 drops them, so they detune (BlepOscillator.java:510-515) | both | both | both | both |
-| PW columns | Width (pulse width, sine bend, triangle skew, double-saw offset) | — | `pwdest` control | — | Feedback n (Env 1/2 on VALC, the rest VALXC, added to the fader) |
+| PW columns | Width (pulse width, sine bend, triangle skew, double-saw offset) | — | `pwdest` control | Position n, all sources, while the string rings (format 17) | Feedback n (Env 1/2 on VALC, the rest VALXC, added to the fader) |
 | Wave columns | **—** (BLEP reads `VAL` raw) | frame position | `wavedest` control | LFO1/LFO2 rows only, Excite sampled **at note-on** from the global LFO (ExciterOscillator.java:117-119) | Amount n (VALXC, added to the fader before squaring) |
 | Ring via matrix | yes | yes | yes | **no**: `/osc/2/am` base only | yes |
 | sub, `/osc/2/keytrack` | yes | — | — | — | — |
@@ -329,7 +329,7 @@ Starting points (unmeasured; check with PatchReport):
 | Excite string 1 / 2 | `/osc/1/wave` / `/osc/2/exc/excite` | c = VALC: sine (+2nd harmonic) vol max(−c,0), saw 1−abs(c), filtered gaussian noise max(c,0). Faded over one period, DC removed, peak normalised to ≤ 1 (:117-179). 0 sine, .5 saw, 1 noise |
 | Damping string 1 / 2 | `/osc/1/exc/damping` (before format 16 `/osc/2/wave`) / `/osc/2/exc/damping` | loop one-pole LP y = (1−d)x + d·y[n−1], d = min(VAL, .97) (:63,252-253,327). 0 bright, .97 dull |
 | Decay | `/osc/n/exc/decay` | T60 = 0.05·600^v s; **1 = no extra loss** (:200-202,278). .25 = .25 s, .5 = 1.2 s, .6 = 2.3 s, .7 = 4.4 s, .8 = 8.4 s, .9 = 15.8 s |
-| Position | `/osc/n/exc/position` | pluck point β = v/2 (0 off, 1 = middle, notches even harmonics) (:146-156,205-207) |
+| Position | `/osc/n/exc/position` | pluck point β = v/2 (0 off, 1 = middle, notches even harmonics). A notch on the string's output, y = s − s(β·period ago), that fades in over v 0–.04; the level is fixed per note at the fader's value. Modulated by the PW n column: `v + Σ src·d` (Env 1/2 on VALC), followed in 2 ms |
 
 - String 2 is tuned by `/osc/2/tuning` and `/osc/2/tuning/fine`. Pitch-2 mods apply.
 - The two strings are mixed by `/osc/mix`.

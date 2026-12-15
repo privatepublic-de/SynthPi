@@ -33,7 +33,7 @@ import de.privatepublic.pi.synth.modules.mod.LFO;
  * Each string has its own Excite and Damping: string 1 {@code OSC1_WAVE} /
  * {@code EXC1_DAMPING}, string 2 {@code EXC2_EXCITE} / {@code EXC2_DAMPING}.
  * The matrix Wave n column (LFO, the global one) shifts string n's Excite at
- * note start.
+ * note start, the PW n column moves its Position, all sources, all the time.
  *
  * Decay ({@code EXCn_DECAY}): an even loss per trip round the loop, set from
  * the pitch so the string falls 60 dB in {@link #decaySeconds} on every key
@@ -41,11 +41,14 @@ import de.privatepublic.pi.synth.modules.mod.LFO;
  * no extra loss, as before. One multiply per sample.
  *
  * Position ({@code EXCn_POSITION}): where the string is plucked, as a
- * fraction β of its length (0..½). The burst minus itself shifted by β of a
- * period (circularly: the string is periodic) cancels every harmonic that
- * has a node there: β = ⅕ removes the 5th, 10th, …; ½ every even one. Done
- * once at note-on; 0 = off. Notes with a period over half the delay line
- * (below ~12 Hz) skip it.
+ * fraction β of its length (0..½). The string minus itself β of a period
+ * earlier cancels every harmonic that has a node there: β = ⅕ removes the
+ * 5th, 10th, …; ½ every even one. The loop is linear, so this notch on the
+ * string's output sounds the same as one in its burst (where it was until
+ * patch format 17), and it can move while the string rings. 0 = off; the
+ * notch comes in over the fader's first {@link #NOTCH_FULL}, so a position
+ * modulated through 0 doesn't jump. The string's level is set by its burst,
+ * the notched burst's by {@link #outGain}.
  *
  * Sync (string 2): string 1 flags the start of each of its periods; string
  * 2 then jumps its output tap back to the point in its own period where it
@@ -69,12 +72,25 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 	private static final float GOVERN_PULL = .01f, GOVERN_RECOVER = 1e-5f;
 	/** Damping above this freezes the loop (1 = no new input at all) */
 	private static final float MAX_DAMPING = 0.97f;
+	/** Position from which the notch is complete (below it fades in from 0 = off) */
+	private static final float NOTCH_FULL = .04f;
+	/** longest notch delay: half a period down to ~12 Hz, so the sync tap plus it stays in the line */
+	private static final float MAX_NOTCH_DELAY = LEN / 4;
+	/** Position follows its modulation in this time: a step (S&H, Turing) would click */
+	private static final float POSITION_SECONDS = .002f;
+	/** most the output makes up for a notch that leaves little of a loud burst */
+	private static final float MAX_OUT_GAIN = 2f;
 
 	private final float[] dly = new float[LEN];
 	private int w = 0;
 	private float apX1 = 0, apY1 = 0, lp = 0;
 	/** the pluck's ceiling, and the loop gain that holds the string under it (1 = none) */
 	private float ceiling = LOOP_BOUND, govern = 1;
+	/** output level: a burst whose notched form peaks over 1 is scaled to 1 (fixed per note, at the fader's Position) */
+	private float outGain = 1;
+	/** Position as it is now, with its modulation, smoothed; fresh: a new note starts right at it */
+	private float position = 0;
+	private boolean fresh = true;
 	/** string 1: samples into its current period (sync flags) */
 	private float periodPos = 0;
 	/** string 2 sync: output tap offset behind the newest sample, and samples since the last flag */
@@ -93,6 +109,8 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 	private final LFO lfo;
 	private final LFO lfo2;
 	private final int exciteIndex, dampingIndex, exciteLfoIndex, exciteLfo2Index, exciteTuringIndex, decayIndex, positionIndex;
+	// Position's matrix column (PW n)
+	private final int posLfoIx, posEnv1Ix, posEnv2Ix, posPressIx, posKeyIx, posVelIx, posWheelIx, posLfo2Ix, posTuringIx;
 	/** per-sample fallback scratch (AnalogSynthVoice.USE_BUFFER_PATH = false) */
 	private final float[] modEnvScratch = new float[P.SAMPLE_BUFFER_SIZE];
 	private final float[] outScratch = new float[P.SAMPLE_BUFFER_SIZE];
@@ -108,6 +126,15 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		exciteTuringIndex = isBase ? P.MOD_TURING_WAVE1_AMOUNT : P.MOD_TURING_WAVE2_AMOUNT;
 		decayIndex = isBase ? P.EXC1_DECAY : P.EXC2_DECAY;
 		positionIndex = isBase ? P.EXC1_POSITION : P.EXC2_POSITION;
+		posLfoIx = isBase ? P.MOD_PW1_AMOUNT : P.MOD_PW2_AMOUNT;
+		posEnv1Ix = isBase ? P.MOD_ENV1_PW1_AMOUNT : P.MOD_ENV1_PW2_AMOUNT;
+		posEnv2Ix = isBase ? P.MOD_ENV2_PW1_AMOUNT : P.MOD_ENV2_PW2_AMOUNT;
+		posPressIx = isBase ? P.MOD_PRESS_PW1_AMOUNT : P.MOD_PRESS_PW2_AMOUNT;
+		posKeyIx = isBase ? P.MOD_KEY_PW1_AMOUNT : P.MOD_KEY_PW2_AMOUNT;
+		posVelIx = isBase ? P.MOD_VEL_PW1_AMOUNT : P.MOD_VEL_PW2_AMOUNT;
+		posWheelIx = isBase ? P.MOD_WHEEL_PW1_AMOUNT : P.MOD_WHEEL_PW2_AMOUNT;
+		posLfo2Ix = isBase ? P.MOD_LFO2_PW1_AMOUNT : P.MOD_LFO2_PW2_AMOUNT;
+		posTuringIx = isBase ? P.MOD_TURING_PW1_AMOUNT : P.MOD_TURING_PW2_AMOUNT;
 		MidiHandler.registerReceiver(this);
 	}
 
@@ -122,6 +149,7 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		periodPos = 0;
 		tapOff = 0;
 		sinceSync = 0;
+		fresh = true;
 		syncCorrection = syncCorrectionStep = 0;
 		syncFadeRemaining = 0;
 
@@ -133,8 +161,7 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		final float sinevol = Math.max(-waveval, 0);
 		final float sawvol = 1 - Math.abs(waveval);
 		final float noisevol = Math.max(waveval, 0);
-		// the burst is made at 0..len-1, then placed (plucked at Position) just
-		// behind the write position: the newest `len` samples
+		// the burst is the newest `len` samples, just behind the write position
 		final int start = LEN - len;
 		float ramp = -1;
 		final float rampinc = 2f / len;
@@ -152,25 +179,8 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 			val += FastCalc.sin2pi(q2) * sinevol * 0.34f + FastCalc.sin2pi(quotient) * sinevol * .67f;
 			// fade out over the burst
 			val *= (1 - quotient);
-			dly[i] = val;
+			dly[start + i] = val;
 			ramp += rampinc;
-		}
-		// pluck position: minus itself β of a period later round the string
-		// (fractional: whole-sample shifts left the notches 10-20 dB shallow);
-		// the source (0..len-1) and target (start..) only overlap when len > LEN/2
-		final float shift = len <= LEN / 2 ? positionFraction(P.VAL[positionIndex]) * len : 0;
-		if (shift > 0) {
-			final int k = (int) shift;
-			final float t = shift - k;
-			for (int i = 0; i < len; ++i) {
-				int j = i - k;
-				if (j < 0) j += len;
-				final int j1 = j == 0 ? len - 1 : j - 1;
-				dly[start + i] = dly[i] - (dly[j] * (1 - t) + dly[j1] * t);
-			}
-		}
-		else {
-			System.arraycopy(dly, 0, dly, start, len);
 		}
 		// everything before the burst is the silence before the note
 		Arrays.fill(dly, 0, start, 0);
@@ -186,17 +196,32 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 			dly[i] = v;
 			maxa = Math.max(maxa, Math.abs(v));
 		}
+		// the peak of what is heard at first, the burst with Position's notch
+		// (round the string: it is periodic; the mean stays 0)
+		final float pv = clamp01(P.VAL[positionIndex]);
+		final float notch = notchDepth(pv);
+		final float shift = Math.min(positionFraction(pv) * len, MAX_NOTCH_DELAY);
+		final int k = (int) shift;
+		final float t = shift - k;
+		float maxNotched = 0;
+		for (int i = 0; i < len; ++i) {
+			int j = i - k;
+			if (j < 0) j += len;
+			final int j1 = j == 0 ? len - 1 : j - 1;
+			maxNotched = Math.max(maxNotched, Math.abs(dly[start + i] - notch * (dly[start + j] * (1 - t) + dly[start + j1] * t)));
+		}
+		final float level = 1 / Math.max(maxa, 1);
 		if (maxa > 1) {
-			final float factor = 1.0f / maxa;
 			for (int i = start; i < LEN; ++i) {
-				dly[i] *= factor;
+				dly[i] *= level;
 			}
 		}
+		outGain = Math.min(1 / (Math.max(maxNotched, 1) * level), MAX_OUT_GAIN);
 		ceiling = CEILING_OVER_PLUCK * Math.max(Math.min(maxa, 1), CEILING_FLOOR);
 		govern = 1;
 		// filter state as if the string had been ringing: with it at zero the
 		// first trip lost one burst sample, which spread a click over every
-		// harmonic (and kept Position's notches 10-25 dB shallow). Loop length
+		// harmonic (and made Position's notches 10-25 dB shallow). Loop length
 		// at the unmodulated pitch, as render() starts.
 		final float damping = Math.min(P.VAL[dampingIndex], MAX_DAMPING);
 		final float base = Math.max(f0 * P.PITCH_BEND_FACTOR, 1);
@@ -221,6 +246,22 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 	/** Position fader (0..1) → pluck point as a fraction of the string, 0 (off) … ½ (middle) */
 	public static float positionFraction(final float v) {
 		return v * .5f;
+	}
+
+	/** How much of Position's notch there is at v: all of it from {@link #NOTCH_FULL}, none at 0 (off) */
+	private static float notchDepth(final float v) {
+		return Math.min(v * (1 / NOTCH_FULL), 1);
+	}
+
+	private static float clamp01(final float v) {
+		return v > 0 ? (v < 1 ? v : 1) : 0; // NaN → 0
+	}
+
+	/** The string as heard from slot {@code at} of its line: minus itself {@code shift} samples earlier, × depth */
+	private static float notched(final float[] d, final int at, final float shift, final float depth) {
+		final int k = (int) shift;
+		final float t = shift - k;
+		return d[at & MASK] - depth * (d[(at - k) & MASK] * (1 - t) + d[(at - k - 1) & MASK] * t);
 	}
 
 	/**
@@ -269,6 +310,19 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 
 		final float damping = Math.min(P.VAL[dampingIndex], MAX_DAMPING);
 		final float lpIn = 1 - damping;
+
+		// Position: the fader plus its matrix column. LFO 1 and Env 1 change per
+		// sample, the rest once per buffer (smoothed below). Env 1 / 2 on the
+		// plain centred curve, as every engine's PW column
+		final float posLfo = P.VALXC[posLfoIx] * modAmount;
+		final float posEnv1 = P.VALC[posEnv1Ix];
+		final float posCtl = P.VAL[positionIndex] + env2v * P.VALC[posEnv2Ix] + pressure * P.VALXC[posPressIx]
+				+ kn * P.VALXC[posKeyIx] + noteVelocity * P.VALXC[posVelIx] + wh * P.VALXC[posWheelIx]
+				+ mod2Amount * P.VALXC[posLfo2Ix] * lfo2Val + tmv * P.VALXC[posTuringIx];
+		final float posK = 1 / (1 + POSITION_SECONDS * sampleRate);
+		float plucked = fresh ? clamp01(posCtl + lfo.bufferedValueAt(from) * posLfo + modEnvBuf[from] * posEnv1) : position;
+		fresh = false;
+		final float og = outGain;
 
 		float effFreq = effectiveFrequency;
 		final float targetFreq = targetFrequency;
@@ -355,31 +409,35 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 			d[wp] = s;
 			final int newest = wp;
 			wp = (wp + 1) & MASK;
+			plucked += (clamp01(posCtl + lfoVal * posLfo + modEnvVal * posEnv1) - plucked) * posK;
+			final float shift = Math.min(positionFraction(plucked) * period, MAX_NOTCH_DELAY);
+			final float notch = notchDepth(plucked);
 
 			if (!second) {
 				pos += 1;
 				final boolean flag = pos >= period;
 				if (flag) pos -= period;
 				syncOnFrameBuffer[i] = flag;
-				am_buffer[i] = s;
-				outBuf[i] = s * volume;
+				final float out = notched(d, newest, shift, notch) * og;
+				am_buffer[i] = out;
+				outBuf[i] = out * volume;
 			}
 			else if (syncIs) {
 				since++;
 				if (syncOnFrameBuffer[i]) {
-					final float before = d[(newest - (int) off) & MASK];
+					final float before = notched(d, newest - (int) off, shift, notch) * og;
 					off += since;
 					since = 0;
 					if (off >= period) off %= period;
-					final float after = d[(newest - (int) off) & MASK];
+					final float after = notched(d, newest - (int) off, shift, notch) * og;
 					syncCorrection += before - after;
 					syncFadeRemaining = SYNC_FADE_SAMPLES;
 					syncCorrectionStep = syncCorrection / SYNC_FADE_SAMPLES;
 				}
-				outBuf[i] = (d[(newest - (int) off) & MASK] + applySyncCorrection()) * (1 + ring * (am_buffer[i] - 1)) * volume;
+				outBuf[i] = (notched(d, newest - (int) off, shift, notch) * og + applySyncCorrection()) * (1 + ring * (am_buffer[i] - 1)) * volume;
 			}
 			else {
-				outBuf[i] = (s + applySyncCorrection()) * (1 + ring * (am_buffer[i] - 1)) * volume;
+				outBuf[i] = (notched(d, newest, shift, notch) * og + applySyncCorrection()) * (1 + ring * (am_buffer[i] - 1)) * volume;
 			}
 		}
 
@@ -388,6 +446,7 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		apX1 = ax1;
 		apY1 = ay1;
 		govern = gov;
+		position = plucked;
 		lp = s;
 		periodPos = pos;
 		tapOff = off;

@@ -147,10 +147,11 @@ function exciterBurst(excite, position, len = EXC_LEN) {
 		buf[i] = v;
 	}
 	// pluck position (ExciterOscillator.positionFraction): minus itself, shifted round the string
-	const k = Math.round(position * 0.5 * len);
+	// (NOTCH_FULL: the notch comes in over the fader's first 4 %)
+	const k = Math.round(position * 0.5 * len), notch = Math.min(position / 0.04, 1);
 	if (k > 0) {
 		const src = Float32Array.from(buf);
-		for (let i = 0; i < len; i++) buf[i] = src[i] - src[(i - k + len) % len];
+		for (let i = 0; i < len; i++) buf[i] = src[i] - notch * src[(i - k + len) % len];
 	}
 	// the engine takes the DC out of the burst
 	const mean = buf.reduce((a, b) => a + b, 0) / len;

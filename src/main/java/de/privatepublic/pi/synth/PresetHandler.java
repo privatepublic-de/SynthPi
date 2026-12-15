@@ -196,9 +196,12 @@ public class PresetHandler {
 	 *   <li>16 — an engine per oscillator: {@link P#OSC2_MODE} (older patches:
 	 *       OSC 1's, {@code OSC_MODE}, which was both), and string 1's Damping
 	 *       moved from {@code OSC2_WAVE} to {@link P#EXC1_DAMPING}.</li>
+	 *   <li>17 — the matrix's PW n column moves an Exciter's Position
+	 *       (ExciterOscillator); it did nothing there. Depths an older patch
+	 *       has left in it go to neutral where oscillator n is an Exciter.</li>
 	 * </ul>
 	 */
-	public static final int CURRENT_PATCH_VERSION = 16;
+	public static final int CURRENT_PATCH_VERSION = 17;
 
 	/** Brings a patch's assembled parameter values (defaults + its own) from
 	 * {@code version} up to {@link #CURRENT_PATCH_VERSION}. */
@@ -281,6 +284,17 @@ public class PresetHandler {
 			v[P.OSC2_MODE] = v[P.OSC_MODE];
 			v[P.EXC1_DAMPING] = v[P.OSC2_WAVE];
 		}
+		if (version < 17) {
+			// the PW columns began to move the Exciter's Position
+			neutralIfExciter(v, P.OSC_MODE, ADD_COLUMNS[1]);
+			neutralIfExciter(v, P.OSC2_MODE, ADD_COLUMNS[3]);
+		}
+	}
+
+	private static void neutralIfExciter(final float[] v, final int mode, final int[] cells) {
+		if (P.selectedOscillatorMode(v[mode]) == P.OscillatorMode.EXITER) {
+			for (final int cell : cells) v[cell] = .5f;
+		}
 	}
 
 	/** the matrix cells of Pitch 2, one per source */
@@ -307,7 +321,8 @@ public class PresetHandler {
 		return (float) (.5 + Math.copySign(Math.pow(Math.abs(d2), .25), d2) / 2);
 	}
 
-	/** The matrix cells of each additive oscillator's Wave and PW columns,
+	/** The matrix cells of each oscillator's Wave and PW columns (Additive's
+	 * two picks, the Exciter's Excite and Position),
 	 * {osc 1 wave, osc 1 pw, osc 2 wave, osc 2 pw}, in the order LFO, LFO 2,
 	 * Turing (bipolar sources), Env 1, Env 2, pressure, key, velocity, wheel. */
 	private static final int[][] ADD_COLUMNS = {

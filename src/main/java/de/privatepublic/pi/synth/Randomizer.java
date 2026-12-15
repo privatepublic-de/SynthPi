@@ -561,11 +561,14 @@ public class Randomizer {
 				case 2: // faster LFO 1
 					done = lfo1on && neutral(P.MOD_WHEEL_LFORATE_AMOUNT) && set(P.MOD_WHEEL_LFORATE_AMOUNT, plusHz(range(2, 12)));
 					break;
-				case 3: // the timbre: VA Shape, Table position, Additive brightness (the exciter has no wheel column)
+				case 3: // the timbre: VA Shape, Table position, Additive brightness, the Exciter's Position
 					if (va1) {
 						done = neutral(P.MOD_WHEEL_PW1_AMOUNT) && set(P.MOD_WHEEL_PW1_AMOUNT, xc(signed(.3f, .6f)));
+					} else if (exc1) { // Position, towards the farther end of the string
+						done = neutral(P.MOD_WHEEL_PW1_AMOUNT)
+							&& set(P.MOD_WHEEL_PW1_AMOUNT, xc(P.VAL[P.EXC1_POSITION] < .5f ? range(.3f, .6f) : -range(.3f, .6f)));
 					} else {
-						done = !exc1 && neutral(P.MOD_WHEEL_WAVE1_AMOUNT) && set(P.MOD_WHEEL_WAVE1_AMOUNT, xc(signed(.3f, .6f)));
+						done = neutral(P.MOD_WHEEL_WAVE1_AMOUNT) && set(P.MOD_WHEEL_WAVE1_AMOUNT, xc(signed(.3f, .6f)));
 					}
 					break;
 				case 4: // the second oscillator: in, or up (sync sweeps, 1–3 octaves)
