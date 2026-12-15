@@ -1,7 +1,7 @@
 # /etc/default/synthpi — tuning knobs for synthpi.service and synthpi-kiosk.service.
 # Edit, then: sudo systemctl restart synthpi
 
-# JVM: Pi 3B has 1 GB shared with the browser, so cap the heap.
+# JVM: a fixed 512 MB heap (Pi 4B, 3 GB; on a 1 GB Pi 3B use -Xms128m -Xmx256m).
 # Generational ZGC: sub-millisecond pauses. With the default on a 1 GB Pi
 # (SerialGC) every collection stopped the audio thread for 25-60 ms, longer
 # than the output buffer: audible dropouts, worst right after start and
@@ -11,7 +11,12 @@
 # hasn't run lately: after ~20 min untouched the voice and oscillator code
 # was gone, and the next chords ran slow while C2 compiled it all again
 # (hundreds of resyncs on the Pi 3B; 4 with the flag).
-SYNTHPI_JAVA_OPTS="-XX:+UseZGC -XX:+ZGenerational -XX:-UseCodeCacheFlushing -Xms128m -Xmx256m -Djava.awt.headless=true"
+# -XX:-ZProactive, and the larger heap: no collections while playing. ZGC
+# ran a major collection on its own every 2-3 min, and as it moved the
+# engine's objects the audio thread sometimes did that work itself: a
+# dropout at buffer 64 (Pi 4B, 2026-12-15). Collections now only run when
+# the heap fills; in 7 min of the live bench at 8 voices none did.
+SYNTHPI_JAVA_OPTS="-XX:+UseZGC -XX:+ZGenerational -XX:-ZProactive -XX:-UseCodeCacheFlushing -Xms512m -Xmx512m -Djava.awt.headless=true"
 
 # SynthPi options (see: java -jar SynthPi.jar -help).
 # The audio buffer size is NOT set here, so it can be changed in the UI's
