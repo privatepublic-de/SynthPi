@@ -1669,14 +1669,14 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
   opacity: 0.38;
 }
 
-/* Save is the browser's main action: the primary look of the save
-   dialog's Save and the question's OK */
+/* Save is the browser's main action: filled in the teal no patch type
+   uses (TYPE_COLORS), so it reads neither as a picked switch nor as a type */
 .fui .modal-header #btn-patch-save {
   padding: 0 20px;
   font-weight: bold;
   color: var(--hi-ink);
-  background: var(--hi);
-  border-color: var(--hi);
+  background: var(--tint-4);
+  border-color: var(--tint-4);
 }
 
 /* the second header button (Save) sits right of Randomize */
