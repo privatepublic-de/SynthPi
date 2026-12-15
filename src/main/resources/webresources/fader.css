@@ -1415,6 +1415,7 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
 }
 .fui .modal .patch-row {
   margin: 0;
+  min-width: 0; /* a long name is cut, the two columns stay equal */
   min-height: 46px;
 }
 .fui .modal .patch-entry {
@@ -1441,7 +1442,21 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
   min-width: 58px;
   font-size: 11px;
 }
-.fui #patchlistwindow .patch-entry.current .meta {
+/* bank and slot at the row's end, one column: U = yours (bright), F = factory */
+.fui .modal .patch-entry .slot {
+  flex: none;
+  min-width: 42px;
+  text-align: right;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-dim);
+}
+.fui .modal .patch-entry .slot.user {
+  color: var(--ink);
+  font-weight: 600;
+}
+.fui #patchlistwindow .patch-entry.current .meta,
+.fui #patchlistwindow .patch-entry.current .slot {
   color: #1a1715;
 }
 /* ---- tag chips: list filter and save dialog (patches.js) -----------------

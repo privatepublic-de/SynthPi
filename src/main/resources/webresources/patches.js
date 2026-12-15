@@ -16,7 +16,7 @@ import * as modal from "./modal.js";
 import { isKiosk } from "./kiosk.js";
 import { OSC_ENGINES, modeKeyOf } from "./layout.js";
 import { InitPicker } from "./initpicker.js";
-import { BankGrid, FACTORY_BANKS, USER_BANKS, isUserBank, parsePlace, setFromZero, slotLabel } from "./banks.js";
+import { BankGrid, FACTORY_BANKS, USER_BANKS, isUserBank, onNumbering, parsePlace, setFromZero, slotLabel } from "./banks.js";
 
 const USER_BANK_LIST = Array.from({ length: USER_BANKS }, (_, i) => FACTORY_BANKS + i);
 
@@ -47,6 +47,7 @@ class Patches {
 		// facet, the source (User / Factory) one of them. OR inside a facet, AND across facets. Previous/next
 		// steps through what the filter shows.
 		this.items = []; // every listed patch, display order, with its row
+		onNumbering(() => this.items.forEach((item) => this._labelRow(item)));
 		this.vocab = null;
 		this.filter = loadFilter();
 		// save dialog: the tags picked, kept while the dialog is open
@@ -434,7 +435,13 @@ class Patches {
 		const meta = document.createElement("span");
 		meta.className = "meta";
 		meta.textContent = item.auto.join(" ");
-		link.append(name, meta);
+		// whose it is and where it sits: "U1·3" / "F1·13", as on the patch button
+		const slot = document.createElement("span");
+		slot.className = `slot ${item.source}`;
+		slot.title = item.source === "user" ? "User patch" : "Factory patch";
+		item.slotEl = slot;
+		this._labelRow(item);
+		link.append(name, meta, slot);
 		// the list stays open: browse and audition patches one tap each
 		// (the loaded one is highlighted); × or the dimmer closes it
 		link.addEventListener("click", (ev) => {
@@ -443,6 +450,13 @@ class Patches {
 		});
 		wrap.appendChild(link);
 		return wrap;
+	}
+
+	/** A row's slot mark, again when the slot numbering changes. */
+	_labelRow(item) {
+		item.slotEl.textContent = Number.isInteger(item.midibank) && Number.isInteger(item.slot)
+			? slotLabel(item.midibank, item.slot)
+			: SOURCE_TAGS[item.source];
 	}
 
 	// ---- tag filter -------------------------------------------------------
