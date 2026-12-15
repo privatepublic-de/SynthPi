@@ -1669,6 +1669,16 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
   opacity: 0.38;
 }
 
+/* Save is the browser's main action: the primary look of the save
+   dialog's Save and the question's OK */
+.fui .modal-header #btn-patch-save {
+  padding: 0 20px;
+  font-weight: bold;
+  color: var(--hi-ink);
+  background: var(--hi);
+  border-color: var(--hi);
+}
+
 /* the second header button (Save) sits right of Randomize */
 .fui .modal-header .modal-action + .modal-action {
   margin-left: 0;
