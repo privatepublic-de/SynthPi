@@ -84,7 +84,7 @@ function control(ctl, n) {
 			return `<div${attrs([
 				...common(ctl, ctl.strip ? "select strip" : "select vertical col", n),
 				["style", gridCol(ctl.col)],
-				["data-glyphs", !!ctl.strip],
+				["data-glyphs", !!(ctl.strip || ctl.glyphs)],
 				["data-label", ctl.hideLabel ? undefined : ctl.label],
 				["aria-label", ctl.hideLabel ? ctl.label : undefined],
 				["data-osc", fill(ctl.path, n)],

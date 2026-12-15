@@ -1178,7 +1178,9 @@ body.notestrip-open .page[data-page="fx"] .mod {
   background: var(--color);
   color: #1a1715;
 }
-.fui .select.strip svg {
+.fui .select.strip svg,
+.fui .col .option svg {
+  flex: none;
   width: 28px;
   height: 14px;
   fill: none;

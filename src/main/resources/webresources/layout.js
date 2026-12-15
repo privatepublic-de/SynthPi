@@ -76,6 +76,8 @@
 //             finger travel per step, the wheel and arrow keys one step;
 //             rest: the step a double-tap returns to (default 0). Value
 //             text from the synth (wave and ratio names)
+//   glyphs    select: the options as wave symbols (controls.js GLYPHS), their
+//             names as tooltips; a strip always has them
 //   hideLabel select: no label line over the options (the Sub's Wave: the
 //             module title says it); still its accessible name
 //   mod       fader: the matrix column (matrix.js TARGETS index) that
@@ -229,7 +231,7 @@ function vaOsc(n) {
 		id: `va${n}`, engine: "blep", title: null, header: false, span: 2, scope: n,
 		controls: [
 			{
-				kind: "select", path: `/osc/${n}/wave`, label: "Wave", options: WAVES, stepFloor: true, col: 1,
+				kind: "select", path: `/osc/${n}/wave`, label: "Wave", options: WAVES, glyphs: true, stepFloor: true, col: 1,
 				// only the VA oscillator reads OSC 2 keytracking (BlepOscillator)
 				foot: n === 2 ? [{ path: "/osc/2/keytrack", label: "Key Follow", tip: "Keytracking (off: OSC 2 keeps one pitch on every key)" }] : undefined,
 			},
