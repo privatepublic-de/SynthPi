@@ -416,8 +416,7 @@ body.fui {
    alone says it's a switch, no frame and no fill, so they don't read as
    the selected tab or option next to them and a row of them doesn't crowd
    a header. Off: a dark ring, dim label. On: the lamp lit in the page
-   colour, the label at full ink. The same lamp in Settings, the note
-   strip's Hold and the desktop keyboard's Pedal. */
+   colour, the label at full ink. The same lamp in Settings. */
 .fui .toggle.chip,
 .fui .toggle.chip.selected {
   padding: 0 6px 0 4px;
@@ -497,8 +496,9 @@ body.fui {
    The round lamp only ever means on/off. Every fader label keeps a 1 px
    border, so pills and plain names sit on one line. */
 .tf > label {
+  padding: 0 0 0 1px; /* a J reaches left of its box */
   border: 1px solid transparent;
-  border-radius: 9px;
+  /* no radius: it would clip the last letter's corner */
 }
 .modable > label,
 .modable > b,
@@ -747,6 +747,18 @@ body.fui {
 .modlink {
   cursor: pointer;
 }
+/* a fader's name is a low pill: its touch area also takes the gaps around it,
+   up to the header or the fader above and down to its own track. (The label
+   must not clip it: fitLabels makes long names fit instead.) */
+.tf > label.modlink {
+  position: relative;
+  overflow: visible;
+}
+.tf > label.modlink::after {
+  content: "";
+  position: absolute;
+  inset: -9px 0 -6px; /* (no wider: fitLabels measures it too) */
+}
 .modlink:focus-visible {
   outline: 2px solid var(--color);
   outline-offset: 2px;
@@ -940,6 +952,11 @@ body[data-osc-sel="1"] .oscblock[data-osc-n="2"] { grid-column: 6 / span 3; }
 }
 .mod.oscblock > .side[data-mod="osc2tune"] {
   grid-row: 2;
+  padding-bottom: 3px; /* its faders end where Mix's upper ones do */
+}
+/* and the extra's start where the engine's lower row does */
+.mod.oscblock[data-osc-n="2"] > .side:not([data-mod="osc2tune"]) {
+  --head: 23px;
 }
 /* the line beside them over the full height, also with Tune alone */
 .mod.oscblock[data-osc-n="2"] > .side {
@@ -1079,16 +1096,55 @@ body:not(.same-engine) .both {
   line-height: 20px;
   text-align: center;
 }
+.ns-hold.on .sw-track,
 .toggle.sw.selected .sw-track {
   border-color: var(--color);
   background: color-mix(in srgb, var(--color) 32%, var(--well));
 }
+.ns-hold.on .sw-track::after,
 .toggle.sw.selected .sw-track::after {
   content: "On";
   left: auto;
   right: 2.5px;
   background: var(--color);
   color: #1a1715;
+}
+/* the note strip open: the page is a quarter shorter and option lists lose
+   the most. Switches under one take a single line, the name beside a small
+   pill without its word (both words don't fit the column); the options sit
+   closer, and the FX page, two modules high, gets lower headers. */
+body.notestrip-open .col.select {
+  gap: 2px;
+}
+body.notestrip-open .col.select > .switches:not(.lead) {
+  gap: 0;
+}
+body.notestrip-open .col.select > .switches:not(.lead) > .sw {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  width: 100%;
+  max-width: 84px;
+  align-self: center;
+  height: 27px;
+}
+body.notestrip-open .col.select > .switches:not(.lead) .sw-name {
+  font-size: 12px;
+  letter-spacing: -0.3px;
+}
+body.notestrip-open .col.select > .switches:not(.lead) .sw-track {
+  flex: 0 0 26px;
+  height: 16px;
+}
+body.notestrip-open .col.select > .switches:not(.lead) .sw-track::after {
+  content: "";
+  top: 2px;
+  bottom: 2px;
+  width: 10px;
+}
+body.notestrip-open .page[data-page="fx"] .mod {
+  --head: 30px;
 }
 
 /* a strip select (layout.js strip: the Sub's Wave): its options as glyphs
@@ -1173,6 +1229,9 @@ body:not(.same-engine) .both {
 .tf.narrow {
   --tf-w: 70%;
   --tf-cap: 3px;
+}
+.tf.narrow .tf-cap {
+  letter-spacing: -0.4px; /* "+100" */
 }
 .tf-fill {
   position: absolute;
@@ -1293,13 +1352,20 @@ body:not(.same-engine) .both {
 }
 .tf label {
   order: -1; /* label above the track, right under the module header */
+  box-sizing: border-box;
   max-width: 100%;
   font-size: 13px;
   line-height: 15px;
   color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+  text-overflow: clip; /* a fraction of a pixel over is no "…"; longer ones fitLabels shrinks */
+}
+
+/* the OSC page's columns reach the panels' edges: names keep clear of them */
+.oscblock .tf > label,
+.mod[data-mod="oscmix"] .tf > label {
+  max-width: calc(100% - 4px);
 }
 
 /* a name too wide for its column with the Pi's wider font, or in a
@@ -2715,6 +2781,15 @@ body.desk #limiter > i {
   aspect-ratio: auto;
   max-height: none;
 }
+/* equal gaps Type · pad · graph, the graph's edge over the last fader's cap */
+.mod[data-mod="filter"] > .envgraph {
+  margin: 0 8px 0 3px;
+}
+/* six types share the column's height, down to where the faders end */
+.mod[data-mod="filter"] > .col.select > .option {
+  flex: 1 1 40px;
+  max-height: 60px;
+}
 .mod[data-mod="filter"] .xy-values {
   display: none;
 }
@@ -2949,12 +3024,12 @@ body:not(.desk) .tm-steps {
 }
 /* additive spectrum pad (layout.js addOsc): the strip goes, the pad draws
    the spectrum itself. Its faders take the height the lower of two modules
-   beside it gives its own (caption 26, row gaps, bottom padding: .side), so
+   beside it gives its own (caption 23, row gaps, bottom padding: .side), so
    they line up with Partials under Tune, and the pad gets the rest: about
    square on the Pi. */
 .mod.has-scope.two-rows.graph-view {
   /* (% counts without the 6px bottom padding: half of it back) */
-  grid-template-rows: var(--head) minmax(0, 1fr) calc(50% + 3px - 36px);
+  grid-template-rows: var(--head) minmax(0, 1fr) calc(50% + 3px - 33px);
 }
 .mod.has-scope.graph-view > .scope {
   display: none;
@@ -3009,7 +3084,7 @@ body:not(.desk) .tm-steps {
 }
 .pad-faders.vert > .tf.modable > label,
 .pad-faders.vert > .tf.modtarget > label {
-  padding: 0 4px;
+  padding: 0 3px;
 }
 /* a fader that does nothing right now (data-idle-on is 0): dimmed, still works */
 .tf.idle > label,
@@ -3181,34 +3256,22 @@ body.fui.warming:not(.connecting)::after {
   color: #1a1715;
   box-shadow: none;
 }
-/* Hold is a switch, the lamp as on .toggle.chip; a faint frame since it
-   is a pedal you stand on, not a setting (the desktop Pedal too) */
+/* Hold is a slide switch like those in the columns (the desktop's Pedal too),
+   in a faint frame: the whole field is the button */
 #notestrip .ns-hold,
 #notestrip .ns-hold.on {
+  --color: var(--hi);
   border: 1px solid var(--line);
-  flex: 0 0 60px;
+  flex: 0 0 66px;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  font-size: 14px;
-  color: var(--ink-dim);
+  gap: 4px;
   background: transparent;
 }
-#notestrip .ns-hold::before {
-  content: "";
-  flex: 0 0 auto;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1.5px var(--ink-off);
-}
-#notestrip .ns-hold.on {
-  color: var(--ink);
-}
-#notestrip .ns-hold.on::before {
-  background: var(--hi);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--hi) 30%, transparent);
+#notestrip .ns-hold > .sw-track {
+  width: 52px;
 }
 .ns-bend {
   flex: 0 0 48px;
@@ -3398,15 +3461,12 @@ body.connecting #idle-screen {
   fill: var(--ink-dim);
   font-size: 10px;
 }
-/* off: dashed and see-through, the signal passing it by */
+/* off: the colour goes out of it, as on the FLT page */
 .routing-flow .rt-filter.off rect {
-  fill: var(--well);
-  fill-opacity: 0.6;
-  stroke: var(--ink-off);
-  stroke-dasharray: 4 3;
+  stroke: var(--unlit);
 }
 .routing-flow .rt-filter.off text {
-  fill: var(--ink-off);
+  fill: var(--ink-dim);
 }
 .routing-flow .rt-filter:focus-visible rect {
   stroke-width: 3;

@@ -369,7 +369,7 @@ export const PAGES = [
 					{ kind: "fader", path: "/filter/{n}/freq", label: "Cutoff", col: 2, row: 2, mod: { 1: 6, 2: 7 } },
 					{ kind: "fader", path: "/filter/{n}/res", label: "Reso", col: 3, row: 2, mod: { 1: 17, 2: 18 } },
 					{ kind: "fader", path: "/filter/{n}/overload", label: "Drive", col: 4, row: 2 },
-					{ kind: "fader", path: "/filter/{n}/kbdtracking", label: "Keytrack", col: 5, row: 2 },
+					{ kind: "fader", path: "/filter/{n}/kbdtracking", label: "Key Follow", tip: "Keytracking: the cutoff follows the played key", col: 5, row: 2 },
 					{ kind: "fader", path: "/filter/{n}/env/amount", label: "Env Amount", bipolar: true, col: 6, row: 2 },
 					envelope("/filter/{n}/env", 7, "/filter/{n}/velocity"),
 				],

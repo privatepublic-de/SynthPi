@@ -497,7 +497,10 @@ function initTabs(isDesk) {
 	let timer = 0;
 	window.addEventListener("resize", () => {
 		clearTimeout(timer);
-		timer = setTimeout(layout, 150);
+		timer = setTimeout(() => {
+			layout();
+			fitLabels(); // the columns changed, also with the same panes
+		}, 150);
 	});
 	return { get panes() { return panes; }, show };
 }
@@ -507,6 +510,15 @@ function initTabs(isDesk) {
  * of ending in an ellipsis. Measured on the pages shown (a hidden one has
  * no width) once a page shows or a name changes; the MTX labels wrap. */
 let fitQueued = false;
+const textRange = document.createRange();
+/** the text against the room inside the padding: WebKit's scrollWidth leaves
+ * the padding after it out, so a pill's text could run onto its edge */
+function tooWide(l) {
+	textRange.selectNodeContents(l);
+	const cs = getComputedStyle(l);
+	const room = l.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+	return textRange.getBoundingClientRect().width / zoomOf(l) > room + 1;
+}
 function fitLabels() {
 	if (fitQueued) return;
 	fitQueued = true;
@@ -515,9 +527,9 @@ function fitLabels() {
 		document.querySelectorAll(".page.shown:not(.mtx) .tf > label").forEach((l) => {
 			if (!l.clientWidth) return;
 			l.classList.remove("fit-1", "fit-2");
-			if (l.scrollWidth <= l.clientWidth) return;
+			if (!tooWide(l)) return;
 			l.classList.add("fit-1");
-			if (l.scrollWidth > l.clientWidth) l.classList.replace("fit-1", "fit-2");
+			if (tooWide(l)) l.classList.replace("fit-1", "fit-2");
 		});
 	});
 }

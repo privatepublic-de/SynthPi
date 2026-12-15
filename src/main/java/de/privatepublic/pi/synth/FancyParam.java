@@ -248,7 +248,7 @@ public class FancyParam {
 				result = FORMAT_FLOAT2.format(calculatedVal) + " Hz";
 			}
 			else {
-				result = FORMAT_FLOAT.format(calculatedVal) + " Hz";
+				result = (calculatedVal < 99.95f ? FORMAT_FLOAT : FORMAT_INT).format(calculatedVal) + " Hz";
 			}
 			break;
 		case P.TURING_RATE:
@@ -270,11 +270,15 @@ public class FancyParam {
 		case P.FILTER2_FREQ:
 			// as the filter: MAX·v⁴, at least MIN (the same for every filter type)
 			calculatedVal = Math.max(MultiModeFilter.MIN_STABLE_FREQUENCY, MultiModeFilter.MAX_STABLE_FREQUENCY*(value*value*value*value));
-			if (calculatedVal>=100) {
+			// in k from 1000 on, as the pad's axis: "21600 Hz" is wider than a cap
+			if (calculatedVal >= 1000) {
+				result = (calculatedVal < 10000 ? FORMAT_FLOAT2 : FORMAT_FLOAT).format(calculatedVal / 1000) + "k";
+			}
+			else if (calculatedVal>=100) {
 				result = Math.round(calculatedVal)+" Hz";
 			}
 			else {
-				result = FORMAT_FLOAT2.format(calculatedVal)+" Hz";
+				result = FORMAT_FLOAT.format(calculatedVal)+" Hz";
 			}
 			break;
 		case P.OSC1_WAVE_SET:
@@ -304,15 +308,15 @@ public class FancyParam {
 			long millis = Math.round(EnvADSR.MIN_TIME_MILLIS+(EnvADSR.MAX_TIME_MILLIS-EnvADSR.MIN_TIME_MILLIS)*(value*value*value*value));
 			float seconds;
 			if (millis<100) {
-				result = millis +"ms";
+				result = millis + " ms";
 			}
 			else if (millis<10000) {
 				seconds = (float) Math.round(millis/1000d * 100) / 100;
-				result = seconds +"s";
+				result = seconds + " s";
 			}
 			else {
 				seconds = (float) Math.round(millis/1000d * 10) / 10;
-				result = seconds +"s";
+				result = seconds + " s";
 			}
 			break;
 		case P.ADD1_FORMANT:
@@ -322,29 +326,29 @@ public class FancyParam {
 			break;
 		case P.ADD1_FOCUS:
 		case P.ADD2_FOCUS:
-			result = value > 0 ? Math.round(value * 100) + "%" : "OFF";
+			result = value > 0 ? Math.round(value * 100) + "%" : "Off";
 			break;
 		case P.ADD_DECAY: {
 			// time for a partial an octave above the fundamental to halve
 			final float r = AdditiveOscillator.decayRate(value);
-			if (r <= 0) result = "OFF";
-			else if (1 / r < 1) result = Math.round(1000 / r) + "ms";
-			else result = FORMAT_FLOAT2.format(1 / r) + "s";
+			if (r <= 0) result = "Off";
+			else if (1 / r < 1) result = Math.round(1000 / r) + " ms";
+			else result = FORMAT_FLOAT2.format(1 / r) + " s";
 			break;
 		}
 		case P.EXC1_DECAY:
 		case P.EXC2_DECAY: {
 			final float t = ExciterOscillator.decaySeconds(value);
 			if (Float.isInfinite(t)) result = "∞";
-			else if (t < 1) result = Math.round(t * 1000) + "ms";
-			else if (t < 10) result = FORMAT_FLOAT2.format(t) + "s";
-			else result = FORMAT_FLOAT.format(t) + "s";
+			else if (t < 1) result = Math.round(t * 1000) + " ms";
+			else if (t < 10) result = FORMAT_FLOAT2.format(t) + " s";
+			else result = FORMAT_FLOAT.format(t) + " s";
 			break;
 		}
 		case P.EXC1_POSITION:
 		case P.EXC2_POSITION:
 			// share of the string length from its end; ½ = the middle
-			result = value > 0 ? FORMAT_INT.format(ExciterOscillator.positionFraction(value) * 100) + "%" : "OFF";
+			result = value > 0 ? FORMAT_INT.format(ExciterOscillator.positionFraction(value) * 100) + "%" : "Off";
 			break;
 		case P.OSC2_SYNC:
 		case P.FILTER1_ENV_VELOCITY_SENS:
@@ -369,7 +373,7 @@ public class FancyParam {
 		case P.CHORUS_ENSEMBLE:
 		case P.TURING_SYNC:
 		case P.TURING_KEY:
-			result = value>0?"ON":"OFF";
+			result = value>0?"On":"Off";
 			break;
 		case P.FILTER_PARALLEL:
 //			result = value>0?"parallel":"serial";
@@ -413,14 +417,14 @@ public class FancyParam {
 		case P.FM_DECAY: {
 			// the index's half-life
 			final float t = FmOscillator.decaySeconds(value);
-			if (t <= 0) result = "OFF";
-			else if (t < 1) result = Math.round(t * 1000) + "ms";
-			else result = FORMAT_FLOAT2.format(t) + "s";
+			if (t <= 0) result = "Off";
+			else if (t < 1) result = Math.round(t * 1000) + " ms";
+			else result = FORMAT_FLOAT2.format(t) + " s";
 			break;
 		}
 		case P.FM_KEY: {
 			final int k = Math.round((value - .5f) * 200);
-			result = k == 0 ? "OFF" : (k > 0 ? "+" : "") + k;
+			result = k == 0 ? "Off" : (k > 0 ? "+" : "") + k;
 			break;
 		}
 		case P.OSC2_TUNING_FINE:
@@ -470,21 +474,23 @@ public class FancyParam {
 		case P.REVERB_SIZE: {
 			// the tail's RT60
 			final float t = P.IS[P.REVERB_TYPE] ? PlateReverb.decaySeconds(value) : Freeverb.decaySeconds(value);
-			result = t < 10 ? FORMAT_FLOAT.format(t) + "s" : Math.round(t) + "s";
+			result = t < 10 ? FORMAT_FLOAT.format(t) + " s" : Math.round(t) + " s";
 			break;
 		}
 		case P.CHORUS_RATE: {
 			// the slow LFO of the current mode
 			final float hz = Chorus.rateHz(P.IS[P.CHORUS_ENSEMBLE], value);
-			result = hz < 1 ? FORMAT_FLOAT2.format(hz) + "Hz" : FORMAT_FLOAT.format(hz) + "Hz";
+			result = hz < 1 ? FORMAT_FLOAT2.format(hz) + " Hz" : FORMAT_FLOAT.format(hz) + " Hz";
 			break;
 		}
-		case P.CHORUS_MOD_DEPTH:
-			// the slow delay swing of the current mode
-			result = "±" + FORMAT_FLOAT.format(Chorus.depthMs(P.IS[P.CHORUS_ENSEMBLE], value)) + "ms";
+		case P.CHORUS_MOD_DEPTH: {
+			// the slow delay swing (±) of the current mode
+			final float ms = Chorus.depthMs(P.IS[P.CHORUS_ENSEMBLE], value);
+			result = (ms < 9.95f ? FORMAT_FLOAT : FORMAT_INT).format(ms) + " ms";
 			break;
+		}
 		case P.REVERB_PREDELAY:
-			result = value <= 0 ? "Off" : Math.round(Freeverb.preDelayMs(value)) + "ms";
+			result = value <= 0 ? "Off" : Math.round(Freeverb.preDelayMs(value)) + " ms";
 			break;
 		case P.DELAY_RATE:
 		case P.DELAY_RATE_RIGHT: {
@@ -495,18 +501,18 @@ public class FancyParam {
 			float freq = 2000.0f*(.001f+.999f*P.VALX[paramindex]);
 			millis = Math.round(freq);
 			if (millis<10) {
-				result = FORMAT_FLOAT2.format(freq) +"ms";
+				result = FORMAT_FLOAT2.format(freq) + " ms";
 			}
 			else if (millis<100) {
-				result = millis +"ms";
+				result = millis + " ms";
 			}
 			else if (millis<10000) {
 				seconds = (float) Math.round(millis/1000d * 100) / 100;
-				result = seconds +"s";
+				result = seconds + " s";
 			}
 			else {
 				seconds = (float) Math.round(millis/1000d * 10) / 10;
-				result = seconds +"s";
+				result = seconds + " s";
 			}
 			break;
 		}

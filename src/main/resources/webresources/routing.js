@@ -4,7 +4,7 @@
 //  - Serial: both oscillators summed through Filter 1, then Filter 2; mono
 //  - Parallel: the sum into both filters, Filter 1 left, Filter 2 right
 //  - Per OSC: OSC 1 into Filter 1 (left), OSC 2 into Filter 2 (right)
-//  - a filter that is off: dashed, the signal passes it by. In Parallel
+//  - a filter that is off: grey, the signal passes it by. In Parallel
 //    only its own oscillator passes (the engine's off cases); with both
 //    off every routing is the dry stereo pair
 // The output is a stereo bar, L to R: each side's line ends where it sits
