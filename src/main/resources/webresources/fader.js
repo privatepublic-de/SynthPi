@@ -376,6 +376,7 @@ class TouchFader {
 	_set(v) {
 		this.value = v;
 		const pos = this.mix ? 1 - v : v; // position on the track, 0 = bottom
+		if (this.mix) this.el.classList.toggle("to-first", v < 0.5);
 		this.el.style.setProperty("--v", pos);
 		const [start, size] = this.horiz ? ["left", "width"] : ["bottom", "height"];
 		if (this.bipolar) {

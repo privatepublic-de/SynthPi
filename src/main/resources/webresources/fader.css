@@ -50,11 +50,12 @@ body {
   --engine1: var(--eng-blep);
   --engine2: var(--eng-blep);
 }
-/* the OSC page and its tab follow OSC 1; a module that belongs to an engine
-   (an oscillator's, an extra: layout.js `engine`) takes that engine's
-   colour, OSC 2 Tune OSC 2's */
+/* the OSC page: what both oscillators share (its tab, Voice, Mix) is a
+   neutral warm white, so an engine's colour always means one oscillator: a
+   module that belongs to an engine (an oscillator's, an extra: layout.js
+   `engine`) takes that engine's, OSC 2's Tune OSC 2's */
 .catosc {
-  --color: var(--engine1);
+  --color: #e2dbd2;
   color: var(--color);
 }
 [data-engine="blep"] { --eng: var(--eng-blep); }
@@ -1207,6 +1208,29 @@ body:not(.same-engine) .both {
 }
 .tf-end.bottom {
   bottom: 3px;
+}
+/* OSC 1·2: each end, and the fill towards it, in that oscillator's engine's
+   colour; the cap stays neutral */
+.tf[data-osc="/osc/mix"] .tf-end {
+  --end: var(--engine2);
+  bottom: 0;
+  opacity: 1;
+  line-height: 20px;
+  font-weight: 600;
+  color: #1a1715;
+  background: var(--end);
+  border-radius: 6px;
+}
+.tf[data-osc="/osc/mix"] .tf-end.top {
+  --end: var(--engine1);
+  top: 0;
+  bottom: auto;
+}
+.tf[data-osc="/osc/mix"] .tf-fill {
+  background: color-mix(in srgb, var(--engine2) 58%, var(--track));
+}
+.tf[data-osc="/osc/mix"].to-first .tf-fill {
+  background: color-mix(in srgb, var(--engine1) 58%, var(--track));
 }
 .tf-cap {
   position: absolute;
