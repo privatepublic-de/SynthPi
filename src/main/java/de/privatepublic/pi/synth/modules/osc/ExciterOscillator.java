@@ -1,7 +1,7 @@
 package de.privatepublic.pi.synth.modules.osc;
 
 import java.util.Arrays;
-import java.util.Random;
+import java.util.SplittableRandom;
 
 import de.privatepublic.pi.synth.P;
 import de.privatepublic.pi.synth.util.FastCalc;
@@ -83,7 +83,13 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 	/** Decay's gain per trip, kept until the fader or the pitch changes (a pow per buffer cost ~15%) */
 	private float decayG = 1, decayForV = 1, decayForFreq = 0;
 
-	private final Random random = de.privatepublic.pi.synth.util.Seeds.random();
+	/** The burst's noise. SplittableRandom, not java.util.Random: the same
+	 * Gaussian noise, but Random is thread-safe (an atomic update per number)
+	 * and its nextGaussian runs StrictMath log and sqrt. On the Pi 4B, 8 voices
+	 * starting in one buffer (notes queued behind a stolen voice's fade all
+	 * start together) spent ~0.7 ms of their ~1.2 ms in it, enough to miss
+	 * the deadline at buffer 64; SplittableRandom takes ~0.08 ms. */
+	private final SplittableRandom random = de.privatepublic.pi.synth.util.Seeds.splittable();
 	private final LFO lfo;
 	private final LFO lfo2;
 	private final int exciteIndex, dampingIndex, exciteLfoIndex, exciteLfo2Index, exciteTuringIndex, decayIndex, positionIndex;
@@ -140,8 +146,10 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 			val += (noise + prevnoise) * .5f;
 			prevnoise = noise;
 			final float quotient = i / (float) len;
-			// sine: fundamental and 2nd harmonic
-			val += (float) (Math.sin(PI2 * 2 * quotient) * sinevol * 0.34 + Math.sin(PI2 * quotient) * sinevol * .67);
+			// sine: fundamental and 2nd harmonic (the engine's polynomial sine:
+			// Math.sin cost ~0.25 ms of a full 8-voice start on the Pi 4B)
+			final float q2 = 2 * quotient - (int) (2 * quotient);
+			val += FastCalc.sin2pi(q2) * sinevol * 0.34f + FastCalc.sin2pi(quotient) * sinevol * .67f;
 			// fade out over the burst
 			val *= (1 - quotient);
 			dly[i] = val;

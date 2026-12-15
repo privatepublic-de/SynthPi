@@ -214,7 +214,10 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 		return Float.intBitsToFloat(((int) fl + 127) << 23) * p;
 	}
 
-	private static float clamp01(final float v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
+	/** Branch-free (Math.min / max compile to fmin / fmax): a branch here that
+	 * the warm-up never took (a control above 1) threw control() away the
+	 * first time a patch did (Aurora at buffer 64, Pi 4B). */
+	private static float clamp01(final float v) { return Math.max(0f, Math.min(1f, v)); }
 
 	// --------------------------------------------------------------- spectrum
 	// Shared by the engine (control()) and the display (renderVolumes()).
