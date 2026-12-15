@@ -577,8 +577,8 @@ function initSegment(segEl, page) {
 		const group = segEl.dataset.group;
 		const scope = group && page.querySelector(`.mod[data-switch="${group}"]`) ? `.mod[data-switch="${group}"] .sub` : ".sub";
 		page.querySelectorAll(scope).forEach((el) => el.classList.toggle("hidden", el.dataset.sub !== sub));
-		// the instance shown, for its module's off look (.off-<n>)
-		segEl.closest(".mod")?.setAttribute("data-shown", sub);
+		// the instance shown, for the off look of the group's modules (.off-<n>)
+		if (group) page.querySelectorAll(`.mod[data-switch="${group}"]`).forEach((m) => m.setAttribute("data-shown", sub));
 	};
 	buttons.forEach((b) => b.addEventListener("click", () => show(b.dataset.sub)));
 	show(buttons[0].dataset.sub);
@@ -1007,7 +1007,7 @@ function wireLfoMute(page, tabs, map) {
 /**
  * Controls the engine is ignoring right now, drawn as such:
  *  - modules with an on/off path (layout.js `off`, the filters): each
- *    instance's controls dim while it is switched off (.off-<n>).
+ *    instance's controls lose their colour while it is off (.off-<n>).
  */
 function wireInactive() {
 	document.querySelectorAll(".mod[data-off]").forEach((mod) => {
@@ -1124,7 +1124,7 @@ document.addEventListener("DOMContentLoaded", () => {
 		const name = b.textContent;
 		socket.onParam(b.dataset.on, (v) => {
 			b.classList.toggle("off", v <= 0);
-			b.title = v <= 0 ? `${name} is off (On, under Type)` : "";
+			b.title = v <= 0 ? `${name} is off (On, above Type)` : "";
 		});
 	});
 	const tabs = initTabs(isDesk);

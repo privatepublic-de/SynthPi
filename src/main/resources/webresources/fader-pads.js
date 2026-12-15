@@ -11,12 +11,12 @@
 //   24 bands laid out like the Formant control, and the formant window
 //   (fader-scope.js draws both into the canvas[data-scope]). At Focus 0 the
 //   formant is off: the point is drawn hollow.
-// The row of faders below it (.pad-faders: horizontal .tf.horiz, or short
-// vertical ones) are plain TouchFaders
-// (fader.js).
+// The additive pad's row of short faders below it (.pad-faders) are plain
+// TouchFaders (fader.js).
 //
-// Values come from / go to the synth like the faders' (the module's vertical
-// faders stay in the DOM, hidden in this view). Labels arrive via the prefix subscription because
+// Values come from / go to the synth like the faders' (the additive
+// module's own faders stay in the DOM, hidden in this view; the filter's show
+// under the pad). Labels arrive via the prefix subscription because
 // the faders own the exact-path /label subscriptions.
 
 import { socket } from "./socket.js";
@@ -225,7 +225,7 @@ class XYPad {
 
 export function initPads() {
 	document.querySelectorAll(".xypad").forEach((el) => new XYPad(el));
-	// the vertical faders the horizontal ones stand in for
+	// the module's faders the pad's own ones stand in for
 	document.querySelectorAll(".padcol .pad-faders .tf").forEach((el) =>
 		hideFaders(el, [el.dataset.osc]));
 }

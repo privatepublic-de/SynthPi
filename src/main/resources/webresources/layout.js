@@ -41,15 +41,15 @@
 //   view      { id, title, kind: "pad" }: the module can show its XY pad
 //             instead of the plain faders (remembered per id)
 //   off       on/off path ("{n}" = instance): the module's controls are
-//             drawn dimmed while it is 0 (a switched-off filter)
+//             drawn without their colour while it is 0 (a filter that is off)
 // Control   { kind, path, label, col, ... }
 //   kind      fader | select | toggle | stack (toggles in one column)
 //             | envelope (ADSR: graph, with its four faders below on the
 //             Pi; chips: [{ path, label, idleOn, tip }] its switches (Velocity,
 //             Loop, Sync), drawn as chips in the graph's top right
-//             corner, where no point of the curve can be) | pad (XY with the filter's response curve and a row of
-//             horizontal faders below; x, y, type, faders[].path: paths;
-//             vertical: the faders below are short vertical ones;
+//             corner, where no point of the curve can be)
+//             | pad (XY with the filter's response curve; x, y, type,
+//             faders[].path: paths; faders: a row of short ones below it;
 //             spectrum: oscillator number = the additive spectrum behind
 //             the point instead of a filter curve, x Formant, y Focus)
 //   idleOn    path: the fader is drawn dimmed while that parameter is 0
@@ -61,7 +61,9 @@
 //   foot      select only: [{ path, label, tip, idleOn }] lamp chips
 //             (on/off, like Mono) under its options: the module's switches,
 //             kept out of the header (LFO Sync and Retrig under Shape, the
-//             filter's On under Type, OSC 2 Key under Wave)
+//             OSC 2 Key under Wave)
+//   lead      select only: as foot, but at the top of the column, over the
+//             label: a switch for the whole module (the filter's On)
 //   stack     items: [{ path, label, lamp, tip, idleOn }]: toggles in a
 //             column; lamp = a lamp chip (on/off) instead of a big button
 //             (Mono, the Turing clock's Sync and Key)
@@ -79,8 +81,8 @@
 //   mod       fader: the matrix column (matrix.js TARGETS index) that
 //             modulates it, or one per instance ({ 1: 6, 2: 7 }); its label
 //             then shows as a pill, a button to its routings
-//             (modsources.js). pad: xmod / ymod, the same for its x / y axis. Additive's
-//             spectrum faders get theirs from their picks (addmods.js)
+//             (modsources.js). Additive's spectrum
+//             faders get theirs from their picks (addmods.js)
 // Header items: { kind: toggle | pick | segselect | view | switch | steps | modbtn, ... }
 //   steps: the Turing machine's line, one bar per step
 //   toggle: a lamp chip in the header, the last resort for a module's
@@ -166,7 +168,7 @@ function addOsc(n) {
 		view: { id: "addspectrum", kind: "pad", title: "Spectrum Pad / Faders" },
 		controls: [
 			{
-				kind: "pad", col: "1 / span 3", spectrum: n, vertical: true,
+				kind: "pad", col: "1 / span 3", spectrum: n,
 				x: `/osc/${n}/add/formant`, y: `/osc/${n}/add/focus`, xlabel: "Formant", ylabel: "Focus",
 				faders: [
 					{ path: `/osc/${n}/wave`, label: "Bright" },
@@ -351,33 +353,25 @@ export const PAGES = [
 		id: "flt", tab: "FLT", tint: "cat1", cols: 10,
 		modules: [
 			{
-				id: "filter", title: "Filter", span: 5, core: true, instances: [1, 2], switch: "flt", off: "/filter/{n}/enable",
-				view: { id: "filter", kind: "pad", title: "Pad / Faders" },
-				header: [
-					{ kind: "switch", onPath: "/filter/{n}/enable", left: true },
-					{ kind: "view" },
-				],
+				// a filter and its envelope, one panel: the pad and the envelope's
+				// graph over one row of faders, each over its own
+				id: "filter", title: "Filter", span: 10, core: true, instances: [1, 2], switch: "flt", off: "/filter/{n}/enable",
+				header: [{ kind: "switch", onPath: "/filter/{n}/enable", left: true }],
 				controls: [
 					{
 						kind: "select", path: "/filter/{n}/type", label: "Type", options: FILTER_TYPES, col: 1,
-						foot: [{ path: "/filter/{n}/enable", label: "On" }],
+						lead: [{ path: "/filter/{n}/enable", label: "On" }],
 					},
 					{
-						kind: "pad", col: "2 / span 4", type: "/filter/{n}/type",
-						x: "/filter/{n}/freq", y: "/filter/{n}/res", xlabel: "Cutoff", ylabel: "Reso", xmod: { 1: 6, 2: 7 }, ymod: { 1: 17, 2: 18 },
-						faders: [{ path: "/filter/{n}/overload", label: "Drive" }, { path: "/filter/{n}/kbdtracking", label: "Keytrack" }],
+						kind: "pad", col: "2 / span 5", type: "/filter/{n}/type",
+						x: "/filter/{n}/freq", y: "/filter/{n}/res", xlabel: "Cutoff", ylabel: "Reso",
 					},
-					{ kind: "fader", path: "/filter/{n}/freq", label: "Cutoff", col: 2, mod: { 1: 6, 2: 7 } },
-					{ kind: "fader", path: "/filter/{n}/res", label: "Reso", col: 3, mod: { 1: 17, 2: 18 } },
-					{ kind: "fader", path: "/filter/{n}/overload", label: "Drive", col: 4 },
-					{ kind: "fader", path: "/filter/{n}/kbdtracking", label: "Keytrack", col: 5 },
-				],
-			},
-			{
-				id: "fltenv", title: "Filter {n} Env", span: 5, instances: [1, 2], switch: "flt", off: "/filter/{n}/enable",
-				controls: [
-					{ kind: "fader", path: "/filter/{n}/env/amount", label: "Amount", bipolar: true, col: 1 },
-					envelope("/filter/{n}/env", 2, "/filter/{n}/velocity"),
+					{ kind: "fader", path: "/filter/{n}/freq", label: "Cutoff", col: 2, row: 2, mod: { 1: 6, 2: 7 } },
+					{ kind: "fader", path: "/filter/{n}/res", label: "Reso", col: 3, row: 2, mod: { 1: 17, 2: 18 } },
+					{ kind: "fader", path: "/filter/{n}/overload", label: "Drive", col: 4, row: 2 },
+					{ kind: "fader", path: "/filter/{n}/kbdtracking", label: "Keytrack", col: 5, row: 2 },
+					{ kind: "fader", path: "/filter/{n}/env/amount", label: "Env Amount", bipolar: true, col: 6, row: 2 },
+					envelope("/filter/{n}/env", 7, "/filter/{n}/velocity"),
 				],
 			},
 		],

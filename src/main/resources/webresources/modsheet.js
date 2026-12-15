@@ -5,7 +5,7 @@
 // Target view: every source's depth for one matrix column, a row each
 // ("No route" where the matrix has none). Opened by a tap (click, Enter) on
 // the label of a control the matrix modulates (layout.js `mod` → data-mtx;
-// a pad's x / y axis name, data-xmod / data-ymod; the Out Volume). Additive: a spectrum
+// the Out Volume). Additive: a spectrum
 // control's label or the OSC header's Mod button opens the view of one of
 // the oscillator's two matrix columns, with a switch between the two and
 // the pick of what the shown one modulates (Bright … Comb).
@@ -158,7 +158,9 @@ function fillAdditive(c) {
  * columns of rows */
 function place(anchor, wide) {
 	const box = (anchor.closest(".pane") ?? document.getElementById("main")).getBoundingClientRect();
-	const a = (anchor.closest(".mod, #outstrip") ?? anchor).getBoundingClientRect();
+	let a = (anchor.closest(".mod, #outstrip") ?? anchor).getBoundingClientRect();
+	// a module as wide as the page (the filter): beside the control itself
+	if (a.width > box.width * 0.8) a = (anchor.closest(".tf") ?? anchor).getBoundingClientRect();
 	const roomL = a.left - box.left - 8;
 	const roomR = box.right - a.right - 8;
 	// a wide view takes at least two columns' width, over the module's
@@ -190,8 +192,10 @@ function show(view, anchor, title, content, wide) {
 	sheet.el.classList.toggle("by-src", view.kind === "source");
 	sheet.el.classList.toggle("wide", !!wide);
 	sheet.body.replaceChildren(content);
-	// the colour of the page it was opened on
-	sheet.el.style.setProperty("--color", getComputedStyle(anchor).getPropertyValue("--color"));
+	// the colour of the module it was opened on; the page's for one that can be
+	// off (a filter: grey while it is)
+	const tint = anchor.closest("[data-off]")?.closest(".page") ?? anchor;
+	sheet.el.style.setProperty("--color", getComputedStyle(tint).getPropertyValue("--color"));
 	fillNote();
 	sheet.el.classList.add("shown");
 	place(anchor, wide);
@@ -268,15 +272,6 @@ export function initModSheet(fader) {
 		const l = tf.querySelector("label");
 		const c = Number(tf.dataset.mtx);
 		wire(l, () => openTarget(c, l), () => isOpen("target", c, l));
-	});
-	document.querySelectorAll(".xypad[data-xmod], .xypad[data-ymod]").forEach((pad) => {
-		const names = pad.querySelectorAll(".xy-values > span");
-		[pad.dataset.xmod, pad.dataset.ymod].forEach((col, k) => {
-			const l = names[k];
-			if (col === undefined || !l) return;
-			const c = Number(col);
-			wire(l, () => openTarget(c, l), () => isOpen("target", c, l));
-		});
 	});
 	// …the additive spectrum (faders, the pad's Formant / Focus) and its Mod button
 	for (const osc of [1, 2]) {

@@ -11,7 +11,7 @@
 // opens the source's routing sheet (modsheet.js).
 //
 // The other end: every control a matrix column modulates (layout.js `mod`,
-// data-mtx; a pad's x / y axis, data-xmod / data-ymod; the Out Volume) shows its label as a
+// data-mtx; the Out Volume) shows its label as a
 // pill (.modable): grey while nothing routes there, dashed in colour
 // (.modtarget) while only silent sources do, filled (.modactive) while it
 // is modulated. Its title lists the sources and their depths. Additive's
@@ -71,16 +71,6 @@ const targets = []; // { el, c: matrix column, key: last drawn state }
 
 function collectTargets() {
 	document.querySelectorAll(".tf[data-mtx]").forEach((el) => targets.push({ el, c: Number(el.dataset.mtx), key: "" }));
-	// a pad's x axis: its name in the value line under the pad ("Cutoff 1500 Hz")
-	document.querySelectorAll(".xypad[data-xmod]").forEach((pad) => {
-		const el = pad.querySelector(".xy-values > span");
-		if (el) targets.push({ el, c: Number(pad.dataset.xmod), key: "" });
-	});
-	// …and its y axis, the second name ("Reso 0.40")
-	document.querySelectorAll(".xypad[data-ymod]").forEach((pad) => {
-		const el = pad.querySelectorAll(".xy-values > span")[1];
-		if (el) targets.push({ el, c: Number(pad.dataset.ymod), key: "" });
-	});
 	// every target carries a faint wave, routed or not: its label opens its routings
 	for (const t of targets) t.el.classList.add("modable");
 }

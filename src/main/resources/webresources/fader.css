@@ -18,6 +18,10 @@
   --ink: #f6f2ed;
   --ink-dim: #c2bab2;
   --ink-off: #9a928a;
+  /* something switched off (a filter): these stand in for the page colour.
+     Darker than any page colour, so off never outshines on; its text is light */
+  --unlit: #6a625b;
+  --unlit-line: #8d857d; /* curves: thin, so a step lighter */
   --gap: 6px;
   --head: 40px;
   /* every fader's track and cap, whatever its column's width (the MTX page's
@@ -842,11 +846,12 @@ body.fui {
 .fui .mod > header .seg.itabs button.on {
   background: var(--color);
   border-color: var(--color);
-  color: #1a1715;
+  color: var(--on-color, #1a1715);
 }
-/* an instance that is switched off (a filter): its name dimmed, no lamp */
-.fui .mod > header .seg.itabs button.off {
-  opacity: 0.45;
+/* an instance that is switched off (a filter): its name dimmed, no lamp;
+   shown, it is filled with the unlit colour (.mod.off-<n>) */
+.fui .mod > header .seg.itabs button.off:not(.on) {
+  color: var(--ink-off);
 }
 /* a narrow header (LFO: three columns on the Pi, fewer pixels on the
    desktop): tighter pills and chips */
@@ -1027,18 +1032,27 @@ body:not(.same-engine) .both {
 .fui .col .option.selected,
 .fui .col .toggle:not(.chip).selected {
   background: var(--color);
-  color: #1a1715;
+  color: var(--on-color, #1a1715);
 }
-/* a well under a select's options (LFO Sync and Retrig under Shape, the
-   filter's On under Type) sits at the column's foot; in a stack column (the
-   Turing clock) right under its label */
+/* a well under a select's options (LFO Sync and Retrig under Shape) sits at
+   the column's foot; in a stack column (the Turing clock) right under its
+   label; one that switches the whole module (.lead: the filter's On) heads
+   the column, over the label */
 .fui .col > .lamps {
   flex: 0 0 auto;
   margin: 0 -2px; /* over the column's padding: room for "Retrig" in the
                      LFO's narrow column on the Pi */
 }
-.fui .col.select > .lamps {
+.fui .col.select > .lamps:not(.lead) {
   margin-top: auto;
+}
+.fui .col.select > .lamps.lead {
+  order: -1; /* before the label (::before) */
+  margin: 0;
+}
+.fui .lamps.lead .toggle.chip {
+  height: 30px;
+  padding: 0 5px;
 }
 
 /* a strip select (layout.js strip: the Sub's Wave): its options as glyphs
@@ -1240,7 +1254,7 @@ body:not(.same-engine) .both {
   /* --v: 0..1 set by fader.js; the cap travels the full track height */
   top: calc((1 - var(--v, 0)) * (100% - 26px));
   background: var(--color);
-  color: #1a1715;
+  color: var(--on-color, #1a1715);
   border-radius: 5px;
   font-size: 13px;
   line-height: 26px;
@@ -1411,28 +1425,34 @@ body:not([data-delay-type="digital"]) .digital-only .tf-why {
 }
 
 /* ---- controls the engine is ignoring right now (fader.js wireInactive) ----- */
-/* a switched-off filter: its controls dim but stay usable (set it up, then
-   switch it on); its On lamp under Type stays bright */
-.mod.off-1 > .sub[data-sub="1"]:not(.select),
-.mod.off-2 > .sub[data-sub="2"]:not(.select),
-.mod.off-1 > .select.sub[data-sub="1"] > :not(.lamps),
-.mod.off-2 > .select.sub[data-sub="2"] > :not(.lamps),
-.mod.off-1 > .select.sub[data-sub="1"]::before,
-.mod.off-2 > .select.sub[data-sub="2"]::before {
-  opacity: 0.4;
+/* the shown filter is off: the colour goes out of its panel, as if
+   its light were switched off; nothing else changes. Labels and values stay
+   at full ink and everything still works (set it up, then switch it on). */
+.mod.off-1[data-shown="1"],
+.mod.off-2[data-shown="2"] {
+  --color: var(--unlit);
+  --on-color: var(--ink);
+  color: var(--color);
 }
-/* the shown filter is off: its panel stops looking lit (a dashed frame, no
-   glow, the quiet header), so the dimmed controls read as "switched off",
-   not as a faint screen */
+:is(.mod.off-1[data-shown="1"], .mod.off-2[data-shown="2"]) :is(.envgraph svg, .xy-field) {
+  color: var(--unlit-line);
+}
+:is(.mod.off-1[data-shown="1"], .mod.off-2[data-shown="2"]) .modactive > :is(label, b) {
+  border-color: var(--ink-dim);
+  background: var(--unlit);
+  color: var(--ink);
+}
+.fui :is(.mod.off-1[data-shown="1"], .mod.off-2[data-shown="2"]) .toggle.chip.selected::before {
+  background: var(--ink-dim);
+}
 .mod.core.off-1[data-shown="1"],
 .mod.core.off-2[data-shown="2"] {
-  outline: 2px dashed color-mix(in srgb, var(--color) 55%, transparent);
+  outline-color: color-mix(in srgb, var(--color) 60%, transparent);
   box-shadow: none;
-  background: var(--surface);
 }
 .mod.core.off-1[data-shown="1"] > header,
 .mod.core.off-2[data-shown="2"] > header {
-  background: color-mix(in srgb, var(--color) 10%, var(--surface));
+  background: color-mix(in srgb, var(--color) 14%, var(--surface));
 }
 /* Sync while OSC 2 ring-modulates: the engine skips it */
 .fui .toggle.chip.idle {
@@ -2650,6 +2670,26 @@ body.desk #limiter > i {
 .mod.has-env .env-values {
   display: none;
 }
+/* a filter and its envelope: the pad and the graph in one row, equally high,
+   over one row of half-height faders; Type beside both. The faders' caps
+   show cutoff and resonance, so the pad's value row goes like the graph's. */
+.mod[data-mod="filter"] {
+  grid-template-rows: var(--head) minmax(0, 1fr) minmax(0, 1fr);
+}
+.mod[data-mod="filter"] > .padcol {
+  grid-row: 2;
+}
+.mod[data-mod="filter"] > .r2 {
+  grid-row: 3;
+}
+.mod[data-mod="filter"] > .envgraph svg {
+  flex: 1;
+  aspect-ratio: auto;
+  max-height: none;
+}
+.mod[data-mod="filter"] .xy-values {
+  display: none;
+}
 .mod.graph-view .env-fader,
 .mod:not(.graph-view) .envgraph {
   display: none !important;
@@ -2949,7 +2989,7 @@ body:not(.desk) .tm-steps {
   opacity: 0.45;
 }
 
-/* Drive / Keytrack: horizontal faders in one row under the pad, label
+/* Horizontal faders (the routing sheet): label
    above the track, the value in the cap (a narrow cap: more travel) */
 .pad-faders {
   display: flex;

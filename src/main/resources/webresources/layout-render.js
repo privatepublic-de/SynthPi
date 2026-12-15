@@ -90,7 +90,7 @@ function control(ctl, n) {
 				["data-osc", fill(ctl.path, n)],
 				["data-list", ctl.options.join(",")],
 				["data-step-floor", !!ctl.stepFloor],
-			])}>${ctl.foot ? lamps(ctl.foot, n) : ""}</div>`;
+			])}>${ctl.lead ? lamps(ctl.lead, n, "lead") : ""}${ctl.foot ? lamps(ctl.foot, n) : ""}</div>`;
 		case "routing":
 			// the options in a row over the signal-flow drawing (routing.js)
 			return `<div${attrs([...common(ctl, "col routing", n), ["style", gridCol(ctl.col)], ["data-label", ctl.label]])}><div${attrs([
@@ -119,8 +119,8 @@ function control(ctl, n) {
 			return graph + faders.join("");
 		}
 		case "pad":
-			// XY pad over the full width, a row of horizontal faders below
-			// (fader-pads.js), shown instead of the module's vertical faders
+			// XY pad (fader-pads.js), over the module's faders (filter) or with
+			// a row of short faders of its own, shown instead of them (additive)
 			return (
 				`<div${attrs([...common(ctl, "padcol", n), ["style", gridCol(ctl.col)]])}>` +
 				`<div${attrs([
@@ -131,12 +131,11 @@ function control(ctl, n) {
 					["data-spectrum", ctl.spectrum],
 					["data-xlabel", ctl.xlabel],
 					["data-ylabel", ctl.ylabel],
-					["data-xmod", mtxCol(ctl.xmod, n)],
-					["data-ymod", mtxCol(ctl.ymod, n)],
 				])}></div>` +
-				`<div class="pad-faders${ctl.vertical ? " vert" : ""}">${ctl.faders
-					.map((f) => `<div${attrs([["class", ctl.vertical ? "tf" : "tf horiz"], ["data-osc", fill(f.path, n)], ["data-label", f.label], ["data-bipolar", !!f.bipolar]])}></div>`)
-					.join("")}</div></div>`
+				(!ctl.faders ? "" : `<div class="pad-faders vert">${ctl.faders
+					.map((f) => `<div${attrs([["class", "tf"], ["data-osc", fill(f.path, n)], ["data-label", f.label], ["data-bipolar", !!f.bipolar]])}></div>`)
+					.join("")}</div>`) +
+				"</div>"
 			);
 		default:
 			console.error(`layout-render: control kind "${ctl.kind}" not placed`, ctl);
@@ -145,7 +144,7 @@ function control(ctl, n) {
 }
 
 /** a module's switches: lamp chips in one dark well, the same wherever they
- * sit (under a select's options, a stack column, the envelope graph's
+ * sit (over or under a select's options, a stack column, the envelope graph's
  * corner, a header); extra = attributes of the well (an instance's data-sub) */
 function lamps(items, n, cls = "", extra = []) {
 	return `<div${attrs([["class", "lamps" + (cls ? ` ${cls}` : "") + (extra.length ? " sub" : "")], ...extra])}>${items
