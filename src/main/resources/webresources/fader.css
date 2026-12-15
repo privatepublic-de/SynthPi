@@ -1394,15 +1394,12 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
   background: var(--line);
   border-radius: 3px;
 }
-.fui #patchlistwindow .listcontent > .headline,
 .fui #patchlistwindow .listcontent > .cat-head,
 .fui #patchlistwindow .listcontent > .empty {
   grid-column: 1 / -1;
 }
-/* one heading style: the type in its colour and how many show. Section
-   titles (Your patches / Factory patches) only while both are listed. */
-.fui #patchlistwindow .listcontent > .cat-head,
-.fui #patchlistwindow .listcontent > .headline {
+/* one heading style: the type in its colour */
+.fui #patchlistwindow .listcontent > .cat-head {
   display: flex;
   align-items: baseline;
   gap: 8px;
@@ -1410,16 +1407,6 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
   font-size: 14px;
   letter-spacing: 0;
   text-transform: none;
-}
-.fui #patchlistwindow .listcontent > .headline {
-  margin-top: 14px;
-  padding-bottom: 4px;
-  border-bottom: 1px solid var(--surface-hi);
-  font-size: 15px;
-  color: var(--ink-dim);
-}
-.fui #patchlistwindow .listcontent > .headline + .cat-head {
-  margin-top: 6px;
 }
 .fui #patchlistwindow .listcontent > .empty {
   padding: 18px 2px;

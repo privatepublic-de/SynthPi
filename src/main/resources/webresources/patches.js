@@ -34,12 +34,12 @@ class Patches {
 		// trip plus a full rebuild (~0.3-0.5 s on the Pi 3B).
 		this.listJSON = null;
 		this.saveJSON = null;
-		// Previous / next stepping (fader.html): patches in list order (user,
-		// then factory) and the one loaded from here. The server only reports
-		// the loaded patch's name, so `currentId` is kept while the names the
-		// server reports are the ones we asked for; any other name (MIDI program
-		// change, init, randomize, another browser) drops it and the position
-		// is found by name instead.
+		// Previous / next stepping (fader.html): patches in list order and the
+		// one loaded from here. The server only reports the loaded patch's
+		// name, so `currentId` is kept while the names the server reports are
+		// the ones we asked for; any other name (MIDI program change, init,
+		// randomize, another browser) drops it and the position is found by
+		// name instead.
 		this.order = [];
 		this.currentId = null;
 		this.pendingNames = []; // names of loads sent, not yet reported back
@@ -323,58 +323,43 @@ class Patches {
 		const list = this.loadWindow.querySelector(".listcontent");
 		list.textContent = "";
 		this.items = [];
-		this.sections = [];
-		// rows are made once here; _layout places them under their headers
-		const section = (source, title, patches) => {
-			const headline = this._appendHeadline(list, title);
-			headline.dataset.source = source;
-			const sec = { source, headline, items: [], empty: null };
-			(patches || []).forEach((p, base) => {
-				const item = {
-					...p,
-					source,
-					tags: p.tags || [],
-					auto: p.auto || [],
-					base, // position within the type: slot order, or name for user patches
-				};
-				item.type = types.includes(item.tags[0]) ? item.tags[0] : "";
-				item.el = this._patchRow(item);
-				sec.items.push(item);
-				this.items.push(item);
-			});
-			if (source === "user") {
-				// shown while User is picked and there are none
-				const empty = document.createElement("div");
-				empty.className = "empty";
-				empty.textContent = "No patches of yours yet. Save a sound with the save button in the top bar.";
-				sec.empty = empty;
-			}
-			this.sections.push(sec);
-		};
-		// both come in bank and slot order; user patches go by name within a
-		// type, factory patches keep their slot order (the Banks view shows it)
-		const byName = (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
-		section("user", "Your Patches", (data.user || []).slice().sort(byName));
-		section("factory", "Factory Patches", data.factory);
+		// One list of both sources, by name (the Banks view shows the slot
+		// order); of two with the same name the user's comes first. Rows are
+		// made once here; _layout places them under their type's header.
+		const all = [
+			...(data.user || []).map((p) => ({ ...p, source: "user" })),
+			...(data.factory || []).map((p) => ({ ...p, source: "factory" })),
+		].sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base", numeric: true }));
+		all.forEach((item, i) => {
+			item.tags = item.tags || [];
+			item.auto = item.auto || [];
+			item.base = i; // position by name, kept within the type
+			item.type = types.includes(item.tags[0]) ? item.tags[0] : "";
+			item.el = this._patchRow(item);
+			this.items.push(item);
+		});
+		// shown while User is picked and there are none
+		this.userEmpty = document.createElement("div");
+		this.userEmpty.className = "empty";
+		this.userEmpty.textContent = "No patches of yours yet. Save a sound with the save button in the top bar.";
 		setFromZero(data.programfrom0);
 		this.browseGrid.setPatches(this.items);
 		this.initPicker?.setPatches(this.items);
 		this.noMatch = document.createElement("div");
 		this.noMatch.className = "empty";
 		this.noMatch.textContent = "No patch has all of these tags. Tap a lit tag to drop it, or Clear.";
-		list.appendChild(this.noMatch);
 		this._renderFilter();
 		this._applyFilter();
 		this._scrollToCurrent(); // list arrived or changed while open
 	}
 
-	/** Puts the rows in order under one header per type and section. A
-	 * patch is listed once, under its primary type; while Type tags are
+	/** Puts the rows in order under one header per type. A patch is
+	 * listed once, under its primary type; while Type tags are
 	 * picked, under a picked type it carries (its primary if picked), so a
 	 * Keys filter shows every match under Keys. Sets item.group, this.heads
 	 * and this.items in display order. */
 	_layout() {
-		if (!this.sections) return;
+		if (!this.noMatch) return; // no list yet
 		const types = (this.vocab && this.vocab.type) || [];
 		const picked = this.filter.type || [];
 		const rank = (t) => {
@@ -389,38 +374,28 @@ class Patches {
 		const scroll = list.scrollTop;
 		const frag = document.createDocumentFragment();
 		this.heads = [];
-		this.items = [];
-		for (const sec of this.sections) {
-			frag.appendChild(sec.headline);
-			this.heads.push({ el: sec.headline, source: sec.source, group: null });
-			const rows = sec.items.map((item) => ({ item, type: groupType(item) }));
-			rows.sort((a, b) => rank(a.type) - rank(b.type) || a.item.base - b.item.base);
-			// a header for each type; the group key hides it with its rows
-			let lastType = null;
-			for (const { item, type } of rows) {
-				const group = `${sec.source}:${type}`;
-				if (type !== lastType) {
-					const head = document.createElement("div");
-					head.className = "cat-head";
-					head.style.setProperty("--cat", typeColor(type));
-					// no count: the Type chips count every patch with that tag (also as
-					// second type), the heading only those it leads; two numbers that
-					// disagree read as an error
-					head.textContent = type || "Untagged";
-					frag.appendChild(head);
-					this.heads.push({ el: head, source: sec.source, group });
-					lastType = type;
-				}
-				item.group = group;
-				frag.appendChild(item.el);
-				this.items.push(item);
+		const rows = this.items.map((item) => ({ item, type: groupType(item) }));
+		rows.sort((a, b) => rank(a.type) - rank(b.type) || a.item.base - b.item.base);
+		// a header for each type; the group key hides it with its rows
+		let lastType = null;
+		for (const { item, type } of rows) {
+			if (type !== lastType) {
+				const head = document.createElement("div");
+				head.className = "cat-head";
+				head.style.setProperty("--cat", typeColor(type));
+				// no count: the Type chips count every patch with that tag (also as
+				// second type), the heading only those it leads; two numbers that
+				// disagree read as an error
+				head.textContent = type || "Untagged";
+				frag.appendChild(head);
+				this.heads.push({ el: head, group: type });
+				lastType = type;
 			}
-			if (sec.empty) {
-				frag.appendChild(sec.empty);
-				this.heads.push({ el: sec.empty, source: sec.source, group: "empty" });
-			}
+			item.group = type;
+			frag.appendChild(item.el);
 		}
-		if (this.noMatch) frag.appendChild(this.noMatch);
+		this.items = rows.map((r) => r.item);
+		frag.append(this.userEmpty, this.noMatch);
 		list.textContent = "";
 		list.appendChild(frag);
 		list.scrollTop = scroll;
@@ -477,12 +452,6 @@ class Patches {
 	_facetTags(item, facet) {
 		if (facet === "source") return [SOURCE_TAGS[item.source]];
 		return facet === "auto" ? item.auto : item.tags;
-	}
-
-	/** Does the source filter let this source's patches through? */
-	_sourceShown(source) {
-		const sel = this.filter.source;
-		return sel.length === 0 || sel.includes(SOURCE_TAGS[source]);
 	}
 
 	/** Does the item pass every facet except `except`? */
@@ -590,34 +559,24 @@ class Patches {
 		const banks = f.view === "banks";
 		this.loadWindow.dataset.view = banks ? "banks" : "list";
 		this._layout();
-		const groupCount = new Map();
+		const shownGroups = new Set();
 		this.order = [];
 		for (const item of this.items) {
 			const show = this._matches(item, null);
 			item.el.hidden = !show;
 			if (show) {
-				groupCount.set(item.group, (groupCount.get(item.group) || 0) + 1);
-				groupCount.set(item.source, (groupCount.get(item.source) || 0) + 1);
+				shownGroups.add(item.group);
 				if (!banks) this.order.push(item);
 			}
 		}
 		// the Banks view steps through the shown bank in slot order, the tag
 		// filter left aside
 		if (banks) this.order = this.browseGrid.patchesOf(this.browseGrid.bank);
-		// section titles only while both sources are listed and both have
-		// patches; the Source chips say it otherwise
 		const hasUser = this.items.some((i) => i.source === "user");
-		const both = this._sourceShown("user") && this._sourceShown("factory") && hasUser;
 		// User alone picked and none there: say how to make one
 		const userEmpty = !hasUser && f.source.length === 1 && f.source[0] === SOURCE_TAGS.user;
-		for (const h of this.heads || []) {
-			if (h.group === null) h.el.hidden = !both;
-			else if (h.group === "empty") h.el.hidden = !userEmpty;
-			else {
-				const n = groupCount.get(h.group) || 0;
-				h.el.hidden = n === 0;
-			}
-		}
+		for (const h of this.heads || []) h.el.hidden = !shownGroups.has(h.group);
+		if (this.userEmpty) this.userEmpty.hidden = !userEmpty;
 		// nothing passes the filter (unless the User note says why)
 		if (this.noMatch) this.noMatch.hidden = this.order.length > 0 || userEmpty;
 		// chips: count of patches the chip adds within the other facets'
@@ -960,14 +919,6 @@ class Patches {
 	_saveTypes() {
 		const types = (this.vocab && this.vocab.type) || [];
 		return this.saveTags.filter((t) => types.includes(t));
-	}
-
-	_appendHeadline(parent, text) {
-		const h = document.createElement("div");
-		h.className = "headline";
-		h.textContent = text;
-		parent.appendChild(h);
-		return h;
 	}
 
 	/** Save as a new patch (no id; into `target` {bank, slot} if given, else
