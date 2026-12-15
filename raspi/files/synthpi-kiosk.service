@@ -26,7 +26,8 @@ EnvironmentFile=-/etc/default/synthpi
 ExecStartPre=-+/usr/bin/plymouth deactivate
 # Waits for cage's Wayland socket (cage creates it after it opened the DRM
 # device, so plymouthd closing its file then doesn't blank the display), then
-# quits Plymouth. Background job; gives up after 60 s.
+# quits Plymouth. Background job in its own session (tty1 hangups); gives up
+# after 60 s.
 ExecStartPre=-+/usr/local/bin/synthpi-plymouth-handoff
 # Touch-only kiosk: an invisible cursor theme hides the pointer that cage
 # (and the splash viewer) would otherwise draw. Software cursors: the

@@ -5,11 +5,21 @@
 # cage starts. cage creates its Wayland socket after it opened the DRM device,
 # so plymouthd closing its file then no longer lets the kernel blank the panel.
 # Runs in the background so cage starts right away.
-(
+#
+# The job runs in a session of its own (setsid), with no file open on tty1:
+# the unit's commands get tty1 as their terminal (StandardInput=tty-fail), and
+# systemd hangs tty1 up (TTYVHangup=yes) when cage starts. As a plain
+# background job, that SIGHUP killed it while it waited, so Plymouth never
+# quit: plymouthd kept ~7 % of a core busy and the boot never finished
+# (plymouth-quit-wait). It logs to the journal (logger).
+exec setsid -f sh -c '
   i=0
   while ! ls /run/user/*/wayland-0 >/dev/null 2>&1 && [ $i -lt 120 ]; do
     sleep 0.5; i=$((i + 1))
   done
-  /usr/bin/plymouth quit --retain-splash
-) >/dev/null 2>&1 &
-exit 0
+  if /usr/bin/plymouth quit --retain-splash; then
+    logger -t synthpi-plymouth-handoff "Plymouth quit, cage up after $((i / 2)) s"
+  else
+    logger -t synthpi-plymouth-handoff "plymouth quit failed"
+  fi
+' </dev/null >/dev/null 2>&1
