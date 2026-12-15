@@ -280,7 +280,7 @@ public final class ParamFuzz {
 		// that uses all of it, so the single, live and long phases cover it
 		if (!m.containsKey(P.OscillatorMode.FM.name())) {
 			final float[] v = P.defaultValues().clone();
-			v[P.OSC_MODE] = P.modeValue(P.OscillatorMode.FM);
+			v[P.OSC_MODE] = v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.FM);
 			v[P.AMP_ENV_S] = 1;
 			v[P.FM1_AMOUNT] = .6f;
 			v[P.FM2_AMOUNT] = .8f;

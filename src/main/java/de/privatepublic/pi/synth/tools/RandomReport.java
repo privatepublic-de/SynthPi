@@ -79,7 +79,7 @@ public final class RandomReport {
 			wheelChange[i] = wheelDb;
 			final double maxDb = r[0], at1 = r[1], at29 = r[2], tailS = r[3], lenS = r[4], peak = r[5];
 			final String c = maxDb < -45 ? "silent" : (at1 < -30 && tailS < 0.4) ? "blip" : at29 < -20 ? "decay" : "sustain";
-			final String engine = engineName(v[P.OSC_MODE]);
+			final String engine = engineName(v);
 			final int ci = Arrays.asList(classes).indexOf(c);
 			byClass.computeIfAbsent(c, k -> new int[1])[0]++;
 			byArch.computeIfAbsent(arch, k -> new int[4])[ci]++;
@@ -165,8 +165,10 @@ public final class RandomReport {
 		return a;
 	}
 
-	private static String engineName(float mode) {
-		return P.selectedOscillatorMode(mode).label();
+	/** "VA", or "mixed" for two engines (their 20 pairs would swamp the table). */
+	private static String engineName(float[] v) {
+		final P.OscillatorMode osc1 = P.selectedOscillatorMode(v[P.OSC_MODE]);
+		return osc1 == P.selectedOscillatorMode(v[P.OSC2_MODE]) ? osc1.label() : "mixed";
 	}
 
 	/** The last render, L+R per sample. */

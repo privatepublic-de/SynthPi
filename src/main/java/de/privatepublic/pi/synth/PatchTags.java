@@ -116,8 +116,10 @@ public final class PatchTags {
 
 	/** Tags following from a patch's (migrated) parameter values. */
 	public static String[] derived(float[] v) {
-		final List<String> out = new ArrayList<>(3);
-		out.add(ENGINE[P.selectedOscillatorMode(v[P.OSC_MODE]).ordinal()]);
+		final List<String> out = new ArrayList<>(4);
+		final P.OscillatorMode osc1 = P.selectedOscillatorMode(v[P.OSC_MODE]), osc2 = P.selectedOscillatorMode(v[P.OSC2_MODE]);
+		out.add(osc1.label());
+		if (osc2 != osc1) out.add(osc2.label()); // a mixed patch carries both
 		if (v[P.OSC_MONO] > 0) out.add(MONO);
 		final float g = v[P.OSC_GLIDE_RATE];
 		if (g * g * g * g >= GLIDE_MIN_SECONDS) out.add(GLIDE); // VALX

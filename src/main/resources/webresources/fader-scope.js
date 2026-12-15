@@ -13,19 +13,19 @@
 //    (ExciterOscillator), in two panels side by side. Pluck: one cycle of
 //    the burst Excite puts into the string on each note, notched by
 //    Position. Ring: that burst played round the string for 2 s of a 220 Hz
-//    note (String 2 at its interval), Damping's lowpass and Decay's loss on
+//    note (OSC 2 at its interval), Damping's lowpass and Decay's loss on
 //    every trip, drawn as its level in dB over time. The noise part is random on
 //    every note: the drawing shows a typical one.
 //  - FM: calculated here (fm-wave.js) from the pair's Ratio, Amount,
 //    Feedback and waves: the carrier until the pair repeats, without the
 //    Decay and Key scaling that change it while a note plays.
 //
-// Renders are rAF-debounced (dragging a fader floods updates). The engine
-// only pushes data when a wave parameter changes, so after switching to
-// Wavetable/Additive the current wave value is re-sent once to get a picture.
+// Renders are rAF-debounced (dragging a fader floods updates). The synth
+// pushes the shape after a wave parameter or the engine changed; never ask
+// for it by sending the wave value back: it would edit a patch loaded since.
 
 import { socket } from "./socket.js";
-import { EXC_PATHS } from "./layout.js";
+import { EXC_PATHS, ENGINE_PATHS, engineOf, modeKeyOf } from "./layout.js";
 import { fmCycle } from "./fm-wave.js";
 import { INSET } from "./fader-pads.js";
 
@@ -217,7 +217,7 @@ function exciterRing(s, freq, cols) {
  * RING_SECONDS in dB, RING_DB at the bottom: Damping takes the highs, so the
  * level drops at the start, Decay sets the slope; string 2 at its own pitch,
  * so a higher string loses its highs sooner). Names in a strip on top. The
- * wells behind them are drawn in CSS (fader.css, exc mode). */
+ * wells behind them are drawn in CSS (fader.css). */
 const RING_DB = 48;
 const LABEL_H = 13; // px: the names' strip
 function renderExciter(num, ctx, W, H, color, ink) {
@@ -276,11 +276,7 @@ const fm = {
 };
 let pending = false;
 
-function mode() {
-	return document.body.dataset.oscMode || "blep";
-}
-
-/** every display of oscillator `num` (OSC page, and the ADD page in additive mode) */
+/** every display of oscillator `num` (one per engine, only one of them shown) */
 function canvasesFor(num) {
 	return document.querySelectorAll(`canvas[data-scope="${num}"]`);
 }
@@ -339,8 +335,8 @@ function render(num) {
 
 function draw(canvas, num) {
 	const isPad = canvas.dataset.pad !== undefined;
-	const m = mode();
-	if (isPad && (m !== "add" || !canvas.clientWidth)) return; // additive only; hidden pads have no size
+	const m = engineOf(num);
+	if (!canvas.clientWidth) return; // hidden (another engine's, another page): drawn when shown
 	const { ctx, W, H, color } = setup(canvas);
 	const s = state[num];
 	if (isPad) {
@@ -413,7 +409,7 @@ export function initFaderScopes() {
 		for (const key of ["formant", "focus"]) {
 			socket.onParam(`/osc/${num}/add/${key}`, (v) => {
 				state[num][key] = v;
-				if (mode() === "add") scheduleRender();
+				if (engineOf(num) === "add") scheduleRender();
 			});
 		}
 	}
@@ -421,13 +417,13 @@ export function initFaderScopes() {
 	socket.onCommand("/add/nyquist", (_p, value) => {
 		const parts = String(value).trim().split(";");
 		for (const num of [1, 2]) state[num].nyq = (parts[num - 1] || "").split(",").map(Number);
-		if (mode() === "add") scheduleRender();
+		if ([1, 2].some((n) => engineOf(n) === "add")) scheduleRender();
 	});
 	for (const num of [1, 2]) {
 		for (const key of ["excite", "damping", "decay", "position"]) {
 			socket.onParam(EXC_PATHS[num][key], (v) => {
 				exc[num][key] = v;
-				if (mode() === "exc") scheduleRender();
+				if (engineOf(num) === "exc") scheduleRender();
 			});
 		}
 	}
@@ -435,30 +431,28 @@ export function initFaderScopes() {
 		for (const key of Object.keys(fm[num])) {
 			socket.onParam(`/osc/${num}/fm/${key}`, (v) => {
 				fm[num][key] = v;
-				if (mode() === "fm") scheduleRender();
+				if (engineOf(num) === "fm") scheduleRender();
 			});
 		}
 	}
 	socket.onParam("/osc/2/tuning", (v) => {
 		tuning.semi = v;
-		if (mode() === "exc") scheduleRender();
+		if (engineOf(2) === "exc") scheduleRender();
 	});
 	socket.onParam("/osc/2/tuning/fine", (v) => {
 		tuning.fine = v;
-		if (mode() === "exc") scheduleRender();
+		if (engineOf(2) === "exc") scheduleRender();
 	});
-	let lastMode = mode();
-	new MutationObserver(() => {
-		const m = mode();
-		if (m === lastMode) return;
-		lastMode = m;
-		state[1].csv = state[2].csv = null; // shapes of the previous engine
-		if (m === "wt" || m === "add") {
-			// the engine only pushes on wave changes: ask for the current shape
-			for (const num of [1, 2]) socket.send(`/osc/${num}/wave`, state[num].wave);
-		}
-		scheduleRender();
-	}).observe(document.body, { attributes: true, attributeFilter: ["data-osc-mode"] });
+	for (const num of [1, 2]) {
+		let last = engineOf(num);
+		socket.onParam(ENGINE_PATHS[num], (v) => {
+			const key = modeKeyOf(v);
+			if (key === last) return;
+			last = key;
+			state[num].csv = null; // the previous engine's shape; the new one's follows in the same frame
+			scheduleRender();
+		});
+	}
 	// sizes are known only once a page is laid out: redraw a display when
 	// its page is first shown (hidden pages have no size)
 	const resize = new ResizeObserver(scheduleRender);

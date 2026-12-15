@@ -14,6 +14,7 @@ import de.privatepublic.pi.synth.modules.osc.BlepOscillator;
 import de.privatepublic.pi.synth.modules.osc.ExciterOscillator;
 import de.privatepublic.pi.synth.modules.osc.FmOscillator;
 import de.privatepublic.pi.synth.modules.osc.IOscillator;
+import de.privatepublic.pi.synth.modules.osc.OscillatorBase;
 import de.privatepublic.pi.synth.modules.osc.WaveTableOscillator;
 
 public class AnalogSynthVoice {
@@ -107,26 +108,59 @@ public class AnalogSynthVoice {
 	private float keyNorm = 0f;
 	private float noteVelocity = 0f;
 
+	/** OSC 1 in the given engine. */
+	private OscillatorBase osc1(final P.OscillatorMode mode) {
+		switch (mode) {
+		case ADDITIVE: return osc1_add;
+		case EXITER:   return osc1_pluck;
+		case BLEP:     return osc1_blep;
+		case FM:       return osc1_fm;
+		case WAVETABLE: default: return osc1_va;
+		}
+	}
+
+	/** OSC 2 in the given engine. */
+	private OscillatorBase osc2(final P.OscillatorMode mode) {
+		switch (mode) {
+		case ADDITIVE: return osc2_add;
+		case EXITER:   return osc2_pluck;
+		case BLEP:     return osc2_blep;
+		case FM:       return osc2_fm;
+		case WAVETABLE: default: return osc2_va;
+		}
+	}
+
+	/** The oscillators that play this voice's note: another one than the
+	 * current engine's means the engine changed under it (takeOver). */
+	private OscillatorBase playing1 = osc1_blep, playing2 = osc2_blep;
+	/** Voices that may still change engine in this audio buffer (set by
+	 * AnalogSynth.process). One each: a string's burst is a whole note start,
+	 * sixteen of them in one buffer would run over its deadline. */
+	static int takeOversLeft = 0;
+
+	/** A legato note: FM takes the new pitch only (its operators run on),
+	 * the other engines (and an FM new to this note) are triggered. */
+	private static void legato(final OscillatorBase osc, final OscillatorBase playing, final FmOscillator fm,
+			final float frequency, final float velocity) {
+		if (osc == fm && osc == playing) fm.legato(frequency, velocity);
+		else osc.trigger(frequency, velocity);
+	}
+
 	private float pendingFreq;
 	private float pendingVelocity;
 	private final Runnable pendingTrigger = new Runnable() {
 		@Override
 		public void run() {
-			final IOscillator osc1;
-			final IOscillator osc2;
-			switch (P.VAL_OSCILLATOR_MODE) {
-			case ADDITIVE: osc1=osc1_add; osc2=osc2_add; break;
-			case EXITER:   osc1=osc1_pluck; osc2=osc2_pluck; break;
-			case BLEP:     osc1=osc1_blep; osc2=osc2_blep; break;
-			case FM:       osc1=osc1_fm; osc2=osc2_fm; break;
-			case WAVETABLE: default: osc1=osc1_va; osc2=osc2_va; break;
-			}
+			final OscillatorBase osc1 = osc1(P.VAL_OSC1_MODE);
+			final OscillatorBase osc2 = osc2(P.VAL_OSC2_MODE);
 			noteVelocity = pendingVelocity;
 			if (P.IS[P.TURING_KEY]) turingHeld = turing.keyStep();
 			final float octs = (float)(Math.log(pendingFreq / 440.0) / Math.log(2.0)) / 4f;
 			keyNorm = octs < -1f ? -1f : (octs > 1f ? 1f : octs);
 			osc1.trigger(pendingFreq, pendingVelocity);
 			osc2.trigger(pendingFreq, pendingVelocity);
+			playing1 = osc1;
+			playing2 = osc2;
 			filter1.trigger(pendingFreq, pendingVelocity);
 			filter2.trigger(pendingFreq, pendingVelocity);
 			scaleAmpEnv(pendingVelocity);
@@ -412,33 +446,12 @@ public class AnalogSynthVoice {
 		keyNorm = octaves < -1f ? -1f : (octaves > 1f ? 1f : octaves);
 		if (envelope.state==State.REST) {
 			if (P.IS[P.TURING_KEY]) turingHeld = turing.keyStep();
-			final IOscillator osc1;
-			final IOscillator osc2;
-			switch (P.VAL_OSCILLATOR_MODE) {
-			case ADDITIVE:
-				osc1=osc1_add;
-				osc2=osc2_add;
-				break;
-			case EXITER:
-				osc1=osc1_pluck;
-				osc2=osc2_pluck;
-				break;
-			case BLEP:
-				osc1=osc1_blep;
-				osc2=osc2_blep;
-				break;
-			case FM:
-				osc1=osc1_fm;
-				osc2=osc2_fm;
-				break;
-			case WAVETABLE:
-			default:
-				osc1=osc1_va;
-				osc2=osc2_va;
-				break;
-			}
+			final OscillatorBase osc1 = osc1(P.VAL_OSC1_MODE);
+			final OscillatorBase osc2 = osc2(P.VAL_OSC2_MODE);
 			osc1.trigger(frequency, velocity);
 			osc2.trigger(frequency, velocity);
+			playing1 = osc1;
+			playing2 = osc2;
 			filter1.trigger(frequency, velocity);
 			filter2.trigger(frequency, velocity);
 			scaleAmpEnv(velocity);
@@ -460,35 +473,12 @@ public class AnalogSynthVoice {
 		lastMidiNote = midiNote;
 		lastTriggered = timestamp;
 		if (P.IS[P.TURING_KEY]) turingHeld = turing.keyStep(); // legato: a new note, a new step
-		final IOscillator osc1;
-		final IOscillator osc2;
-		switch (P.VAL_OSCILLATOR_MODE) {
-		case ADDITIVE:
-			osc1=osc1_add;
-			osc2=osc2_add;
-			break;
-		case EXITER:
-			osc1=osc1_pluck;
-			osc2=osc2_pluck;
-			break;
-		case BLEP:
-			osc1=osc1_blep;
-			osc2=osc2_blep;
-			break;
-		case FM:
-			// legato: the new pitch only, the operators run on
-			osc1_fm.legato(frequency, velocity);
-			osc2_fm.legato(frequency, velocity);
-			AnalogSynth.lastTriggeredFrequency = frequency;
-			return;
-		case WAVETABLE:
-		default:
-			osc1=osc1_va;
-			osc2=osc2_va;
-			break;
-		}
-		osc1.trigger(frequency, velocity);
-		osc2.trigger(frequency, velocity);
+		final OscillatorBase osc1 = osc1(P.VAL_OSC1_MODE);
+		final OscillatorBase osc2 = osc2(P.VAL_OSC2_MODE);
+		legato(osc1, playing1, osc1_fm, frequency, velocity);
+		legato(osc2, playing2, osc2_fm, frequency, velocity);
+		playing1 = osc1;
+		playing2 = osc2;
 		AnalogSynth.lastTriggeredFrequency = frequency;
 	}
 	
@@ -546,31 +536,19 @@ public class AnalogSynthVoice {
 		}
 		final boolean filter1on = P.IS[P.FILTER1_ON];
 		final boolean filter2on = P.IS[P.FILTER2_ON];
-		final IOscillator osc1;
-		final IOscillator osc2;
-		switch (P.VAL_OSCILLATOR_MODE) {
-		case ADDITIVE:
-			osc1=osc1_add;
-			osc2=osc2_add;
-			break;
-		case EXITER:
-			osc1=osc1_pluck;
-			osc2=osc2_pluck;
-			break;
-		case BLEP:
-			osc1=osc1_blep;
-			osc2=osc2_blep;
-			break;
-		case FM:
-			osc1=osc1_fm;
-			osc2=osc2_fm;
-			break;
-		case WAVETABLE:
-		default:
-			osc1=osc1_va;
-			osc2=osc2_va;
-			break;
+		final P.OscillatorMode mode1 = P.BUFFER_OSC1_MODE, mode2 = P.BUFFER_OSC2_MODE;
+		final OscillatorBase osc1 = osc1(mode1);
+		final OscillatorBase osc2 = osc2(mode2);
+		// An oscillator whose engine changed while this note plays: the new one
+		// takes the note over, or is silent until this voice's turn (a few ms)
+		if ((osc1 != playing1 || osc2 != playing2) && takeOversLeft > 0) {
+			takeOversLeft--;
+			if (osc1 != playing1) osc1.takeOver(playing1);
+			if (osc2 != playing2) osc2.takeOver(playing2);
+			playing1 = osc1;
+			playing2 = osc2;
 		}
+		final float on1 = osc1 == playing1 ? 1f : 0f, on2 = osc2 == playing2 ? 1f : 0f;
 		// Render per-voice LFOs for this chunk before any bufferedValueAt() reads below.
 		lfo.renderBuffer(nframes);
 		lfo2.renderBuffer(1); // control rate: the block's one value
@@ -626,10 +604,17 @@ public class AnalogSynthVoice {
 		// Equal-power crossfade, linear in position — as P.setDirectly for the mix faders
 		final float mixCv = (mixPos - 0.5f) * 2f;
 		final float gain = P.VALX[P.OSC_GAIN] * .75f;
-		final float osc2Vol = (float) Math.sqrt(0.5 * (1.0 + mixCv)) * gain;
-		final float osc1Vol = (float) Math.sqrt(0.5 * (1.0 - mixCv)) * gain;
+		// A string is 12 dB quieter than the other engines' oscillators. Two of
+		// them are trimmed at the master (AnalogSynth: the filters' Drive and
+		// the Overdrive see them as they always did), one next to another
+		// engine here, so the two sit level in the mix and the ring carrier.
+		final boolean string1 = mode1 == P.OscillatorMode.EXITER;
+		final boolean string2 = mode2 == P.OscillatorMode.EXITER;
+		final float carrierTrim = string1 && !string2 ? P.EXCITER_OUTPUT_TRIM : 1f;
+		final float osc2Vol = (float) Math.sqrt(0.5 * (1.0 + mixCv)) * gain * (string2 && !string1 ? P.EXCITER_OUTPUT_TRIM : 1f) * on2;
+		final float osc1Vol = (float) Math.sqrt(0.5 * (1.0 - mixCv)) * gain * carrierTrim * on1;
 		// the VA sub joins after the mix, at OSC 1's full level
-		osc1_blep.subGain = gain;
+		osc1_blep.subGain = gain * on1;
 		noiseLevel = P.VALX[P.OSC_NOISE_LEVEL];
 		noiseModAmount = P.VALXC[P.MOD_ENV1_NOISE_AMOUNT];
 		// Hoist extra noise sources (control-rate; LFO is sampled per-sample in the loop)
@@ -706,33 +691,55 @@ public class AnalogSynthVoice {
 				env2.nextValue();
 			}
 			final float env2Snap = env2.outValue;
-			// Push per-note state into the active oscillator pair so their inner loops
-			// can read env2Val, keyNorm, noteVelocity without changing call signatures.
-			switch (P.VAL_OSCILLATOR_MODE) {
+			// Each oscillator with its own engine; OSC 1 leaves its raw signal and
+			// cycle starts for OSC 2 (ring, sync), the same way on every engine.
+			// Direct calls per engine, not IOscillator, so the JIT inlines them.
+			switch (mode1) {
 			case ADDITIVE:
-				osc1_add.env2Val = env2Snap; osc2_add.env2Val = env2Snap;
+				osc1_add.env2Val = env2Snap;
 				osc1_add.processBuffer1st(nframes, osc1Vol, syncBuffer, am_buffer, modEnvBuf, osc1OutBuf);
+				break;
+			case EXITER:
+				osc1_pluck.env2Val = env2Snap;
+				osc1_pluck.processBuffer1st(nframes, osc1Vol, syncBuffer, am_buffer, modEnvBuf, osc1OutBuf);
+				break;
+			case BLEP:
+				// reads env2 directly via its injected reference; env2Val unused
+				osc1_blep.processBuffer1st(nframes, osc1Vol, syncBuffer, am_buffer, modEnvBuf, osc1OutBuf);
+				break;
+			case FM:
+				osc1_fm.env2Val = env2Snap;
+				osc1_fm.processBuffer1st(nframes, osc1Vol, syncBuffer, am_buffer, modEnvBuf, osc1OutBuf);
+				break;
+			case WAVETABLE:
+			default:
+				osc1_va.env2Val = env2Snap;
+				osc1_va.processBuffer1st(nframes, osc1Vol, syncBuffer, am_buffer, modEnvBuf, osc1OutBuf);
+				break;
+			}
+			if (carrierTrim != 1f) {
+				for (int i=0; i<nframes; i++) am_buffer[i] *= carrierTrim;
+			}
+			switch (mode2) {
+			case ADDITIVE:
+				osc2_add.env2Val = env2Snap;
 				osc2_add.processBuffer2nd(nframes, osc2Vol, syncBuffer, am_buffer, modEnvBuf, osc2OutBuf);
 				break;
 			case EXITER:
-				osc1_pluck.env2Val = env2Snap; osc2_pluck.env2Val = env2Snap;
-				osc1_pluck.processBuffer1st(nframes, osc1Vol, syncBuffer, am_buffer, modEnvBuf, osc1OutBuf);
+				osc2_pluck.env2Val = env2Snap;
 				osc2_pluck.processBuffer2nd(nframes, osc2Vol, syncBuffer, am_buffer, modEnvBuf, osc2OutBuf);
 				break;
 			case BLEP:
-				// BlepOscillator reads env2 directly via its injected reference; env2Val unused.
-				osc1_blep.processBuffer1st(nframes, osc1Vol, syncBuffer, am_buffer, modEnvBuf, osc1OutBuf);
+				// reads env2 directly via its injected reference; env2Val unused
 				osc2_blep.processBuffer2nd(nframes, osc2Vol, syncBuffer, am_buffer, modEnvBuf, osc2OutBuf);
 				break;
 			case FM:
-				osc1_fm.env2Val = env2Snap; osc2_fm.env2Val = env2Snap;
-				osc1_fm.processBuffer1st(nframes, osc1Vol, syncBuffer, am_buffer, modEnvBuf, osc1OutBuf);
+				osc2_fm.env2Val = env2Snap;
 				osc2_fm.processBuffer2nd(nframes, osc2Vol, syncBuffer, am_buffer, modEnvBuf, osc2OutBuf);
 				break;
 			case WAVETABLE:
 			default:
-				osc1_va.env2Val = env2Snap; osc2_va.env2Val = env2Snap;
-				osc1_va.processBuffer1st(nframes, osc1Vol, syncBuffer, am_buffer, modEnvBuf, osc1OutBuf);
+				osc2_va.env2Val = env2Snap;
 				osc2_va.processBuffer2nd(nframes, osc2Vol, syncBuffer, am_buffer, modEnvBuf, osc2OutBuf);
 				break;
 			}
@@ -777,6 +784,7 @@ public class AnalogSynthVoice {
 						+ velNoiseBase
 						+ wheelNoiseBase) * (noiseX2 * NOISE_SCALE) * .5f;
 				osc1_val = osc1.processSample1st(i, osc1Vol, syncBuffer, am_buffer, modEnvelope) + noise_val;
+				am_buffer[i] *= carrierTrim;
 				osc2_val = osc2.processSample2nd(i, osc2Vol, syncBuffer, am_buffer, modEnvelope) + noise_val;
 				filterRoute.process(osc1_val, osc2_val, envelope.nextValue()*(1+lfo.bufferedValueAt(i) * modAmount * modVol
 						+ P.VAL[P.MOD_WHEEL] * P.VALXC[P.MOD_WHEEL_VOL_AMOUNT]

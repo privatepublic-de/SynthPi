@@ -59,7 +59,9 @@ public class FancyParam {
 		NAME[P.OSC2_AM] = "Osc 2 Ringmod";
 		NAME[P.OSC_GLIDE_RATE] = "Glide Rate";
 		NAME[P.OSC_MONO] = "MONO";
-		NAME[P.OSC_MODE] = "Synthesizer Mode";
+		NAME[P.OSC_MODE] = "Osc 1 Engine";
+		NAME[P.OSC2_MODE] = "Osc 2 Engine";
+		NAME[P.EXC1_DAMPING] = "Osc 1 Damping";
 		NAME[P.ADD1_FORMANT] = "Osc 1 Formant";
 		NAME[P.ADD2_FORMANT] = "Osc 2 Formant";
 		NAME[P.ADD1_FOCUS] = "Osc 1 Formant Focus";
@@ -74,12 +76,12 @@ public class FancyParam {
 		NAME[P.ADD2_PW_DEST] = "Osc 2 PW Mod Target";
 		NAME[P.ADD_DECAY] = "Spectral Decay";
 		NAME[P.ADD_SHIMMER] = "Partial Shimmer";
-		NAME[P.EXC2_EXCITE] = "String 2 Excite";
-		NAME[P.EXC2_DAMPING] = "String 2 Damping";
-		NAME[P.EXC1_DECAY] = "String 1 Decay";
-		NAME[P.EXC2_DECAY] = "String 2 Decay";
-		NAME[P.EXC1_POSITION] = "String 1 Position";
-		NAME[P.EXC2_POSITION] = "String 2 Position";
+		NAME[P.EXC2_EXCITE] = "Osc 2 Excite";
+		NAME[P.EXC2_DAMPING] = "Osc 2 Damping";
+		NAME[P.EXC1_DECAY] = "Osc 1 Decay";
+		NAME[P.EXC2_DECAY] = "Osc 2 Decay";
+		NAME[P.EXC1_POSITION] = "Osc 1 Position";
+		NAME[P.EXC2_POSITION] = "Osc 2 Position";
 		NAME[P.FM1_RATIO] = "FM 1 Ratio";
 		NAME[P.FM2_RATIO] = "FM 2 Ratio";
 		NAME[P.FM1_FINE] = "FM 1 Fine";
@@ -374,7 +376,10 @@ public class FancyParam {
 			result = P.VAL_FILTER_ROUTING.descName();
 			break;
 		case P.OSC_MODE:
-			result = P.VAL_OSCILLATOR_MODE.toString();
+			result = P.VAL_OSC1_MODE.toString();
+			break;
+		case P.OSC2_MODE:
+			result = P.VAL_OSC2_MODE.toString();
 			break;
 		case P.OSC2_AM:
 			result = FORMAT_FLOAT.format(value*100); // the target: VAL still ramps (SET_INTERPOLATED)

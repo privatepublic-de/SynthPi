@@ -215,8 +215,8 @@ function connect() {
 	ws.onmessage = e => { if (capture) capture(String(e.data)); };
 }
 function sendParams(params) {
-	const mode = Object.keys(state.paths).find(i => state.paths[i] === '/osc/mode');
-	const sorted = [...params].sort((a, b) => (b.index == mode) - (a.index == mode));
+	const mode = q => ['/osc/mode', '/osc/2/mode'].includes(state.paths[q.index]); // the engines first
+	const sorted = [...params].sort((a, b) => mode(b) - mode(a));
 	for (const q of sorted) if (state.paths[q.index]) ws.send(`${state.paths[q.index]}=${q.val}`);
 }
 function takeValues() { // every parameter value the synth has now: /command/updaterequest answers with all of them

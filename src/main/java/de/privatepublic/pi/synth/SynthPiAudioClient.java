@@ -259,7 +259,7 @@ public class SynthPiAudioClient implements AudioClient {
 		// shorter, and its first wrap threw DigitalDelay.process away after
 		// every start. Once here, so the tours recompile it.
 		P.setToDefaults();
-		P.setDirectly(P.OSC_MODE, P.modeValue(P.OscillatorMode.BLEP));
+		P.setModes(P.OscillatorMode.BLEP, P.OscillatorMode.BLEP);
 		P.setDirectly(P.AMP_ENV_S, 1f);
 		P.setDirectly(P.DELAY_TYPE, 1f);
 		P.setDirectly(P.DELAY_WET, .3f);
@@ -289,13 +289,17 @@ public class SynthPiAudioClient implements AudioClient {
 
 	private static void settleTour(AnalogSynth warm, List<FloatBuffer> buffers, FloatBuffer wL, FloatBuffer wR, int[] chord) {
 		int segment = 0;
-		for (P.OscillatorMode mode : P.OscillatorMode.values()) {
+		final P.OscillatorMode[] modes = P.OscillatorMode.values();
+		for (P.OscillatorMode mode : modes) {
 			for (int fx = 0; fx < 2; fx++) {
 				// each segment another filter routing (the voice's RouteFilters
 				// strategies are methods of their own: Shifter's was left slow)
 				final float[] route = SETTLE_ROUTES[segment++ % SETTLE_ROUTES.length];
 				P.setToDefaults();
-				P.setDirectly(P.OSC_MODE, P.modeValue(mode));
+				// one segment with the engine on both oscillators, one with
+				// the next engine on OSC 2: every engine on either side of a
+				// mixed pair (an engine's own branches are the sections above)
+				P.setModes(mode, modes[(mode.ordinal() + fx) % modes.length]);
 				P.setDirectly(P.AMP_ENV_S, 1f);
 				P.setDirectly(P.FILTER_PARALLEL, route[0]);
 				P.setDirectly(P.FILTER1_ON, route[1]);
@@ -308,6 +312,9 @@ public class SynthPiAudioClient implements AudioClient {
 				P.setDirectly(P.DELAY_TYPE, fx);
 				noteAll(warm, chord, ShortMessage.NOTE_ON);
 				renderBuffers(warm, buffers, wL, wR, SETTLE_HELD_BUFFERS);
+				// another engine on either side while the chord is held
+				P.setModes(modes[(mode.ordinal() + 1) % modes.length], modes[(mode.ordinal() + fx + 2) % modes.length]);
+				renderBuffers(warm, buffers, wL, wR, SETTLE_SWITCHED_BUFFERS);
 				noteAll(warm, chord, ShortMessage.NOTE_OFF);
 				renderBuffers(warm, buffers, wL, wR, SETTLE_RELEASED_BUFFERS);
 			}
@@ -326,8 +333,8 @@ public class SynthPiAudioClient implements AudioClient {
 	/** Buffers per engine and FX set in a settle tour. 120 held: long enough
 	 * for the hot loops to reach C2 again (C2 itself needs up to ~1 s on the
 	 * Pi 3B, while the tour goes on). */
-	private static final int SETTLE_HELD_BUFFERS = 120, SETTLE_RELEASED_BUFFERS = 10;
-	private static final int SETTLE_TOUR_BUFFERS = P.OscillatorMode.values().length * 2 * (SETTLE_HELD_BUFFERS + SETTLE_RELEASED_BUFFERS);
+	private static final int SETTLE_HELD_BUFFERS = 120, SETTLE_SWITCHED_BUFFERS = 12, SETTLE_RELEASED_BUFFERS = 10;
+	private static final int SETTLE_TOUR_BUFFERS = P.OscillatorMode.values().length * 2 * (SETTLE_HELD_BUFFERS + SETTLE_SWITCHED_BUFFERS + SETTLE_RELEASED_BUFFERS);
 	/** At most this many tours (~2 s each on the Pi 3B), so a JIT that keeps
 	 * compiling other code (web UI, MIDI clock) can't hold up the start. */
 	private static final int SETTLE_TOURS_MAX = 4;
@@ -368,7 +375,7 @@ public class SynthPiAudioClient implements AudioClient {
 		};
 		for (int pass = 0; pass < 2; pass++) {
 			P.setToDefaults();
-			P.setDirectly(P.OSC_MODE, P.modeValue(P.OscillatorMode.ADDITIVE));
+			P.setModes(P.OscillatorMode.ADDITIVE, P.OscillatorMode.ADDITIVE);
 			P.setDirectly(P.AMP_ENV_S, 1f);
 			noteAll(warm, chord, ShortMessage.NOTE_ON);
 			renderBuffers(warm, buffers, wL, wR, 24);
@@ -411,7 +418,7 @@ public class SynthPiAudioClient implements AudioClient {
 		};
 		for (int pass = 0; pass < 2; pass++) {
 			P.setToDefaults();
-			P.setDirectly(P.OSC_MODE, P.modeValue(P.OscillatorMode.WAVETABLE));
+			P.setModes(P.OscillatorMode.WAVETABLE, P.OscillatorMode.WAVETABLE);
 			P.setDirectly(P.AMP_ENV_S, 1f);
 			P.set(P.OSC1_WAVE, .5f);
 			P.set(P.OSC2_WAVE, .5f);
@@ -457,7 +464,7 @@ public class SynthPiAudioClient implements AudioClient {
 		final float[] widths = {.5f, .05f, .95f, .3f};
 		for (int pass = 0; pass < 2; pass++) {
 			P.setToDefaults();
-			P.setDirectly(P.OSC_MODE, P.modeValue(P.OscillatorMode.BLEP));
+			P.setModes(P.OscillatorMode.BLEP, P.OscillatorMode.BLEP);
 			P.setDirectly(P.AMP_ENV_S, 1f);
 			for (final float wave : waves) {
 				P.set(P.OSC1_WAVE, wave);
@@ -515,8 +522,8 @@ public class SynthPiAudioClient implements AudioClient {
 		final int[] high = {96, 103, 108, 115, 120, 127};
 		final int[] low = {0, 7, 12, 19, 24, 28};
 		final float[][] steps = {
-			{P.OSC1_WAVE, 0f, P.EXC2_EXCITE, 1f, P.OSC2_WAVE, 0f, P.EXC2_DAMPING, 1f},
-			{P.OSC1_WAVE, 1f, P.EXC2_EXCITE, 0f, P.OSC2_WAVE, 1f, P.EXC2_DAMPING, 0f},
+			{P.OSC1_WAVE, 0f, P.EXC2_EXCITE, 1f, P.EXC1_DAMPING, 0f, P.EXC2_DAMPING, 1f},
+			{P.OSC1_WAVE, 1f, P.EXC2_EXCITE, 0f, P.EXC1_DAMPING, 1f, P.EXC2_DAMPING, 0f},
 			{P.EXC1_DECAY, 0f, P.EXC2_DECAY, .7f, P.EXC1_POSITION, 1f, P.EXC2_POSITION, .1f},
 			{P.EXC1_DECAY, .5f, P.EXC2_DECAY, 1f, P.EXC1_POSITION, .02f, P.EXC2_POSITION, 0f},
 			{P.MOD_AMOUNT_BASE, .6f, P.MOD_PITCH_AMOUNT, .8f, P.MOD_WAVE1_AMOUNT, 1f, P.MOD_WAVE2_AMOUNT, 0f},
@@ -527,7 +534,7 @@ public class SynthPiAudioClient implements AudioClient {
 		};
 		for (int pass = 0; pass < 2; pass++) {
 			P.setToDefaults();
-			P.setDirectly(P.OSC_MODE, P.modeValue(P.OscillatorMode.EXITER));
+			P.setModes(P.OscillatorMode.EXITER, P.OscillatorMode.EXITER);
 			P.setDirectly(P.AMP_ENV_S, 1f);
 			noteAll(warm, chord, ShortMessage.NOTE_ON);
 			renderBuffers(warm, buffers, wL, wR, 16);
@@ -576,7 +583,7 @@ public class SynthPiAudioClient implements AudioClient {
 		steps[k++] = new float[] {P.OSC2_SYNC, 0f, P.OSC2_AM, 0f, P.OSC_GLIDE_RATE, .3f, P.OSC_MONO, 1f};
 		for (int pass = 0; pass < 2; pass++) {
 			P.setToDefaults();
-			P.setDirectly(P.OSC_MODE, P.modeValue(P.OscillatorMode.FM));
+			P.setModes(P.OscillatorMode.FM, P.OscillatorMode.FM);
 			P.setDirectly(P.AMP_ENV_S, 1f);
 			noteAll(warm, chord, ShortMessage.NOTE_ON);
 			renderBuffers(warm, buffers, wL, wR, 16);
@@ -645,7 +652,7 @@ public class SynthPiAudioClient implements AudioClient {
 		final float[] d = P.defaultValues();
 		for (P.OscillatorMode mode : P.OscillatorMode.values()) {
 			P.setToDefaults();
-			P.setDirectly(P.OSC_MODE, P.modeValue(mode));
+			P.setModes(mode, mode);
 			P.setDirectly(P.AMP_ENV_S, 1f);
 			P.setDirectly(P.FILTER1_ON, 1f);
 			P.setDirectly(P.FILTER2_ON, 1f);
@@ -690,7 +697,7 @@ public class SynthPiAudioClient implements AudioClient {
 		final float[] d = P.defaultValues();
 		for (P.OscillatorMode mode : P.OscillatorMode.values()) {
 			P.setToDefaults();
-			P.setDirectly(P.OSC_MODE, P.modeValue(mode));
+			P.setModes(mode, mode);
 			P.setDirectly(P.AMP_ENV_S, 1f);
 			P.setDirectly(P.FILTER1_ON, 1f);
 			P.setDirectly(P.FILTER2_ON, 1f);
@@ -735,7 +742,7 @@ public class SynthPiAudioClient implements AudioClient {
 		final float[] d = P.defaultValues();
 		for (P.OscillatorMode mode : new P.OscillatorMode[] {P.OscillatorMode.BLEP, P.OscillatorMode.WAVETABLE}) {
 			P.setToDefaults();
-			P.setDirectly(P.OSC_MODE, P.modeValue(mode));
+			P.setModes(mode, mode);
 			P.setDirectly(P.AMP_ENV_S, 1f);
 			P.setDirectly(P.FILTER1_ON, 1f);
 			P.setDirectly(P.FILTER2_ON, 1f);

@@ -361,12 +361,6 @@ body.learnmode [data-osc]:hover {
   }
 }
 
-/* Mode-conditional subpanels: visibility:hidden so the controls keep their
-   layout footprint and the surrounding panel doesn't reflow when the user
-   switches between modes — only the rendering and pointer events go away.
-   App.js sets body[data-osc-mode="blep"] and body[data-delay-type="digital"]
-   when the engine reports those modes via /osc/mode and /fx/delay/type. */
-
 /* CRT horizontal scanlines */
 
 .row {

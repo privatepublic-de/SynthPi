@@ -213,11 +213,12 @@ public final class PatchReport {
 		r.put("tags", new JSONArray(Arrays.asList(PatchTags.of(patch)))); // old category -> Type tag, as loaded
 		final String[] auto = PresetHandler.autoTagsOf(patch);
 		r.put("auto", new JSONArray(Arrays.asList(auto)));
-		r.put("engine", auto[0]);
-		if (P.selectedOscillatorMode(v[P.OSC_MODE]) == P.OscillatorMode.WAVETABLE) {
-			r.put("wavesets", WaveTables.WAVE_SET_NAMES[WaveTables.setIndex(v[P.OSC1_WAVE_SET])] + "/"
-				+ WaveTables.WAVE_SET_NAMES[WaveTables.setIndex(v[P.OSC2_WAVE_SET])]);
-		}
+		final P.OscillatorMode m1 = P.selectedOscillatorMode(v[P.OSC_MODE]), m2 = P.selectedOscillatorMode(v[P.OSC2_MODE]);
+		r.put("engine", m1 == m2 ? m1.label() : m1.label() + "+" + m2.label());
+		final List<String> sets = new ArrayList<>();
+		if (m1 == P.OscillatorMode.WAVETABLE) sets.add(WaveTables.WAVE_SET_NAMES[WaveTables.setIndex(v[P.OSC1_WAVE_SET])]);
+		if (m2 == P.OscillatorMode.WAVETABLE) sets.add(WaveTables.WAVE_SET_NAMES[WaveTables.setIndex(v[P.OSC2_WAVE_SET])]);
+		if (!sets.isEmpty()) r.put("wavesets", String.join("/", sets));
 		r.put("peak", round(peak, 3));
 		r.put("clippedSamples", over);
 		r.put("rmsDb", round(db(sq / Math.max(1, cnt)), 1));

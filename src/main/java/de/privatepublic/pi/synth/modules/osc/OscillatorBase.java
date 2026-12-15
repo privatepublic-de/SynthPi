@@ -48,13 +48,30 @@ public abstract class OscillatorBase implements IOscillator {
 		this.isSecond = !primaryOrSecondary;
 	}
 	
+	/** The oscillator {@link #takeOver} takes the note from, else null. */
+	private OscillatorBase handover = null;
+
+	/** Starts in the middle of a note that {@code from} was playing (its
+	 * oscillator changed engine): the same key and velocity, from the pitch
+	 * it had, a glide going on at its speed. Audio thread. */
+	public final void takeOver(final OscillatorBase from) {
+		handover = from;
+		trigger(from.frequency, from.noteVelocity);
+		handover = null;
+	}
+
 	public void trigger(final float frequency, final float velocity) {
 		this.frequency = frequency;
 		this.noteVelocity = velocity;
 		// keyNorm: 0 at A4 (440 Hz), ±1 over ±4 octaves, clamped.
 		final float octaves = (float)(Math.log(frequency / 440.0) / Math.log(2.0)) / 4f;
 		this.keyNorm = octaves < -1f ? -1f : (octaves > 1f ? 1f : octaves);
-		if (P.IS[P.OSC_GLIDE_RATE]) {
+		final OscillatorBase from = handover;
+		if (from != null) {
+			effectiveFrequency = from.effectiveFrequency;
+			glideStepSize = from.effectiveFrequency == from.targetFrequency ? 0 : from.glideStepSize;
+		}
+		else if (P.IS[P.OSC_GLIDE_RATE]) {
 			effectiveFrequency = AnalogSynth.lastTriggeredFrequency;
 			glideStepSize = Math.abs((AnalogSynth.lastTriggeredFrequency-frequency)/(P.SAMPLE_RATE_HZ*P.VALX[P.OSC_GLIDE_RATE]));
 		}

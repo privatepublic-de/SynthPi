@@ -104,7 +104,7 @@ public class PresetHandler {
 			v = patchValues(init);
 		} else {
 			v = P.defaultValues().clone();
-			v[P.OSC_MODE] = mode.ordinal() / (float) (modes.length - 1);
+			v[P.OSC_MODE] = v[P.OSC2_MODE] = P.modeValue(mode);
 		}
 		String name = init != null ? init.name : "Init " + mode.label();
 		String[] tags = PatchTags.NONE;
@@ -193,9 +193,12 @@ public class PresetHandler {
 	 *       level it had. Not kept: two sources stacked on Pitch 2 (they added
 	 *       ratios, now octaves), depths below about −94 % (they went down to
 	 *       0 Hz, now −4 octaves), and a sub under a modulated mix.</li>
+	 *   <li>16 — an engine per oscillator: {@link P#OSC2_MODE} (older patches:
+	 *       OSC 1's, {@code OSC_MODE}, which was both), and string 1's Damping
+	 *       moved from {@code OSC2_WAVE} to {@link P#EXC1_DAMPING}.</li>
 	 * </ul>
 	 */
-	public static final int CURRENT_PATCH_VERSION = 15;
+	public static final int CURRENT_PATCH_VERSION = 16;
 
 	/** Brings a patch's assembled parameter values (defaults + its own) from
 	 * {@code version} up to {@link #CURRENT_PATCH_VERSION}. */
@@ -261,7 +264,7 @@ public class PresetHandler {
 		if (version < 14) {
 			v[P.OSC_SUB_DIVIDE] = v[P.OSC_SUB_DIVIDE] > 0 ? 2f / 3f : 0f;
 		}
-		// last: earlier steps (ringFromV6) write Pitch 2 depths in the old law
+		// after the others: earlier steps (ringFromV6) write Pitch 2 depths in the old law
 		if (version < 15) {
 			for (final int cell : PITCH2_CELLS) {
 				// an LFO's swing is its depth times its Amount: keep the swing's reach
@@ -272,6 +275,11 @@ public class PresetHandler {
 			// the sub was scaled by OSC 1's share of the mix, √(1 − mix)
 			final float mix = Math.max(0f, Math.min(1f, v[P.OSC_1_2_MIX]));
 			v[P.OSC_SUB_VOLUME] *= (float) Math.sqrt(1 - mix);
+		}
+		if (version < 16) {
+			// the steps above read OSC_MODE as both oscillators' engine
+			v[P.OSC2_MODE] = v[P.OSC_MODE];
+			v[P.EXC1_DAMPING] = v[P.OSC2_WAVE];
 		}
 	}
 

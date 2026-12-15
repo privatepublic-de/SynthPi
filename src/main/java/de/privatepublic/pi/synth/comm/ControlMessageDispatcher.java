@@ -125,10 +125,10 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 				updateAllParams();
 				break;
 			case RANDOMIZE_PATCH: {
-				// "/command/randomize=engine": stay in the loaded sound's engine
-				final P.OscillatorMode engine = msg.endsWith("=engine") ? P.VAL_OSCILLATOR_MODE : null;
+				// "/command/randomize=engine": keep the loaded sound's two engines
 				PresetHandler.keepEditedSound();
-				Randomizer.randomize(engine);
+				if (msg.endsWith("=engine")) Randomizer.randomize(P.VAL_OSC1_MODE, P.VAL_OSC2_MODE);
+				else Randomizer.randomize();
 				updateAllParams();
 			}
 				break;
@@ -376,6 +376,18 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 		}
 	}
 	
+	/** The oscillator (1, 2) whose wave or spectrum display a parameter
+	 * redraws in that oscillator's engine, 0 for none. */
+	private static int waveformOscFor(int paramIndex) {
+		final int osc = AdditiveOscillator.displayOscFor(paramIndex);
+		if (osc == 0) {
+			return 0;
+		}
+		final P.OscillatorMode mode = osc==1 ? P.VAL_OSC1_MODE : P.VAL_OSC2_MODE;
+		final boolean wave = paramIndex==P.OSC1_WAVE || paramIndex==P.OSC2_WAVE || paramIndex==P.OSC1_WAVE_SET || paramIndex==P.OSC2_WAVE_SET;
+		return mode==P.OscillatorMode.ADDITIVE || (mode==P.OscillatorMode.WAVETABLE && wave) ? osc : 0;
+	}
+
 	private String createLabelMessage(int paramIndex) {
 		String path = P.OSC_PATH[paramIndex];
 		if (path!=null) {
@@ -389,41 +401,35 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 				msgLabel.append("/label").append(P.OSC_PATH[peer]).append('=').append(FancyParam.valueOf(peer)).append('\n');
 			}
 			// special case for enums
-			if (paramIndex==P.FILTER1_TYPE || paramIndex==P.FILTER2_TYPE || paramIndex==P.FILTER_PARALLEL || paramIndex==P.MOD_LFO_TYPE || paramIndex==P.OSC_MODE) {
+			if (paramIndex==P.FILTER1_TYPE || paramIndex==P.FILTER2_TYPE || paramIndex==P.FILTER_PARALLEL || paramIndex==P.MOD_LFO_TYPE || paramIndex==P.OSC_MODE || paramIndex==P.OSC2_MODE) {
 				msgLabel.append("/option");
 				msgLabel.append(path);
 				msgLabel.append('/');
 				if (paramIndex==P.FILTER_PARALLEL) {
 					msgLabel.append(P.VAL_FILTER_ROUTING);
 				}
-				else if (paramIndex==P.OSC_MODE) {
-					msgLabel.append(P.VAL_OSCILLATOR_MODE);
-				}
 				else {
 					msgLabel.append(FancyParam.valueOf(paramIndex));
 				}
 				msgLabel.append("=1\n");
+				// the display of the oscillator that changed its engine
 				if (paramIndex==P.OSC_MODE) {
 					msgLabel.append(createLabelMessage(P.OSC1_WAVE));
+				}
+				else if (paramIndex==P.OSC2_MODE) {
 					msgLabel.append(createLabelMessage(P.OSC2_WAVE));
 				}
 			}
-			else if ((P.VAL_OSCILLATOR_MODE==P.OscillatorMode.WAVETABLE || P.VAL_OSCILLATOR_MODE==P.OscillatorMode.ADDITIVE)
-					&& ( paramIndex==P.OSC1_WAVE || paramIndex==P.OSC2_WAVE || paramIndex==P.OSC1_WAVE_SET || paramIndex==P.OSC2_WAVE_SET
-						|| (P.VAL_OSCILLATOR_MODE==P.OscillatorMode.ADDITIVE && AdditiveOscillator.displayOscFor(paramIndex)>0))) {
-				// Only WAVETABLE and ADDITIVE engines have a meaningful wave
-				// shape to preview behind the OSC1/OSC2 wave knobs. VA's BLEP
-				// morphs through fixed primitives, and Exciter's wave knobs
-				// are excitation / damping rather than a spectrum; FM's scope is
-				// drawn in the browser from its faders (fm-wave.js). The client
-				// clears the backdrop on mode change to VA / Exciter / FM so stale
-				// pushes from the previous mode don't linger.
-				// send waveform values	
-				int oscNumber = P.VAL_OSCILLATOR_MODE==P.OscillatorMode.ADDITIVE
-						? AdditiveOscillator.displayOscFor(paramIndex)
-						: (paramIndex==P.OSC1_WAVE || paramIndex==P.OSC1_WAVE_SET)?1:2;
-				int[] values;
-				if (P.VAL_OSCILLATOR_MODE==P.OscillatorMode.WAVETABLE) {
+			else if (waveformOscFor(paramIndex) > 0) {
+				// Only the Table and Additive engines have a wave or spectrum
+				// to send for the display over an oscillator's faders. VA's is
+				// drawn in the browser from its fixed shapes, the Exciter's and
+				// FM's (fm-wave.js) from their faders. The client clears the
+				// display when its oscillator changes to one of those, so stale
+				// pushes don't linger.
+				final int oscNumber = waveformOscFor(paramIndex);
+				final int[] values;
+				if ((oscNumber==1 ? P.VAL_OSC1_MODE : P.VAL_OSC2_MODE)==P.OscillatorMode.WAVETABLE) {
 					values = (oscNumber==1)?WaveTables.waveValues(50, P.VAL[P.OSC1_WAVE_SET], P.VAL[P.OSC1_WAVE]):WaveTables.waveValues(50, P.VAL[P.OSC2_WAVE_SET],  P.VAL[P.OSC2_WAVE]);
 				}
 				else {

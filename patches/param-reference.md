@@ -7,7 +7,7 @@ Paths relative to `src/main/java/de/privatepublic/pi/synth/`. `v` = raw 0..1 val
 
 ## 0. Gotchas, and defaults that aren't neutral
 
-- **`"version": 11` (the current format) is required in the patch JSON.** A missing version reads as 1. Then `migrate()` remaps `/osc/mode` (v1→v2→v3, and v10→v11: four engines in steps of ⅓ become five in steps of ¼) and overwrites `EXC2_EXCITE`/`EXC2_DAMPING` with OSC1/OSC2 wave. In Exciter mode it also copies Wave1-LFO depth into Wave2 (PresetHandler.java:80-98, 194-196, 378-389). The patch values are laid over `P.defaultValues()`, not over the current state.
+- **`"version": 16` (the current format) is required in the patch JSON.** A missing version reads as 1. Then `migrate()` remaps `/osc/mode` (v1→v2→v3, v10→v11: four engines in steps of ⅓ become five in steps of ¼, and before v16, where it was both oscillators' engine, copies it to `/osc/2/mode`) and overwrites `EXC2_EXCITE`/`EXC2_DAMPING` with OSC1/OSC2 wave. In Exciter mode it also copies Wave1-LFO depth into Wave2 (PresetHandler.java:80-98, 194-196, 378-389). The patch values are laid over `P.defaultValues()`, not over the current state.
 - **LFO Depth (`/mod/1/amount`, `/mod/2/amount`, "Depth" in the UI) defaults to 1.** Every LFO matrix cell defaults to neutral 0.5, so a cell works as soon as it is set. A patch that wants a source (e.g. the wheel) to bring the LFO in sets Depth to 0. Patches written before 2026-12-05 store their Depth, so they are unchanged.
 - **Ring is a depth (since patch format v7).** `/osc/2/am` crossfades OSC2 from itself (0) into OSC1·OSC2 (1); the ratio comes from OSC2's Tune. Before v7 it set OSC2's frequency to target·4·amount and switched to the full product; `migrate()` converts (§4.4).
 - **Filters 1 and 2 are both off by default.** `/filter/n/enable` = 0. The filter env ADSR is all 0 (2 ms blip), and mod env 1 is all 0 with S = 0.
@@ -31,7 +31,7 @@ All `*/depth/*` matrix cells default to **0.5 (neutral)** except the two LFO 1 d
 
 | path | default | meaning |
 |---|---|---|
-| /osc/mode | 0 | BLEP (VA) |
+| /osc/mode · /osc/2/mode | 0 · 0 | BLEP (VA) on both |
 | /osc/1/wave · /osc/2/wave | .3333 · .5 | tri · saw (BLEP) |
 | /osc/2/tuning · /tuning/fine | .5 · .6667 | 0 st · +1.23 ct |
 | /osc/mix · /osc/gain | .5 · .8 | equal · 0.307 per-osc scale |
@@ -113,7 +113,7 @@ LFO 2 works the same way with `/mod/2/amount` and the `*/lfo2amt` cells.
 - `/mod/env/depth/am` is env1 → ring, and is VALC.
 - `/mod/env/2/depth/filter` (not `/filter/1`).
 - `/mod/press/depth/filter` (not `/filter/1`).
-- **`/osc/mode`** is `values()[round(v·4)]`: 0 VA, .25 Table, .5 Additive, .75 Exciter, 1 FM (since v11; before it 0, ⅓, ⅔, 1 for the first four).
+- **`/osc/mode`** is OSC 1's engine, **`/osc/2/mode`** OSC 2's (patch format 16; one for both before): `values()[round(v·4)]`: 0 VA, .25 Table, .5 Additive, .75 Exciter, 1 FM (since v11; before it 0, ⅓, ⅔, 1 for the first four). Ring and sync work across engines. The sub needs VA on OSC 1; `/osc/add/*` and `/osc/fm/*` without a number act on every oscillator with that engine.
 - `/mod/press/depth/lfo` is pressure → **LFO 1 rate**, not amount (LFO.java:207). P.java's comment is wrong.
 
 **Engine coverage:**
@@ -202,7 +202,7 @@ Raw oscillator RMS:
 | Exciter | burst peak ≤ 1, then decays | |
 
 - **Noise** (`/osc/noiselevel`): uniform ±0.5·v⁴, **not scaled by gain or mix**. It is **added to both osc buses**, so in serial / all-off routing it sums to ±1·v⁴ (AnalogSynthVoice.java:571,677-686).
-- **Master:** `(/amp/volume)⁴·1.6` (.79 → .623, .85 → .835, .9 → 1.05), **×4 on the Exciter** (`P.EXCITER_OUTPUT_TRIM`, +12 dB, since patch format 12: its strings are that much quieter at full Gain; older Exciter patches load with Volume × 4^-¼). Then the limiter, then the soft clip (§11).
+- **Master:** `(/amp/volume)⁴·1.6` (.79 → .623, .85 → .835, .9 → 1.05), **×4 with the Exciter on both oscillators** (in a mixed pair the ×4 is on the Exciter's own level and, on OSC 1, on the ring's carrier instead) (`P.EXCITER_OUTPUT_TRIM`, +12 dB, since patch format 12: its strings are that much quieter at full Gain; older Exciter patches load with Volume × 4^-¼). Then the limiter, then the soft clip (§11).
 
 ### 4.3 Sub oscillator (BLEP, OSC1 only)
 
@@ -326,7 +326,7 @@ Starting points (unmeasured; check with PatchReport):
 | control | path | law |
 |---|---|---|
 | Excite string 1 / 2 | `/osc/1/wave` / `/osc/2/exc/excite` | c = VALC: sine (+2nd harmonic) vol max(−c,0), saw 1−abs(c), filtered gaussian noise max(c,0). Faded over one period, DC removed, peak normalised to ≤ 1 (:117-179). 0 sine, .5 saw, 1 noise |
-| Damping string 1 / 2 | **`/osc/2/wave`** / `/osc/2/exc/damping` | loop one-pole LP y = (1−d)x + d·y[n−1], d = min(VAL, .97) (:63,252-253,327). 0 bright, .97 dull |
+| Damping string 1 / 2 | `/osc/1/exc/damping` (before format 16 `/osc/2/wave`) / `/osc/2/exc/damping` | loop one-pole LP y = (1−d)x + d·y[n−1], d = min(VAL, .97) (:63,252-253,327). 0 bright, .97 dull |
 | Decay | `/osc/n/exc/decay` | T60 = 0.05·600^v s; **1 = no extra loss** (:200-202,278). .25 = .25 s, .5 = 1.2 s, .6 = 2.3 s, .7 = 4.4 s, .8 = 8.4 s, .9 = 15.8 s |
 | Position | `/osc/n/exc/position` | pluck point β = v/2 (0 off, 1 = middle, notches even harmonics) (:146-156,205-207) |
 
@@ -729,3 +729,5 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 336 | `/osc/fm/decay` | FM_DECAY | 0 |
 | 337 | `/osc/fm/key` | FM_KEY | 0.5 |
 | 338 | `/fx/reverb/type` | REVERB_TYPE | 0 |
+| 339 | `/osc/2/mode` | OSC2_MODE | 0 |
+| 340 | `/osc/1/exc/damping` | EXC1_DAMPING | 0.5 |

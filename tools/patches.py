@@ -475,7 +475,8 @@ def cmd_check(a):
         engines = {}
         for r in rows:
             n = f'"{r["name"]}"'
-            engines[r["engine"]] = engines.get(r["engine"], 0) + 1
+            for e in r["engine"].split("+"):  # a mixed patch ("VA+FM") counts for both
+                engines[e] = engines.get(e, 0) + 1
             if r["rmsDb"] < target - LEVEL_WINDOW_DB and r["peak"] >= PEAK_LIMITED:
                 # a pluck or hit: its attacks are at the peak limit, so it can't get louder
                 # without being limited; its phrase RMS counts the decays, while the loudest
@@ -542,11 +543,15 @@ WHEEL = 1  # /play/mod/wheel: a performance control, always stored at rest
 
 
 def engine_of(p, paths):
-    """The patch's engine, read in the patch's own format (a Pi with an older
-    jar still saves format 10)."""
-    mode = next((q["val"] for q in p["params"] if paths.get(q["index"]) == "/osc/mode"), 0)
+    """The patch's engine ("VA"), or both where they differ ("VA+FM"), read in
+    the patch's own format (a Pi with an older jar still saves its own)."""
+    values = {paths.get(q["index"]): q["val"] for q in p["params"]}
     names = MODES if p.get("version", 1) >= 11 else MODES_BEFORE_11
-    return names[round(mode * (len(names) - 1))]
+    osc1 = values.get("/osc/mode", 0)
+    # one engine for both before format 16
+    osc2 = values.get("/osc/2/mode", osc1) if p.get("version", 1) >= 16 else osc1
+    a, b = (names[round(v * (len(names) - 1))] for v in (osc1, osc2))
+    return a if a == b else f"{a}+{b}"
 
 
 def read_user(where):

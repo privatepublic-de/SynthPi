@@ -50,12 +50,31 @@ public class Randomizer {
 
 	private static final int LP24 = 0, LP12 = 1, BP = 2, HP = 3, NOTCH = 4, ALLPASS = 5;
 
+	/** Share of the rolls that give OSC 2 an engine of its own. */
+	private static final float MIXED_SHARE = 1 / 3f;
+
+	/** A random patch in random engines, the same for both oscillators or two. */
 	public static void randomize() {
-		randomize(null);
+		final P.OscillatorMode osc1 = pickEngine();
+		P.OscillatorMode osc2 = osc1;
+		if (enable(MIXED_SHARE)) {
+			while (osc2 == osc1) osc2 = pickEngine();
+		}
+		randomize(osc1, osc2);
 	}
 
-	/** A random patch in the given engine, or in a weighted random one (null). */
-	public static void randomize(P.OscillatorMode engine) {
+	/** An engine, weighted toward VA and Table. */
+	private static P.OscillatorMode pickEngine() {
+		final float roll = fullRange();
+		if (roll < 0.36f) return P.OscillatorMode.BLEP;
+		if (roll < 0.63f) return P.OscillatorMode.WAVETABLE;
+		if (roll < 0.78f) return P.OscillatorMode.ADDITIVE;
+		if (roll < 0.90f) return P.OscillatorMode.EXITER;
+		return P.OscillatorMode.FM;
+	}
+
+	/** A random patch with these engines. */
+	public static void randomize(P.OscillatorMode osc1, P.OscillatorMode osc2) {
 		P.setToDefaults();
 
 		// ── Archetype — drives envelope, filter sweep, motion and space ────────
@@ -64,19 +83,12 @@ public class Randomizer {
 		final boolean wild = archetype == Archetype.WILD;
 		final boolean played = archetype != Archetype.PAD && archetype != Archetype.DRONE;
 
-		// ── OSC mode: weighted toward VA/Table ─────────────────────────────────
-		float modeRoll = fullRange();
-		final P.OscillatorMode oscMode;
-		if      (modeRoll < 0.36f) oscMode = P.OscillatorMode.BLEP;
-		else if (modeRoll < 0.63f) oscMode = P.OscillatorMode.WAVETABLE;
-		else if (modeRoll < 0.78f) oscMode = P.OscillatorMode.ADDITIVE;
-		else if (modeRoll < 0.90f) oscMode = P.OscillatorMode.EXITER;
-		else                       oscMode = P.OscillatorMode.FM;
-		// the roll is taken either way, so seeded runs stay the same
-		P.setDirectly(P.OSC_MODE, P.modeValue(engine != null ? engine : oscMode));
-		final boolean exciter = P.VAL_OSCILLATOR_MODE == P.OscillatorMode.EXITER;
+		P.setModes(osc1, osc2);
+		// Exciter strings decay by themselves: one is enough to want a fast attack
+		final boolean exc1 = osc1 == P.OscillatorMode.EXITER, exc2 = osc2 == P.OscillatorMode.EXITER;
+		final boolean exciter = exc1 || exc2;
 		// VA reads no Wave column: its timbre control is Shape, the PW column
-		final boolean va = P.VAL_OSCILLATOR_MODE == P.OscillatorMode.BLEP;
+		final boolean va1 = osc1 == P.OscillatorMode.BLEP, va2 = osc2 == P.OscillatorMode.BLEP;
 
 		// ── Oscillators ────────────────────────────────────────────────────────
 		P.setDirectly(P.OSC1_WAVE, fullRange());
@@ -86,10 +98,10 @@ public class Randomizer {
 			// Pads and drones ring on (Frozen Lake, Bowed Glass): bright strings, no extra loss
 			final boolean ringOn = archetype == Archetype.PAD || archetype == Archetype.DRONE;
 			final float maxDamp = ringOn ? .35f : wild ? .97f : .6f;
-			P.setDirectly(P.OSC2_WAVE, range(0, maxDamp));
-			final boolean own = enable(.5f);
+			P.setDirectly(P.EXC1_DAMPING, range(0, maxDamp));
+			final boolean own = !exc1 || enable(.5f);
 			P.setDirectly(P.EXC2_EXCITE, own ? fullRange() : P.VAL[P.OSC1_WAVE]);
-			P.setDirectly(P.EXC2_DAMPING, own ? range(0, maxDamp) : P.VAL[P.OSC2_WAVE]);
+			P.setDirectly(P.EXC2_DAMPING, own ? range(0, maxDamp) : P.VAL[P.EXC1_DAMPING]);
 			// Decay: often left open (Damping alone), else 0.6 s … 15 s (WILD from 0.05 s);
 			// Position: often off, else anywhere up to the middle
 			final float minDecay = wild ? 0 : .6f;
@@ -97,7 +109,8 @@ public class Randomizer {
 			P.setDirectly(P.EXC1_POSITION, enable(.5f) ? 0 : range(.04f, 1));
 			P.setDirectly(P.EXC2_DECAY, own && !ringOn ? (enable(.5f) ? 1 : range(minDecay, .9f)) : P.VAL[P.EXC1_DECAY]);
 			P.setDirectly(P.EXC2_POSITION, own ? (enable(.5f) ? 0 : range(.04f, 1)) : P.VAL[P.EXC1_POSITION]);
-		} else {
+		}
+		if (!exc2) {
 			P.setDirectly(P.OSC2_WAVE, fullRange());
 			P.setDirectly(P.OSC2_WAVE_SET, fullRange());
 		}
@@ -119,8 +132,8 @@ public class Randomizer {
 				final int[] semis = wild ? WILD_TUNE_SEMIS : RANDOM_TUNE_SEMIS;
 				P.setDirectly(P.OSC2_TUNING, 0.5f + semis[RANDOM.nextInt(semis.length)] / 48f);
 			}
-			// not on the exciter outside WILD: ring multiplies two decaying strings into near silence
-			if (enable(wild ? .4f : exciter ? 0 : .2f)) {
+			// not on two exciters outside WILD: ring multiplies two decaying strings into near silence
+			if (enable(wild ? .4f : exc1 && exc2 ? 0 : .2f)) {
 				P.setDirectly(P.OSC2_AM, range(.4f, 1));
 				if (!interval) {
 					// no interval: a ratio between ×½ and ×4, rarely a whole one (the clang)
@@ -136,12 +149,14 @@ public class Randomizer {
 
 		// Additive spectrum: Odd/Even sits on the PW fader, so roll it wider;
 		// formant, stretch and comb now and then, decay mostly for struck sounds
-		if (P.VAL_OSCILLATOR_MODE == P.OscillatorMode.ADDITIVE) {
+		if (osc1 == P.OscillatorMode.ADDITIVE || osc2 == P.OscillatorMode.ADDITIVE) {
 			final int[][] add = {
 				{P.OSC1_PULSE_WIDTH, P.ADD1_FORMANT, P.ADD1_FOCUS, P.ADD1_STRETCH, P.ADD1_COMB, P.ADD1_WAVE_DEST, P.ADD1_PW_DEST},
 				{P.OSC2_PULSE_WIDTH, P.ADD2_FORMANT, P.ADD2_FOCUS, P.ADD2_STRETCH, P.ADD2_COMB, P.ADD2_WAVE_DEST, P.ADD2_PW_DEST},
 			};
-			for (int[] o : add) {
+			for (int i = 0; i < 2; i++) {
+				if ((i == 0 ? osc1 : osc2) != P.OscillatorMode.ADDITIVE) continue;
+				final int[] o = add[i];
 				P.setDirectly(o[0], enable(.5f) ? fullRange() : .5f);
 				P.setDirectly(o[1], fullRange());
 				if (enable(.4f)) P.setDirectly(o[2], range(.3f, .9f));
@@ -160,7 +175,7 @@ public class Randomizer {
 		// FM: musical ratios (OSC 2 now and then a tine or a bell partial), an
 		// index that sings rather than screams, feedback for buzz, mostly sines;
 		// struck sounds get the index Decay, as a DX7 patch would
-		if (P.VAL_OSCILLATOR_MODE == P.OscillatorMode.FM) {
+		if (osc1 == P.OscillatorMode.FM || osc2 == P.OscillatorMode.FM) {
 			final float[] ratios1 = { .5f, 1, 1, 1, 2, 2, 3, 4 };
 			final float[] ratios2 = { 1, 1, 2, 3, 4, 5, 7, 14 };
 			final int[][] fm = {
@@ -168,6 +183,7 @@ public class Randomizer {
 				{P.FM2_RATIO, P.FM2_AMOUNT, P.FM2_FEEDBACK, P.FM2_MODWAVE, P.FM2_CARWAVE, P.FM2_FINE},
 			};
 			for (int i = 0; i < 2; i++) {
+				if ((i == 0 ? osc1 : osc2) != P.OscillatorMode.FM) continue;
 				final int[] o = fm[i];
 				final float[] ratios = i == 0 ? ratios1 : ratios2;
 				P.setDirectly(o[0], wild ? fullRange() : FmOscillator.ratioValue(ratios[RANDOM.nextInt(ratios.length)]));
@@ -275,7 +291,7 @@ public class Randomizer {
 			if (targetRoll == 0 && filter1on) {
 				P.setDirectly(P.MOD_FILTER1_AMOUNT, range(0.6f, 0.85f));
 			} else if (targetRoll == 1) {
-				if (va) P.setDirectly(P.MOD_PW1_AMOUNT, range(0.65f, 0.85f));
+				if (va1) P.setDirectly(P.MOD_PW1_AMOUNT, range(0.65f, 0.85f));
 				else P.setDirectly(P.MOD_WAVE1_AMOUNT, range(0.6f, 0.8f));
 			} else {
 				P.setDirectly(P.MOD_PITCH_AMOUNT, wild ? range(.6f, .9f) : range(0.55f, 0.68f));
@@ -299,7 +315,7 @@ public class Randomizer {
 				} else {
 					P.setDirectly(P.MOD_LFO2_LFORATE_AMOUNT, plusHz(range(.3f, 2.5f)));
 				}
-			} else if (va) {
+			} else if (va2) {
 				P.setDirectly(P.MOD_LFO2_PW2_AMOUNT, range(0.65f, 0.85f));
 			} else {
 				P.setDirectly(P.MOD_LFO2_WAVE2_AMOUNT, range(0.6f, 0.8f));
@@ -320,7 +336,7 @@ public class Randomizer {
 			// .75-.88 is about ±6-40 % of the cutoff, .7-.85 a clear step in the shape
 			if (filter1on && enable(.6f)) {
 				P.setDirectly(P.MOD_TURING_FILTER1_AMOUNT, range(0.75f, 0.88f));
-			} else if (va) {
+			} else if (va1) {
 				P.setDirectly(P.MOD_TURING_PW1_AMOUNT, range(0.7f, 0.85f));
 			} else {
 				P.setDirectly(P.MOD_TURING_WAVE1_AMOUNT, range(0.7f, 0.85f));
@@ -328,7 +344,7 @@ public class Randomizer {
 		}
 
 		// ── Mod wheel: always takes the patch somewhere ────────────────────────
-		wheel(archetype, type1, lfo1on, exciter, va);
+		wheel(archetype, type1, lfo1on, exc1, exc2, va1);
 
 		// ── FX: space for pads, drones and plucks, a little for leads ──────────
 		effects(archetype);
@@ -522,7 +538,7 @@ public class Randomizer {
 
 	/** One or two wheel routes that take the patch further: brighter, more
 	 * motion, faster motion, more grit or the second oscillator in. */
-	private static void wheel(Archetype archetype, int type1, boolean lfo1on, boolean exciter, boolean va) {
+	private static void wheel(Archetype archetype, int type1, boolean lfo1on, boolean exc1, boolean exc2, boolean va1) {
 		final int routes = enable(.4f) ? 2 : 1;
 		for (int i = 0, tries = 0; i < routes && tries < 12; tries++) {
 			final boolean done;
@@ -544,21 +560,21 @@ public class Randomizer {
 					done = lfo1on && neutral(P.MOD_WHEEL_LFORATE_AMOUNT) && set(P.MOD_WHEEL_LFORATE_AMOUNT, plusHz(range(2, 12)));
 					break;
 				case 3: // the timbre: VA Shape, Table position, Additive brightness (the exciter has no wheel column)
-					if (va) {
+					if (va1) {
 						done = neutral(P.MOD_WHEEL_PW1_AMOUNT) && set(P.MOD_WHEEL_PW1_AMOUNT, xc(signed(.3f, .6f)));
 					} else {
-						done = !exciter && neutral(P.MOD_WHEEL_WAVE1_AMOUNT) && set(P.MOD_WHEEL_WAVE1_AMOUNT, xc(signed(.3f, .6f)));
+						done = !exc1 && neutral(P.MOD_WHEEL_WAVE1_AMOUNT) && set(P.MOD_WHEEL_WAVE1_AMOUNT, xc(signed(.3f, .6f)));
 					}
 					break;
 				case 4: // the second oscillator: in, or up (sync sweeps, 1–3 octaves)
-					if (P.VAL[P.OSC2_SYNC] > 0 && !exciter) {
+					if (P.VAL[P.OSC2_SYNC] > 0 && !exc2) {
 						done = neutral(P.MOD_WHEEL_PITCH2_AMOUNT) && set(P.MOD_WHEEL_PITCH2_AMOUNT, xc(range(1f, 3f) / P.PITCH2_OCTAVES));
 					} else {
 						done = neutral(P.MOD_WHEEL_OSC2VOL_AMOUNT) && set(P.MOD_WHEEL_OSC2VOL_AMOUNT, xc(signed(.4f, .8f)));
 					}
 					break;
 				case 5: // ring: only where ring is on already, the wheel deepens or thins it
-					done = P.VAL[P.OSC2_AM] > 0 && !exciter && neutral(P.MOD_WHEEL_RING_AMOUNT)
+					done = P.VAL[P.OSC2_AM] > 0 && !(exc1 && exc2) && neutral(P.MOD_WHEEL_RING_AMOUNT)
 						&& set(P.MOD_WHEEL_RING_AMOUNT, xc(signed(.2f, .6f)));
 					break;
 				case 6: // grit and air

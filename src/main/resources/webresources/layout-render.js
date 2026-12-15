@@ -10,15 +10,17 @@
 // Pi (fader.html): one page at a time, chosen by the top bar's tabs.
 // Desktop (index.html): the same pages in two panes side by side, each with
 // its own tabs (fader.js initTabs); nothing is drawn differently.
-// Mode rules become data-modes (fader.css hides what the current oscillator
-// mode doesn't list) and ghost classes. The control classes are attached by
-// fader.js afterwards.
+// An oscillator's block (layout.js parts) is a module with modules inside:
+// one per engine and the ones beside it; fader.js wireOscBlocks shows those
+// of its engine and, beside them, those of the selected oscillator. Inactive
+// controls get ghost classes. The control classes are attached by fader.js
+// afterwards.
 
-import { PAGES, OSC_MODES } from "./layout.js";
+import { ENGINE_PATHS, OSC_ENGINES, PAGES } from "./layout.js";
 
-const GHOST_CLASS = { va: "va-dim", split: "split-only", digital: "digital-only" };
+const GHOST_CLASS = { split: "split-only", digital: "digital-only" };
 // what an inactive (ghost) fader shows in its empty track
-const GHOST_WHY = { va: "VA engine only", split: "Off in Serial routing", digital: "Digital delay only" };
+const GHOST_WHY = { split: "Off in Serial routing", digital: "Digital delay only" };
 const VIEW_ICON = {
 	pad: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 4 V20 M4 12 H20"/><circle cx="15" cy="9" r="2"/></svg>',
 };
@@ -37,7 +39,7 @@ function attrs(pairs) {
 	return out;
 }
 
-/** class list + shared attributes for a control (modes, ghost, instance) */
+/** class list + shared attributes for a control (ghost, instance) */
 function common(ctl, base, n) {
 	const cls = [base];
 	if (ctl.ghost) cls.push(GHOST_CLASS[ctl.ghost]);
@@ -46,23 +48,20 @@ function common(ctl, base, n) {
 	return [
 		["class", cls.join(" ")],
 		["data-sub", n !== undefined ? String(n) : undefined],
-		["data-modes", ctl.modes ? ctl.modes.join(" ") : undefined],
 	];
 }
 
 // a matrix target's column (matrix.js TARGETS index): a number, or one per instance ({ 1: 6, 2: 7 })
 const mtxCol = (m, n) => (m === undefined ? undefined : String(typeof m === "object" ? m[n] : m));
 
-const gridCol = (col) => (col === undefined ? undefined : `grid-column: ${col}`);
+const gridCol = (col) => (col === undefined ? "" : `grid-column: ${col}`);
 
 function fader(ctl, n, path = ctl.path, label = ctl.label, col = ctl.col) {
-	const labels = Object.entries(ctl.labels || {}).map(([mode, text]) => [`data-label-${mode}`, text]);
 	return `<div${attrs([
 		...common(ctl, "tf", n),
-		["style", gridCol(col)],
+		["style", gridCol(col) + (ctl.wide ? `; --wide: ${ctl.wide}` : "")],
 		["data-osc", fill(path, n)],
 		["data-label", label],
-		...labels,
 		["data-bipolar", !!ctl.bipolar],
 		["data-server-label", !!ctl.serverLabel],
 		["data-mix", !!ctl.mix],
@@ -116,7 +115,7 @@ function control(ctl, n) {
 				["style", `grid-column: ${ctl.col} / span 4`],
 				["data-paths", ctl.paths.map((p) => fill(p, n)).join(",")],
 			])}>${chips}</div>`;
-			const faders = ctl.paths.map((p, i) => fader({ modes: ctl.modes, ghost: ctl.ghost, mod: ctl.mods?.[i] }, n, p, ctl.labels[i], ctl.col + i));
+			const faders = ctl.paths.map((p, i) => fader({ ghost: ctl.ghost, mod: ctl.mods?.[i] }, n, p, ctl.labels[i], ctl.col + i));
 			return graph + faders.join("");
 		}
 		case "pad":
@@ -160,7 +159,6 @@ function chip(item, n) {
 		["class", "toggle chip"],
 		["data-osc", fill(item.path, n)],
 		["title", item.tip],
-		["data-modes", item.modes ? item.modes.join(" ") : undefined],
 		["data-idle-on", item.idleOn ? fill(item.idleOn, n) : undefined],
 		["data-idle-when-on", !!item.idleWhenOn],
 	])}>${esc(item.label)}</div>`;
@@ -176,11 +174,11 @@ function headerItem(item, mod, n) {
 		case "pick":
 			return `<div${attrs([["class", "pick chip"], ["data-osc", item.path], ["data-list", item.options.join(",")], ["title", item.tip]])}></div>`;
 		case "modbtn":
-			return `<button class="chip modbtn" type="button" data-mod-osc="${item.osc}" title="OSC ${item.osc} modulation: its two matrix columns, their targets and depths">Mod</button>`;
+			return `<button class="chip modbtn" type="button" data-for-engine="${item.engine}" data-mod-osc="${item.osc}" title="OSC ${item.osc} modulation: its two matrix columns, their targets and depths">Mod</button>`;
 		case "segselect":
 			return `<div${attrs([["class", "select seg-select"], ["data-osc", item.path], ["data-list", item.options.join(",")]])}></div>`;
 		case "view":
-			return `<div class="chip envview" title="${esc(mod.view.title)}">${VIEW_ICON[mod.view.kind]}</div>`;
+			return `<div${attrs([["class", "chip envview"], ["data-view", (item.view ?? mod.view).id], ["data-for-engine", item.engine], ["title", (item.view ?? mod.view).title]])}>${VIEW_ICON[(item.view ?? mod.view).kind]}</div>`;
 		case "switch":
 			// tabs that stand in for the module's title: "Filter 1",
 			// "Filter 2", drawn like the MTX source tabs. A matrix source
@@ -215,19 +213,9 @@ function titles(mod) {
 	if (mod.instances && mod.title.includes("{n}")) {
 		return mod.instances.map((n) => `<span class="t sub" data-sub="${n}">${esc(fill(mod.title, n))}</span>`).join("");
 	}
-	if (mod.titles) {
-		// per-mode titles: the plain one for every mode without its own
-		const own = Object.keys(mod.titles);
-		const rest = OSC_MODES.filter((m) => !own.includes(m));
-		let html = `<span class="t" data-modes="${rest.join(" ")}">${esc(mod.title)}</span>`;
-		for (const [m, t] of Object.entries(mod.titles)) {
-			html += `<span${attrs([["class", "t"], ["data-modes", m], ["title", mod.titleTips?.[m]]])}>${esc(t)}</span>`;
-		}
-		return html;
-	}
 	// a matrix source (Turing): the title takes the count badge and opens its routing sheet on a tap
 	if (mod.modSource) return `<button type="button" class="t modsrc" data-mod-src="${esc(mod.modSource)}">${esc(mod.title)}<span class="mc">0</span></button>`;
-	return `<span class="t">${esc(mod.title)}</span>`;
+	return `<span class="t">${esc(mod.title)}${mod.shared ? '<span class="both"> 1+2</span>' : ""}</span>`;
 }
 
 /** grid placement of a module: its own `piRow` / `piCol`, else its row */
@@ -236,10 +224,26 @@ function gridPlace(mod) {
 	return (r ? `; grid-row: ${r}` : "") + (mod.piCol ? `; grid-column: ${mod.piCol}` : "");
 }
 
-function module(mod) {
+/** an oscillator's block: its name (selects it), its engine (a drop-down),
+ * OSC 2's tuning while its Tune faders are away, then its modules */
+function block(mod) {
+	const n = mod.osc;
+	return `<div${attrs([["class", "mod oscblock"], ["data-mod", mod.id], ["data-osc-n", n]])}>` +
+		`<header><button type="button" class="t oscname" title="Select ${esc(mod.title)}: shows what belongs to it">${esc(mod.title)}</button>` +
+		`<div${attrs([["class", "pick enginepick"], ["data-osc", ENGINE_PATHS[n]], ["data-list", OSC_ENGINES.map((e) => e.name).join(",")], ["data-stay", true], ["data-name", `${mod.title} engine`]])}></div>` +
+		(n === 2 ? '<span class="tuneval" title="OSC 2 tuning"></span>' : "") +
+		`<span class="sp"></span>${headerItems(mod.header, mod)}</header>` +
+		mod.parts.map((m) => module(m, m.side ? "part side" : "part")).join("") +
+		"</div>";
+}
+
+function module(mod, role) {
+	if (mod.parts) return block(mod);
 	const cls = ["mod"];
+	if (role) cls.push(role);
 	if (mod.scope) cls.push("has-scope");
 	if (mod.core) cls.push("core");
+	if (mod.inner) cls.push("inner");
 	if (mod.span === 1) cls.push("one-col"); // title centred over its one column
 	if (mod.header === false) cls.push("headless");
 	if (mod.controls.some((c) => c.row === 2)) cls.push("two-rows");
@@ -267,8 +271,10 @@ function module(mod) {
 		.join("");
 	return `<div${attrs([
 		["class", cls.join(" ")],
-		["style", `--span: ${mod.span}${gridPlace(mod)}` + (mod.inner ? `; grid-template-columns: repeat(${mod.inner}, minmax(0, 1fr))` : "")],
+		["style", `--span: ${mod.span}${gridPlace(mod)}` + (mod.inner ? `; --inner: ${mod.inner}` : "")],
 		["data-mod", mod.id],
+		["data-engine", mod.engine],
+		["data-wide", mod.wide],
 		["data-switch", mod.switch],
 		["data-envmod", mod.view?.id],
 		["data-off", mod.off],
@@ -282,16 +288,15 @@ function page(p) {
 	const body = p.matrix ? '<div class="sources seg" data-group="mtx"></div>' : p.modules.map((m) => module(m)).join("");
 	return `<section${attrs([
 		// has-core: the page's other modules step back (fader.css .mod.core)
-		["class", `page ${p.tint}${p.matrix ? " mtx" : ""}${p.rows ? " rows" : ""}${p.modules.some((m) => m.core) ? " has-core" : ""}`],
+		["class", `page ${p.tint}${p.matrix ? " mtx" : ""}${p.rows ? " rows" : ""}${p.modules.some((m) => m.core || m.parts) ? " has-core" : ""}`],
 		["data-page", p.id],
-		["data-modes", p.modes ? p.modes.join(" ") : undefined],
 		["style", style],
 	])}>${body}</section>`;
 }
 
 const tabs = () =>
 	PAGES.map(
-		(p) => `<button${attrs([["data-page", p.id], ["class", p.tint], ["data-modes", p.modes ? p.modes.join(" ") : undefined]])}>${esc(p.tab)}</button>`,
+		(p) => `<button${attrs([["data-page", p.id], ["class", p.tint]])}>${esc(p.tab)}</button>`,
 	).join("");
 
 /** Pi: page tabs into `nav`, pages into `main` before `before` (the Out strip). */

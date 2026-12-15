@@ -13,7 +13,7 @@ import { initPatches } from "./patches.js";
 import { initSettings } from "./settings.js";
 import { initTempo } from "./tempo.js";
 import { PATHS } from "./matrix.js";
-import { MATRIX, ADD_DESTS, ADD_MTX_COLUMNS, MTX_MODE_NAMES, OSC_MODES, modeKeyOf } from "./layout.js";
+import { MATRIX, ADD_DESTS, ADD_MTX_COLUMNS, SHAPE_COLUMNS, ENGINE_PATHS, engineOf, modeKeyOf, shapeColumnName } from "./layout.js";
 import { buildFaderPages, buildDeskPanes } from "./layout-render.js";
 import { initLearn } from "./learn.js";
 import { initKeyboard } from "./keyboard.js";
@@ -30,6 +30,7 @@ import { initRouting } from "./routing.js";
 import { initTuringSteps } from "./turing.js";
 import { initNoteStrip } from "./notestrip.js";
 
+const OSC_KEY = "synthpi.fader.osc";
 const PAGE_KEY = "synthpi.fader.page";
 const DESK_PANES_KEY = "synthpi.desk.panes";
 // window height from which the desktop stacks two rows of panes
@@ -456,23 +457,15 @@ function initTabs(isDesk) {
 	};
 	all.forEach((pane) => pane.nav.querySelectorAll("button").forEach((t) => t.addEventListener("click", () => show(pane, t.dataset.page))));
 	// pages for panes that have none yet: the saved ones first, then the
-	// tabs in order (only those of the current oscillator mode)
-	const mode = () => document.body.dataset.oscMode || "blep";
-	const inMode = (id) => {
-		const m = byId(id)?.dataset.modes;
-		return !!byId(id) && (!m || m.split(" ").includes(mode()));
-	};
-	// a page of another mode stands for its counterpart (same tab name, e.g.
-	// the additive OSC page for the VA one)
-	const tabButtons = [...all[0].nav.querySelectorAll("button")];
-	const tabName = (id) => tabButtons.find((b) => b.dataset.page === id)?.textContent;
-	const resolve = (id) => (inMode(id) ? id : tabButtons.map((b) => b.dataset.page).find((x) => inMode(x) && tabName(x) === tabName(id)));
+	// tabs in order
+	const ids = [...all[0].nav.querySelectorAll("button")].map((b) => b.dataset.page);
+	// (the OSC page was one page per engine once: "oscx", "add", …)
+	const resolve = (id) => (ids.includes(id) ? id : /^(osc|add)/.test(id) ? "osc" : null);
 	const saved = (store(key) || "").split(",").map(resolve).filter(Boolean);
 	const fill = () => {
-		const order = [...saved, ...tabButtons.map((b) => b.dataset.page)];
 		for (const pane of panes) {
 			if (pane.page) continue;
-			const id = order.find((x) => inMode(x) && !panes.some((q) => q.page && tabName(q.page) === tabName(x)));
+			const id = [...saved, ...ids].find((x) => !panes.some((q) => q.page === x));
 			if (id) place(pane, id);
 		}
 	};
@@ -593,6 +586,9 @@ function initSegment(segEl, page) {
 /**
  * Header chip showing the current choice of a list parameter; a tap opens a
  * small pop-up list right below it. Value mapping as controls.js Select.
+ * data-stay (an oscillator's engine): the list stays open after a pick, to
+ * try one after the other, also over the keys that play meanwhile; a tap
+ * anywhere else closes it.
  */
 class PickChip {
 	static open = null;
@@ -601,12 +597,16 @@ class PickChip {
 		this.path = el.dataset.osc;
 		this.options = el.dataset.list.split(",");
 		this.index = 0;
+		this.stay = el.dataset.stay !== undefined;
 		this.button = document.createElement("button");
+		this.button.ariaHasPopup = "true";
+		this.button.ariaExpanded = "false";
 		this.menu = document.createElement("div");
 		this.menu.className = "pick-menu";
 		this.options.forEach((opt, i) => {
 			const b = document.createElement("button");
 			b.textContent = opt;
+			b.dataset.value = i;
 			b.addEventListener("click", (e) => {
 				e.stopPropagation();
 				this._choose(i);
@@ -624,6 +624,7 @@ class PickChip {
 	_show(i) {
 		this.index = i;
 		this.button.innerHTML = `${this.options[i]}<span class="caret">▾</span>`;
+		if (this.el.dataset.name) this.button.ariaLabel = `${this.el.dataset.name}: ${this.options[i]}`;
 		this.menu.querySelectorAll("button").forEach((b, j) => b.classList.toggle("on", j === i));
 	}
 	_toggle() {
@@ -631,6 +632,7 @@ class PickChip {
 		if (PickChip.open) PickChip.open._close();
 		if (willOpen) {
 			this.el.classList.add("open");
+			this.button.ariaExpanded = "true";
 			PickChip.open = this;
 			// keep the whole list on screen (picks mid-page, e.g. the additive
 			// OSC strip): shift it up by what would hang below the bottom edge
@@ -642,15 +644,19 @@ class PickChip {
 	}
 	_close() {
 		this.el.classList.remove("open");
+		this.button.ariaExpanded = "false";
 		if (PickChip.open === this) PickChip.open = null;
 	}
 	_choose(i) {
 		this._show(i);
 		socket.send(this.path, i / (this.options.length - 1));
-		this._close();
+		if (!this.stay) this._close();
 	}
 }
-document.addEventListener("click", () => PickChip.open && PickChip.open._close());
+document.addEventListener("click", (e) => {
+	if (PickChip.open?.stay && e.target.closest("#notestrip, #keyboard")) return;
+	PickChip.open?._close();
+});
 document.addEventListener("keydown", (e) => {
 	if (e.key === "Escape" && PickChip.open) PickChip.open._close();
 });
@@ -721,13 +727,12 @@ function buildMatrix(isDesk) {
 	});
 	const map = isDesk ? matrixMap(page, seg) : null;
 	wireLfoMute(page, srcTabs, map);
-	for (const [title, targets, titles] of MTX_GROUPS) {
+	for (const [title, targets] of MTX_GROUPS) {
 		const mod = document.createElement("div");
 		mod.className = "mod";
 		mod.style.setProperty("--span", targets.length);
-		const modeTitles = Object.entries(titles ?? {}).map(([m, t]) => ` data-title-${m}="${t}"`).join("");
 		mod.dataset.half = String(halfOf(MTX_GROUPS.findIndex(([t]) => t === title)));
-		mod.innerHTML = `<header><span class="t" data-title="${title}"${modeTitles}>${title}</span></header>`;
+		mod.innerHTML = `<header><span class="t">${title}</span></header>`;
 		targets.forEach(([c, label], col) => {
 			MTX_SOURCES.forEach((_name, r) => {
 				const path = PATHS[r][c];
@@ -764,7 +769,7 @@ function halfOf(g) {
 const mtx = { half: null, dead: new Set() }; // half: null on the desktop (all groups)
 
 /** the MTX page's grid columns: the shown groups' targets, a dead column
- * (named "—" in this mode) at half width, its room to the live ones (the
+ * (named "—" with this engine) at half width, its room to the live ones (the
  * modules and the desktop overview are subgrids of these columns) */
 function layoutMatrix() {
 	const page = document.querySelector('.page[data-page="mtx"]');
@@ -817,7 +822,7 @@ function matrixHalves(page) {
 
 /** column names too wide for a narrow pane's 21 columns, with a soft hyphen
  * where they may break ("Ring-" "mod") */
-const HEAD_BREAKS = { Ringmod: "Ring\u00admod", Volume: "Vol\u00adume" };
+const HEAD_BREAKS = { Feedback: "Feed\u00adback", Ringmod: "Ring\u00admod", Volume: "Vol\u00adume" };
 
 /**
  * Desktop MTX page: every source × target at once, read as a table. The
@@ -834,14 +839,12 @@ function matrixMap(page, seg) {
 	const tab = (r) => seg.querySelector(`button[data-sub="${r}"]`);
 	const ROW0 = 3; // rows 1-2: group titles, target names
 	// column heads: group titles over their columns, then the target names
-	// (wireMatrixTargets renames them per oscillator mode, as the faders)
+	// (wireMatrixTargets names the Shape columns, as the faders)
 	const heads = {};
 	let k0 = 1;
-	for (const [title, targets, titles] of MTX_GROUPS) {
+	for (const [title, targets] of MTX_GROUPS) {
 		const g = document.createElement("div");
 		g.className = "mtx-group";
-		g.dataset.title = title;
-		for (const [m, t] of Object.entries(titles ?? {})) g.dataset[`title${m[0].toUpperCase()}${m.slice(1)}`] = t;
 		g.textContent = title;
 		g.style.gridArea = `1 / ${k0} / 2 / span ${targets.length}`;
 		map.appendChild(g);
@@ -899,7 +902,7 @@ function matrixMap(page, seg) {
 				fill.style.top = d > 0 ? `${50 - d * 100}%` : "50%";
 				fill.style.height = `${Math.abs(d) * 100}%`;
 			});
-			// the fader's label: what the column modulates in the current mode
+			// the fader's label: what the column modulates now
 			const fader = () => page.querySelector(`.tf[data-osc="${path}"]`);
 			const amount = () => {
 				const p = Math.round((value - 0.5) * 200);
@@ -940,56 +943,46 @@ function matrixMap(page, seg) {
 }
 
 /**
- * Additive mode: name the matrix Shape columns after what they modulate
- * (the ADD page picks), e.g. "Formant 1"; group "Spectrum". Other modes:
- * MTX_MODE_NAMES (VA "Shape 1/2", Exciter "Excite 1/2"; group "Strings"),
- * else the plain "PW 1" … "Wave 2". A column the engine doesn't read is
- * named "—" and drawn dimmed (.dead), its overview cells too.
- * Runs after wireModes' own label reset.
+ * Names the matrix Shape columns after what they move in each oscillator's
+ * engine ("Shape 1", "Amount 2"; additive: its picks, "Formant 1";
+ * layout.js shapeColumnName). A column the engine doesn't read is named "—"
+ * and drawn dimmed (.dead), its overview cells too.
  */
 function wireMatrixTargets(faders) {
 	const dest = {};
-	let drawn = null; // mode and picks last named: a patch load of the same engine changes nothing
+	let drawn = null; // engines and picks last named: a patch load of the same engines changes nothing
 	const relabel = () => {
-		const mode = document.body.dataset.oscMode;
-		const state = `${mode} ${JSON.stringify(dest)}`;
+		const state = `${engineOf(1)} ${engineOf(2)} ${JSON.stringify(dest)}`;
 		if (state === drawn) return;
 		drawn = state;
-		const add = mode === "add";
-		const cols = new Set([...Object.keys(ADD_MTX_COLUMNS), ...Object.values(MTX_MODE_NAMES).flatMap(Object.keys)]);
-		const deadCols = new Set();
-		for (const col of cols) {
-			const addCol = add && ADD_MTX_COLUMNS[col];
+		mtx.dead.clear();
+		for (const col of Object.keys(SHAPE_COLUMNS)) {
 			// may break after "/" ("Odd/" + "Even 1"): matrix columns are narrow
-			const name = addCol ? `${ADD_DESTS[dest[addCol[0]] ?? addCol[2]].replace("/", "/\u200b")} ${addCol[1]}`
-				: MTX_MODE_NAMES[mode]?.[col] ?? null;
+			const name = shapeColumnName(col, dest[col])?.replace("/", "/\u200b") ?? "—";
 			const dead = name === "—";
-			if (dead) deadCols.add(col);
+			if (dead) mtx.dead.add(col);
 			for (const f of faders) {
 				if (f.el.dataset.mtxCol !== col) continue;
-				f.setLabel(name ?? f.el.dataset.label);
+				f.setLabel(name);
 				f.el.classList.toggle("dead", dead);
 			}
 			document.querySelectorAll(`.mtx-col[data-c="${col}"]`).forEach((h) => {
-				h.textContent = name ?? h.dataset.label;
+				h.textContent = name.replace("Feedback", HEAD_BREAKS.Feedback);
 				h.classList.toggle("dead", dead);
 			});
 			document.querySelectorAll(`.mtx-cell[data-c="${col}"]`).forEach((c) => c.classList.toggle("dead", dead));
 		}
-		mtx.dead = deadCols;
 		layoutMatrix();
-		const key = `title${mode ? mode[0].toUpperCase() + mode.slice(1) : ""}`;
-		document.querySelectorAll(OSC_MODES.map((m) => `[data-title-${m}]`).join(", ")).forEach((el) => (el.textContent = el.dataset[key] ?? el.dataset.title));
 	};
-	// once per update: it runs after wireModes' label reset either way
 	const soon = socket.batched(relabel);
-	for (const [path] of Object.values(ADD_MTX_COLUMNS)) {
+	for (const [col, [path]] of Object.entries(ADD_MTX_COLUMNS)) {
 		socket.onParam(path, (v) => {
-			dest[path] = Math.round(v * (ADD_DESTS.length - 1));
+			dest[col] = Math.round(v * (ADD_DESTS.length - 1));
 			soon();
 		});
 	}
-	socket.onParam("/osc/mode", soon);
+	for (const path of Object.values(ENGINE_PATHS)) socket.onParam(path, soon);
+	relabel();
 }
 
 /**
@@ -1024,30 +1017,82 @@ function wireInactive() {
 	});
 }
 
-function wireModes(faders, tabs) {
-	let shown = null;
-	socket.onParam("/osc/mode", (v) => {
-		const key = modeKeyOf(v);
-		// every load sends the mode: only another engine renames and moves
-		// (wireMatrixTargets' relabel keeps its own names in step)
-		if (key === shown) return;
-		shown = key;
-		document.body.dataset.oscMode = key;
-		// a pane shows a page of another mode: go to its counterpart (the
-		// tab of the same name, e.g. additive OSC <-> OSC), else to the first
-		const shows = (b) => !b.dataset.modes || b.dataset.modes.split(" ").includes(key);
-		for (const pane of tabs.panes) {
-			const on = pane.nav.querySelector(`button[data-page="${pane.page}"]`);
-			if (!on || shows(on)) continue;
-			const list = [...pane.nav.querySelectorAll("button")].filter(shows);
-			const next = list.find((b) => b.textContent === on.textContent) || list[0];
-			if (next) tabs.show(pane, next.dataset.page);
+/**
+ * The oscillators' blocks on the OSC page. Each shows the module of its
+ * engine (body data-osc1 / data-osc2) in that engine's colour. The selected
+ * one (body data-osc-sel, a tap on its name, header or display; OSC 2 at
+ * first, remembered) is the wide one and shows what belongs beside it: OSC
+ * 2's Tune, the engine's extra. With nothing there (Table, Exciter on OSC 1)
+ * its controls take the width (.wide). The other keeps all its engine's
+ * controls; OSC 2's header then tells its tuning. No animation (Pi).
+ */
+function wireOscBlocks() {
+	const body = document.body;
+	const blocks = [...document.querySelectorAll(".oscblock")].map((el) => ({
+		el,
+		n: Number(el.dataset.oscN),
+		name: el.querySelector(".oscname"),
+		parts: [...el.querySelectorAll(".part")],
+		chips: [...el.querySelectorAll("header > [data-for-engine]")],
+	}));
+	let selected = store(OSC_KEY) === "1" ? 1 : 2;
+	const show = () => {
+		body.dataset.oscSel = selected;
+		body.classList.toggle("same-engine", engineOf(1) === engineOf(2));
+		for (const { el, n, name, parts, chips } of blocks) {
+			const engine = engineOf(n);
+			const on = n === selected;
+			body.style.setProperty(`--engine${n}`, `var(--eng-${engine})`);
+			el.dataset.engine = engine;
+			el.classList.toggle("core", on);
+			name.ariaExpanded = String(on);
+			const shown = (p) => (p.dataset.engine ?? engine) === engine && (on || !p.classList.contains("side"));
+			parts.forEach((p) => p.classList.toggle("hidden", !shown(p)));
+			const beside = parts.filter((p) => p.classList.contains("side") && shown(p)).length;
+			parts.forEach((p) => p.classList.toggle("wide", on && !beside && "wide" in p.dataset));
+			chips.forEach((c) => c.classList.toggle("hidden", !on || c.dataset.forEngine !== engine));
 		}
-		const attr = "label" + key.charAt(0).toUpperCase() + key.slice(1);
-		for (const f of faders) {
-			if (f.el.dataset.label !== undefined) f.setLabel(f.el.dataset[attr] || f.el.dataset.label);
-		}
+		fitLabels();
+	};
+	const select = (n) => {
+		if (n === selected) return;
+		selected = n;
+		store(OSC_KEY, String(n));
+		show();
+	};
+	for (const { el, n } of blocks) {
+		el.addEventListener("click", (e) => {
+			if (e.target.closest("header, .scope") && !e.target.closest(".pick, .chip")) select(n);
+		});
+	}
+	const soon = socket.batched(show); // both change in one patch load: once
+	for (const [n, path] of Object.entries(ENGINE_PATHS)) {
+		socket.onParam(path, (v) => {
+			const key = modeKeyOf(v);
+			if (key === body.dataset[`osc${n}`]) return; // every load sends it
+			body.dataset[`osc${n}`] = key;
+			soon();
+		});
+	}
+	// OSC 2's tuning in its header, for when its faders are away: the
+	// semitones, else the cents, nothing at 0
+	const tuneval = document.querySelector(".tuneval");
+	const tune = {};
+	const tuned = socket.batched(() => {
+		const t = ["/osc/2/tuning", "/osc/2/tuning/fine"].map((p) => tune[p]).find((x) => x && parseFloat(x));
+		tuneval.textContent = t ? (parseFloat(t) > 0 && !t.startsWith("+") ? `+${t}` : t) : "";
 	});
+	for (const p of ["/osc/2/tuning", "/osc/2/tuning/fine"]) {
+		socket.onLabel(p, (t) => {
+			tune[p] = t;
+			tuned();
+		});
+	}
+	show();
+}
+
+/** body data-* for the ghost controls (fader.css) */
+function wireGhosts() {
 	socket.onParam("/fx/delay/type", (v) => {
 		document.body.dataset.delayType = v > 0 ? "digital" : "tape";
 	});
@@ -1097,7 +1142,8 @@ document.addEventListener("DOMContentLoaded", () => {
 	initModSources(tabs);
 	initModSheet((el) => new TouchFader(el));
 	initRouting();
-	wireModes(faders, tabs);
+	wireOscBlocks();
+	wireGhosts();
 	wireMatrixTargets(faders);
 	wireInactive();
 	// faders that do nothing while another parameter is 0 (Formant at Focus 0): dimmed, still usable

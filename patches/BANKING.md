@@ -77,7 +77,7 @@ The eight styles follow the Type tags: Pad, Strings, Brass, Keys, Bass, Lead, Pl
 
 The Init button (`/command/initpatch`) stops resetting to hard-coded defaults. It opens a small picker:
 
-- **Engine:** VA, Table, Additive, Exciter, FM, in the engine colours, like the OSC page's Engine buttons. The current engine is preselected.
+- **Engine:** VA, Table, Additive, Exciter, FM, in the engine colours, like the OSC page's Engine buttons. OSC 1's current engine is preselected; a pick sets it on both oscillators.
 - **Style:** Plain (just the engine's Init) or one of the eight styles.
 
 Picking loads the engine's Init, then lays the style template's style part over it. Five Inits and eight styles cover 45 starting points without 45 patches.

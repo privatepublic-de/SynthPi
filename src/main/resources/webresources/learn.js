@@ -70,10 +70,11 @@ class Learn {
 	}
 
 	_flash(path) {
-		const el = document.querySelector(`[data-osc="${cssEscape(path)}"]`);
-		if (!el) return;
-		el.classList.add("paramselected");
-		setTimeout(() => el.classList.remove("paramselected"), PARAM_FLASH_MS);
+		// every copy: a parameter can have one in each oscillator's block
+		document.querySelectorAll(`[data-osc="${cssEscape(path)}"]`).forEach((el) => {
+			el.classList.add("paramselected");
+			setTimeout(() => el.classList.remove("paramselected"), PARAM_FLASH_MS);
+		});
 	}
 }
 

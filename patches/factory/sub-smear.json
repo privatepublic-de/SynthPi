@@ -6,7 +6,7 @@
   "hint": "long low notes; the bass chews itself, the wheel feeds it",
   "showcases": "",
   "origin": "FM probes 2026-12-12 (Pi user patch): Sub Smear",
-  "version": 15,
+  "version": 16,
   "date": 1797076276101,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -340,6 +340,8 @@
     {"index": 335, "val": 0.0, "path": "/osc/2/fm/carwave"},
     {"index": 336, "val": 0.0, "path": "/osc/fm/decay"},
     {"index": 337, "val": 0.5, "path": "/osc/fm/key"},
-    {"index": 338, "val": 0.0, "path": "/fx/reverb/type"}
+    {"index": 338, "val": 0.0, "path": "/fx/reverb/type"},
+    {"index": 339, "val": 1.0, "path": "/osc/2/mode"},
+    {"index": 340, "val": 0.5, "path": "/osc/1/exc/damping"}
   ]
 }

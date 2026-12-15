@@ -35,8 +35,7 @@
   --color: var(--tint-fx);
   color: var(--color);
 }
-/* the OSC page and its tab take the engine's colour, so the five engines
-   tell apart at a glance: VA keeps the old OSC gold. Hues spread round the
+/* each engine has its colour, so the five tell apart at a glance: VA keeps the old OSC gold. Hues spread round the
    wheel (45° 90° 172° 228° 322°), each at least 7:1 under the cap's dark
    text; OSC_ENGINES order (P.OscillatorMode) */
 :root {
@@ -46,38 +45,38 @@
   --eng-exc: #5ed3c5;
   --eng-fm: #94a6ff;
 }
+/* one per oscillator, its engine's (fader.js wireOscBlocks) */
 body {
-  --engine: var(--eng-blep);
+  --engine1: var(--eng-blep);
+  --engine2: var(--eng-blep);
 }
-body[data-osc-mode="wt"] {
-  --engine: var(--eng-wt);
-}
-body[data-osc-mode="add"] {
-  --engine: var(--eng-add);
-}
-body[data-osc-mode="exc"] {
-  --engine: var(--eng-exc);
-}
-body[data-osc-mode="fm"] {
-  --engine: var(--eng-fm);
-}
+/* the OSC page and its tab follow OSC 1; a module that belongs to an engine
+   (an oscillator's, an extra: layout.js `engine`) takes that engine's
+   colour, OSC 2 Tune OSC 2's */
 .catosc {
-  --color: var(--engine);
+  --color: var(--engine1);
   color: var(--color);
 }
-/* every engine button names its engine in its colour, so the choice shows
-   before it's made; the picked one is filled with it */
-.fui .select[data-osc="/osc/mode"] .option {
-  color: var(--eng);
+[data-engine="blep"] { --eng: var(--eng-blep); }
+[data-engine="wt"] { --eng: var(--eng-wt); }
+[data-engine="add"] { --eng: var(--eng-add); }
+[data-engine="exc"] { --eng: var(--eng-exc); }
+[data-engine="fm"] { --eng: var(--eng-fm); }
+.mod[data-engine] {
+  --color: var(--eng);
+  color: var(--color);
 }
-.fui .select[data-osc="/osc/mode"] .option.selected {
-  color: #1a1715;
+.mod[data-mod="osc2tune"] {
+  --color: var(--engine2);
+  color: var(--color);
 }
-.select[data-osc="/osc/mode"] .option[data-value="0"] { --eng: var(--eng-blep); }
-.select[data-osc="/osc/mode"] .option[data-value="1"] { --eng: var(--eng-wt); }
-.select[data-osc="/osc/mode"] .option[data-value="2"] { --eng: var(--eng-add); }
-.select[data-osc="/osc/mode"] .option[data-value="3"] { --eng: var(--eng-exc); }
-.select[data-osc="/osc/mode"] .option[data-value="4"] { --eng: var(--eng-fm); }
+/* every engine in the drop-down is named in its colour, so the choice shows
+   before it's made; the current one is filled with it */
+.enginepick .pick-menu [data-value="0"] { --eng: var(--eng-blep); }
+.enginepick .pick-menu [data-value="1"] { --eng: var(--eng-wt); }
+.enginepick .pick-menu [data-value="2"] { --eng: var(--eng-add); }
+.enginepick .pick-menu [data-value="3"] { --eng: var(--eng-exc); }
+.enginepick .pick-menu [data-value="4"] { --eng: var(--eng-fm); }
 
 body.fui {
   margin: 0;
@@ -339,7 +338,7 @@ body.fui {
   grid-row: 2;
   min-height: 0;
 }
-/* one-column modules (Engine): the title centred, no room for a spacer */
+/* one-column modules: the title centred, no room for a spacer */
 .mod.one-col > header {
   justify-content: center;
   padding: 0 4px;
@@ -347,18 +346,19 @@ body.fui {
 .mod.one-col > header .sp {
   display: none;
 }
-/* no header strip (Glide): its toggle stands in the header's row, so the
-   fader's label lines up with the neighbours' */
-.mod.headless > .col.stack {
-  grid-row: 1;
-  justify-content: center;
-  padding: 0 6px;
+/* Voice: Mono and Sync 2 over the Glide fader, with the upper row's room
+   for taller switches */
+.fui .mod[data-mod="glide"] > .col.stack {
+  padding: 0 2px;
 }
-.fui .mod.headless > .col.stack .toggle {
-  flex: 0 0 30px;
+.fui .mod[data-mod="glide"] > .col.stack .lamps {
+  align-self: stretch;
+  padding: 4px 1px;
 }
-.fui .mod.headless > .col.stack .lamps {
-  align-self: center;
+.fui .mod[data-mod="glide"] > .col.stack .toggle.chip {
+  height: 44px;
+  padding: 0 1px;
+  gap: 3px;
 }
 
 /* a page's main module(s) (layout.js core: the oscillators, the filter, the
@@ -863,6 +863,125 @@ body.fui {
   }
 }
 
+/* ---- the oscillators' blocks (layout.js oscBlock, fader.js wireOscBlocks) ----
+   The selected one (.core) is five of the page's columns wide, the other
+   three. Inside: its engine's module over three columns and the full height,
+   and beside it, two columns wide, one or two modules with small captions. */
+.oscblock {
+  grid-template-rows: var(--head) minmax(0, 1fr) minmax(0, 1fr);
+  row-gap: 0;
+  padding-bottom: 0;
+}
+.mod.oscblock { grid-row: 1; }
+.oscblock[data-osc-n="1"] { grid-column: 1 / span 3; }
+.oscblock[data-osc-n="2"] { grid-column: 4 / span 5; }
+body[data-osc-sel="1"] .oscblock[data-osc-n="1"] { grid-column: 1 / span 5; }
+body[data-osc-sel="1"] .oscblock[data-osc-n="2"] { grid-column: 6 / span 3; }
+/* over its modules: the engines' list hangs out of it */
+.mod.oscblock > header {
+  position: relative;
+  z-index: 5;
+}
+.fui .oscblock .oscname {
+  align-self: stretch;
+  padding: 0 4px 0 0;
+  background: none;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+.page.has-core .mod.oscblock:not(.core) > header .oscname {
+  color: var(--color);
+}
+.fui .enginepick > button {
+  color: var(--color);
+  background: var(--well);
+}
+.fui .enginepick .pick-menu {
+  left: 0;
+  right: auto;
+  min-width: 128px;
+}
+.fui .enginepick .pick-menu button {
+  color: var(--eng);
+}
+.fui .enginepick .pick-menu button.on {
+  background: var(--eng);
+  color: #1a1715;
+}
+.tuneval {
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.oscblock.core .tuneval {
+  display: none;
+}
+/* the modules inside: no frame; an empty header row leaves the row gap
+   every module has under its header */
+.mod.oscblock > .part {
+  --head: 0px;
+  grid-column: 1 / span 3;
+  grid-row: 2 / span 2;
+  background: none;
+}
+.mod.part.inner {
+  grid-template-columns: repeat(var(--inner), minmax(0, 1fr));
+}
+.mod.oscblock > .side {
+  --head: 26px;
+  grid-column: 4 / span 2;
+  row-gap: 4px;
+  border-radius: 0;
+  border-left: 1px solid color-mix(in srgb, var(--color) 35%, transparent);
+}
+/* OSC 2's: Tune always in the upper half, so its faders stay put whatever
+   the engine, the engine's extra (if any) in the lower */
+.mod.oscblock[data-osc-n="2"] > .side {
+  grid-row: 3;
+}
+.mod.oscblock > .side[data-mod="osc2tune"] {
+  grid-row: 2;
+}
+/* the line beside them over the full height, also with Tune alone */
+.mod.oscblock[data-osc-n="2"] > .side {
+  border-left-color: transparent;
+}
+.oscblock.core[data-osc-n="2"]::before {
+  content: "";
+  grid-row: 2 / span 2;
+  grid-column: 4 / span 2;
+  border-left: 1px solid color-mix(in srgb, var(--color) 35%, transparent);
+  pointer-events: none;
+}
+.page.has-core .mod.side > header {
+  justify-content: center;
+  background: none;
+}
+.page.has-core .mod.side > header .t {
+  font-size: 14px;
+}
+.mod.side > header .sp,
+body:not(.same-engine) .both {
+  display: none;
+}
+/* nothing beside (Table, Exciter on OSC 1): the controls over all five
+   columns, the Exciter's four in one row, twice as long */
+.mod.oscblock > .part.wide {
+  grid-column: 1 / -1;
+}
+.mod.part.wide[data-wide="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.mod.has-scope.two-rows.part.wide {
+  grid-template-rows: var(--head) 58px minmax(0, 1fr);
+}
+.mod.has-scope.two-rows.part.wide > .r2 {
+  grid-row: 3;
+  grid-column: var(--wide) !important; /* over the inline column */
+}
+
 /* selector / toggle columns: one fader column of buttons, 40 px each (the
    Sub toggles' size), so Wave, Routing, Mode… read as one family; a short
    module (Engine on the Pi) squeezes them below that */
@@ -1224,37 +1343,22 @@ body.fui {
 }
 
 
-/* ---- mode-conditional controls (body data-* set by fader.js) ------------- */
-/* data-modes (layout.js): shown only in the listed oscillator modes;
-   VA until the synth reports its mode. One line per engine of
-   layout.js OSC_ENGINES */
-body:not([data-osc-mode]) [data-modes]:not([data-modes~="blep"]),
-body[data-osc-mode="blep"] [data-modes]:not([data-modes~="blep"]),
-body[data-osc-mode="wt"] [data-modes]:not([data-modes~="wt"]),
-body[data-osc-mode="add"] [data-modes]:not([data-modes~="add"]),
-body[data-osc-mode="exc"] [data-modes]:not([data-modes~="exc"]),
-body[data-osc-mode="fm"] [data-modes]:not([data-modes~="fm"]) {
-  display: none !important;
-}
+/* ---- conditional controls (body data-* set by fader.js) ------------- */
 /* keep the column, show the control as an inactive ghost */
 /* serial routing is mono: filter 1·2 mix and stereo spread need Parallel or Per OSC */
 body[data-filter-routing="serial"] .split-only,
-body:not([data-delay-type="digital"]) .digital-only,
-body:not([data-osc-mode="blep"]) .va-dim {
+body:not([data-delay-type="digital"]) .digital-only {
   pointer-events: none;
 }
 body[data-filter-routing="serial"] .split-only:not(.tf),
 body:not([data-delay-type="digital"]) .digital-only:not(.tf),
-body:not([data-osc-mode="blep"]) .va-dim:not(.tf),
 body[data-filter-routing="serial"] .tf.split-only > label,
-body:not([data-delay-type="digital"]) .tf.digital-only > label,
-body:not([data-osc-mode="blep"]) .tf.va-dim > label {
+body:not([data-delay-type="digital"]) .tf.digital-only > label {
   opacity: 0.4; /* still legible on the Pi's panel, but clearly off */
 }
 /* a ghost fader: no value, its empty track says why (layout-render GHOST_WHY) */
 body[data-filter-routing="serial"] .split-only .tf-track > :not(.tf-why),
-body:not([data-delay-type="digital"]) .digital-only .tf-track > :not(.tf-why),
-body:not([data-osc-mode="blep"]) .va-dim .tf-track > :not(.tf-why) {
+body:not([data-delay-type="digital"]) .digital-only .tf-track > :not(.tf-why) {
   display: none;
 }
 .tf-why {
@@ -1273,8 +1377,7 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-track > :not(.tf-why) {
   opacity: 0.7;
 }
 body[data-filter-routing="serial"] .split-only .tf-why,
-body:not([data-delay-type="digital"]) .digital-only .tf-why,
-body:not([data-osc-mode="blep"]) .va-dim .tf-why {
+body:not([data-delay-type="digital"]) .digital-only .tf-why {
   display: flex;
 }
 
@@ -1648,7 +1751,14 @@ body:not([data-osc-mode="blep"]) .va-dim .tf-why {
 .fui .randgroup #btn-random-engine {
   padding: 0 12px;
   border-left: 1px solid var(--line);
-  color: var(--engine);
+  color: var(--engine1);
+}
+.fui #btn-random-engine .osc2 {
+  color: var(--engine2);
+}
+.fui #btn-random-engine .plus {
+  padding: 0 4px;
+  color: var(--ink-dim);
 }
 .fui .randgroup button:active {
   background: var(--line);
@@ -2469,12 +2579,12 @@ body.desk #limiter > i {
   border-radius: 6px;
 }
 /* Exciter: a taller display (two panels and their names) */
-body[data-osc-mode="exc"] .mod.has-scope.two-rows {
+.mod[data-engine="exc"].has-scope.two-rows {
   grid-template-rows: var(--head) 58px minmax(0, 1fr) minmax(0, 1fr);
 }
 /* Exciter: Pluck and Ring side by side (fader-scope.js renderExciter,
    SPLIT_GAP), each in a well of its own */
-body[data-osc-mode="exc"] .mod.has-scope > .scope {
+.mod[data-engine="exc"].has-scope > .scope {
   --halfgap: 2px;
   background-image:
     linear-gradient(var(--well), var(--well)),
@@ -2628,14 +2738,14 @@ body:not(.desk) .tm-steps {
   stroke-width: 2;
   stroke-linejoin: round;
 }
-.mod.graph-view .chip.envview {
+.fui .chip.envview.on {
   background: color-mix(in srgb, var(--color) 30%, transparent);
   color: var(--ink);
 }
 
 /* ---- XY pad (fader-pads.js) ---------------------------------------------- */
 /* The pad fills its columns; its faders sit in a row under it. */
-.mod:not(.graph-view) .padcol {
+.mod:not(.graph-view) > .padcol {
   display: none !important;
 }
 .padcol {
@@ -2741,13 +2851,13 @@ body:not(.desk) .tm-steps {
   color: var(--color);
 }
 /* additive spectrum pad (layout.js addOsc): the strip goes, the pad draws
-   the spectrum itself. The module spans both page rows; its faders take the
-   height a module in the lower row gives its faders (head, row gap, bottom
-   padding: .mod), so they line up with Partials beside it, and the pad gets
-   the rest: about square on the Pi. */
+   the spectrum itself. Its faders take the height the lower of two modules
+   beside it gives its own (caption 26, row gaps, bottom padding: .side), so
+   they line up with Partials under Tune, and the pad gets the rest: about
+   square on the Pi. */
 .mod.has-scope.two-rows.graph-view {
   /* (% counts without the 6px bottom padding: half of it back) */
-  grid-template-rows: var(--head) minmax(0, 1fr) calc(50% + 3px - var(--gap) / 2 - var(--head) - 14px);
+  grid-template-rows: var(--head) minmax(0, 1fr) calc(50% + 3px - 36px);
 }
 .mod.has-scope.graph-view > .scope {
   display: none;
@@ -3016,26 +3126,6 @@ body.fui.warming:not(.connecting)::after {
 body.notestrip-open {
   --env-max-h: 90px;
 }
-/* with the strip open the Engine column is a quarter of the page high: its
-   four buttons keep a touchable height by dropping the title and the "Mode"
-   line (the buttons name the engines), as Glide below has no header either */
-body.notestrip-open .mod[data-mod="engine"] {
-  grid-template-rows: minmax(0, 1fr);
-  padding-top: 6px;
-}
-body.notestrip-open .mod[data-mod="engine"] > header {
-  display: none;
-}
-body.notestrip-open .mod[data-mod="engine"] > :not(header) {
-  grid-row: 1;
-}
-body.notestrip-open .mod[data-mod="engine"] .col {
-  gap: 4px;
-}
-body.notestrip-open .mod[data-mod="engine"] .col[data-label]::before {
-  display: none;
-}
-
 /* ---- idle screen (kiosk.js initIdleScreen) -------------------------------
    Shown over the page while the backlight is dimmed: the loaded patch as a
    big title, the SynthPi mark small in a corner like a station bug; the page

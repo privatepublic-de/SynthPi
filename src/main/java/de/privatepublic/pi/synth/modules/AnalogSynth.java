@@ -206,6 +206,9 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 			}
 			soundOffLeft = soundOffFrames;
 		}
+		AnalogSynthVoice.takeOversLeft = 1;
+		P.BUFFER_OSC1_MODE = P.VAL_OSC1_MODE;
+		P.BUFFER_OSC2_MODE = P.VAL_OSC2_MODE;
 		// Control-rate chunking: slice the audio buffer into fixed CONTROL_BUFFER_SIZE
 		// chunks. For each chunk, render LFO.GLOBAL / GLOBAL2 for the chunk's worth of samples,
 		// run all voices on that chunk, then advance LFO state. This puts every voice's
@@ -270,7 +273,8 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		// as it exceeded 1.0 — at typical volume ~7 dB below full scale — and
 		// its fast gain riding on bass-heavy patches sounded like distortion.)
 		final float gain = P.VALX[P.VOLUME] * FINAL_GAIN
-			* (P.VAL_OSCILLATOR_MODE == P.OscillatorMode.EXITER ? P.EXCITER_OUTPUT_TRIM : 1f);
+			* (P.BUFFER_OSC1_MODE == P.OscillatorMode.EXITER && P.BUFFER_OSC2_MODE == P.OscillatorMode.EXITER
+				? P.EXCITER_OUTPUT_TRIM : 1f); // one string next to another engine: trimmed in the voice
 		for (int i=0;i<nframes;i++) {
 			outputL[i] *= gain;
 			outputR[i] *= gain;

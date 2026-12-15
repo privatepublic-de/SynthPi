@@ -194,12 +194,19 @@ export function initEnvGraphs() {
 	document.querySelectorAll(".mod[data-envmod]").forEach((mod) => {
 		const id = mod.dataset.envmod;
 		mod.classList.toggle("graph-view", views[id] !== false); // default: graph
-		const chip = mod.querySelector(".envview");
-		if (!chip) return;
+	});
+	// a chip switches every module that shares its view (the additive OSC 1
+	// and 2) and lights on each of their chips while the graph or pad shows
+	const chips = [...document.querySelectorAll(".envview[data-view]")];
+	const light = (chip) => chip.classList.toggle("on", views[chip.dataset.view] !== false);
+	chips.forEach((chip) => {
+		light(chip);
 		chip.addEventListener("click", () => {
-			const graph = !mod.classList.contains("graph-view");
-			// every module sharing the view (the additive OSC 1 and 2) switches together
+			const id = chip.dataset.view;
+			const graph = views[id] === false;
+			views[id] = graph;
 			document.querySelectorAll(`.mod[data-envmod="${id}"]`).forEach((m) => m.classList.toggle("graph-view", graph));
+			chips.forEach(light);
 			saveView(id, graph);
 		});
 	});

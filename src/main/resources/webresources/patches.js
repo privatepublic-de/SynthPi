@@ -14,7 +14,7 @@
 import { socket } from "./socket.js";
 import * as modal from "./modal.js";
 import { isKiosk } from "./kiosk.js";
-import { OSC_ENGINES, modeKeyOf } from "./layout.js";
+import { OSC_ENGINES, ENGINE_PATHS, engineNameOf } from "./layout.js";
 import { InitPicker } from "./initpicker.js";
 import { BankGrid, FACTORY_BANKS, USER_BANKS, isUserBank, onNumbering, parsePlace, setFromZero, slotLabel } from "./banks.js";
 
@@ -134,8 +134,8 @@ class Patches {
 		onClick("btn-init", () => this.initPicker.open());
 		onClick("patch-prev", () => this.step(-1));
 		onClick("patch-next", () => this.step(1));
-		// Randomize rolls any engine; its second part, named after the
-		// loaded sound's engine in its colour, rolls within that engine
+		// Randomize rolls any engines; its second part, named after the
+		// loaded sound's engines in their colours, keeps them
 		let engineName = OSC_ENGINES[0].name;
 		const roll = async (engineOnly) => {
 			if (this.warnRandomize) {
@@ -151,11 +151,14 @@ class Patches {
 		onClick("btn-random-engine", () => roll(true));
 		const engineBtn = document.getElementById("btn-random-engine");
 		if (engineBtn) {
-			socket.onParam("/osc/mode", (v) => {
-				engineName = OSC_ENGINES.find((e) => e.key === modeKeyOf(v)).name;
-				engineBtn.querySelector(".enginename").textContent = engineName;
+			const el = engineBtn.querySelector(".enginename");
+			const name = socket.batched(() => {
+				const [a, b] = [1, 2].map((n) => engineNameOf(socket.value(ENGINE_PATHS[n]) ?? 0));
+				engineName = a === b ? a : `${a} + ${b}`;
+				el.innerHTML = a === b ? a : `${a}<span class="plus">+</span><span class="osc2">${b}</span>`;
 				engineBtn.title = `A random ${engineName} patch`;
 			});
+			for (const path of Object.values(ENGINE_PATHS)) socket.onParam(path, name);
 		}
 	}
 
@@ -982,7 +985,7 @@ const SOURCE_TAGS = { user: "User", factory: "Factory" };
 const FILTER_TABS = [
 	{ key: "type", label: "Type", title: "What kind of sound", facets: ["type"] },
 	{ key: "sound", label: "Sound", title: "How it sounds and how it plays", facets: ["character", "behaviour"] },
-	{ key: "engine", label: "Engine", title: "Oscillator mode, Mono and Glide (set by the sound)", facets: ["auto"] },
+	{ key: "engine", label: "Engine", title: "Oscillator engines, Mono and Glide (set by the sound)", facets: ["auto"] },
 ];
 
 // Chips sit on one grid of GRID_COLUMNS columns and two rows, the same in

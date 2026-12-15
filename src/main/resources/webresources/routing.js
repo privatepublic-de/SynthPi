@@ -17,7 +17,7 @@
 // Redrawn only when one of its parameters changes (no animation: the Pi).
 
 import { socket } from "./socket.js";
-import { modeKeyOf, FILTER_TYPES as TYPES } from "./layout.js";
+import { FILTER_TYPES as TYPES } from "./layout.js";
 const W = 160;
 const H = 250;
 const X1 = 42; // left lane: OSC 1, Filter 1, L
@@ -29,7 +29,7 @@ const Y_OUT = 234;
 const BAR_L = 30; // the stereo bar's ends
 const BAR_R = W - 30;
 
-const state = { routing: 0, on1: 1, on2: 1, mix: 0.5, spread: 0, type1: 0, type2: 0, exc: false };
+const state = { routing: 0, on1: 1, on2: 1, mix: 0.5, spread: 0, type1: 0, type2: 0 };
 
 /** a line from (ax, ay) down to (bx, by), a smooth S where the lanes differ */
 function line(ax, ay, bx, by, w = 1, cls = "") {
@@ -59,7 +59,6 @@ function filterBox(n, x, y, w, on) {
 
 function draw() {
 	const { routing, on1, on2 } = state;
-	const src = state.exc ? "String" : "OSC";
 	let lines = "";
 	let boxes = "";
 	const allOff = !on1 && !on2;
@@ -99,7 +98,7 @@ function draw() {
 		boxes += filterBox(1, X1, yf, 64, on1) + filterBox(2, X2, yf, 64, on2);
 		boxes += stereoBar([out1, out2]);
 	}
-	boxes += pill(X1, Y_SRC, `${src} 1`) + pill(X2, Y_SRC, `${src} 2`);
+	boxes += pill(X1, Y_SRC, "OSC 1") + pill(X2, Y_SRC, "OSC 2");
 	return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="false" role="img" aria-label="Filter routing">${lines}${boxes}</svg>`;
 }
 
@@ -142,7 +141,6 @@ export function initRouting() {
 	watch("/fx/spread", "spread");
 	watch("/filter/1/type", "type1", (v) => Math.round(v * (TYPES.length - 1)));
 	watch("/filter/2/type", "type2", (v) => Math.round(v * (TYPES.length - 1)));
-	watch("/osc/mode", "exc", (v) => modeKeyOf(v) === "exc");
 	for (const el of els) {
 		const go = (ev) => {
 			const box = ev.target.closest?.("[data-filter]");

@@ -182,7 +182,7 @@ public class P {
 	}
 
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 339;
+	public static final int PARAM_STORE_SIZE = 341;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -257,7 +257,14 @@ public class P {
 	
 	public static FilterType[] VAL_FILTER_TYPE_FOR = new FilterType[] {FilterType.LOWPASS, FilterType.ALLPASS};
 	public static FilterRouting VAL_FILTER_ROUTING = FilterRouting.SERIAL;
-	public static OscillatorMode VAL_OSCILLATOR_MODE = OscillatorMode.WAVETABLE;
+	/** Each oscillator's engine (OSC_MODE, OSC2_MODE). */
+	public static OscillatorMode VAL_OSC1_MODE = OscillatorMode.WAVETABLE;
+	public static OscillatorMode VAL_OSC2_MODE = OscillatorMode.WAVETABLE;
+	/** The two as the audio buffer now rendered uses them (audio thread; set
+	 * once per buffer in AnalogSynth.process): a switch in the middle of one
+	 * would give an oscillator another engine's level. */
+	public static OscillatorMode BUFFER_OSC1_MODE = VAL_OSC1_MODE;
+	public static OscillatorMode BUFFER_OSC2_MODE = VAL_OSC2_MODE;
 	
 	public static int MIDI_CHANNEL = 1 -1; // CAUTION 0-based
 	public static int PORT_HTTP = 31415;
@@ -410,6 +417,7 @@ public class P {
 	public static final int AMP_ENV_LOOP = 70;
 	
 	public static final int DELAY_WET = 71;
+	/** OSC 1's engine; OSC 2's is {@link #OSC2_MODE} (one for both before patch format 16) */
 	public static final int OSC_MODE = 72;
 	public static final int OSC_GAIN = 73;
 	public static final int MIDI_VELOCITY_CURVE = 74;
@@ -631,8 +639,9 @@ public class P {
 	public static final int ADD_SHIMMER = 194;
 
 	// Exciter (ExciterOscillator), string 2's own burst and damping. String 1
-	// keeps OSC1_WAVE (Excite) and OSC2_WAVE (Damping); patches before
-	// version 4 copy those into these (PresetHandler.migrate).
+	// keeps OSC1_WAVE (Excite); its Damping is EXC1_DAMPING (OSC2_WAVE before
+	// patch format 16). Patches before version 4 have one Excite and Damping
+	// for both strings (PresetHandler.migrate).
 	public static final int EXC2_EXCITE = 195;
 	public static final int EXC2_DAMPING = 196;
 	// Exciter, per string: Decay = ring time independent of Damping (1 = no
@@ -810,6 +819,11 @@ public class P {
 	/** Reverb type: 0 Room (Freeverb), on = Plate (PlateReverb, Mutable
 	 * Instruments Elements' plate); 0 keeps older patches unchanged. */
 	public static final int REVERB_TYPE = 338;
+	/** OSC 2's engine, as OSC_MODE (values: {@link #modeValue}) */
+	public static final int OSC2_MODE = 339;
+	/** Exciter: string 1's Damping, a parameter of its own since OSC 2 can be
+	 * another engine, whose Wave OSC2_WAVE is */
+	public static final int EXC1_DAMPING = 340;
 
 	/**
 	 * One of these targets' modulation: every source times its depth (the
@@ -954,7 +968,8 @@ public class P {
 		OSC_PATH[OSC_GLIDE_RATE] = "/osc/gliderate";
 		OSC_PATH[OSC_MONO] = "/osc/mono";
 //		OSC_PATH[UNUSED_RELIC] = "/osc/mode/va";
-		OSC_PATH[OSC_MODE] = "/osc/mode";
+		OSC_PATH[OSC_MODE] = "/osc/mode"; // OSC 1
+		OSC_PATH[OSC2_MODE] = "/osc/2/mode";
 		OSC_PATH[OSC_GAIN] = "/osc/gain";
 		
 		// modulation
@@ -1140,6 +1155,7 @@ public class P {
 		OSC_PATH[ADD2_PW_DEST] = "/osc/2/add/pwdest";
 		OSC_PATH[ADD_DECAY] = "/osc/add/decay";
 		OSC_PATH[ADD_SHIMMER] = "/osc/add/shimmer";
+		OSC_PATH[EXC1_DAMPING] = "/osc/1/exc/damping";
 		OSC_PATH[EXC2_EXCITE] = "/osc/2/exc/excite";
 		OSC_PATH[EXC2_DAMPING] = "/osc/2/exc/damping";
 		OSC_PATH[EXC1_DECAY] = "/osc/1/exc/decay";
@@ -1341,6 +1357,7 @@ public class P {
 			d[FILTER1_ENV_DEPTH] = 0.5f;
 			d[FILTER2_ENV_DEPTH] = 0.5f;
 			d[OSC_MODE] = 0;
+			d[OSC2_MODE] = 0;
 			d[OSC_NOISE_LEVEL] = 0;
 			d[OSC_GAIN] = .8f;
 			d[OSC1_WAVE] = 0.3333334f;
@@ -1487,7 +1504,8 @@ public class P {
 			d[ADD2_PW_DEST] = .2f;
 			// string 2 starts like string 1
 			d[EXC2_EXCITE] = d[OSC1_WAVE];
-			d[EXC2_DAMPING] = d[OSC2_WAVE];
+			d[EXC1_DAMPING] = .5f;
+			d[EXC2_DAMPING] = d[EXC1_DAMPING];
 			// no extra loss, plucked nowhere in particular: the sound before these existed
 			d[EXC1_DECAY] = 1;
 			d[EXC2_DECAY] = 1;
@@ -1745,7 +1763,10 @@ public class P {
 			VAL_FILTER_ROUTING = FilterRouting.values()[(int)Math.round(val * (FilterRouting.values().length-1))];
 			break;
 		case OSC_MODE:
-			VAL_OSCILLATOR_MODE = selectedOscillatorMode(val);
+			VAL_OSC1_MODE = selectedOscillatorMode(val);
+			break;
+		case OSC2_MODE:
+			VAL_OSC2_MODE = selectedOscillatorMode(val);
 			break;
 		case REVERB_ONE_KNOB:
 		case REVERB_SIZE:
@@ -1808,6 +1829,12 @@ public class P {
 		return mode.ordinal() / (float)(OscillatorMode.values().length - 1);
 	}
 	
+	/** Sets both oscillators' engines (tools, warm-up, random patches). */
+	public static void setModes(OscillatorMode osc1, OscillatorMode osc2) {
+		setDirectly(OSC_MODE, modeValue(osc1));
+		setDirectly(OSC2_MODE, modeValue(osc2));
+	}
+
 	public static float detuneCents() {
 		return (Math.round(VALC[P.OSC2_TUNING]*24)*100+VALXC[P.OSC2_TUNING_FINE]*100)/OCTAVE_CENTS;
 	}

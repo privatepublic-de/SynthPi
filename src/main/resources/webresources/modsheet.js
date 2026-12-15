@@ -11,7 +11,7 @@
 // the pick of what the shown one modulates (Bright … Comb).
 //
 // Source view: one source's depth for every target it can reach, in the
-// matrix's column order (columns the engine ignores in this mode left out).
+// matrix's column order (columns the engines ignore left out).
 // Opened by a second tap on the shown LFO or Env tab, or the Turing title.
 //
 // An LFO at Depth 0 (MOD page) does nothing: its rows are dimmed and a note
@@ -21,7 +21,7 @@
 
 import { socket } from "./socket.js";
 import { PATHS } from "./matrix.js";
-import { MATRIX, ADD_DESTS, ADD_MTX_COLUMNS, MTX_MODE_NAMES } from "./layout.js";
+import { MATRIX, ADD_DESTS, ADD_MTX_COLUMNS, SHAPE_COLUMNS, ENGINE_PATHS, engineOf, shapeColumnName } from "./layout.js";
 import { watchSource, showInMatrix, routedTo } from "./modsources.js";
 import { DEST_PATHS } from "./addmods.js";
 
@@ -31,9 +31,10 @@ let makeFader = null;
 
 // the matrix's column order (groups left to right)
 const ORDER = MATRIX.groups.flatMap(([, targets]) => targets.map(([c]) => c));
-const mode = () => document.body.dataset.oscMode;
+/** whether matrix column c is a pick of an additive oscillator */
+const isAdditive = (c) => c in ADD_MTX_COLUMNS && engineOf(ADD_MTX_COLUMNS[c][1]) === "add";
 
-/** a matrix column as the MTX page names it in this mode; Pitch and Amp
+/** a matrix column as the MTX page names it now; Pitch and Amp
  * Env columns with their group ("Pitch All", "Amp Env Time") */
 const PREFIXED = new Set(["Pitch", "Amp Env"]);
 function colName(c) {
@@ -42,8 +43,8 @@ function colName(c) {
 	return PREFIXED.has(group) ? `${group} ${name}` : name;
 }
 
-/** a column the engine doesn't read in this mode (named "—" on the MTX page) */
-const deadCol = (c) => MTX_MODE_NAMES[mode()]?.[c] === "—";
+/** a column its oscillator's engine doesn't read (named "—" on the MTX page) */
+const deadCol = (c) => c in SHAPE_COLUMNS && shapeColumnName(c) === null;
 
 function build() {
 	const el = document.createElement("div");
@@ -110,7 +111,7 @@ const targetRows = (c) =>
 	});
 
 /** a source's rows: every column it reaches, in matrix order; names and
- * dead columns follow the mode at each opening */
+ * dead columns follow the engines at each opening */
 const sourceRows = (r) =>
 	rows(`s${r}`, () => {
 		const box = document.createElement("div");
@@ -200,11 +201,11 @@ function show(view, anchor, title, content, wide) {
 /** target view of matrix column c */
 function openTarget(c, anchor) {
 	if (!sheet.el) build();
-	const additive = mode() === "add" && ADD_MTX_COLUMNS[c];
+	const additive = isAdditive(c);
 	if (additive) fillAdditive(c);
 	else sheet.pre.replaceChildren();
 	// additive: wide, its picks above the rows
-	show({ kind: "target", c }, anchor, additive ? `OSC ${ADD_MTX_COLUMNS[c][1]} Modulation` : colName(c), targetRows(c), !!additive);
+	show({ kind: "target", c }, anchor, additive ? `OSC ${ADD_MTX_COLUMNS[c][1]} Modulation` : colName(c), targetRows(c), additive);
 }
 
 /** source view of matrix row r */
@@ -280,13 +281,13 @@ export function initModSheet(fader) {
 	// …the additive spectrum (faders, the pad's Formant / Focus) and its Mod button
 	for (const osc of [1, 2]) {
 		const paths = DEST_PATHS(osc);
-		document.querySelectorAll('.page[data-page="add"] .tf[data-osc]').forEach((tf) => {
+		document.querySelectorAll('.mod[data-engine="add"] .tf[data-osc]').forEach((tf) => {
 			const i = paths.indexOf(tf.dataset.osc);
 			if (i < 0) return;
 			const l = tf.querySelector("label");
 			wire(l, () => openTarget(addColumn(osc, i), l), () => sheet.view?.kind === "target" && sheet.anchor === l);
 		});
-		const pad = document.querySelector(`.page[data-page="add"] .xypad[data-spectrum="${osc}"]`);
+		const pad = document.querySelector(`.mod[data-engine="add"] .xypad[data-spectrum="${osc}"]`);
 		pad?.querySelectorAll(".xy-values > span").forEach((l, k) => {
 			const i = k === 0 ? 2 : 3; // x Formant, y Focus
 			wire(l, () => openTarget(addColumn(osc, i), l), () => sheet.view?.kind === "target" && sheet.anchor === l);
@@ -334,10 +335,10 @@ export function initModSheet(fader) {
 	for (const [path] of Object.values(ADD_MTX_COLUMNS)) {
 		socket.onParam(path, () => {
 			const v = sheet.view;
-			if (v?.kind === "target" && mode() === "add" && ADD_MTX_COLUMNS[v.c]) fillAdditive(v.c);
+			if (v?.kind === "target" && isAdditive(v.c)) fillAdditive(v.c);
 		});
 	}
-	socket.onParam("/osc/mode", close); // names and columns change with it
+	for (const path of Object.values(ENGINE_PATHS)) socket.onParam(path, close); // names and columns change with it
 	document.addEventListener("pointerdown", (e) => sheet.view && !sheet.el.contains(e.target) && close());
 	document.addEventListener("keydown", (e) => e.key === "Escape" && close());
 	window.addEventListener("resize", close);

@@ -1,7 +1,7 @@
-// Additive mode: what the matrix modulates in each oscillator's spectrum.
+// Additive oscillators: what the matrix modulates in each one's spectrum.
 //
-// Each oscillator has two matrix columns in the "Spectrum" group (the Wave n
-// and PW n columns of the other engines), each pointed at one of its
+// Each oscillator has two matrix columns in the Shape group (the Wave n
+// and PW n columns), each pointed at one of its
 // spectrum controls (Bright … Comb). The routing sheet (modsheet.js: the
 // "Mod" button in the OSC header, a tap on a spectrum label) picks the
 // targets and sets the depths. The spectrum faders that are targets get the
@@ -24,7 +24,7 @@ const columns = Object.entries(ADD_MTX_COLUMNS)
 
 const routed = (c) => MATRIX.sources.filter((_s, r) => (c.depth.get(r) ?? 0) > NEUTRAL);
 
-/** the spectrum controls of a path (the ADD page is built once) and the
+/** the spectrum controls of a path (built once) and the
  * title last drawn on them */
 const marked = new Map();
 
@@ -40,7 +40,7 @@ function mark() {
 			const title = cols.length ? (active ? `Modulated by ${cols.map((c) => routed(c).join(", ")).join(", ")}` : "Matrix target, nothing routed yet") : "";
 			let m = marked.get(p);
 			if (!m) {
-				m = { els: [...document.querySelectorAll(`.page[data-page="add"] [data-osc="${p}"]`)], key: null };
+				m = { els: [...document.querySelectorAll(`.mod[data-engine="add"] [data-osc="${p}"]`)], key: null };
 				m.els.forEach((el) => el.classList.add("modable")); // any spectrum control can be picked
 				marked.set(p, m);
 			}

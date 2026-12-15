@@ -6,7 +6,7 @@
   "hint": "hold a few notes and listen; the wheel makes them chatter",
   "showcases": "looping amp envelope as a clock, S&H on pitch 2 and a screaming band-pass, skewed triangle",
   "origin": "AI wild: Clockwork Bugs",
-  "version": 15,
+  "version": 16,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -340,6 +340,8 @@
     {"index": 335, "val": 0.0, "path": "/osc/2/fm/carwave"},
     {"index": 336, "val": 0.0, "path": "/osc/fm/decay"},
     {"index": 337, "val": 0.5, "path": "/osc/fm/key"},
-    {"index": 338, "val": 0.0, "path": "/fx/reverb/type"}
+    {"index": 338, "val": 0.0, "path": "/fx/reverb/type"},
+    {"index": 339, "val": 0.0, "path": "/osc/2/mode"},
+    {"index": 340, "val": 0.375, "path": "/osc/1/exc/damping"}
   ]
 }

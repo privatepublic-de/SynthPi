@@ -31,7 +31,7 @@ import de.privatepublic.pi.synth.modules.mod.LFO;
  * (32 KB): older parts held the previous note.
  *
  * Each string has its own Excite and Damping: string 1 {@code OSC1_WAVE} /
- * {@code OSC2_WAVE}, string 2 {@code EXC2_EXCITE} / {@code EXC2_DAMPING}.
+ * {@code EXC1_DAMPING}, string 2 {@code EXC2_EXCITE} / {@code EXC2_DAMPING}.
  * The matrix Wave n column (LFO, the global one) shifts string n's Excite at
  * note start.
  *
@@ -102,7 +102,7 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		this.lfo = lfo;
 		this.lfo2 = lfo2;
 		exciteIndex = isBase ? P.OSC1_WAVE : P.EXC2_EXCITE;
-		dampingIndex = isBase ? P.OSC2_WAVE : P.EXC2_DAMPING;
+		dampingIndex = isBase ? P.EXC1_DAMPING : P.EXC2_DAMPING;
 		exciteLfoIndex = isBase ? P.MOD_WAVE1_AMOUNT : P.MOD_WAVE2_AMOUNT;
 		exciteLfo2Index = isBase ? P.MOD_LFO2_WAVE1_AMOUNT : P.MOD_LFO2_WAVE2_AMOUNT;
 		exciteTuringIndex = isBase ? P.MOD_TURING_WAVE1_AMOUNT : P.MOD_TURING_WAVE2_AMOUNT;

@@ -6,7 +6,7 @@
   "hint": "a ringing pluck into ping-pong echoes; velocity sets brightness",
   "showcases": "the Pluck style of the Init picker: everything but the oscillators, on any engine (draft, not heard yet)",
   "origin": "Style templates, 2026-12-12",
-  "version": 15,
+  "version": 16,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -340,6 +340,8 @@
     {"index": 335, "val": 0.0, "path": "/osc/2/fm/carwave"},
     {"index": 336, "val": 0.0, "path": "/osc/fm/decay"},
     {"index": 337, "val": 0.5, "path": "/osc/fm/key"},
-    {"index": 338, "val": 0.0, "path": "/fx/reverb/type"}
+    {"index": 338, "val": 0.0, "path": "/fx/reverb/type"},
+    {"index": 339, "val": 0.0, "path": "/osc/2/mode"},
+    {"index": 340, "val": 0.625, "path": "/osc/1/exc/damping"}
   ]
 }
