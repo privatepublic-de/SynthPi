@@ -286,20 +286,17 @@ function fmOsc(n) {
 	};
 }
 // The engines' extras, beside their oscillator's controls while it is selected.
+// They have the lower half, on both oscillators: OSC 2's Tune sits above.
 // VA: each oscillator's own sub, dividing its cycles (OSC 2's with Sync 2 on:
-// OSC 1's); the wave as a strip of glyphs over the level fader and its divider
-// (where the OSC modules show their scope): ÷3 and ÷5 are subharmonics, an
-// octave and a fifth, two octaves and a major third down. OSC 2's has
-// half the height (Tune sits above it), where a list of four gets too thin to
-// touch: its divider is a stepped fader.
+// OSC 1's); the wave as a strip of glyphs over the level fader and its divider:
+// ÷3 and ÷5 are subharmonics, an octave and a fifth, two octaves and a major
+// third down. A stepped fader: a list of four gets too thin to touch there.
 const SUB_PATHS = { 1: "/osc/sub", 2: "/osc/2/sub" };
 const vaSub = (n) => ({
 	id: `sub${n}`, engine: "blep", title: "Sub", span: 2, side: true,
 	controls: [
 		{ kind: "fader", path: `${SUB_PATHS[n]}/volume`, label: "Level", col: 1 },
-		n === 2
-			? { kind: "fader", path: "/osc/2/sub/divide", label: "Divide", steps: 4, col: 2 }
-			: { kind: "select", path: "/osc/sub/divide", label: "Divide", options: ["−1 Oct", "÷3", "−2 Oct", "÷5"], col: 2 },
+		{ kind: "fader", path: `${SUB_PATHS[n]}/divide`, label: "Divide", steps: 4, col: 2 },
 		{ kind: "select", path: `${SUB_PATHS[n]}/wave`, label: "Wave", options: ["Tri", "Saw", "Square"], strip: true, hideLabel: true },
 	],
 });

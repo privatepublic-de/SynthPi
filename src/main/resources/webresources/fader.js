@@ -1062,6 +1062,7 @@ function wireOscBlocks() {
 			const shown = (p) => (p.dataset.engine ?? engine) === engine && (on || !p.classList.contains("side"));
 			parts.forEach((p) => p.classList.toggle("hidden", !shown(p)));
 			const beside = parts.filter((p) => p.classList.contains("side") && shown(p)).length;
+			el.classList.toggle("beside", beside > 0);
 			parts.forEach((p) => p.classList.toggle("wide", on && !beside && "wide" in p.dataset));
 			chips.forEach((c) => c.classList.toggle("hidden", !on || c.dataset.forEngine !== engine));
 		}

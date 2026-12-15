@@ -938,31 +938,24 @@ body[data-osc-sel="1"] .oscblock[data-osc-n="2"] { grid-column: 6 / span 3; }
 .mod.part.inner {
   grid-template-columns: repeat(var(--inner), minmax(0, 1fr));
 }
+/* beside them: the engine's extra in the lower half, its faders starting
+   where the engine's lower row does, OSC 2's Tune in the upper, so both stay
+   put whatever the engine and the oscillator */
 .mod.oscblock > .side {
-  --head: 26px;
+  --head: 23px;
   grid-column: 4 / span 2;
+  grid-row: 3;
   row-gap: 4px;
   border-radius: 0;
-  border-left: 1px solid color-mix(in srgb, var(--color) 35%, transparent);
-}
-/* OSC 2's: Tune always in the upper half, so its faders stay put whatever
-   the engine, the engine's extra (if any) in the lower */
-.mod.oscblock[data-osc-n="2"] > .side {
-  grid-row: 3;
+  border-left: 1px solid transparent;
 }
 .mod.oscblock > .side[data-mod="osc2tune"] {
+  --head: 26px;
   grid-row: 2;
   padding-bottom: 3px; /* its faders end where Mix's upper ones do */
 }
-/* and the extra's start where the engine's lower row does */
-.mod.oscblock[data-osc-n="2"] > .side:not([data-mod="osc2tune"]) {
-  --head: 23px;
-}
-/* the line beside them over the full height, also with Tune alone */
-.mod.oscblock[data-osc-n="2"] > .side {
-  border-left-color: transparent;
-}
-.oscblock.core[data-osc-n="2"]::before {
+/* the line beside them over the full height, also with one of them alone */
+.oscblock.beside::before {
   content: "";
   grid-row: 2 / span 2;
   grid-column: 4 / span 2;
