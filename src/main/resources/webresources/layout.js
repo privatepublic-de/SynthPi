@@ -61,7 +61,7 @@
 //   foot      select only: [{ path, label, tip, idleOn }] switches
 //             (on/off, like Mono) under its options: the module's switches,
 //             kept out of the header (LFO Sync and Retrig under Shape, the
-//             OSC 2 Key under Wave)
+//             OSC 2 Key Follow under Wave)
 //   lead      select only: as foot, but at the top of the column, over the
 //             label: a switch for the whole module (the filter's On;
 //             bare: no name over it)
@@ -231,7 +231,7 @@ function vaOsc(n) {
 			{
 				kind: "select", path: `/osc/${n}/wave`, label: "Wave", options: WAVES, stepFloor: true, col: 1,
 				// only the VA oscillator reads OSC 2 keytracking (BlepOscillator)
-				foot: n === 2 ? [{ path: "/osc/2/keytrack", label: "Key", tip: "Keytracking (off: OSC 2 keeps one pitch on every key)" }] : undefined,
+				foot: n === 2 ? [{ path: "/osc/2/keytrack", label: "Key Follow", tip: "Keytracking (off: OSC 2 keeps one pitch on every key)" }] : undefined,
 			},
 			{ kind: "fader", path: `/osc/${n}/pw`, label: "Shape", bipolar: true, col: 2, mod: n === 1 ? 2 : 3 },
 		],
