@@ -882,6 +882,11 @@ body[data-osc-sel="1"] .oscblock[data-osc-n="2"] { grid-column: 6 / span 3; }
   position: relative;
   z-index: 5;
 }
+/* …so it covers the selected block's frame (.mod.core outline): its own piece */
+.mod.oscblock.core > header {
+  --frame: color-mix(in srgb, var(--color) 85%, transparent);
+  box-shadow: inset 2px 0 var(--frame), inset -2px 0 var(--frame), inset 0 2px var(--frame);
+}
 .fui .oscblock .oscname {
   align-self: stretch;
   padding: 0 4px 0 0;
