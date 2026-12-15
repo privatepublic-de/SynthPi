@@ -182,7 +182,7 @@ public class P {
 	}
 
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 341;
+	public static final int PARAM_STORE_SIZE = 344;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -825,6 +825,13 @@ public class P {
 	 * another engine, whose Wave OSC2_WAVE is */
 	public static final int EXC1_DAMPING = 340;
 
+	/** OSC 2's own VA sub: level, divider and wave as {@link #OSC_SUB_VOLUME},
+	 * {@link #OSC_SUB_DIVIDE}, {@link #OSC_SUB_WAVE} (OSC 1's); it divides OSC
+	 * 2's cycles, with OSC 2's hard sync on OSC 1's */
+	public static final int OSC2_SUB_VOLUME = 341;
+	public static final int OSC2_SUB_DIVIDE = 342;
+	public static final int OSC2_SUB_WAVE = 343;
+
 	/**
 	 * One of these targets' modulation: every source times its depth (the
 	 * quartic centred VALXC, as all matrix depths), from the target's first
@@ -885,6 +892,7 @@ public class P {
 		DELAY_FEEDBACK,
 		DELAY_RATE_RIGHT,
 		OSC_SUB_VOLUME,
+		OSC2_SUB_VOLUME,
 		OSC1_PULSE_WIDTH,
 		OSC2_PULSE_WIDTH,
 		ADD1_FORMANT,
@@ -1055,6 +1063,9 @@ public class P {
 		OSC_PATH[OSC_SUB_VOLUME] = "/osc/sub/volume";
 		OSC_PATH[OSC_SUB_DIVIDE] = "/osc/sub/divide";
 		OSC_PATH[OSC_SUB_WAVE] = "/osc/sub/wave";
+		OSC_PATH[OSC2_SUB_VOLUME] = "/osc/2/sub/volume";
+		OSC_PATH[OSC2_SUB_DIVIDE] = "/osc/2/sub/divide";
+		OSC_PATH[OSC2_SUB_WAVE] = "/osc/2/sub/wave";
 
 		OSC_PATH[MOD_PW1_AMOUNT] = "/mod/1/depth/pw/1";
 		OSC_PATH[MOD_PW2_AMOUNT] = "/mod/1/depth/pw/2";
@@ -1399,6 +1410,7 @@ public class P {
 			d[OSC1_PULSE_WIDTH] = .5f;
 			d[OSC2_PULSE_WIDTH] = .5f;
 			d[OSC_SUB_VOLUME] = 0;
+			d[OSC2_SUB_VOLUME] = 0;
 			d[OSC2_KEYTRACKING] = 1f;
 			d[MOD_ENV2_S] = 1f;
 			d[MOD_ENV2_PITCH_AMOUNT] = .5f;

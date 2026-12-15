@@ -613,8 +613,9 @@ public class AnalogSynthVoice {
 		final float carrierTrim = string1 && !string2 ? P.EXCITER_OUTPUT_TRIM : 1f;
 		final float osc2Vol = (float) Math.sqrt(0.5 * (1.0 + mixCv)) * gain * (string2 && !string1 ? P.EXCITER_OUTPUT_TRIM : 1f) * on2;
 		final float osc1Vol = (float) Math.sqrt(0.5 * (1.0 - mixCv)) * gain * carrierTrim * on1;
-		// the VA sub joins after the mix, at OSC 1's full level
+		// the VA subs join after the mix, at their oscillator's full level
 		osc1_blep.subGain = gain * on1;
+		osc2_blep.subGain = gain * on2;
 		noiseLevel = P.VALX[P.OSC_NOISE_LEVEL];
 		noiseModAmount = P.VALXC[P.MOD_ENV1_NOISE_AMOUNT];
 		// Hoist extra noise sources (control-rate; LFO is sampled per-sample in the loop)

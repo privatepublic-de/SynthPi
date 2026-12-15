@@ -199,16 +199,18 @@ public class Randomizer {
 			if (enable(.3f)) P.setDirectly(P.FM_KEY, range(.5f, .75f));
 		}
 
-		// Sub oscillator — occasional bass weight, more often on basses
+		// Sub oscillator — occasional bass weight, more often on basses. One:
+		// OSC 1's, OSC 2's where only that is VA (two would pile up the low end)
+		final boolean sub2 = osc1 != P.OscillatorMode.BLEP && osc2 == P.OscillatorMode.BLEP;
 		if (enable(archetype == Archetype.BASS ? .5f : .2f)) {
 			// after the OSC 1·2 mix (format 15): the old 0.1–0.4 under a typical mix
-			P.setDirectly(P.OSC_SUB_VOLUME, range(0.07f, 0.28f));
+			P.setDirectly(sub2 ? P.OSC2_SUB_VOLUME : P.OSC_SUB_VOLUME, range(0.07f, 0.28f));
 			// mostly an octave or two down, now and then a subharmonic (÷3, ÷5)
 			final float d = RANDOM.nextFloat();
-			P.setDirectly(P.OSC_SUB_DIVIDE, d < .55f ? 0f : d < .85f ? 2f / 3f : d < .93f ? 1f / 3f : 1f);
+			P.setDirectly(sub2 ? P.OSC2_SUB_DIVIDE : P.OSC_SUB_DIVIDE, d < .55f ? 0f : d < .85f ? 2f / 3f : d < .93f ? 1f / 3f : 1f);
 			// triangle, square, now and then a saw's buzz
 			final float w = RANDOM.nextFloat();
-			P.setDirectly(P.OSC_SUB_WAVE, w < .45f ? 0f : w < .8f ? 1f : .5f);
+			P.setDirectly(sub2 ? P.OSC2_SUB_WAVE : P.OSC_SUB_WAVE, w < .45f ? 0f : w < .8f ? 1f : .5f);
 		}
 
 		// Noise: mostly a breath of air, now and then a lot of it

@@ -304,6 +304,9 @@ public class SynthPiAudioClient implements AudioClient {
 				P.setDirectly(P.FILTER_PARALLEL, route[0]);
 				P.setDirectly(P.FILTER1_ON, route[1]);
 				P.setDirectly(P.FILTER2_ON, route[2]);
+				// OSC 2's sub (VA), free on one pair and synced on the other
+				P.setDirectly(P.OSC2_SUB_VOLUME, .3f);
+				P.setDirectly(P.OSC2_SYNC, fx);
 				P.setDirectly(P.CHORUS_DEPTH, .5f);
 				P.setDirectly(P.DELAY_WET, .3f);
 				P.setDirectly(P.REVERB_ONE_KNOB, .5f);
@@ -452,9 +455,9 @@ public class SynthPiAudioClient implements AudioClient {
 	 * VA (BlepOscillator): every wave at Width 0.5 (the plain shapes, the
 	 * double saw's shortcut) and at both ends, low and high notes (the bent
 	 * sine's steepness limit, the two-point BLEP / BLAMP above 12 kHz), then
-	 * Width swept by the LFO, with sync, and the sub on: each wave with
+	 * Width swept by the LFO, with sync, and both subs on: each wave with
 	 * another division and the shapes alternating, so every division and
-	 * both shapes play (the default has the sub off, random patches only
+	 * both shapes play (the default has the subs off, random patches only
 	 * sometimes turn it on). Random patches roll Width only between 0.35
 	 * and 0.65: same reason as {@link #warmupAdditive}.
 	 */
@@ -484,6 +487,9 @@ public class SynthPiAudioClient implements AudioClient {
 				P.set(P.OSC_SUB_VOLUME, .5f);
 				P.set(P.OSC_SUB_DIVIDE, k / 3f);
 				P.set(P.OSC_SUB_WAVE, ((k + pass) % 3) / 2f); // every wave over the two passes
+				P.set(P.OSC2_SUB_VOLUME, .5f);
+				P.set(P.OSC2_SUB_DIVIDE, (3 - k) / 3f);
+				P.set(P.OSC2_SUB_WAVE, ((k + pass + 1) % 3) / 2f);
 				P.set(P.OSC1_PULSE_WIDTH, .5f);
 				P.set(P.OSC2_PULSE_WIDTH, .5f);
 				P.set(P.MOD_AMOUNT_BASE, 1f);
@@ -496,9 +502,21 @@ public class SynthPiAudioClient implements AudioClient {
 				noteAll(warm, high, ShortMessage.NOTE_ON);
 				renderBuffers(warm, buffers, wL, wR, 12);
 				noteAll(warm, high, ShortMessage.NOTE_OFF);
+				// OSC 2's sub has a way of its own under sync: without it, and
+				// a switch back and a smaller divider while the notes sound
+				P.set(P.OSC2_SYNC, 0f);
+				noteAll(warm, chord, ShortMessage.NOTE_ON);
+				renderBuffers(warm, buffers, wL, wR, 12);
+				P.set(P.OSC2_SYNC, 1f);
+				P.set(P.OSC2_SUB_DIVIDE, 1f);
+				renderBuffers(warm, buffers, wL, wR, 8);
+				P.set(P.OSC2_SUB_DIVIDE, 0f);
+				renderBuffers(warm, buffers, wL, wR, 8);
+				noteAll(warm, chord, ShortMessage.NOTE_OFF);
 				final float[] d = P.defaultValues();
 				for (final int i : new int[] {P.MOD_AMOUNT_BASE, P.MOD_PW1_AMOUNT, P.MOD_PW2_AMOUNT, P.OSC2_SYNC,
-						P.OSC_SUB_VOLUME, P.OSC_SUB_DIVIDE, P.OSC_SUB_WAVE}) P.set(i, d[i]);
+						P.OSC_SUB_VOLUME, P.OSC_SUB_DIVIDE, P.OSC_SUB_WAVE,
+						P.OSC2_SUB_VOLUME, P.OSC2_SUB_DIVIDE, P.OSC2_SUB_WAVE}) P.set(i, d[i]);
 			}
 			renderBuffers(warm, buffers, wL, wR, 30);
 		}

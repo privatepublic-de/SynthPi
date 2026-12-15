@@ -113,7 +113,7 @@ LFO 2 works the same way with `/mod/2/amount` and the `*/lfo2amt` cells.
 - `/mod/env/depth/am` is env1 → ring, and is VALC.
 - `/mod/env/2/depth/filter` (not `/filter/1`).
 - `/mod/press/depth/filter` (not `/filter/1`).
-- **`/osc/mode`** is OSC 1's engine, **`/osc/2/mode`** OSC 2's (patch format 16; one for both before): `values()[round(v·4)]`: 0 VA, .25 Table, .5 Additive, .75 Exciter, 1 FM (since v11; before it 0, ⅓, ⅔, 1 for the first four). Ring and sync work across engines. The sub needs VA on OSC 1; `/osc/add/*` and `/osc/fm/*` without a number act on every oscillator with that engine.
+- **`/osc/mode`** is OSC 1's engine, **`/osc/2/mode`** OSC 2's (patch format 16; one for both before): `values()[round(v·4)]`: 0 VA, .25 Table, .5 Additive, .75 Exciter, 1 FM (since v11; before it 0, ⅓, ⅔, 1 for the first four). Ring and sync work across engines. Each oscillator's sub needs VA on that oscillator; `/osc/add/*` and `/osc/fm/*` without a number act on every oscillator with that engine.
 - `/mod/press/depth/lfo` is pressure → **LFO 1 rate**, not amount (LFO.java:207). P.java's comment is wrong.
 
 **Engine coverage:**
@@ -204,12 +204,13 @@ Raw oscillator RMS:
 - **Noise** (`/osc/noiselevel`): uniform ±0.5·v⁴, **not scaled by gain or mix**. It is **added to both osc buses**, so in serial / all-off routing it sums to ±1·v⁴ (AnalogSynthVoice.java:571,677-686).
 - **Master:** `(/amp/volume)⁴·1.6` (.79 → .623, .85 → .835, .9 → 1.05), **×4 with the Exciter on both oscillators** (in a mixed pair the ×4 is on the Exciter's own level and, on OSC 1, on the ring's carrier instead) (`P.EXCITER_OUTPUT_TRIM`, +12 dB, since patch format 12: its strings are that much quieter at full Gain; older Exciter patches load with Volume × 4^-¼). Then the limiter, then the soft clip (§11).
 
-### 4.3 Sub oscillator (BLEP, OSC1 only)
+### 4.3 Sub oscillators (BLEP, one per oscillator)
 
 - `/osc/sub/volume`: linear VAL, added after the OSC 1·2 mix at OSC 1's full level (Gain, not osc1Vol: 1 = as loud as OSC 1 with the mix on OSC 1), so it stays at any mix. Format 15; before, it was added to OSC1 before osc1Vol and went silent with the mix on OSC 2 (migrated: × √(1 − mix)).
 - `/osc/sub/divide`: divisor N = 2 + round(3·VAL): 0 = ÷2 (−1 oct), ⅓ = ÷3 (−19 semitones, an octave and a fifth), ⅔ = ÷4 (−2 oct), 1 = ÷5 (−27.9 semitones, two octaves and a major third). A divider: OSC1's wraps are counted 0..N−1 and the sub's phase is (count + OSC1 phase) / N, so it stays locked to OSC1. Patch format 14; before, `/osc/sub/low` > 0 meant −2 oct (migrated to ⅔).
 - `/osc/sub/wave`: 3 steps, VAL < .25 naive triangle ±1, < .75 PolyBLEP saw ±1 (rising, its drop on an OSC1 wrap), else PolyBLEP square ±1. Was `/osc/sub/square` (0 triangle, 1 square, the same values; no format change).
 - It follows OSC1's modulated pitch, and it is part of the ring-mod carrier at its fader level (BlepOscillator.java processBuffer1st). With Per-Osc routing it goes through Filter 1 with OSC 1.
+- **OSC 2's own:** `/osc/2/sub/volume`, `/divide`, `/wave`, the same laws and values; it needs VA on OSC 2 (OSC 1 can have any engine). It divides OSC 2's cycles, so it follows Tune, Pitch 2 and Key Follow; with `/osc/2/sync` on it divides **OSC 1's** cycles (the pitch one hears) and holds still while OSC 2 is swept. After the mix at OSC 2's full level, **not ring-modulated**, through Filter 2 with Per-Osc routing. New with default 0, no format change.
 
 ### 4.4 Ring (`/osc/2/am`)
 
@@ -731,3 +732,6 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 338 | `/fx/reverb/type` | REVERB_TYPE | 0 |
 | 339 | `/osc/2/mode` | OSC2_MODE | 0 |
 | 340 | `/osc/1/exc/damping` | EXC1_DAMPING | 0.5 |
+| 341 | `/osc/2/sub/volume` | OSC2_SUB_VOLUME | 0 |
+| 342 | `/osc/2/sub/divide` | OSC2_SUB_DIVIDE | 0 |
+| 343 | `/osc/2/sub/wave` | OSC2_SUB_WAVE | 0 |

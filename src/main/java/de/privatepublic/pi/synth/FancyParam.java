@@ -58,6 +58,12 @@ public class FancyParam {
 		NAME[P.OSC2_SYNC] = "Sync Osc 2";
 		NAME[P.OSC2_AM] = "Osc 2 Ringmod";
 		NAME[P.OSC_GLIDE_RATE] = "Glide Rate";
+		NAME[P.OSC_SUB_VOLUME] = "Osc 1 Sub";
+		NAME[P.OSC_SUB_DIVIDE] = "Osc 1 Sub Divide";
+		NAME[P.OSC_SUB_WAVE] = "Osc 1 Sub Wave";
+		NAME[P.OSC2_SUB_VOLUME] = "Osc 2 Sub";
+		NAME[P.OSC2_SUB_DIVIDE] = "Osc 2 Sub Divide";
+		NAME[P.OSC2_SUB_WAVE] = "Osc 2 Sub Wave";
 		NAME[P.OSC_MONO] = "MONO";
 		NAME[P.OSC_MODE] = "Osc 1 Engine";
 		NAME[P.OSC2_MODE] = "Osc 2 Engine";
@@ -224,6 +230,9 @@ public class FancyParam {
 	}
 	private static final int[] NO_PEERS = {};
 
+	/** the subs' dividers, as layout.js names them */
+	private static final String[] SUB_DIVIDERS = { "\u22121 Oct", "\u00f73", "\u22122 Oct", "\u00f75" };
+
 	/** a phase deviation: one decimal below 10 */
 	private static String radians(final float r) {
 		return (r < 9.95f ? FORMAT_FLOAT.format(r) : FORMAT_INT.format(Math.round(r))) + " rad";
@@ -261,6 +270,10 @@ public class FancyParam {
 			break;
 		case P.TURING_LENGTH:
 			result = TuringMachine.lengthOf(value) + " steps";
+			break;
+		case P.OSC_SUB_DIVIDE:
+		case P.OSC2_SUB_DIVIDE:
+			result = SUB_DIVIDERS[Math.max(0, Math.min(3, Math.round(value * 3)))];
 			break;
 		case P.MOD_LFO_TYPE:
 		case P.LFO2_TYPE:

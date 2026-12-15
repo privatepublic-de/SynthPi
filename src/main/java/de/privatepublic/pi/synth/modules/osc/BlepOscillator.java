@@ -14,7 +14,7 @@ import de.privatepublic.pi.synth.util.FastCalc;
 
 /**
  * PolyBLEP analog-style oscillator with sine / triangle / saw / pulse waveforms,
- * pulse-width modulation, sub-oscillator (primary only), and analog-style drift.
+ * pulse-width modulation, a sub-oscillator per oscillator, and analog-style drift.
  * The fourth {@link de.privatepublic.pi.synth.P.OscillatorMode} value, alongside
  * the existing wavetable / additive / exciter modes.
  *
@@ -37,12 +37,39 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 
 	// Phase accumulators (0..1)
 	private float phase = 0f;
-	/** the sub's divider: OSC 1 cycles counted 0..N−1, the sub's phase is
-	 * (subCount + phase) / N, so it stays locked to OSC 1 */
+	/** the sub's divider: this oscillator's cycles counted 0..N−1, the sub's
+	 * phase is (subCount + phase) / N, so it stays locked to the oscillator */
 	private int subCount = 0;
-	/** the sub's gain, set by the voice each buffer: OSC 1's level before
-	 * the OSC 1·2 mix (Gain), so the sub doesn't follow the mix */
+	/** the sub's gain, set by the voice each buffer: the oscillator's level
+	 * before the OSC 1·2 mix (Gain), so the sub doesn't follow the mix */
 	public float subGain = 0f;
+
+	// OSC 2's sub under hard sync. Its own cycles are cut short there, the
+	// pitch one hears is OSC 1's: the sub divides that. OSC 1 only marks the
+	// sample its cycle starts on, whatever its engine, so the sub runs at the
+	// measured rate and is steered to the marks (never set: no clicks).
+	/** position in OSC 1 cycles, 0..N */
+	private float syncPos = 0f;
+	/** OSC 1 cycles per sample, steered; 0: not running yet */
+	private float syncStep = 0f;
+	/** smoothed samples per OSC 1 cycle */
+	private float syncPeriod = 0f;
+	/** samples since the last mark; negative: no mark seen yet */
+	private int syncSince = -1;
+	/** the last mark's cycle, 0..N−1 */
+	private int syncCycle = 0;
+	/** added to OSC 2's own count, 0..N: the sub goes on from where it was when
+	 * sync is switched off under a held note */
+	private float subShift = 0f;
+	/** an interval between two marks has been measured */
+	private boolean syncMeasured = false;
+	/** Marks are whole samples: an interval or a position off by no more than
+	 * this many samples is their rounding, and averaged away slowly (as
+	 * noise between the harmonics otherwise) … */
+	private static final float SYNC_ROUNDING = 1.5f;
+	private static final float SYNC_TRACK_SLOW = 0.06f;
+	/** … anything more is OSC 1's pitch moving, followed within a few cycles */
+	private static final float SYNC_TRACK_FAST = 0.4f;
 
 	// Drift state — slow random walk added to phase increment, stepped once per
 	// processBuffer call (one control chunk). One-pole lowpassed noise with
@@ -70,6 +97,9 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 	private final int paramModEnv2Pitch;
 	private final int paramModPressPitch;
 	private final int paramModPitch;
+	private final int paramSubVolume;
+	private final int paramSubDivide;
+	private final int paramSubWave;
 
 	public BlepOscillator(final boolean primaryOrSecondary, final EnvADSR env2, final LFO lfo, final LFO lfo2) {
 		super(primaryOrSecondary);
@@ -86,6 +116,9 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 			paramModEnv2Pitch = P.MOD_ENV2_PITCH_AMOUNT;
 			paramModPressPitch = P.MOD_PRESS_PITCH_AMOUNT;
 			paramModPitch = P.MOD_PITCH_AMOUNT;
+			paramSubVolume = P.OSC_SUB_VOLUME;
+			paramSubDivide = P.OSC_SUB_DIVIDE;
+			paramSubWave = P.OSC_SUB_WAVE;
 		} else {
 			paramOscWave = P.OSC2_WAVE;
 			paramOscPW = P.OSC2_PULSE_WIDTH;
@@ -96,6 +129,9 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 			paramModEnv2Pitch = P.MOD_ENV2_PITCH2_AMOUNT;
 			paramModPressPitch = P.MOD_PRESS_PITCH2_AMOUNT;
 			paramModPitch = P.MOD_PITCH2_AMOUNT;
+			paramSubVolume = P.OSC2_SUB_VOLUME;
+			paramSubDivide = P.OSC2_SUB_DIVIDE;
+			paramSubWave = P.OSC2_SUB_WAVE;
 		}
 		MidiHandler.registerReceiver(this);
 	}
@@ -105,6 +141,68 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		super.trigger(frequency, velocity);
 		phase = 0f;
 		subCount = 0;
+		syncPos = 0f;
+		syncStep = 0f;
+		subShift = 0f;
+	}
+
+	/** OSC 2's sub starts to follow OSC 1's cycles, from where its own
+	 * count left it; until two marks are in, at the played key's pitch. */
+	private void startSubSync(final float pos) {
+		syncPos = pos;
+		syncPeriod = P.SAMPLE_RATE_HZ / Math.max(1f, frequency * P.PITCH_BEND_FACTOR);
+		syncStep = 1f / syncPeriod;
+		syncSince = -1;
+		syncMeasured = false;
+	}
+
+	/** Sync is off again: on with OSC 2's own count, {@code own}, shifted so
+	 * the sub doesn't jump. */
+	private void endSubSync(final float own, final int n) {
+		subShift = ((syncPos - own) % n + n) % n;
+		syncStep = 0f;
+	}
+
+	/** The share to follow, from slow to fast over one sample. No branches: a
+	 * rare one would deoptimise the oscillator the first time it's taken. */
+	private static float syncTrack(final float samples) {
+		return SYNC_TRACK_SLOW + (SYNC_TRACK_FAST - SYNC_TRACK_SLOW)
+				* Math.min(1f, Math.max(0f, Math.abs(samples) - SYNC_ROUNDING));
+	}
+
+	/** A smaller divisor since the last buffer: position and cycle back into
+	 * 0..N (without a branch, as in {@link #syncTrack}). */
+	private void fitSubSync(final int n) {
+		syncPos %= n;
+		syncCycle %= n;
+	}
+
+	/** One sample of OSC 2's sub under hard sync: {@code mark} is OSC 1's
+	 * cycle start, {@code n} the divisor. */
+	private float nextSyncedSub(final boolean mark, final int n, final float wave) {
+		if (mark) {
+			if (syncSince < 0) {
+				// the first mark only says where the cycles start
+				syncCycle = Math.round(syncPos) % n;
+			}
+			else {
+				if (++syncCycle >= n) syncCycle = 0;
+				final float d = syncSince - syncPeriod;
+				syncPeriod += (!syncMeasured ? 1f : syncTrack(d)) * d;
+				syncMeasured = true;
+			}
+			float err = syncPos - syncCycle;
+			err -= n * Math.round(err / n); // the short way round
+			// err is within ±N/2 ≤ 2.5 cycles, but a step back would stop the sub
+			syncStep = safeDt(Math.max(0.1f, 1f - syncTrack(err * syncPeriod) * err) / syncPeriod);
+			syncSince = 0;
+		}
+		final float invN = 1f / n;
+		final float s = generateSubSample(syncPos * invN, syncStep * invN, wave);
+		syncPos += syncStep;
+		if (syncPos >= n) syncPos -= n;
+		if (syncSince >= 0) syncSince++;
+		return s;
 	}
 
 	@Override
@@ -321,14 +419,13 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 	}
 
 	/**
-	 * Sub oscillator: triangle, saw or square ({@link P#OSC_SUB_WAVE}) at 1/N
-	 * of the primary frequency ({@link #subDivisor}), {@code p} its phase,
-	 * {@code dt} its own phase increment. Saw and square are PolyBLEP'd like
+	 * Sub oscillator: triangle, saw or square ({@code w}: {@link P#OSC_SUB_WAVE},
+	 * {@link P#OSC2_SUB_WAVE}) at 1/N of the oscillator's frequency
+	 * ({@link #subDivisor}), {@code p} its phase, {@code dt} its own phase increment. Saw and square are PolyBLEP'd like
 	 * the main ones (a naive square added 10-14 dB of aliasing in the audible
 	 * band); the triangle's corners alias little at sub pitches.
 	 */
-	private float generateSubSample(final float p, final float dt) {
-		final float w = P.VAL[P.OSC_SUB_WAVE];
+	private static float generateSubSample(final float p, final float dt, final float w) {
 		if (w < .25f) {
 			// Triangle: rising 0..0.5, falling 0.5..1
 			return p < 0.5f ? (4f*p - 1f) : (3f - 4f*p);
@@ -339,11 +436,11 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		}
 	}
 
-	/** the sub's divisor from {@link P#OSC_SUB_DIVIDE}: 2, 3, 4 or 5
+	/** the sub's divisor from {@link P#OSC_SUB_DIVIDE} / {@link P#OSC2_SUB_DIVIDE}: 2, 3, 4 or 5
 	 * (−1 oct, ÷3, −2 oct, ÷5) */
-	private static int subDivisor() {
+	private int subDivisor() {
 		// clamped: a raw value past 0..1 would divide by zero below
-		return 2 + Math.max(0, Math.min(3, Math.round(P.VAL[P.OSC_SUB_DIVIDE] * 3f)));
+		return 2 + Math.max(0, Math.min(3, Math.round(P.VAL[paramSubDivide] * 3f)));
 	}
 
 	// --- IOscillator: per-sample variants (used by USE_BUFFER_PATH=false fallback) ---
@@ -377,13 +474,13 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		// Wave selection from knob
 		final float waveSel = P.VAL[paramOscWave];
 		final float val = generateSample(waveSel, phase, dt, pw);
-		// Sub-osc (primary only)
+		// Sub-osc
 		float subS = 0f;
 		final int subN = subDivisor();
 		subCount %= subN;
-		if (isBase && P.IS[P.OSC_SUB_VOLUME]) {
+		if (P.IS[paramSubVolume]) {
 			final float invN = 1f / subN;
-			subS = generateSubSample((subCount + phase) * invN, dt * invN) * P.VAL[P.OSC_SUB_VOLUME];
+			subS = generateSubSample((subCount + phase) * invN, dt * invN, P.VAL[paramSubWave]) * P.VAL[paramSubVolume];
 		}
 		am_buffer[sampleNo] = val + subS;
 		// Advance phase
@@ -429,6 +526,20 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		final float pw = FastCalc.ensureRange(pwBase + pwMod, 0.05f, 0.95f);
 		final float waveSel = P.VAL[paramOscWave];
 		float val = generateSample(waveSel, phase, dt, pw);
+		final int subN = subDivisor();
+		subCount %= subN;
+		float subS = 0f;
+		if (P.IS[paramSubVolume]) {
+			if (P.IS[P.OSC2_SYNC]) {
+				if (syncStep == 0f) startSubSync((subCount + phase + subShift) % subN);
+				fitSubSync(subN);
+				subS = nextSyncedSub(syncOnFrameBuffer[sampleNo], subN, P.VAL[paramSubWave]);
+			}
+			else {
+				if (syncStep != 0f) endSubSync(subCount + phase, subN);
+				subS = generateSubSample((subCount + phase + subShift) % subN / subN, dt / subN, P.VAL[paramSubWave]);
+			}
+		}
 		if (P.IS[P.OSC2_SYNC] && syncOnFrameBuffer[sampleNo]) {
 			final float afterVal = generateSample(waveSel, 0f, dt, pw);
 			syncCorrection += val - afterVal;
@@ -438,8 +549,12 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 			val = afterVal;
 		}
 		phase += dt;
-		if (phase >= 1f) phase -= 1f;
-		return (val + applySyncCorrection()) * (1 + ring*(am_buffer[sampleNo] - 1)) * volume;
+		if (phase >= 1f) {
+			phase -= 1f;
+			if (++subCount >= subN) subCount = 0;
+		}
+		return (val + applySyncCorrection()) * (1 + ring*(am_buffer[sampleNo] - 1)) * volume
+				+ subS * P.VAL[paramSubVolume] * subGain;
 	}
 
 	// --- IOscillator: buffer-rate variants (used by USE_BUFFER_PATH=true, the default) ---
@@ -477,8 +592,9 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		final float kn = keyNorm;
 		final float nv = noteVelocity;
 		final float wh = P.VAL[P.MOD_WHEEL];
-		final boolean subOn = isBase && P.IS[P.OSC_SUB_VOLUME];
-		final float subVol = subOn ? P.VAL[P.OSC_SUB_VOLUME] : 0f;
+		final boolean subOn = P.IS[paramSubVolume];
+		final float subVol = subOn ? P.VAL[paramSubVolume] : 0f;
+		final float subWave = P.VAL[paramSubWave];
 		final int subN = subDivisor();
 		final float invN = 1f / subN;
 		final float sg = subGain;
@@ -514,7 +630,7 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 			final float val = generateSample(waveSel, p, dt, pw);
 			float subS = 0f;
 			if (subOn) {
-				subS = generateSubSample((sc + p) * invN, dt * invN) * subVol;
+				subS = generateSubSample((sc + p) * invN, dt * invN, subWave) * subVol;
 			}
 			// the sub is part of the ring carrier, but it joins the voice after
 			// the OSC 1·2 mix, so it stays at full mix to OSC 2
@@ -583,8 +699,26 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		final float kn = keyNorm;
 		final float nv = noteVelocity;
 
+		final float subVol = P.VAL[paramSubVolume];
+		final boolean subOn = P.IS[paramSubVolume];
+		final float subWave = P.VAL[paramSubWave];
+		final int subN = subDivisor();
+		final float invN = 1f / subN;
+		final float sg = subGain;
+		final boolean subSynced = subOn && osc2SyncIs;
+		final boolean subFree = subOn && !osc2SyncIs;
+
 		float effFreq = effectiveFrequency;
 		float p = phase;
+		int sc = subCount % subN;
+		if (subSynced) {
+			if (syncStep == 0f) startSubSync((sc + p + subShift) % subN);
+			fitSubSync(subN);
+		}
+		else if (syncStep != 0f) {
+			endSubSync(sc + p, subN);
+		}
+		final float shift = subShift % subN;
 		final float targetFreq = targetFrequency;
 		final float glide = glideStepSize;
 		final float invSampleRate = 1f / P.SAMPLE_RATE_HZ;
@@ -620,6 +754,15 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 					+ pwLfo2;
 			final float pw = FastCalc.ensureRange(pwBase + pwMod, 0.05f, 0.95f);
 			float val = generateSample(waveSel, p, dt, pw);
+			float subS = 0f;
+			if (subFree) {
+				float pos = sc + p + shift;
+				if (pos >= subN) pos -= subN;
+				subS = generateSubSample(pos * invN, dt * invN, subWave) * subVol;
+			}
+			else if (subSynced) {
+				subS = nextSyncedSub(syncOnFrameBuffer[sampleNo], subN, subWave) * subVol;
+			}
 			if (osc2SyncIs && syncOnFrameBuffer[sampleNo]) {
 				final float afterVal = generateSample(waveSel, 0f, dt, pw);
 				syncCorrection += val - afterVal;
@@ -628,11 +771,17 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 				p = 0f;
 				val = afterVal;
 			}
-			outBuf[sampleNo] = (val + applySyncCorrection()) * (1 + ring*(am_buffer[sampleNo] - 1)) * vol;
+			// the sub joins after the ring and the OSC 1·2 mix: a steady low end
+			outBuf[sampleNo] = (val + applySyncCorrection()) * (1 + ring*(am_buffer[sampleNo] - 1)) * vol + subS * sg;
 			p += dt;
-			if (p >= 1f) p -= 1f;
+			if (p >= 1f) {
+				p -= 1f;
+				// the sub's divider counts OSC 2's cycles
+				if (++sc >= subN) sc = 0;
+			}
 		}
 		effectiveFrequency = effFreq;
 		phase = p;
+		subCount = sc;
 	}
 }

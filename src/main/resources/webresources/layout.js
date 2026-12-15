@@ -286,18 +286,23 @@ function fmOsc(n) {
 	};
 }
 // The engines' extras, beside their oscillator's controls while it is selected.
-// The Sub is OSC 1's alone: it divides that oscillator's cycles.
-// the wave as a strip of glyphs over the level fader and its divider (where
-// the OSC modules show their scope): ÷3 and ÷5 are subharmonics, an octave and a fifth, two octaves and a
-// major third down
-const SUB = {
-	id: "sub", engine: "blep", title: "Sub", span: 2, side: true,
+// VA: each oscillator's own sub, dividing its cycles (OSC 2's with Sync 2 on:
+// OSC 1's); the wave as a strip of glyphs over the level fader and its divider
+// (where the OSC modules show their scope): ÷3 and ÷5 are subharmonics, an
+// octave and a fifth, two octaves and a major third down. OSC 2's has
+// half the height (Tune sits above it), where a list of four gets too thin to
+// touch: its divider is a stepped fader.
+const SUB_PATHS = { 1: "/osc/sub", 2: "/osc/2/sub" };
+const vaSub = (n) => ({
+	id: `sub${n}`, engine: "blep", title: "Sub", span: 2, side: true,
 	controls: [
-		{ kind: "fader", path: "/osc/sub/volume", label: "Level", col: 1 },
-		{ kind: "select", path: "/osc/sub/divide", label: "Divide", options: ["−1 Oct", "÷3", "−2 Oct", "÷5"], col: 2 },
-		{ kind: "select", path: "/osc/sub/wave", label: "Wave", options: ["Tri", "Saw", "Square"], strip: true, hideLabel: true },
+		{ kind: "fader", path: `${SUB_PATHS[n]}/volume`, label: "Level", col: 1 },
+		n === 2
+			? { kind: "fader", path: "/osc/2/sub/divide", label: "Divide", steps: 4, col: 2 }
+			: { kind: "select", path: "/osc/sub/divide", label: "Divide", options: ["−1 Oct", "÷3", "−2 Oct", "÷5"], col: 2 },
+		{ kind: "select", path: `${SUB_PATHS[n]}/wave`, label: "Wave", options: ["Tri", "Saw", "Square"], strip: true, hideLabel: true },
 	],
-};
+});
 // Additive: the partials' decay and shimmer, of both oscillators
 const partials = (n) => ({
 	id: `partials${n}`, engine: "add", title: "Partials", span: 2, side: true, shared: true,
@@ -339,8 +344,8 @@ const oscBlock = (n) => ({
 	header: [{ kind: "view", engine: "add", view: addOsc(n).view }, { kind: "modbtn", engine: "add", osc: n }],
 	parts: [
 		...[vaOsc(n), tableOsc(n), addOsc(n), excOsc(n), fmOsc(n)].map((m) => ({ ...m, inner: m.span < 3 ? m.span : undefined })),
-		...(n === 2 ? [OSC2_TUNE] : [SUB]),
-		partials(n), fmDepth(n),
+		...(n === 2 ? [OSC2_TUNE] : []),
+		vaSub(n), partials(n), fmDepth(n),
 	],
 });
 
