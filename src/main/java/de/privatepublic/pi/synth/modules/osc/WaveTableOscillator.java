@@ -20,6 +20,11 @@ import de.privatepublic.pi.synth.util.FastCalc;
 public class WaveTableOscillator extends OscillatorBase implements IPitchBendReceiver {
 
 	private float phase = 0;
+	/** Wave position apart from LFO 1 and Env 1, as the last chunk left it; NaN: start at the new value. */
+	private float waveBlock = Float.NaN;
+	/** The fader's, wheel's and pressure's part of it, smoothed: they move once an audio buffer. */
+	private float waveSlow = 0;
+	private static final float WAVE_SMOOTH_S = .005f;
 	private final int wavesetparamindex;
 	private final LFO lfo;
 	private final LFO lfo2;
@@ -114,6 +119,15 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 		float ph = phase;
 		final float targetFreq = targetFrequency;
 		final float glide = glideStepSize;
+		// What moves once an audio buffer (fader, wheel, pressure) is smoothed, and the sum
+		// with what moves once a chunk (Env 2, LFO 2, Turing) ramps: steps would hiss.
+		final float wfSlowTarget = wfBase + pressure*wfPressDepth + wh*wfWheelDepth;
+		final boolean fresh = waveBlock != waveBlock;
+		waveSlow = fresh ? wfSlowTarget : waveSlow + (wfSlowTarget - waveSlow) * Math.min(1f, (to - from) * invSr / WAVE_SMOOTH_S);
+		final float wfTarget = waveSlow + env2v*wfEnv2Depth + kn*wfKeyDepth + nv*wfVelDepth + wfLfo2;
+		float wfBlock = fresh ? wfTarget : waveBlock;
+		final float wfStep = (wfTarget - wfBlock) / (to - from);
+		waveBlock = wfTarget;
 
 		for (int sampleNo=from; sampleNo<to; sampleNo++) {
 			if (effFreq != targetFreq) {
@@ -127,9 +141,8 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 					+ modEnvVal*pitchModEnvDepth + env2v*pitchModEnv2Depth
 					+ pressure*pitchModPressDepth + kn*pitchModKeyDepth + wh*pitchWheelDepth
 					- pitchLfo2) * pitchBend;
-			final float waveform = wfBase + (lfoVal*modAmount*wfDepth) + modEnvVal*wfModEnvDepth
-					+ env2v*wfEnv2Depth + pressure*wfPressDepth + kn*wfKeyDepth + nv*wfVelDepth + wh*wfWheelDepth
-					+ wfLfo2;
+			wfBlock += wfStep;
+			final float waveform = wfBlock + lfoVal*modAmount*wfDepth + modEnvVal*wfModEnvDepth;
 			final float pos = waveform > 0 ? (waveform < 1 ? waveform * frameMax : frameMax) : 0;
 			final int wb = Math.min((int)pos, frameMaxM1);
 			final float wf = pos - wb;
@@ -221,6 +234,15 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 		float ph = phase;
 		final float targetFreq = targetFrequency;
 		final float glide = glideStepSize;
+		// What moves once an audio buffer (fader, wheel, pressure) is smoothed, and the sum
+		// with what moves once a chunk (Env 2, LFO 2, Turing) ramps: steps would hiss.
+		final float wfSlowTarget = wfBase + pressure*wfPressDepth + wh*wfWheelDepth;
+		final boolean fresh = waveBlock != waveBlock;
+		waveSlow = fresh ? wfSlowTarget : waveSlow + (wfSlowTarget - waveSlow) * Math.min(1f, (to - from) * invSr / WAVE_SMOOTH_S);
+		final float wfTarget = waveSlow + env2v*wfEnv2Depth + kn*wfKeyDepth + nv*wfVelDepth + wfLfo2;
+		float wfBlock = fresh ? wfTarget : waveBlock;
+		final float wfStep = (wfTarget - wfBlock) / (to - from);
+		waveBlock = wfTarget;
 
 		for (int sampleNo=from; sampleNo<to; sampleNo++) {
 			final float modEnvVal = modEnvBuf[sampleNo];
@@ -250,9 +272,8 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 					+ pressure*pitch2ModPressDepth + kn*pitch2ModKeyDepth + wh*pitch2WheelDepth
 					+ pitch2Lfo2Half));
 			final float freq = effFreq * pitchLfo * pitchBend * pitchAsymm;
-			final float waveform = wfBase + (lfoVal*modAmount*wfDepth) + modEnvVal*wfModEnvDepth
-					+ env2v*wfEnv2Depth + pressure*wfPressDepth + kn*wfKeyDepth + nv*wfVelDepth + wh*wfWheelDepth
-					+ wfLfo2;
+			wfBlock += wfStep;
+			final float waveform = wfBlock + lfoVal*modAmount*wfDepth + modEnvVal*wfModEnvDepth;
 			final float pos = waveform > 0 ? (waveform < 1 ? waveform * frameMax : frameMax) : 0;
 			final int wb = Math.min((int)pos, frameMaxM1);
 			final float wf = pos - wb;
@@ -292,6 +313,12 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 
 	@SuppressWarnings("unused")
 	private static final Logger log = LoggerFactory.getLogger(WaveTableOscillator.class);
+
+	@Override
+	public void trigger(final float frequency, final float velocity) {
+		waveBlock = Float.NaN;
+		super.trigger(frequency, velocity);
+	}
 
 	@Override
 	public void onPitchBend() {
