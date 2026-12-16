@@ -2879,7 +2879,7 @@ body.desk #limiter > i {
   fill-opacity: 0.16;
   stroke: none;
 }
-/* Loop on: the section that repeats, and the start of its next pass */
+/* Loop on: the section that repeats */
 .env-loop-band {
   fill: currentColor;
   fill-opacity: 0.12;
@@ -2890,13 +2890,6 @@ body.desk #limiter > i {
   stroke-opacity: 0.6;
   stroke-width: 3;
   stroke-linecap: round;
-}
-.env-loop-next {
-  fill: none;
-  stroke: currentColor;
-  stroke-opacity: 0.6;
-  stroke-width: 2;
-  stroke-dasharray: 4 4;
 }
 .env-dot {
   fill: currentColor;

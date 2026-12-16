@@ -7,7 +7,8 @@
 //
 // With Loop on (data-loop) the engine repeats attack and a decay to zero and
 // skips sustain (EnvADSR): that section gets a tinted band between two bars,
-// the dashed line after it is the start of the next pass, let go at its peak.
+// and the release falls from half way up its end: a note can be let go at any
+// level of the loop.
 // Same picture with Sync, where the whole loop lasts the Decay note value.
 //
 // A touch grabs the nearest point and drags it relatively (no jump to the
@@ -24,6 +25,7 @@ const STORE_KEY = "synthpi.envview";
 const NAMES = ["A", "D", "S", "R"];
 const PAD = 14;
 const HOLD = 0.6; // sustain plateau width in segments
+const LOOP_GAP = 20; // looping: px from the loop's end to a release of 0, so both points can be grabbed
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 
@@ -65,8 +67,7 @@ class EnvGraph {
 		};
 		this.band = shape("env-loop-band");
 		this.marks = shape("env-loop-marks");
-		this.next = shape("env-loop-next");
-		this.svg.append(this.band, this.area, this.marks, this.next, this.line);
+		this.svg.append(this.band, this.area, this.marks, this.line);
 		this.dots = ["A", "D", "R"].map((n) => {
 			const c = document.createElementNS(SVGNS, "circle");
 			c.setAttribute("class", "env-dot");
@@ -130,14 +131,13 @@ class EnvGraph {
 
 	geometry() {
 		const W = this.svg.clientWidth, H = this.svg.clientHeight;
-		// looping, the next attack takes the plateau's place
-		const seg = (W - 2 * PAD) / (3 + (this.loop ? 1 : HOLD));
+		const seg = (W - 2 * PAD) / (3 + HOLD);
 		const top = PAD, bot = H - PAD, h = bot - top;
 		const [a, d, s, r] = this.values;
 		const xA = PAD + a * seg;
 		const xD = xA + d * seg;
 		const yS = this.loop ? bot : top + (1 - s) * h;
-		const xE = xD + (this.loop ? a : HOLD) * seg;
+		const xE = xD + (this.loop ? LOOP_GAP : HOLD * seg);
 		const xR = xE + r * seg;
 		return { W, H, seg, h, top, bot, pts: [[xA, top], [xD, yS], [xR, bot]], xE, yS };
 	}
@@ -149,12 +149,13 @@ class EnvGraph {
 		const [[xA, yA], [xD, yS], [xR, yR]] = g.pts;
 		// decay and release bend like an exponential fall
 		const rise = `M ${PAD} ${g.bot} L ${xA} ${yA} Q ${xA} ${yS} ${xD} ${yS}`;
-		const line = this.loop ? rise : `${rise} L ${g.xE} ${yS} Q ${g.xE} ${yR} ${xR} ${yR}`;
-		this.next.setAttribute("d", this.loop ? `M ${xD} ${g.bot} L ${g.xE} ${g.top} Q ${g.xE} ${yR} ${xR} ${yR}` : "");
+		const line = this.loop
+			? `${rise} M ${xD} ${(g.top + g.bot) / 2} Q ${xD} ${yR} ${xR} ${yR}`
+			: `${rise} L ${g.xE} ${yS} Q ${g.xE} ${yR} ${xR} ${yR}`;
 		this.band.setAttribute("d", this.loop ? `M ${PAD} 0 H ${xD} V ${g.H} H ${PAD} Z` : "");
 		this.marks.setAttribute("d", this.loop ? this.repeatMarks(PAD, xD, g.H) : "");
 		this.line.setAttribute("d", line);
-		this.area.setAttribute("d", `${line} Z`);
+		this.area.setAttribute("d", this.loop ? `${line} H ${xD} Z` : `${line} Z`);
 		g.pts.forEach(([x, y], i) => {
 			this.dots[i].setAttribute("cx", x);
 			this.dots[i].setAttribute("cy", y);
