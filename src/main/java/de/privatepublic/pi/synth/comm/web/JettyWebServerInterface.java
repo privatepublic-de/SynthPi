@@ -22,6 +22,7 @@ import org.slf4j.LoggerFactory;
 import de.privatepublic.pi.synth.AppWindow;
 import de.privatepublic.pi.synth.P;
 import de.privatepublic.pi.synth.SynthPiAudioClient;
+import de.privatepublic.pi.synth.modules.osc.WaveTables;
 
 public class JettyWebServerInterface {
 
@@ -31,6 +32,7 @@ public class JettyWebServerInterface {
 	private static final Logger log = LoggerFactory.getLogger(JettyWebServerInterface.class);
 	private static final String SOCKET_PATH = "/oscsocket";
 	private static final String STATUS_PATH = "/status";
+	private static final String WAVESETS_PATH = "/wavesets.json";
 	private static JettyWebServerInterface INSTANCE;
 
 	public static void init() {
@@ -96,6 +98,19 @@ public class JettyWebServerInterface {
 				response.getHeaders().put(HttpHeader.CONTENT_LENGTH, bytes.length);
 				response.getHeaders().put(HttpHeader.CACHE_CONTROL, "no-store");
 				response.getHeaders().put(HttpHeader.ACCESS_CONTROL_ALLOW_ORIGIN, "*");
+				response.write(true, ByteBuffer.wrap(bytes), callback);
+				return true;
+			}
+			if (target.equals(WAVESETS_PATH)) {
+				// the Table engine's waves for the Wave Set picture (fader-scope.js)
+				final byte[] bytes = WaveTables.framesJson();
+				if (bytes == null) {
+					Response.writeError(request, response, callback, 503, "Wave sets not loaded yet");
+					return true;
+				}
+				response.getHeaders().put(HttpHeader.CONTENT_TYPE, "application/json");
+				response.getHeaders().put(HttpHeader.CONTENT_LENGTH, bytes.length);
+				response.getHeaders().put(HttpHeader.CACHE_CONTROL, "no-cache");
 				response.write(true, ByteBuffer.wrap(bytes), callback);
 				return true;
 			}

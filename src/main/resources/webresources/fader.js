@@ -1035,9 +1035,9 @@ function wireInactive() {
  * engine (body data-osc1 / data-osc2) in that engine's colour. The selected
  * one (body data-osc-sel, a tap on its name, header or display; OSC 2 at
  * first, remembered) is the wide one and shows what belongs beside it: OSC
- * 2's Tune, the engine's extra. With nothing there (Table, Exciter on OSC 1)
- * its controls take the width (.wide). The other keeps all its engine's
- * controls; OSC 2's header then tells its tuning. No animation (Pi).
+ * 2's Tune, the engine's extra. The engine's controls look the same in both,
+ * so only the block's width changes; OSC 2's header tells its tuning while
+ * it isn't selected. No animation (Pi).
  */
 function wireOscBlocks() {
 	const body = document.body;
@@ -1061,9 +1061,6 @@ function wireOscBlocks() {
 			name.ariaExpanded = String(on);
 			const shown = (p) => (p.dataset.engine ?? engine) === engine && (on || !p.classList.contains("side"));
 			parts.forEach((p) => p.classList.toggle("hidden", !shown(p)));
-			const beside = parts.filter((p) => p.classList.contains("side") && shown(p)).length;
-			el.classList.toggle("beside", beside > 0);
-			parts.forEach((p) => p.classList.toggle("wide", on && !beside && "wide" in p.dataset));
 			chips.forEach((c) => c.classList.toggle("hidden", !on || c.dataset.forEngine !== engine));
 		}
 		fitLabels();

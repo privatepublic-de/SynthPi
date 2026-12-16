@@ -4,6 +4,8 @@
 //    quarters of 0..1) and Width (0.05..0.95: pulse width, sine bend,
 //    triangle skew, double saw), as the engine does.
 //  - Wavetable: the engine pushes /waveform/oscN = 50 samples -> trace.
+//    Selected, the Wave Set picture beside its controls (canvas
+//    [data-picture="set"]): every wave of the set, the current one lit.
 //  - Additive: the engine pushes the partials' volumes (negative) -> bars.
 //    The large spectrum in the additive pad view (canvas[data-pad], inside
 //    the XY pad of fader-pads.js) draws them as 24 bands, one per partial,
@@ -14,7 +16,8 @@
 //    the burst Excite puts into the string on each note, notched by
 //    Position. Ring: that burst played round the string for 2 s of a 220 Hz
 //    note (OSC 2 at its interval), Damping's lowpass and Decay's loss on
-//    every trip, drawn as its level in dB over time. The noise part is random on
+//    every trip, drawn as its level in dB over time. Selected, the Ring is
+//    a picture of its own (canvas[data-picture="ring"]). The noise part is random on
 //    every note: the drawing shows a typical one.
 //  - FM: calculated here (fm-wave.js) from the pair's Ratio, Amount,
 //    Feedback and waves: the carrier until the pair repeats, without the
@@ -30,8 +33,8 @@ import { fmCycle } from "./fm-wave.js";
 import { INSET } from "./fader-pads.js";
 
 const state = {
-	1: { wave: 0, pw: 0.5, csv: null, formant: 0.5, focus: 0, nyq: null },
-	2: { wave: 0, pw: 0.5, csv: null, formant: 0.5, focus: 0, nyq: null },
+	1: { wave: 0, set: 0, pw: 0.5, csv: null, formant: 0.5, focus: 0, nyq: null },
+	2: { wave: 0, set: 0, pw: 0.5, csv: null, formant: 0.5, focus: 0, nyq: null },
 };
 
 // Additive formant (AdditiveOscillator): Formant 0..1 is the partial number
@@ -213,35 +216,22 @@ function exciterRing(s, freq, cols) {
 	return { lo, hi };
 }
 
-/** Exciter: two panels side by side, Pluck (one cycle of the burst a note
- * puts into the string: Excite, Position) and Ring (the note's level over
- * RING_SECONDS in dB, RING_DB at the bottom: Damping takes the highs, so the
- * level drops at the start, Decay sets the slope; string 2 at its own pitch,
- * so a higher string loses its highs sooner). Names in a strip on top. The
- * wells behind them are drawn in CSS (fader.css). */
+/** The Ring: a note's level over RING_SECONDS in dB, RING_DB at the bottom, in
+ * the box x, y, w, h. Damping takes the highs, so the level drops at the start,
+ * Decay sets the slope; string 2 at its own pitch, so a higher string loses
+ * its highs sooner. */
 const RING_DB = 48;
-const LABEL_H = 13; // px: the names' strip
-function renderExciter(num, ctx, W, H, color, ink) {
-	const s = exc[num];
-	const leftW = Math.floor((W - SPLIT_GAP) / 2);
-	const ringX = leftW + SPLIT_GAP, ringW = W - ringX;
-	const top = LABEL_H, h = H - LABEL_H;
-	// Pluck
-	const burst = exciterBurst(s.excite, s.position);
-	ctx.save();
-	ctx.translate(0, top);
-	trace(ctx, leftW, h, color, EXC_LEN, (i) => burst[i % EXC_LEN]);
-	ctx.restore();
-	// Ring: the loudest sample per pixel column in dB, as a filled level
-	const pad = 4, bottom = H - pad;
-	const cols = Math.max(8, Math.round(ringW - 4));
+function drawRing(num, ctx, x, y, w, h, color) {
+	const pad = 4, bottom = y + h - pad;
+	const cols = Math.max(8, Math.round(w - 4));
 	const freq = RING_BASE_HZ * (num === 1 ? 1 : osc2Ratio());
-	const { lo, hi } = exciterRing(s, freq, cols);
-	const xOf = (c) => ringX + 2 + (c / (cols - 1)) * (ringW - 4);
+	const { lo, hi } = exciterRing(exc[num], freq, cols);
+	// the loudest sample per pixel column, as a filled level
+	const xOf = (c) => x + 2 + (c / (cols - 1)) * (w - 4);
 	const yOf = (c) => {
 		const peak = Math.max(hi[c], -lo[c], 1e-9);
 		const db = Math.max(-RING_DB, Math.min(0, 20 * Math.log10(peak)));
-		return top + pad + (db / -RING_DB) * (bottom - top - pad);
+		return y + pad + (db / -RING_DB) * (bottom - y - pad);
 	};
 	ctx.beginPath();
 	ctx.moveTo(xOf(0), bottom);
@@ -258,18 +248,109 @@ function renderExciter(num, ctx, W, H, color, ink) {
 	ctx.lineWidth = 2;
 	ctx.lineJoin = "round";
 	ctx.stroke();
-	// names on top; the Ring's time span at its right
+}
+
+/** names in the displays' top strip */
+const LABEL_H = 12; // px: the strip
+function names(ctx, ink, ...items) {
 	ctx.font = "11px sans-serif";
 	ctx.fillStyle = ink;
 	ctx.textBaseline = "top";
-	ctx.textAlign = "left";
-	ctx.fillText("Pluck", 5, 2);
-	ctx.fillText("Ring", ringX + 5, 2);
-	ctx.textAlign = "right";
-	ctx.fillText(`${RING_SECONDS} s`, W - 5, 2);
+	for (const [text, x, align] of items) {
+		ctx.textAlign = align ?? "left";
+		ctx.fillText(text, x, 2);
+	}
 	ctx.textBaseline = "alphabetic";
 	ctx.textAlign = "left";
 }
+
+/** The Exciter's display over its faders: Pluck (one cycle of the burst a note
+ * puts into the string: Excite, Position) and the Ring beside it; on the
+ * selected oscillator the Pluck alone, the Ring has a picture of its own
+ * there. The wells behind them are drawn in CSS (fader.css). */
+function renderExciter(num, ctx, W, H, color, ink, alone) {
+	const s = exc[num];
+	const leftW = alone ? W : Math.floor((W - SPLIT_GAP) / 2);
+	const burst = exciterBurst(s.excite, s.position);
+	if (alone) {
+		// the name beside the curve: the strip is low
+		const x = 38;
+		ctx.save();
+		ctx.translate(x, 0);
+		trace(ctx, W - x, H, color, EXC_LEN, (i) => burst[i % EXC_LEN]);
+		ctx.restore();
+		names(ctx, ink, ["Pluck", 5]);
+		return;
+	}
+	ctx.save();
+	ctx.translate(0, LABEL_H);
+	trace(ctx, leftW, H - LABEL_H, color, EXC_LEN, (i) => burst[i % EXC_LEN], 3);
+	ctx.restore();
+	const ringX = leftW + SPLIT_GAP;
+	drawRing(num, ctx, ringX, LABEL_H - 2, W - ringX, H - LABEL_H + 2, color);
+	names(ctx, ink, ["Pluck", 5], ["Ring", ringX + 5], [`${RING_SECONDS} s`, W - 5, "right"]);
+}
+
+// ---- Table: the Wave Set picture --------------------------------------------
+// Every wave of the set behind one another, the first at the bottom like the
+// Wave fader's, and the one Wave stands at (a blend of its two neighbours, as
+// WaveTables.waveValues) lit at its place among them. The waves come from the
+// synth once (/wavesets.json: [set][frame][point], 100 = full scale).
+let waveSets = null, waveSetsAsked = false;
+function loadWaveSets() {
+	if (waveSetsAsked) return;
+	waveSetsAsked = true;
+	fetch("/wavesets.json")
+		.then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+		.then((sets) => {
+			waveSets = sets;
+			scheduleRender();
+		})
+		.catch(() => setTimeout(() => {
+			waveSetsAsked = false; // the synth is starting or away
+			scheduleRender();
+		}, 3000));
+}
+/** the unlit waves, drawn once per set and size: a Wave drag repaints one line */
+const backdrops = new WeakMap();
+function drawWaveSet(canvas, ctx, W, H, color, s) {
+	if (!waveSets) return loadWaveSets();
+	const set = Math.max(0, Math.min(waveSets.length - 1, Math.floor(s.set * waveSets.length)));
+	const frames = waveSets[set], last = frames.length - 1;
+	const lean = Math.min(26, W * 0.22); // how far the last wave stands to the right
+	const amp = Math.min(14, H * 0.1); // px at full scale
+	const w = W - lean - 12;
+	const bottom = H - 6 - amp, top = 6 + amp;
+	const line = (c, pos, yAt, n) => {
+		const x0 = 6 + (pos / last) * lean, y0 = bottom - (pos / last) * (bottom - top);
+		c.beginPath();
+		for (let i = 0; i <= n; i++) c.lineTo(x0 + (i / n) * w, y0 - (yAt(i % n) / 100) * amp);
+		c.stroke();
+	};
+	const key = `${set} ${canvas.width} ${canvas.height} ${color}`;
+	let back = backdrops.get(canvas);
+	if (back?.key !== key) {
+		const c = document.createElement("canvas");
+		c.width = canvas.width;
+		c.height = canvas.height;
+		const g = c.getContext("2d");
+		g.scale(canvas.width / W, canvas.height / H);
+		g.strokeStyle = color;
+		g.globalAlpha = 0.4;
+		g.lineJoin = "round";
+		frames.forEach((f, k) => line(g, k, (i) => f[i], f.length));
+		backdrops.set(canvas, (back = { key, c }));
+	}
+	ctx.drawImage(back.c, 0, 0, W, H);
+	const pos = Math.max(0, Math.min(1, s.wave)) * last;
+	const k = Math.min(Math.floor(pos), last - 1), mix = pos - k;
+	const a = frames[k], b = frames[k + 1];
+	ctx.strokeStyle = color;
+	ctx.lineWidth = 2.5;
+	ctx.lineJoin = "round";
+	line(ctx, pos, (i) => a[i] * (1 - mix) + b[i] * mix, a.length);
+}
+
 // FM: each pair's faders (FmOscillator defaults until the synth sends them)
 const fm = {
 	1: { ratio: 2 / 19, amount: 0.35, feedback: 0, modwave: 0, carwave: 0 },
@@ -316,8 +397,8 @@ function vaSample(wave, pw, p) {
 	return p < pw ? 1 : -1;
 }
 
-function trace(ctx, W, H, color, n, yAt) {
-	const pad = 5, half = H / 2 - pad;
+function trace(ctx, W, H, color, n, yAt, pad = 5) {
+	const half = H / 2 - pad;
 	ctx.strokeStyle = color;
 	ctx.lineWidth = 2;
 	ctx.lineJoin = "round";
@@ -345,6 +426,12 @@ function draw(canvas, num) {
 		const mags = s.csv ? s.csv.split(",").map((x) => -Number(x)) : null;
 		drawSpectrumPad(ctx, W, H, color, mags, s, css.getPropertyValue("--line") || "#615953", css.getPropertyValue("--ink-off") || "#9a928a");
 		return;
+	}
+	const ink = () => getComputedStyle(canvas).getPropertyValue("--ink-off") || "#9a928a";
+	if (canvas.dataset.picture === "set") return drawWaveSet(canvas, ctx, W, H, color, s);
+	if (canvas.dataset.picture === "ring") {
+		drawRing(num, ctx, 0, 0, W, H, color);
+		return names(ctx, ink(), [`${RING_SECONDS} s`, W - 5, "right"]);
 	}
 	if (m === "blep") {
 		// pulse edges need enough points to look vertical
@@ -374,7 +461,7 @@ function draw(canvas, num) {
 			trace(ctx, W, H, color, v.length - 1, (i) => (v[i] - mid) / range);
 		}
 	}
-	else if (m === "exc") renderExciter(num, ctx, W, H, color, getComputedStyle(canvas).getPropertyValue("--ink-off") || "#9a928a");
+	else if (m === "exc") renderExciter(num, ctx, W, H, color, ink(), !!canvas.closest(".oscblock.core"));
 	else if (m === "fm") {
 		const y = fmCycle(fm[num]);
 		trace(ctx, W, H, color, y.length - 1, (i) => Math.max(-1, Math.min(1, y[i])));
@@ -397,6 +484,10 @@ export function initFaderScopes() {
 		socket.onParam(`/osc/${num}/wave`, (v) => {
 			state[num].wave = v;
 			scheduleRender();
+		});
+		socket.onParam(`/osc/${num}/waveset`, (v) => {
+			state[num].set = v;
+			if (engineOf(num) === "wt") scheduleRender();
 		});
 		socket.onParam(`/osc/${num}/pw`, (v) => {
 			state[num].pw = v;

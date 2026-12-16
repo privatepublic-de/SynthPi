@@ -59,7 +59,7 @@ const gridCol = (col) => (col === undefined ? "" : `grid-column: ${col}`);
 function fader(ctl, n, path = ctl.path, label = ctl.label, col = ctl.col) {
 	return `<div${attrs([
 		...common(ctl, "tf", n),
-		["style", gridCol(col) + (ctl.wide ? `; --wide: ${ctl.wide}` : "")],
+		["style", gridCol(col)],
 		["data-osc", fill(path, n)],
 		["data-label", label],
 		["data-bipolar", !!ctl.bipolar],
@@ -246,7 +246,8 @@ function module(mod, role) {
 	if (mod.parts) return block(mod);
 	const cls = ["mod"];
 	if (role) cls.push(role);
-	if (mod.scope) cls.push("has-scope");
+	if (mod.picture) cls.push("has-picture");
+	else if (mod.scope) cls.push("has-scope");
 	if (mod.core) cls.push("core");
 	if (mod.inner) cls.push("inner");
 	if (mod.span === 1) cls.push("one-col"); // title centred over its one column
@@ -268,7 +269,7 @@ function module(mod, role) {
 		(untitled ? "" : '<span class="sp"></span>') +
 		headerItems(right, mod) +
 		"</header>";
-	const scope = mod.scope ? `<div class="scope"><canvas data-scope="${mod.scope}"></canvas></div>` : "";
+	const scope = mod.scope ? `<div class="scope"><canvas${attrs([["data-scope", mod.scope], ["data-picture", mod.picture]])}></canvas></div>` : "";
 	const body = mod.controls
 		.map((ctl) => {
 			return mod.instances ? mod.instances.map((n) => control(ctl, n)).join("") : control(ctl);
@@ -279,7 +280,6 @@ function module(mod, role) {
 		["style", `--span: ${mod.span}${gridPlace(mod)}` + (mod.inner ? `; --inner: ${mod.inner}` : "")],
 		["data-mod", mod.id],
 		["data-engine", mod.engine],
-		["data-wide", mod.wide],
 		["data-switch", mod.switch],
 		["data-envmod", mod.view?.id],
 		["data-off", mod.off],

@@ -18,11 +18,9 @@
 //             name, its engine as a drop-down) around modules of its own:
 //             a module per engine, and beside it (side: true) what only the
 //             selected oscillator shows: OSC 2's Tune, its engine's extra
-//             (Sub, Partials, FM Depth; fader.js wireOscBlocks)
+//             (Sub, Wave Set, Partials, Ring, FM Depth; fader.js wireOscBlocks)
 //   shared    the module's parameters act on both oscillators: its title
 //             says "1+2" while both have its engine
-//   wide      engine modules of the block: control columns while there's
-//             nothing beside them (a control's `wide` = its column then)
 //   instances [1, 2]: one module per filter; "{n}" in paths and titles is
 //             the instance, "{/n}" is "/n" but nothing for the first (Env 1
 //             is /mod/env, Env 2 /mod/env/2). A UI may show them side by
@@ -33,6 +31,8 @@
 //             routing is mono: no filter mix, no spread) / the delay is digital;
 //             an inactive fader says why in its track (layout-render GHOST_WHY)
 //   scope     oscillator number: waveform display for that oscillator
+//   picture   "set" | "ring", with scope: the module is that picture alone,
+//             under its title (fader-scope.js), and has no controls
 //   core      the page's main module(s), set apart so they read first: the
 //             two oscillators / strings, the filter, the amp envelope, the LFO
 //             (one per page at most, or one pair; FX and MTX have none)
@@ -242,7 +242,7 @@ function vaOsc(n) {
 // Table: the position in the wave set, and the set
 function tableOsc(n) {
 	return {
-		id: `wt${n}`, engine: "wt", title: null, header: false, span: 2, wide: 2, scope: n,
+		id: `wt${n}`, engine: "wt", title: null, header: false, span: 2, scope: n,
 		controls: [
 			{ kind: "fader", path: `/osc/${n}/wave`, label: "Wave", col: 1, mod: n === 1 ? 4 : 5 },
 			{ kind: "select", path: `/osc/${n}/waveset`, label: "Set", options: WAVESETS, stepFloor: true, col: 2 },
@@ -259,12 +259,12 @@ export const EXC_PATHS = {
 /** an exciter oscillator: display, then 2×2 faders */
 function excOsc(n) {
 	return {
-		id: `exc${n}`, engine: "exc", title: null, header: false, span: 2, wide: 4, scope: n,
+		id: `exc${n}`, engine: "exc", title: null, header: false, span: 2, scope: n,
 		controls: [
 			{ kind: "fader", path: EXC_PATHS[n].excite, label: "Excite", col: 1, mod: n === 1 ? 4 : 5 },
 			{ kind: "fader", path: EXC_PATHS[n].damping, label: "Damping", col: 2 },
-			{ kind: "fader", path: EXC_PATHS[n].decay, label: "Decay", col: 1, row: 2, wide: 3 },
-			{ kind: "fader", path: EXC_PATHS[n].position, label: "Position", col: 2, row: 2, wide: 4, mod: n === 1 ? 2 : 3 },
+			{ kind: "fader", path: EXC_PATHS[n].decay, label: "Decay", col: 1, row: 2 },
+			{ kind: "fader", path: EXC_PATHS[n].position, label: "Position", col: 2, row: 2, mod: n === 1 ? 2 : 3 },
 		],
 	};
 }
@@ -287,8 +287,9 @@ function fmOsc(n) {
 		],
 	};
 }
-// The engines' extras, beside their oscillator's controls while it is selected.
-// They have the lower half, on both oscillators: OSC 2's Tune sits above.
+// The engines' extras, beside their oscillator's controls while it is selected:
+// one for every engine, always the lower half, on both oscillators. Above it
+// sits OSC 2's Tune; on OSC 1 that quarter stays empty, whatever the engine.
 // VA: each oscillator's own sub, dividing its cycles (OSC 2's with Sync 2 on:
 // OSC 1's); the wave as a strip of glyphs over the level fader and its divider:
 // ÷3 and ÷5 are subharmonics, an octave and a fifth, two octaves and a major
@@ -302,6 +303,10 @@ const vaSub = (n) => ({
 		{ kind: "select", path: `${SUB_PATHS[n]}/wave`, label: "Wave", options: ["Tri", "Saw", "Square"], strip: true, hideLabel: true },
 	],
 });
+// Table: every wave of the set, the one Wave stands at lit
+const waveSet = (n) => ({ id: `waveset${n}`, engine: "wt", title: "Wave Set", span: 2, side: true, scope: n, picture: "set", controls: [] });
+// Exciter: how long a note rings (Damping, Decay)
+const ring = (n) => ({ id: `ring${n}`, engine: "exc", title: "Ring", span: 2, side: true, scope: n, picture: "ring", controls: [] });
 // Additive: the partials' decay and shimmer, of both oscillators
 const partials = (n) => ({
 	id: `partials${n}`, engine: "add", title: "Partials", span: 2, side: true, shared: true,
@@ -344,7 +349,7 @@ const oscBlock = (n) => ({
 	parts: [
 		...[vaOsc(n), tableOsc(n), addOsc(n), excOsc(n), fmOsc(n)].map((m) => ({ ...m, inner: m.span < 3 ? m.span : undefined })),
 		...(n === 2 ? [OSC2_TUNE] : []),
-		vaSub(n), partials(n), fmDepth(n),
+		vaSub(n), waveSet(n), partials(n), ring(n), fmDepth(n),
 	],
 });
 

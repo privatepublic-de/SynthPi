@@ -251,6 +251,38 @@ public class WaveTables {
 		return result;
 	}
 
+	/** Points per frame in {@link #framesJson()}. */
+	private static final int PICTURE_POINTS = 64;
+	private static volatile byte[] framesJson;
+
+	/**
+	 * Every frame of every set for the UI's Wave Set picture, as JSON
+	 * [set][frame][point], 100 = full scale. The sets never change, so it is
+	 * built once, on the first request. Null until they are loaded.
+	 */
+	public static byte[] framesJson() {
+		final float[][][][] tables = TABLES;
+		if (framesJson == null && tables != null && tables[WAVE_SET_COUNT - 1] != null
+				&& tables[WAVE_SET_COUNT - 1][FRAME_MAX[WAVE_SET_COUNT - 1]] != null) {
+			final StringBuilder sb = new StringBuilder(1 << 15).append('[');
+			for (int s = 0; s < WAVE_SET_COUNT; s++) {
+				sb.append(s > 0 ? ",[" : "[");
+				for (int fr = 0; fr < tables[s].length; fr++) {
+					final float[] t = tables[s][fr][0];
+					sb.append(fr > 0 ? ",[" : "[");
+					for (int i = 0; i < PICTURE_POINTS; i++) {
+						if (i > 0) sb.append(',');
+						sb.append(Math.round(t[i * (t.length - 1) / PICTURE_POINTS] * 100));
+					}
+					sb.append(']');
+				}
+				sb.append(']');
+			}
+			framesJson = sb.append(']').toString().getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+		}
+		return framesJson;
+	}
+
 	public static int setIndex(final float val) {
 		final int s = (int) (val * WAVE_SET_COUNT);
 		return s < 0 ? 0 : (s >= WAVE_SET_COUNT ? WAVE_SET_COUNT - 1 : s);
