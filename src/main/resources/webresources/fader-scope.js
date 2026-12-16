@@ -292,7 +292,7 @@ function renderExciter(num, ctx, W, H, color, ink, alone) {
 }
 
 // ---- Table: the Wave Set picture --------------------------------------------
-// Every wave of the set behind one another, the first at the bottom like the
+// The waves of the set (16 at most) behind one another, the first at the bottom like the
 // Wave fader's, and the one Wave stands at (a blend of its two neighbours, as
 // WaveTables.waveValues) lit at its place among them. The waves come from the
 // synth once (/wavesets.json: [set][frame][point], 100 = full scale).
@@ -338,7 +338,12 @@ function drawWaveSet(canvas, ctx, W, H, color, s) {
 		g.strokeStyle = color;
 		g.globalAlpha = 0.4;
 		g.lineJoin = "round";
-		frames.forEach((f, k) => line(g, k, (i) => f[i], f.length));
+		// 16 waves at most, the first and last always: 64 would fill the picture solid
+		const n = Math.min(16, frames.length);
+		for (let j = 0; j < n; j++) {
+			const k = Math.round((j / (n - 1)) * last), f = frames[k];
+			line(g, k, (i) => f[i], f.length);
+		}
 		backdrops.set(canvas, (back = { key, c }));
 	}
 	ctx.drawImage(back.c, 0, 0, W, H);

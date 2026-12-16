@@ -121,7 +121,7 @@ export const engineNameOf = (v) => OSC_ENGINES.find((e) => e.key === modeKeyOf(v
 export const engineOf = (n) => document.body.dataset[`osc${n}`] || OSC_MODES[0];
 
 const WAVES = ["Sine", "Tri", "Saw", "Pulse"];
-const WAVESETS = ["Gap Saw", "Hollow", "Metal", "Octave", "FM", "Vowels", "Keys", "Fold"];
+const WAVESETS = ["Sync", "Reso", "Bits", "Glass", "Scan", "Vowels", "Keys", "Fold"];
 export const FILTER_TYPES = ["LP24", "LP12", "BP", "HP", "Notch", "Allpass"];
 const ADSR = ["Attack", "Decay", "Sustain", "Release"];
 // Additive: what each oscillator's two "Shape" matrix columns (Wave n,

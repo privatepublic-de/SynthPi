@@ -10,9 +10,10 @@ import de.privatepublic.pi.synth.util.IOUtils;
 
 /**
  * Wave sets for the wavetable oscillator, built at startup from single-cycle
- * WAVs in {@code /audio/wt/<set>/} (AKWF, CC0; the vowels come from the
- * former Voices set; Fold is a sine through a wavefolder, made by
- * {@code tools/gen_fold_wavetables.py}).
+ * WAVs in {@code /audio/wt/<set>/}. Sync, Reso, Bits, Glass and Vowels are
+ * computed and Scan is put together from AKWF waves (CC0) by
+ * {@code tools/gen_table_sets.py}; Fold is a sine through a wavefolder, made by
+ * {@code tools/gen_fold_wavetables.py}; Keys are AKWF waves.
  *
  * <p>Every frame (one source cycle) is read with an exact DFT, DC removed,
  * levelled (RMS {@link #TARGET_RMS}, peak at most {@link #PEAK_CEILING}, one
@@ -31,31 +32,27 @@ import de.privatepublic.pi.synth.util.IOUtils;
  */
 public class WaveTables {
 
-	public static final String[] WAVE_SET_NAMES = {"Gap Saw", "Hollow", "Metal", "Octave", "FM", "Vowels", "Keys", "Fold"};
+	public static final String[] WAVE_SET_NAMES = {"Sync", "Reso", "Bits", "Glass", "Scan", "Vowels", "Keys", "Fold"};
 	public static final int WAVE_SET_COUNT = WAVE_SET_NAMES.length;
 
-	/** Fold: 01..24_fold, fold depth rising, the last seven off centre. */
-	private static final String[] FOLD_FILES = new String[24];
-	static {
-		for (int i = 0; i < FOLD_FILES.length; i++) FOLD_FILES[i] = String.format(java.util.Locale.ROOT, "%02d_fold", i + 1);
-	}
-
-	private static final String[] SET_DIRS = {"gapsaw", "hollow", "metal", "octave", "fm", "vowels", "keys", "fold"};
-	/** Frames per set, in Wave-fader order (dull → bright, u → i for the vowels). */
+	private static final String[] SET_DIRS = {"sync", "reso", "bits", "glass", "scan", "vowels", "keys", "fold"};
+	/** Frames per set, in Wave-fader order. Neighbours must stay alike, or a Wave
+	 * sweep crossfades two timbres instead of changing one (Keys is the
+	 * exception: ten keyboard tones to pick from). */
 	private static final String[][] SET_FILES = {
-		{"01_gapsaw_0001", "02_gapsaw_0003", "03_gapsaw_0005", "04_gapsaw_0007", "05_gapsaw_0009", "06_gapsaw_0011",
-			"07_gapsaw_0013", "08_gapsaw_0015", "09_gapsaw_0017", "10_gapsaw_0019", "11_gapsaw_0021", "12_gapsaw_0023",
-			"13_gapsaw_0025", "14_gapsaw_0027", "15_gapsaw_0029", "16_gapsaw_0031"},
-		{"01_1202", "02_1226", "03_0656", "04_overtone_0003", "05_0638", "06_1019", "07_0658", "08_0294", "09_0648", "10_0435"},
-		{"01_0410", "02_1057", "03_raw_0019", "04_0736", "05_0595", "06_0448", "07_1287", "08_0816", "09_0593", "10_fmsynth_0026"},
-		{"01_aguitar_0019", "02_0271", "03_0279", "04_0268", "05_distorted_0008", "06_1123", "07_0412", "08_0863", "09_0351", "10_0316"},
-		{"01_fmsynth_0039", "02_fmsynth_0037", "03_fmsynth_0007", "04_fmsynth_0044", "05_fmsynth_0113", "06_fmsynth_0058",
-			"07_fmsynth_0032", "08_fmsynth_0064", "09_fmsynth_0035", "10_fmsynth_0003", "11_fmsynth_0002", "12_fmsynth_0026"},
-		{"01_u", "02_o", "03_a", "04_e", "05_i"},
+		numbered("sync", 64), numbered("reso", 48), numbered("bits", 40), numbered("glass", 48), numbered("scan", 24),
+		numbered("vowels", 33),
 		{"01_eorgan_0054", "02_epiano_0026", "03_clavinet_0010", "04_epiano_0035", "05_epiano_0005", "06_clavinet_0028",
 			"07_clavinet_0031", "08_clavinet_0004", "09_clavinet_0009", "10_eorgan_0042"},
-		FOLD_FILES,
+		numbered("fold", 24),
 	};
+
+	/** 01_name, 02_name, … */
+	private static String[] numbered(final String name, final int count) {
+		final String[] files = new String[count];
+		for (int i = 0; i < count; i++) files[i] = String.format(java.util.Locale.ROOT, "%02d_%s", i + 1, name);
+		return files;
+	}
 
 	static final float TARGET_RMS = 0.5f;
 	static final float PEAK_CEILING = 1.25f;

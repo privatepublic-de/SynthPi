@@ -93,7 +93,7 @@ One idea per slot. **Status:** *pilot* = done and kept, *batch N* = built in tha
 | Frozen Lake | Exciter | FX, Pad | exciter strings that never stop ringing, tape echo with wow, a wall of reverb | `patches/ai/wild.py` | pilot |
 | Event Horizon | VA | Pad, Bass | double saw (Shape) phasing under an LFO, a resonant ladder swept over a minute | `patches/ai/wild.py` | pilot |
 | Deep Sky | VA | Pad | detuned pulses an octave down, 40 Hz LFO shimmer on the width, endless tail | pi-12 deep-sky, mk2-32 phalanx | batch 3 |
-| Ice Cave | Table | Pad | hollow set scanned slowly, ping-pong delay into a cold reverb | fac-23/mac-06 icy-plain, mac-11 spacy-fours | batch 2 |
+| Ice Cave | Table | Pad | glass set scanned slowly, ping-pong delay into a cold reverb | fac-23/mac-06 icy-plain, mac-11 spacy-fours | batch 2 |
 | Starfield | Exciter | Bell, Pluck | noise-excited high strings, sparkles that hang in the reverb |  | batch 2 |
 | Whale Song | Additive | Voice, FX | mono formant voice, long glide, slow pitch drift, ocean-sized reverb |  | batch 2 |
 | Tape Memory | Table | Keys | keys set into a tape echo whose time wanders; feedback near the edge |  | batch 2 |
@@ -110,11 +110,11 @@ One idea per slot. **Status:** *pilot* = done and kept, *batch N* = built in tha
 | Broken Speaker | Table | Keys, Perc | LFO 1 at audio rate as FM, its depth from a velocity envelope; band-pass and drive | `patches/ai/wild.py` | pilot |
 | Grinder | VA | Lead | hard sync swept by a looping envelope, S&H on the double saw, drive into overdrive | `patches/ai/wild.py` | pilot |
 | Fuzz Organ | Additive | Organ | odd-only drawbars into the overdrive, wheel = rotary |  | batch 3 |
-| Ring Bass | Table | Bass | FM set low, ring mod on velocity, drive |  | batch 3 |
+| Ring Bass | Table | Bass | low Sync against Bits, ring mod on velocity, drive |  | batch 3 |
 | Fuzz Guitar | Exciter | Pluck, Lead | power-chord strings into overdrive, wheel = wah | fac-34 distorted, fac-35 distorted-5th, fac-41 wah-guitar-dist | batch 3 |
 | Squelch | VA | Bass, Lead | resonant ladder, looping filter env, glide | mk2-20 squelchy-bubbles, mk2-06 dirty-resonance | batch 3 |
 | Electric Mayhem | VA | FX | S&H pulses two octaves down, drive | pi-01 electric-mayhem | batch 4 |
-| Gritty Brass | Table | Brass | gap-saw brass, a touch of audio-rate FM on velocity |  | batch 3 |
+| Gritty Brass | Table | Brass | low-Sync brass, a touch of audio-rate FM on velocity |  | batch 3 |
 | Junk Drums | Exciter | Perc | noise-excited, short damped strings with ring mod: scrap-metal kit across the keys | mac-08 scary-strange-noise | batch 3 |
 | Grind Pad | Additive | Pad | comb + odd partials, driven, slow |  | batch 4 |
 | Voltage | VA | Bass, Synth | triangle/pulse two octaves down, ring, overdriven | mk2-21 voltage | batch 4 |

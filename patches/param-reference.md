@@ -344,21 +344,38 @@ Starting points (unmeasured; check with PatchReport):
 
 | set | frames | bin centre |
 |---|---|---|
-| Gap Saw | 16 | .0625 |
-| Hollow | 10 | .1875 |
-| Metal | 10 | .3125 |
-| Octave | 10 | .4375 |
-| FM | 12 | .5625 |
-| Vowels | 5 (u o a e i at 0, .25, .5, .75, 1) | .6875 |
+| Sync | 64 | .0625 |
+| Reso | 48 | .1875 |
+| Bits | 40 | .3125 |
+| Glass | 48 | .4375 |
+| Scan | 24 | .5625 |
+| Vowels | 33 (u o a e i at 0, .25, .5, .75, 1) | .6875 |
 | Keys | 10 | .8125 |
 | Fold | 24 | .9375 |
 
-  Frames are ordered dull → bright (WaveTables.java, `SET_FILES`). Fold
-  (`tools/gen_fold_wavetables.py`) is a sine through a triangle wavefolder:
-  Wave 0 → ~.70 (frames 1-17) folds deeper, gain 1 → 9 in even steps, odd
-  harmonics only; ~.74 → 1 (frames 18-24) bias the fold off centre, even
-  harmonics take over. Several depths null the fundamental (gain 2.5, 4.5,
-  6.5, 8.5: Wave ≈ .13, .30, .48, .65), so the low end dips there.
+  (Until 2026-12-16 the first six were Gap Saw, Hollow, Metal, Octave, FM and
+  a five-wave Vowels.) Every set but Keys is one timbre changing
+  (`tools/gen_table_sets.py`, `tools/gen_fold_wavetables.py`):
+  - **Sync**: a saw restarted every cycle, slave ratio `1 + 5.5·w^1.2` (1 plain
+    saw … 6.5), plus .35 of the master saw, which keeps the fundamental.
+  - **Reso**: a Casio CZ resonance, a peak at harmonic `1 + 15·w^1.4` under a
+    falling ramp; 0 is near a sine, dull.
+  - **Bits**: a bending sine held for 40 → 5.2 steps a cycle and rounded to
+    12 → 3 levels; the fundamental stays strong.
+  - **Glass**: the fundamental and three lone partials wandering over the
+    harmonics (3-10, 7-23, 15-38), turning at 0, .25, .5, .75, 1.
+  - **Scan**: 24 very different AKWF waves ordered by likeness, each about
+    .043 of Wave apart: the one set that jumps.
+  - **Vowels**: four formants per vowel, true at C3 (131 Hz); they move with
+    the note, so it talks best from C2 to C4.
+  - **Fold**: a sine through a triangle wavefolder: Wave 0 → ~.70 (frames
+    1-17) folds deeper, gain 1 → 9 in even steps, odd harmonics only;
+    ~.74 → 1 (frames 18-24) bias the fold off centre, even harmonics take
+    over. Several depths null the fundamental (gain 2.5, 4.5, 6.5, 8.5:
+    Wave ≈ .13, .30, .48, .65), so the low end dips there.
+- **Movement:** the Wave fader, wheel and pressure (once an audio buffer) are
+  smoothed over 5 ms, and their sum with Env 2, LFO 2 and Turing (once per
+  16 samples) ramps: steps hissed. LFO 1 and Env 1 run per sample.
 - **Position:** pos = wave·(frames−1). Linear crossfade of the two neighbouring frames, × a level compensation 1+comp·w(1−w) (WaveTableOscillator.java:133-147). Bands are half-octave, band-limited.
 - **Ring and sync** as §4.4–4.5. The sync reset reads phase 0 of the current frame blend. PW has no effect.
 

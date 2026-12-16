@@ -7,7 +7,7 @@ SynthPi uses and is grateful for the following open source components and resour
 
 * JAudioLibs (by Neil C. Smith) including Audio Ops Freeverb implementation: [https://github.com/jaudiolibs](https://github.com/jaudiolibs)
 * Lots of inspiration there: [http://www.musicdsp.org](http://www.musicdsp.org)
-* AKWF Waveforms (by Kristoffer Ekstrand aka. Adventure Kid) for strings, keyboards and vocal waveform sets: [http://www.adventurekid.se/akrt/waveforms](http://www.adventurekid.se/akrt/waveforms) 
+* AKWF Waveforms (by Kristoffer Ekstrand aka. Adventure Kid) for the Keys and Scan wave sets: [http://www.adventurekid.se/akrt/waveforms](http://www.adventurekid.se/akrt/waveforms) 
 * [jQuery](https://jquery.com), [jQuery-color](https://github.com/jquery/jquery-color), [jQuery-knob by Anthony Terrien](https://github.com/aterrien/jQuery-Knob) 
 * Jetty web server and websockets: [http://www.eclipse.org/jetty](http://www.eclipse.org/jetty)
 * some Apache Commons Java utils: [https://commons.apache.org](https://commons.apache.org)

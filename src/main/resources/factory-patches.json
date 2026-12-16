@@ -4095,7 +4095,7 @@
   ],
   "version": 17,
   "date": 0,
-  "hint": "mono bass lines; hit hard for the ring; the wheel moves up the FM frames and opens it",
+  "hint": "mono bass lines; hit hard for the ring; the wheel tears the sync open",
   "params": [
    {
     "index": 1,
@@ -4103,11 +4103,11 @@
    },
    {
     "index": 2,
-    "val": 0.25
+    "val": 0.1
    },
    {
     "index": 3,
-    "val": 0.4
+    "val": 0.55
    },
    {
     "index": 4,
@@ -4179,7 +4179,7 @@
    },
    {
     "index": 23,
-    "val": 1.0
+    "val": 0.9688
    },
    {
     "index": 24,
@@ -4279,11 +4279,11 @@
    },
    {
     "index": 48,
-    "val": 0.5625
+    "val": 0.0625
    },
    {
     "index": 49,
-    "val": 0.5625
+    "val": 0.3125
    },
    {
     "index": 50,
@@ -19087,11 +19087,11 @@
    },
    {
     "index": 2,
-    "val": 0.2
+    "val": 0.45
    },
    {
     "index": 3,
-    "val": 0.7
+    "val": 0.55
    },
    {
     "index": 4,
@@ -19163,7 +19163,7 @@
    },
    {
     "index": 23,
-    "val": 0.623917
+    "val": 0.6458
    },
    {
     "index": 24,
@@ -19263,11 +19263,11 @@
    },
    {
     "index": 48,
-    "val": 0.1875
+    "val": 0.4375
    },
    {
     "index": 49,
-    "val": 0.1875
+    "val": 0.4375
    },
    {
     "index": 50,
@@ -25900,11 +25900,11 @@
    },
    {
     "index": 2,
-    "val": 0.2
+    "val": 0.5
    },
    {
     "index": 3,
-    "val": 0.6
+    "val": 0.22
    },
    {
     "index": 4,
@@ -25916,7 +25916,7 @@
    },
    {
     "index": 6,
-    "val": 0.390058
+    "val": 0.415
    },
    {
     "index": 7,
@@ -25964,7 +25964,7 @@
    },
    {
     "index": 18,
-    "val": 0.4
+    "val": 0.56
    },
    {
     "index": 20,
@@ -26080,7 +26080,7 @@
    },
    {
     "index": 49,
-    "val": 0.8125
+    "val": 0.1875
    },
    {
     "index": 50,
@@ -26708,7 +26708,7 @@
    },
    {
     "index": 210,
-    "val": 0.079552
+    "val": 0.1656
    },
    {
     "index": 211,
@@ -27262,11 +27262,11 @@
    },
    {
     "index": 2,
-    "val": 0.3
+    "val": 0.05
    },
    {
     "index": 3,
-    "val": 0.45
+    "val": 0.25
    },
    {
     "index": 4,
@@ -27338,7 +27338,7 @@
    },
    {
     "index": 23,
-    "val": 0.959263
+    "val": 1.0
    },
    {
     "index": 24,
@@ -34071,11 +34071,11 @@
    },
    {
     "index": 2,
-    "val": 0.7
+    "val": 0.62
    },
    {
     "index": 3,
-    "val": 0.3
+    "val": 0.9
    },
    {
     "index": 4,
@@ -34147,7 +34147,7 @@
    },
    {
     "index": 23,
-    "val": 0.938917
+    "val": 0.92
    },
    {
     "index": 24,
@@ -42243,11 +42243,11 @@
    },
    {
     "index": 2,
-    "val": 0.45
+    "val": 0.39
    },
    {
     "index": 3,
-    "val": 0.45
+    "val": 0.41
    },
    {
     "index": 4,
@@ -42319,7 +42319,7 @@
    },
    {
     "index": 23,
-    "val": 0.986
+    "val": 0.8441
    },
    {
     "index": 24,
@@ -42419,11 +42419,11 @@
    },
    {
     "index": 48,
-    "val": 0.1875
+    "val": 0.9375
    },
    {
     "index": 49,
-    "val": 0.1875
+    "val": 0.9375
    },
    {
     "index": 50,
@@ -59941,7 +59941,7 @@
   ],
   "version": 17,
   "date": 0,
-  "hint": "stabs and riffs, velocity for the grit; the wheel brightens and tears it",
+  "hint": "stabs and riffs, velocity for the grit; the wheel brightens it and tears it into sync",
   "params": [
    {
     "index": 1,
@@ -59949,11 +59949,11 @@
    },
    {
     "index": 2,
-    "val": 0.6
+    "val": 0.12
    },
    {
     "index": 3,
-    "val": 0.7
+    "val": 0.2
    },
    {
     "index": 4,
@@ -59965,7 +59965,7 @@
    },
    {
     "index": 6,
-    "val": 0.475045
+    "val": 0.49
    },
    {
     "index": 7,
@@ -60025,7 +60025,7 @@
    },
    {
     "index": 23,
-    "val": 0.914907
+    "val": 0.8344
    },
    {
     "index": 24,
@@ -70925,7 +70925,7 @@
    },
    {
     "index": 23,
-    "val": 0.820119
+    "val": 0.7832
    },
    {
     "index": 24,
@@ -79022,11 +79022,11 @@
    },
    {
     "index": 2,
-    "val": 0.4
+    "val": 0.58
    },
    {
     "index": 3,
-    "val": 0.6
+    "val": 0.5
    },
    {
     "index": 4,
@@ -79098,7 +79098,7 @@
    },
    {
     "index": 23,
-    "val": 0.84894
+    "val": 0.8107
    },
    {
     "index": 24,
@@ -79198,11 +79198,11 @@
    },
    {
     "index": 48,
-    "val": 0.3125
+    "val": 0.1875
    },
    {
     "index": 49,
-    "val": 0.3125
+    "val": 0.5625
    },
    {
     "index": 50,
@@ -103502,7 +103502,7 @@
   ],
   "version": 17,
   "date": 0,
-  "hint": "the gap-saw set at its middle frame; the wheel is a gentle vibrato",
+  "hint": "the Sync set near its start; Wave tears it up; the wheel is a gentle vibrato",
   "params": [
    {
     "index": 1,
@@ -103510,11 +103510,11 @@
    },
    {
     "index": 2,
-    "val": 0.5
+    "val": 0.25
    },
    {
     "index": 3,
-    "val": 0.5
+    "val": 0.25
    },
    {
     "index": 4,
@@ -103586,7 +103586,7 @@
    },
    {
     "index": 23,
-    "val": 0.743665
+    "val": 0.7143
    },
    {
     "index": 24,
