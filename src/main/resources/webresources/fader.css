@@ -1895,9 +1895,13 @@ body:not([data-delay-type="digital"]) .digital-only .tf-why {
 }
 
 /* Randomize and its engine roll: one button shape, two parts. The second
-   names the loaded sound's engine in its colour and rolls within it. */
+   names the loaded sound's engine in its colour and rolls within it. It sits
+   left, beside List / Banks, the free space right of it: its width changes
+   with the engines and Back comes and goes, and neither may move a button
+   (Randomize is tapped again and again). */
 .fui .modal-header .randgroup {
   display: flex;
+  margin: 0 auto 0 12px;
   padding: 0;
   overflow: hidden;
 }
@@ -1954,7 +1958,7 @@ body:not([data-delay-type="digital"]) .digital-only .tf-why {
   border-color: var(--tint-4);
 }
 
-/* the second header button (Save) sits right of Randomize */
+/* the header buttons after the first stay together, at the right */
 .fui .modal-header .modal-action + .modal-action {
   margin-left: 0;
 }
