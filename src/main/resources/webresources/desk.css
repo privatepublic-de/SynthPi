@@ -374,3 +374,10 @@ body.desk.learnmode #topbar {
   flex: 0 0 58px;
   margin: 0 8px 0 0; /* the row has its gaps */
 }
+
+/* floating panels: a soft shadow on top of the hard edge (fader.css
+   --plate-lift), which the Pi goes without */
+body.desk .pick-menu,
+body.desk .modsheet {
+  box-shadow: var(--plate-lift), 0 14px 32px rgba(0, 0, 0, 0.6);
+}

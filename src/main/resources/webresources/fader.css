@@ -15,6 +15,13 @@
   --track: #47413b;
   --line: #615953;
   --well: #1a1816;
+  /* what floats over a page (pick menus, the routing sheet, the drag bubble):
+     a plate darker than any module, with a 2 px edge in colour. The dark ring
+     cuts it off from the bright caps beside it, the step below lifts it. Hard
+     edges only: the Pi paints on the CPU, and a blur is repainted with every
+     scope or meter next to it (desk.css adds a soft shadow) */
+  --plate: #1a1715;
+  --plate-lift: 0 0 0 3px #0b0a09, 0 7px 0 1px #0b0a09;
   --ink: #f6f2ed;
   --ink-dim: #c2bab2;
   --ink-off: #9a928a;
@@ -580,19 +587,38 @@ body.fui {
   position: fixed;
   z-index: 40;
   box-sizing: border-box;
-  padding: 8px 12px 10px;
+  padding: 0 12px 10px;
   flex-direction: column;
   gap: 6px;
   color: var(--ink);
-  background: var(--surface-hi);
-  border: 1px solid color-mix(in srgb, var(--color) 70%, transparent);
-  border-radius: 6px;
+  background: var(--plate);
+  border: 2px solid var(--color);
+  border-radius: 8px;
+  box-shadow: var(--plate-lift);
   overflow-y: auto;
+}
+.modsheet::-webkit-scrollbar {
+  width: 6px;
+}
+.modsheet::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 3px;
+}
+.modsheet::-webkit-scrollbar-track {
+  background: transparent;
 }
 .modsheet.shown {
   display: flex;
 }
+/* a title bar in the module's colour; it stays while the rows scroll */
 .modsheet-head {
+  position: sticky;
+  top: 0;
+  z-index: 3; /* over the faders' caps */
+  flex: none;
+  margin: 0 -12px 2px;
+  padding: 2px 4px 2px 12px;
+  background: color-mix(in srgb, var(--color) 30%, var(--plate));
   display: flex;
   align-items: center;
   gap: 8px;
@@ -774,9 +800,10 @@ body.fui {
   flex-direction: column;
   padding: 4px;
   gap: 2px;
-  background: var(--surface-hi);
-  border: 1px solid color-mix(in srgb, var(--color) 70%, transparent);
-  border-radius: 6px;
+  background: var(--plate);
+  border: 2px solid var(--color);
+  border-radius: 8px;
+  box-shadow: var(--plate-lift);
 }
 .pick.open .pick-menu {
   display: flex;
@@ -1286,7 +1313,7 @@ body.notestrip-open .page[data-page="fx"] .mod {
   min-width: 76px;
   padding: 5px 12px 7px;
   border-radius: 10px;
-  background: #1a1715;
+  background: var(--plate);
   border: 2px solid var(--color, var(--line));
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
   pointer-events: none;
