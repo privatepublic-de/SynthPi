@@ -222,7 +222,7 @@ function envelope(base, col, velocity, mods) {
 		{ path: `${base}/loop`, label: "Loop" },
 		{ path: `${base}/sync`, label: "Sync", idleOn: `${base}/loop`, tip: SYNC_LOOP_TIP },
 	];
-	return { kind: "envelope", paths: [1, 2, 3, 4].map((i) => `${base}/${i}`), labels: ADSR, col, chips, mods };
+	return { kind: "envelope", paths: [1, 2, 3, 4].map((i) => `${base}/${i}`), labels: ADSR, col, chips, mods, loop: `${base}/loop` };
 }
 
 // VA: the wave and its Shape

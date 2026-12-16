@@ -5,6 +5,11 @@
 // each get up to `seg` pixels, the sustain plateau a fixed 0.6 seg — a 16 s
 // release drawn to scale would squash everything else.
 //
+// With Loop on (data-loop) the engine repeats attack and a decay to zero and
+// skips sustain (EnvADSR): that section gets a tinted band between two bars,
+// the dashed line after it is the start of the next pass, let go at its peak.
+// Same picture with Sync, where the whole loop lasts the Decay note value.
+//
 // A touch grabs the nearest point and drags it relatively (no jump to the
 // finger): A and R sideways, D/S sideways = decay, up/down = sustain. Times
 // move at half the finger's speed for finer control; sustain 1:1.
@@ -45,6 +50,7 @@ class EnvGraph {
 		this.el = el;
 		this.paths = el.dataset.paths.split(",");
 		this.values = [0, 0, 0, 0];
+		this.loop = false;
 		this.drag = null;
 
 		this.svg = document.createElementNS(SVGNS, "svg");
@@ -52,7 +58,15 @@ class EnvGraph {
 		this.area.setAttribute("class", "env-area");
 		this.line = document.createElementNS(SVGNS, "path");
 		this.line.setAttribute("class", "env-line");
-		this.svg.append(this.area, this.line);
+		const shape = (cls) => {
+			const p = document.createElementNS(SVGNS, "path");
+			p.setAttribute("class", cls);
+			return p;
+		};
+		this.band = shape("env-loop-band");
+		this.marks = shape("env-loop-marks");
+		this.next = shape("env-loop-next");
+		this.svg.append(this.band, this.area, this.marks, this.next, this.line);
 		this.dots = ["A", "D", "R"].map((n) => {
 			const c = document.createElementNS(SVGNS, "circle");
 			c.setAttribute("class", "env-dot");
@@ -90,6 +104,12 @@ class EnvGraph {
 				redraw();
 			});
 		});
+		if (el.dataset.loop) {
+			socket.onParam(el.dataset.loop, (v) => {
+				this.loop = v > 0;
+				redraw();
+			});
+		}
 		// value labels, e.g. /label/amp/env/1=0,46s (prefix sub: the faders
 		// own the exact-path label subscriptions)
 		const labelIndex = new Map(this.paths.map((p, i) => [`/label${p}`, i]));
@@ -110,13 +130,14 @@ class EnvGraph {
 
 	geometry() {
 		const W = this.svg.clientWidth, H = this.svg.clientHeight;
-		const seg = (W - 2 * PAD) / (3 + HOLD);
+		// looping, the next attack takes the plateau's place
+		const seg = (W - 2 * PAD) / (3 + (this.loop ? 1 : HOLD));
 		const top = PAD, bot = H - PAD, h = bot - top;
 		const [a, d, s, r] = this.values;
 		const xA = PAD + a * seg;
 		const xD = xA + d * seg;
-		const yS = top + (1 - s) * h;
-		const xE = xD + HOLD * seg;
+		const yS = this.loop ? bot : top + (1 - s) * h;
+		const xE = xD + (this.loop ? a : HOLD) * seg;
 		const xR = xE + r * seg;
 		return { W, H, seg, h, top, bot, pts: [[xA, top], [xD, yS], [xR, bot]], xE, yS };
 	}
@@ -127,13 +148,27 @@ class EnvGraph {
 		this.svg.setAttribute("viewBox", `0 0 ${g.W} ${g.H}`);
 		const [[xA, yA], [xD, yS], [xR, yR]] = g.pts;
 		// decay and release bend like an exponential fall
-		const line = `M ${PAD} ${g.bot} L ${xA} ${yA} Q ${xA} ${yS} ${xD} ${yS} L ${g.xE} ${yS} Q ${g.xE} ${yR} ${xR} ${yR}`;
+		const rise = `M ${PAD} ${g.bot} L ${xA} ${yA} Q ${xA} ${yS} ${xD} ${yS}`;
+		const line = this.loop ? rise : `${rise} L ${g.xE} ${yS} Q ${g.xE} ${yR} ${xR} ${yR}`;
+		this.next.setAttribute("d", this.loop ? `M ${xD} ${g.bot} L ${g.xE} ${g.top} Q ${g.xE} ${yR} ${xR} ${yR}` : "");
+		this.band.setAttribute("d", this.loop ? `M ${PAD} 0 H ${xD} V ${g.H} H ${PAD} Z` : "");
+		this.marks.setAttribute("d", this.loop ? this.repeatMarks(PAD, xD, g.H) : "");
 		this.line.setAttribute("d", line);
 		this.area.setAttribute("d", `${line} Z`);
 		g.pts.forEach(([x, y], i) => {
 			this.dots[i].setAttribute("cx", x);
 			this.dots[i].setAttribute("cy", y);
 		});
+	}
+
+	/** repeat bars as in a score, |: and :|, round the loop; without their
+	 * dots where it is too short for them */
+	repeatMarks(x1, x2, H) {
+		const bars = `M ${x1} 0 V ${H} M ${x2} 0 V ${H}`;
+		if (x2 - x1 < 56) return bars;
+		const dot = (x, y) => ` M ${x} ${y} h 0`; // round caps make it a dot
+		const y1 = H / 2 - 5, y2 = H / 2 + 5;
+		return bars + dot(x1 + 7, y1) + dot(x1 + 7, y2) + dot(x2 - 7, y1) + dot(x2 - 7, y2);
 	}
 
 	down(e) {
@@ -169,7 +204,7 @@ class EnvGraph {
 		if (d.point === 0) next[0] = clamp01(d.start[0] + dx);
 		if (d.point === 1) {
 			next[1] = clamp01(d.start[1] + dx);
-			next[2] = clamp01(d.start[2] - dy);
+			if (!this.loop) next[2] = clamp01(d.start[2] - dy); // no sustain in a loop
 		}
 		if (d.point === 2) next[3] = clamp01(d.start[3] + dx);
 		next.forEach((v, i) => {

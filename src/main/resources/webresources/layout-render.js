@@ -110,8 +110,11 @@ function control(ctl, n) {
 				...common(ctl, "envgraph", n),
 				["style", `grid-column: ${ctl.col} / span 4`],
 				["data-paths", ctl.paths.map((p) => fill(p, n)).join(",")],
+				["data-loop", ctl.loop ? fill(ctl.loop, n) : undefined],
 			])}>${chips}</div>`;
-			const faders = ctl.paths.map((p, i) => fader({ ghost: ctl.ghost, mod: ctl.mods?.[i] }, n, p, ctl.labels[i], ctl.col + i));
+			// a looping envelope has no sustain (EnvADSR): its fader dims
+			const unused = (i) => (ctl.loop && i === 2 ? { idleOn: ctl.loop, idleWhenOn: true } : {});
+			const faders = ctl.paths.map((p, i) => fader({ ghost: ctl.ghost, mod: ctl.mods?.[i], ...unused(i) }, n, p, ctl.labels[i], ctl.col + i));
 			return graph + faders.join("");
 		}
 		case "pad":
