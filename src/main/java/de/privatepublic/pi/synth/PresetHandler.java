@@ -1537,6 +1537,12 @@ public class PresetHandler {
 	}
 	
 	public static void saveCurrentPatch() {
+		if (SynthPiAudioClient.isWarmingUp()) {
+			// the parameter store holds the warm-up's random patches: a shutdown
+			// now overwrote the last sound with one of them
+			log.info("Shut down during the warm-up, keeping the last saved sound");
+			return;
+		}
 		log.info("Saving current patch ...");
 		JSONObject current = createJSONFromCurrentPatch(P.LAST_LOADED_PATCH_NAME, P.LAST_LOADED_PATCH_TAGS);
 		if (P.LAST_LOADED_PATCH_ID != null) {
