@@ -136,13 +136,15 @@ export const ADD_DESTS = ["Bright", "Odd/Even", "Formant", "Focus", "Stretch", "
 export const SHAPE_COLUMNS = { 4: [1, "wave"], 2: [1, "pw"], 5: [2, "wave"], 3: [2, "pw"] };
 /** …per engine. null: the engine doesn't read that column ("—"): VA has no
  * wave to sweep, Table no pulse width. The Exciter takes Excite at note
- * start, Position all the time. FM: Amount is the index. Additive names them after their
+ * start, Position all the time. FM: Amount is the index. Granular reads both
+ * when a grain starts. Additive names them after their
  * picks (ADD_MTX_COLUMNS). */
 const SHAPE_NAMES = {
 	blep: { wave: null, pw: "Shape" },
 	wt: { wave: "Wave", pw: null },
 	exc: { wave: "Excite", pw: "Position" },
 	fm: { wave: "Amount", pw: "Feedback" },
+	gran: { wave: "Position", pw: "Width" },
 };
 /** the name of Shape column c now, null if its oscillator's engine doesn't
  * read it; pick: the additive column's target (index into ADD_DESTS) */

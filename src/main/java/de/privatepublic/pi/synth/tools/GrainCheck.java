@@ -102,6 +102,25 @@ public final class GrainCheck {
 			System.out.printf(Locale.ROOT, "  Strings, %-11s %+5.1f dB%n", d, db);
 		}
 
+		System.out.println("\n== Sync 2: OSC 2 alone (Granular, Voice) under OSC 1 (VA), level with Sync against without");
+		for (int note : new int[] { 36, 48, 60, 72, 84 }) {
+			final float[] v = granular(SampleLibrary.BUNDLED[0], SampleLibrary.BUNDLED[0]);
+			v[P.OSC_MODE] = P.modeValue(P.OscillatorMode.BLEP);
+			v[P.OSC_1_2_MIX] = 1;
+			v[P.OSC2_TUNING] = .5f + 7 / 48f; // a fifth up: sync is heard against another pitch
+			final float[] yp = render(v, new int[] { note }, 1.2, 0);
+			final double plain = rmsDb(yp, (int) (.4 * sr));
+			v[P.OSC2_SYNC] = 1;
+			final float[] ys = render(v, new int[] { note }, 1.2, 0);
+			final double synced = rmsDb(ys, (int) (.4 * sr));
+			// synced, OSC 2 repeats at OSC 1's period
+			final double lag = sr / P.MIDI_NOTE_FREQUENCY_HZ[note];
+			final double rs = corrAt(ys, (int) (.4 * sr), (int) (1.1 * sr), lag), rp = corrAt(yp, (int) (.4 * sr), (int) (1.1 * sr), lag);
+			final boolean ok = synced - plain > -6 && rs > .8 && rs > rp + .3;
+			System.out.printf(Locale.ROOT, "  note %d: %+5.1f dB, repeats at OSC 1's period %.2f (unsynced %.2f) %s%n", note, synced - plain, rs, rp, ok ? "" : "PROBLEM");
+			if (!ok) problems++;
+		}
+
 		System.out.println("\n== Repeatable, robust");
 		{
 			final float[] v = granular(SampleLibrary.BUNDLED[3], SampleLibrary.BUNDLED[1]);
@@ -242,6 +261,18 @@ public final class GrainCheck {
 		final boolean ok = finite && peak < 8;
 		System.out.printf(Locale.ROOT, "  %-40s peak %.2f %s%n", what, peak, finite ? (ok ? "" : "PROBLEM") : "NOT FINITE: PROBLEM");
 		if (!ok) problems++;
+	}
+
+	/** Normalised correlation of y with itself {@code lag} samples later (fractional lag: linear). */
+	private static double corrAt(float[] y, int from, int to, double lag) {
+		final int l = (int) lag;
+		final double f = lag - l;
+		double xy = 0, xx = 0, yy = 0;
+		for (int i = from; i < to - l - 1; i++) {
+			final double b = y[i + l] * (1 - f) + y[i + l + 1] * f;
+			xy += y[i] * b; xx += y[i] * y[i]; yy += b * b;
+		}
+		return xy / Math.sqrt(xx * yy + 1e-30);
 	}
 
 	private static double maxStep(float[] y, int from, int to) {

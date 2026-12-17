@@ -16,11 +16,13 @@ public final class Seeds {
 
 	private static volatile long base = 0;
 	private static long count = 0;
+	private static long countApart = 0;
 
 	/** Repeatable seeds from now on ({@code base} != 0), or random again (0). */
 	public static synchronized void reset(long base) {
 		Seeds.base = base;
 		count = 0;
+		countApart = 0;
 	}
 
 	/** True when an offline tool asked for repeatable seeds. */
@@ -38,5 +40,12 @@ public final class Seeds {
 
 	public static SplittableRandom splittable() {
 		return base == 0 ? new SplittableRandom() : new SplittableRandom(next());
+	}
+
+	/** As {@link #splittable}, from a stream of its own: an engine added later
+	 * takes its seeds here, so the others keep theirs (and renders of older
+	 * patches stay as they were). */
+	public static synchronized SplittableRandom splittableApart() {
+		return base == 0 ? new SplittableRandom() : new SplittableRandom(~base + 0x632BE59BD9B4E019L * ++countApart);
 	}
 }

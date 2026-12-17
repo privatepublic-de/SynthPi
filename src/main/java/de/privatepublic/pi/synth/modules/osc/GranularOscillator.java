@@ -33,7 +33,9 @@ import de.privatepublic.pi.synth.util.Seeds;
  * <p>
  * Matrix: the Wave n column moves Position, the PW n column Width, read when
  * a grain starts. As OSC 1 it marks cycles at the note's pitch, so OSC 2's
- * Sync has something to follow; as OSC 2, Sync starts the grains over.
+ * Sync has something to follow; as OSC 2, Sync is hard sync: at each of
+ * OSC 1's cycles every grain reads from its start again while its window
+ * runs on.
  * A sample swap never cuts a grain: each keeps reading the sample it started
  * in.
  * <p>
@@ -168,6 +170,8 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 	private final float[] gScale = new float[GRAINS];
 	private final float[] gPh = new float[GRAINS];
 	private final float[] gPhInc = new float[GRAINS];
+	/** Where OSC 2's sync sends a grain's read back to: its start, at the phase of a cycle's start. */
+	private final float[] gRestart = new float[GRAINS];
 	private int next = 0;
 
 	private float head = 0;       // playhead, share of the sample
@@ -215,7 +219,7 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 		pwWheelIx = one ? P.MOD_WHEEL_PW1_AMOUNT : P.MOD_WHEEL_PW2_AMOUNT;
 		pwLfo2Ix = one ? P.MOD_LFO2_PW1_AMOUNT : P.MOD_LFO2_PW2_AMOUNT;
 		pwTuringIx = one ? P.MOD_TURING_PW1_AMOUNT : P.MOD_TURING_PW2_AMOUNT;
-		final SplittableRandom seed = Seeds.splittable();
+		final SplittableRandom seed = Seeds.splittableApart(); // the other engines keep their seeds
 		rnd = seed.nextInt() | 1;
 		MidiHandler.registerReceiver(this);
 	}
@@ -224,10 +228,9 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 	@Override
 	public void trigger(final float frequency, final float velocity) {
 		super.trigger(frequency, velocity);
-		for (int g = 0; g < GRAINS; g++) {
-			gOn[g] = false;
-			gData[g] = null;
-		}
+		// gOn only: trigger may come from another thread than render (a
+		// legato during an engine switch), which must never find a null sample
+		for (int g = 0; g < GRAINS; g++) gOn[g] = false;
 		head = 0;
 		spawnWait = 0;
 		vph = 0;
@@ -368,7 +371,9 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 		final float[][] data = gData;
 		final float[][] wins = gWin;
 		final int[] len = gLen, idx = gIdx;
-		final float[] frac = gFrac, scale = gScale, ph = gPh, phInc = gPhInc;
+		final float[] frac = gFrac, scale = gScale, ph = gPh, phInc = gPhInc, restart = gRestart;
+		// a root period in level-0 samples
+		final float rootPeriod = sr / rootHz;
 
 		for (int i = from; i < to; i++) {
 			if (effFreq != targetFreq) {
@@ -443,6 +448,10 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 				scale[g] = sc;
 				ph[g] = 0;
 				phInc[g] = WIN_SIZE / (glen > 16 ? glen : 16);
+				// sync: back to the start, less the cycle gone by (Key on aligned it to cyc)
+				float rp = keyTrack ? pos - cyc * rootPeriod * sc : pos;
+				rp -= (float) Math.floor(rp / lk) * lk;
+				restart[g] = rp >= 0 && rp < lk ? rp : 0;
 			}
 
 			// the grains
@@ -483,18 +492,32 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 
 			if (second) {
 				if (syncIs && syncOnFrameBuffer[i]) {
-					// start over with OSC 1's cycle: the grains end, a new one now; fade the jump
-					syncCorrection += val;
+					// hard sync: with OSC 1's cycle every grain reads from its
+					// start again (its window runs on), the cycle starts over;
+					// fade the jump
+					float after = 0;
+					for (int g = 0; g < GRAINS; g++) {
+						if (!on[g]) continue;
+						final float rp = restart[g];
+						final int rj = (int) rp;
+						final float rt = rp - rj;
+						idx[g] = rj;
+						frac[g] = rt;
+						final float[] d = data[g];
+						final float xm1 = d[rj], x0 = d[rj + 1], x1 = d[rj + 2], x2 = d[rj + 3];
+						final float y = ((((.5f * (x2 - xm1) + 1.5f * (x0 - x1)) * rt + (xm1 - 2.5f * x0 + 2 * x1 - .5f * x2)) * rt
+								+ .5f * (x1 - xm1)) * rt) + x0;
+						final float p = ph[g];
+						final int wi = (int) p;
+						final float[] w = wins[g];
+						after += y * (w[wi] + (w[wi + 1] - w[wi]) * (p - wi));
+					}
+					after *= gainRamp;
+					syncCorrection += val - after;
 					syncFadeRemaining = SYNC_FADE_SAMPLES;
 					syncCorrectionStep = syncCorrection / SYNC_FADE_SAMPLES;
-					for (int g = 0; g < GRAINS; g++) {
-						on[g] = false;
-						data[g] = null;
-					}
-					hd = 0;
-					wait = 0;
 					cyc = 0;
-					val = 0;
+					val = after;
 				}
 				final float ring = clamp01(ringCtl + lfoVal * modAmount * lfoRingAmt + modEnvVal * ampModAmount);
 				outBuf[i] = (val + applySyncCorrection()) * (1 + ring * (am_buffer[i] - 1)) * vol;
