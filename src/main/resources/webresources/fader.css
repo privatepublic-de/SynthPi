@@ -2710,15 +2710,17 @@ body.desk #limiter > i {
 /* tempo (tempo.js), under the limiter: a button (outlined, unlike the
    recessed LIM display) opening the Tempo dialog. A quarter note for "BPM",
    as in a score's tempo mark (♩ = 120); the number in tabular figures so it
-   doesn't jitter; a lamp like the Sync chips: lit while a MIDI clock is
-   followed, a ring while its last tempo is held, none for the internal tempo */
+   doesn't jitter; a small lamp in the top right corner, off the text's line
+   (the strip is narrow): lit while a MIDI clock is followed, a ring while
+   its last tempo is held, none for the internal tempo */
 #outstrip .tempobtn {
+  position: relative;
   margin: 0 6px;
   height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
   padding: 0;
   color: var(--ink);
   background: transparent;
@@ -2738,11 +2740,13 @@ body.desk #limiter > i {
 #outstrip .tempobtn.ext::before,
 #outstrip .tempobtn.held::before {
   content: "";
-  width: 8px;
-  height: 8px;
-  margin-right: 1px;
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1.5px var(--tint-fx);
+  box-shadow: inset 0 0 0 1px var(--tint-fx);
 }
 #outstrip .tempobtn.ext::before {
   background: var(--tint-fx);
