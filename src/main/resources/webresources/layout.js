@@ -44,6 +44,9 @@
 //             drawn without their colour while it is 0 (a filter that is off)
 // Control   { kind, path, label, col, ... }
 //   kind      fader | select | toggle | stack (toggles in one column)
+//             | samplepick (osc: the Granular oscillator's sample, a
+//             button with its name that opens the list: samples.js;
+//             strip: in the caption's line)
 //             | envelope (ADSR: graph, with its four faders below on the
 //             Pi; chips: [{ path, label, idleOn, tip }] its switches (Velocity,
 //             Loop, Sync), drawn as chips in the graph's top right
@@ -291,6 +294,26 @@ function fmOsc(n) {
 		],
 	};
 }
+// Granular: grains read from a sample. Display (the sample's outline), then
+// where grains start (Position: the matrix's Wave n column), how long they
+// last (Width: PW n) and how many start a second (Density); the playhead's
+// speed through the sample (Movement: backwards, frozen in the middle,
+// forwards), a random offset of each start (Spray) and the grains' shape
+// (Window). The sample itself, its Root and Key are its extra.
+function granOsc(n) {
+	const p = (k) => `/osc/${n}/gran/${k}`;
+	return {
+		id: `gran${n}`, engine: "gran", title: null, header: false, span: 3, scope: n,
+		controls: [
+			{ kind: "fader", path: p("position"), label: "Position", serverLabel: true, col: 1, mod: n === 1 ? 4 : 5 },
+			{ kind: "fader", path: p("width"), label: "Width", serverLabel: true, col: 2, mod: n === 1 ? 2 : 3 },
+			{ kind: "fader", path: p("density"), label: "Density", serverLabel: true, col: 3 },
+			{ kind: "fader", path: p("movement"), label: "Movement", bipolar: true, serverLabel: true, col: 1, row: 2 },
+			{ kind: "fader", path: p("spray"), label: "Spray", serverLabel: true, col: 2, row: 2 },
+			{ kind: "fader", path: p("window"), label: "Window", serverLabel: true, col: 3, row: 2 },
+		],
+	};
+}
 // The engines' extras, beside their oscillator's controls while it is selected:
 // one for every engine, always the lower half, on both oscillators. Above it
 // sits OSC 2's Tune; on OSC 1 that quarter stays empty, whatever the engine.
@@ -317,6 +340,17 @@ const partials = (n) => ({
 	controls: [
 		{ kind: "fader", path: "/osc/add/decay", label: "Decay", col: 1 },
 		{ kind: "fader", path: "/osc/add/shimmer", label: "Shimmer", col: 2 },
+	],
+});
+// Granular: the oscillator's sample (a picker in the caption's line, as the
+// Sub's waves: samples.js), the key that plays it as it is (Root) and Key:
+// off, every key plays the sample at its own pitch
+const sample = (n) => ({
+	id: `sample${n}`, engine: "gran", title: null, header: false, span: 2, side: true,
+	controls: [
+		{ kind: "samplepick", osc: n, label: "Sample", strip: true },
+		{ kind: "fader", path: `/osc/${n}/gran/root`, label: "Root", serverLabel: true, col: 1 },
+		{ kind: "stack", col: 2, items: [{ path: `/osc/${n}/gran/key`, label: "Key", tip: "Key tracking (off: every key plays the sample at its own pitch)" }] },
 	],
 });
 // FM: the depth's (index's) Decay and Key scaling, of both oscillators
@@ -351,9 +385,9 @@ const oscBlock = (n) => ({
 	// targets and depths (modsheet.js); in the wide header only
 	header: [{ kind: "view", engine: "add", view: addOsc(n).view }, { kind: "modbtn", engine: "add", osc: n }],
 	parts: [
-		...[vaOsc(n), tableOsc(n), addOsc(n), excOsc(n), fmOsc(n)].map((m) => ({ ...m, inner: m.span < 3 ? m.span : undefined })),
+		...[vaOsc(n), tableOsc(n), addOsc(n), excOsc(n), fmOsc(n), granOsc(n)].map((m) => ({ ...m, inner: m.span < 3 ? m.span : undefined })),
 		...(n === 2 ? [OSC2_TUNE] : []),
-		vaSub(n), waveSet(n), partials(n), ring(n), fmDepth(n),
+		vaSub(n), waveSet(n), partials(n), ring(n), fmDepth(n), sample(n),
 	],
 });
 

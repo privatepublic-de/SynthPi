@@ -19,6 +19,9 @@
 //    every trip, drawn as its level in dB over time. Selected, the Ring is
 //    a picture of its own (canvas[data-picture="ring"]). The noise part is random on
 //    every note: the drawing shows a typical one.
+//  - Granular: the oscillator's sample (samples.js), its outline from start
+//    to end, and Position as a line where grains start; Position, Width
+//    and Spray as a band (the grains' first reach).
 //  - FM: calculated here (fm-wave.js) from the pair's Ratio, Amount,
 //    Feedback and waves: the carrier until the pair repeats, without the
 //    Decay and Key scaling that change it while a note plays.
@@ -40,6 +43,7 @@ import { EXC_PATHS, ENGINE_PATHS, engineOf, modeKeyOf } from "./layout.js";
 import { fmCycle } from "./fm-wave.js";
 import { INSET } from "./fader-pads.js";
 import { onLive } from "./modview.js";
+import { onSample, sampleOf } from "./samples.js";
 
 const state = {
 	1: { wave: 0, set: 0, pw: 0.5, csv: null, formant: 0.5, focus: 0, nyq: null, lv: {} },
@@ -513,7 +517,40 @@ function draw(canvas, num) {
 			trace(ctx, W, H, LIVE, z.length - 1, (i) => Math.max(-1, Math.min(1, z[i])), 5, 1.5);
 		}
 	}
+	else if (m === "gran") drawGrains(ctx, W, H, color, num);
 	// Wavetable / Additive before the engine's first push: stays empty
+}
+
+/** Granular: Position, Width, Spray of each oscillator (0..1 values) */
+const gran = { 1: { position: 0, width: 0.5, spray: 0 }, 2: { position: 0, width: 0.5, spray: 0 } };
+
+/** the sample's outline, start to end; where grains start (Position) and
+ * how far the first grain reaches from there (Width, ± Spray), a band */
+function drawGrains(ctx, W, H, color, num) {
+	const smp = sampleOf(num).sample;
+	if (!smp || !smp.outline.length) return;
+	const o = smp.outline, bins = o.length / 2, mid = H / 2, amp = H / 2 - 2;
+	const g = gran[num], sec = Math.max(smp.seconds, 1e-3);
+	// GranularOscillator laws: Width 5 ms · 100^v, Spray ±1 s · v²
+	const widthS = 0.005 * Math.pow(100, g.width), sprayS = g.spray * g.spray;
+	const x0 = g.position * W;
+	const from = x0 - (sprayS / sec) * W, to = x0 + ((widthS + sprayS) / sec) * W;
+	ctx.fillStyle = color;
+	ctx.globalAlpha = 0.16;
+	ctx.fillRect(from, 1, Math.max(to - from, 1.5), H - 2);
+	if (to > W) ctx.fillRect(0, 1, to - W, H - 2); // the sample is read as a loop
+	ctx.globalAlpha = 0.75;
+	for (let x = 0; x < W; x++) {
+		const a = Math.floor((x / W) * bins), b = Math.max(a + 1, Math.floor(((x + 1) / W) * bins));
+		let lo = 0, hi = 0;
+		for (let i = a; i < b && i < bins; i++) {
+			lo = Math.min(lo, o[2 * i]);
+			hi = Math.max(hi, o[2 * i + 1]);
+		}
+		ctx.fillRect(x, mid - hi * amp, 1, Math.max((hi - lo) * amp, 1));
+	}
+	ctx.globalAlpha = 1;
+	ctx.fillRect(Math.min(Math.round(x0), W - 2), 0, 2, H);
 }
 
 /** the Table's wave where modulation has it, from the Wave Set (a blend of
@@ -619,6 +656,17 @@ export function initFaderScopes() {
 			});
 		}
 	}
+	for (const num of [1, 2]) {
+		for (const key of Object.keys(gran[num])) {
+			socket.onParam(`/osc/${num}/gran/${key}`, (v) => {
+				gran[num][key] = v;
+				if (engineOf(num) === "gran") scheduleRender();
+			});
+		}
+	}
+	onSample((num) => {
+		if (engineOf(num) === "gran") scheduleRender();
+	});
 	socket.onParam("/osc/2/tuning", (v) => {
 		tuning.semi = v;
 		if (engineOf(2) === "exc") scheduleRender();

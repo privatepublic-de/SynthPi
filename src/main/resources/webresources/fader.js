@@ -18,6 +18,7 @@ import { buildFaderPages, buildDeskPanes } from "./layout-render.js";
 import { initLearn } from "./learn.js";
 import { initKeyboard } from "./keyboard.js";
 import { isKiosk, startActivityPing } from "./kiosk.js";
+import { initSamples } from "./samples.js";
 import { initSelectSheets } from "./selectsheet.js";
 import { initOnScreenKeyboard } from "./osk.js";
 import { initFaderScopes } from "./fader-scope.js";
@@ -1183,6 +1184,7 @@ document.addEventListener("DOMContentLoaded", () => {
 	initOutStrip();
 	initPads(); // first: the additive pads hold spectrum canvases the scopes draw into
 	initFaderScopes();
+	initSamples();
 	initEnvGraphs();
 	initAddMods();
 	initModSources(tabs);

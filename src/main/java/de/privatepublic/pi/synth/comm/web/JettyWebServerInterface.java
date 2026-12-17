@@ -181,6 +181,7 @@ public class JettyWebServerInterface {
 			"lfoview.js",
 			"modview.js",
 			"fm-wave.js",
+			"samples.js",
 			"learn.js",
 			"matrix.js",
 			"keyboard.js",

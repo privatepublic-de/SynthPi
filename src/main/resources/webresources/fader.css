@@ -1045,6 +1045,73 @@ body:not(.same-engine) .both {
 .mod.oscblock > .side.has-strip > :not(header):not(.strip) {
   grid-row: 2;
 }
+/* Granular's sample (layout.js samplePick, samples.js): a button with its
+   name in the caption's line, as the Sub's waves; the list opens from it */
+.mod.oscblock > .side.has-strip > .samplepick {
+  margin: 0 2px 0 6px;
+  padding: 0;
+  min-width: 0;
+}
+.fui .samplepick .sp-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--well);
+  color: var(--color);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.fui .samplepick .sp-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.fui .samplepick .caret {
+  flex: none;
+}
+/* its file is missing: the fallback plays (the title says which) */
+.fui .samplepick.missing .sp-btn {
+  box-shadow: inset 0 0 0 1px #e07a5f;
+}
+.fui .samplepick.missing .sp-name {
+  font-style: italic;
+}
+.sample-sheet .sample-sheet-head,
+.sample-sheet .sample-sheet-hint,
+.sample-sheet .sample-sheet-wait,
+.sample-sheet hr,
+.sample-sheet .sample-upload {
+  grid-column: 1 / -1;
+}
+.sample-sheet .sample-sheet-head {
+  padding: 2px 4px;
+  color: var(--ink-off);
+  font-size: 13px;
+}
+.sample-sheet .sample-sheet-hint {
+  padding: 4px;
+  color: var(--ink-off);
+  font-size: 13px;
+}
+.sample-sheet hr {
+  width: 100%;
+  margin: 2px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.select-sheet-list button.sample-upload {
+  text-align: center;
+}
+
 /* a picture as the extra (Table's Wave Set, the Exciter's Ring) */
 .mod.has-picture > .scope {
   grid-column: 1 / -1;

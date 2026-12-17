@@ -91,6 +91,10 @@ function control(ctl, n) {
 				["data-list", ctl.options.join(",")],
 				["data-step-floor", !!ctl.stepFloor],
 			])}>${ctl.lead ? switches(ctl.lead, n, "lead") : ""}${ctl.foot ? switches(ctl.foot, n) : ""}</div>`;
+		case "samplepick":
+			// the Granular oscillator's sample: a button with its name (samples.js)
+			return `<div${attrs([...common(ctl, "samplepick strip", n), ["data-sample-osc", String(ctl.osc)]])}>` +
+				`<button type="button" class="sp-btn" aria-label="${esc(`OSC ${ctl.osc} ${ctl.label}`)}"><span class="sp-name"></span><span class="caret">▾</span></button></div>`;
 		case "routing":
 			// the options in a row over the signal-flow drawing (routing.js)
 			return `<div${attrs([...common(ctl, "col routing", n), ["style", gridCol(ctl.col)], ["data-label", ctl.label]])}><div${attrs([
