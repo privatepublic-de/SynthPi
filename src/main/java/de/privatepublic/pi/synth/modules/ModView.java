@@ -1,5 +1,6 @@
 package de.privatepublic.pi.synth.modules;
 
+import de.privatepublic.pi.synth.modules.osc.GranularOscillator;
 import de.privatepublic.pi.synth.P;
 import de.privatepublic.pi.synth.modules.fx.MultiModeFilter;
 import de.privatepublic.pi.synth.modules.mod.LFO;
@@ -435,6 +436,24 @@ public final class ModView {
 			return failed("/env/view=\n", e);
 		}
 		return b.append('\n').toString();
+	}
+
+	/** "/gran/view=osc1;osc2": the newest note's grains on each Granular
+	 * oscillator ({@link GranularOscillator#view}), nothing for another engine
+	 * or in silence (the sample's picture, grainview.js) */
+	public static String grains() {
+		try {
+			final AnalogSynthVoice v = ENABLED ? shownVoice() : null;
+			final StringBuilder b = new StringBuilder("/gran/view=");
+			for (int n = 1; n <= 2; n++) {
+				if (n == 2) b.append(';');
+				final GranularOscillator g = v != null && v.isActive() ? v.granular(n) : null;
+				if (g != null) g.view(b);
+			}
+			return b.append('\n').toString();
+		} catch (RuntimeException e) {
+			return failed("/gran/view=;\n", e);
+		}
 	}
 
 	/** "/lfo/view=v1;v2": the newest note's LFO 1 and 2 as their waves are

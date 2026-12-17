@@ -19,6 +19,7 @@ import { initLearn } from "./learn.js";
 import { initKeyboard } from "./keyboard.js";
 import { isKiosk, startActivityPing } from "./kiosk.js";
 import { initSamples } from "./samples.js";
+import { initGrainView } from "./grainview.js";
 import { initSelectSheets } from "./selectsheet.js";
 import { initOnScreenKeyboard } from "./osk.js";
 import { initFaderScopes } from "./fader-scope.js";
@@ -1185,6 +1186,7 @@ document.addEventListener("DOMContentLoaded", () => {
 	initPads(); // first: the additive pads hold spectrum canvases the scopes draw into
 	initFaderScopes();
 	initSamples();
+	initGrainView();
 	initEnvGraphs();
 	initAddMods();
 	initModSources(tabs);

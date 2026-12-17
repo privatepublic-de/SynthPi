@@ -485,7 +485,7 @@ public class FancyParam {
 		case P.GRAN1_SPRAY:
 		case P.GRAN2_SPRAY: {
 			final float t = GranularOscillator.sprayMs(value);
-			result = t < .05f ? "Off" : "±" + ms(t);
+			result = t < .05f ? "Off" : ms(t); // either way of the start (no "±": the Pi's caps are too narrow for it)
 			break;
 		}
 		case P.GRAN1_ROOT:

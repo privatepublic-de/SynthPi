@@ -189,6 +189,9 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 	private int next = 0;
 
 	private float head = 0;       // playhead, share of the sample
+	/** where grains start now (Position, its matrix column, the playhead), share
+	 * of the sample, for the picture: written per buffer, read by {@link #view} */
+	private volatile float viewStart = -1;
 	private float spawnWait = 0;  // samples to the next grain
 	private float vph = 0;        // the cycle marks for OSC 2's sync
 	private float gainPrev = 0;
@@ -242,6 +245,7 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 	@Override
 	public void trigger(final float frequency, final float velocity) {
 		super.trigger(frequency, velocity);
+		viewStart = -1;
 		// gOn only: trigger may come from another thread than render (a
 		// legato during an engine switch), which must never find a null sample
 		for (int g = 0; g < GRAINS; g++) gOn[g] = false;
@@ -532,6 +536,10 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 		hd += headStep * n;
 		hd -= (float) Math.floor(hd);
 		if (!(hd >= 0 && hd < 1)) hd = 0; // NaN
+		if (s != null) {
+			final float vs = posCtl + hd;
+			viewStart = vs - (float) Math.floor(vs);
+		}
 		if (!(cyc >= 0 && cyc < 1)) cyc = 0;
 		head = hd;
 		spawnWait = wait;
@@ -539,6 +547,29 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 		rnd = seed;
 		gainPrev = gain;
 		effectiveFrequency = effFreq;
+	}
+
+	/**
+	 * The picture's live marks (ModView, the view timer: not the audio
+	 * thread, reads what the last buffer left): "start|pos:phase,…", where
+	 * grains start and each sounding grain's place in the sample and how far
+	 * through its window it is (0..1), shares of the sample; "" before a
+	 * buffer has played.
+	 */
+	public void view(final StringBuilder b) {
+		final float vs = viewStart;
+		if (vs < 0) return;
+		b.append(Math.round(vs * 1000) / 1000f).append('|');
+		boolean first = true;
+		for (int g = 0; g < GRAINS; g++) {
+			final int len = gLen[g];
+			if (!gOn[g] || len <= 0) continue;
+			final float at = (gIdx[g] + gFrac[g]) / len, ph = gPh[g] / WIN_SIZE;
+			if (!(at >= 0 && at <= 1 && ph >= 0 && ph <= 1)) continue; // mid-update
+			if (!first) b.append(',');
+			first = false;
+			b.append(Math.round(at * 1000) / 1000f).append(':').append(Math.round(ph * 20) / 20f);
+		}
 	}
 
 	/**

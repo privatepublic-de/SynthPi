@@ -1422,6 +1422,12 @@ public class P {
 						lfoViewSent = lv;
 						ControlMessageDispatcher.INSTANCE.sendToAll(lv);
 					}
+					// Granular's picture: where its grains are
+					final String gv = de.privatepublic.pi.synth.modules.ModView.grains();
+					if (!gv.equals(granViewSent)) {
+						granViewSent = gv;
+						ControlMessageDispatcher.INSTANCE.sendToAll(gv);
+					}
 					// additive pad: which partials the sounding note's Nyquist
 					// fade cuts, when that changed (most notes cut nothing)
 					final String nq = de.privatepublic.pi.synth.modules.osc.AdditiveOscillator.nyquistView();
@@ -1689,6 +1695,7 @@ public class P {
 	private static String nyquistViewSent = "";
 	private static String envViewSent = "/env/view=\n";
 	private static String lfoViewSent = "/lfo/view=\n";
+	private static String granViewSent = "/gran/view=;\n";
 	private static String modViewSent = "/mod/view=\n", modRangeSent = "/mod/range=\n";
 
 	/** "/turing/view=step;v1,v2,..." (the loop's values, -1..1, two decimals). */

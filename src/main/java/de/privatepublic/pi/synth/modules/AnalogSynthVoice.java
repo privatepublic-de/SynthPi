@@ -448,6 +448,12 @@ public class AnalogSynthVoice {
 		return envelope.outValue;
 	}
 
+	/** Oscillator n's Granular oscillator while it plays this voice's note, else null (ModView). */
+	public GranularOscillator granular(final int n) {
+		final OscillatorBase o = n == 1 ? playing1 : playing2;
+		return o == osc1_gran || o == osc2_gran ? (GranularOscillator) o : null;
+	}
+
 	public boolean isActive() {
 		return (envelope.state!=EnvADSR.State.REST);
 	}

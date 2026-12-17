@@ -2961,6 +2961,42 @@ body.desk #limiter > i {
 .oscblock.core .mod[data-engine="exc"].has-scope > .scope {
   background: var(--well);
 }
+/* Granular's live marks (grainview.js): where grains start, a white line;
+   each sounding grain, a bar as bright as its window is open */
+.mod[data-engine="gran"] > .scope {
+  position: relative;
+}
+.gran-live {
+  position: absolute;
+  inset: 0;
+  display: none;
+  pointer-events: none;
+  overflow: hidden;
+}
+.gran-live.on {
+  display: block;
+}
+.gran-live b,
+.gran-live i {
+  position: absolute;
+  left: 0;
+  will-change: transform;
+}
+.gran-live b {
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background: #fff;
+}
+.gran-live i {
+  top: 25%;
+  bottom: 25%;
+  width: 3px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: #fff;
+  opacity: 0;
+}
 .scope canvas {
   display: block;
   width: 100%;
