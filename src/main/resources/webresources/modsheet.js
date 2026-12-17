@@ -12,7 +12,8 @@
 //
 // Source view: one source's depth for every target it can reach, in the
 // matrix's column order (columns the engines ignore left out).
-// Opened by a second tap on the shown LFO or Env tab, or the Turing title.
+// Opened by a tap on an LFO or Env tab's badge, a second tap on the shown
+// tab, or the Turing title.
 //
 // An LFO at Depth 0 (MOD page) does nothing: its rows are dimmed and a note
 // says so. The sheet sits beside the module it was opened from, inside the
@@ -295,8 +296,9 @@ export function initModSheet(fader) {
 			sheet.view?.kind === "target" && sheet.anchor === b ? close() : openTarget(addColumn(osc, -1), b),
 		);
 	});
-	// source view: a second tap on the shown LFO / Env tab (capture: its state
-	// before the tab's own handler shows it), the Turing title
+	// source view: a tap on an LFO / Env tab's count badge (the tab shows
+	// too), a second tap on the shown tab (capture: its state before the
+	// tab's own handler shows it), the Turing title
 	const sourceIndex = (el) => MATRIX.sources.indexOf(el.dataset.modSrc);
 	document.querySelectorAll(".seg.itabs").forEach((seg) =>
 		seg.addEventListener(
@@ -304,14 +306,16 @@ export function initModSheet(fader) {
 			(e) => {
 				const b = e.target.closest("button[data-mod-src]");
 				if (!b) return;
-				if (b.classList.contains("on")) isOpen("source", sourceIndex(b), b) ? close() : openSource(sourceIndex(b), b);
+				if (b.classList.contains("on") || e.target.closest(".mc")) {
+					isOpen("source", sourceIndex(b), b) ? close() : openSource(sourceIndex(b), b);
+				}
 				else close();
 			},
 			true,
 		),
 	);
 	document.querySelectorAll(".seg.itabs button[data-mod-src]").forEach((b) => {
-		b.title = `Tap again: ${b.dataset.modSrc}'s routings`;
+		b.title = `Tap the count, or the shown tab again: ${b.dataset.modSrc}'s routings`;
 		b.addEventListener("pointerdown", (e) => e.stopPropagation());
 	});
 	document.querySelectorAll(".t.modsrc").forEach((b) => {

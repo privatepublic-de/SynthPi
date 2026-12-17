@@ -552,6 +552,17 @@ body.fui {
   background: var(--color);
   color: #1a1715;
 }
+/* an LFO / Env tab's badge opens its routing sheet (modsheet.js): a
+   touch area larger than the badge, inside the tab */
+.seg.itabs button > .mc {
+  position: relative;
+  z-index: 1; /* over the tab's own touch area (its ::after) */
+}
+.seg.itabs button > .mc::after {
+  content: "";
+  position: absolute;
+  inset: -9px -3px; /* sideways no further: the name beside it must still just switch */
+}
 /* inside a filled (shown) tab: dark ink */
 .on > .mc {
   border-color: rgba(26, 23, 21, 0.35);
