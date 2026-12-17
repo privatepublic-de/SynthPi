@@ -500,7 +500,7 @@ function draw(canvas, num) {
 			}
 			const mid = (min + max) / 2, range = Math.max((max - min) / 2, 1);
 			trace(ctx, W, H, color, v.length - 1, (i) => (v[i] - mid) / range);
-			if (m === "wt" && s.lv.wave !== undefined) liveTable(ctx, W, H, s);
+			if (DESK && m === "wt" && s.lv.wave !== undefined) liveTable(ctx, W, H, s);
 		}
 	}
 	else if (m === "exc") renderExciter(num, ctx, W, H, color, ink(), !!canvas.closest(".oscblock.core"));
