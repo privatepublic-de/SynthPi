@@ -5,11 +5,14 @@
 // desktop piano: /play/note/<n>=1|0, highlights follow the server's echo.
 //
 // Touch: every finger plays its own note; sliding a finger across the pads
-// moves the note with it (glissando). Hold latches: a tap toggles a note,
+// moves the note with it (glissando). Where a finger lands on a pad sets
+// the note's velocity (velocity.js: soft at the top edge, hard at the
+// bottom). Mod is the mod wheel: it stays where it is left. Hold latches: a tap toggles a note,
 // switching Hold off releases them. No transitions or animation anywhere —
 // repaints on the Pi starve the audio thread.
 
 import { socket } from "./socket.js";
+import { velocityAt } from "./velocity.js";
 
 const OPEN_KEY = "synthpi.fader.notestrip";
 const OCT_KEY = "synthpi.fader.notestrip.octave";
@@ -38,6 +41,7 @@ class NoteStrip {
 		this.octave = Number.isNaN(saved) ? 3 : Math.min(MAX_OCT, Math.max(MIN_OCT, saved));
 		this.hold = false;
 		this.fingers = new Map(); // pointerId → note
+		this.fingerVel = new Map(); // pointerId → velocity of its touch-down
 		this.count = new Uint8Array(128); // fingers per note
 		this.latched = new Set();
 		this.sounding = new Uint8Array(128); // server echo, for highlights
@@ -71,6 +75,7 @@ class NoteStrip {
 	}
 
 	show(open) {
+		const wasOpen = !this.root.hidden;
 		this.root.hidden = !open;
 		document.body.classList.toggle("notestrip-open", open);
 		this.button.classList.toggle("on", open);
@@ -79,6 +84,9 @@ class NoteStrip {
 		if (!open) {
 			this._releaseFingers();
 			this._setHold(false);
+			// the strip's Mod goes back to 0 with it: a wheel left up and no
+			// longer shown would colour every patch
+			if (wasOpen && socket.value("/play/mod/wheel") > 0) socket.send("/play/mod/wheel", 0);
 		}
 	}
 
@@ -110,13 +118,24 @@ class NoteStrip {
 		return el;
 	}
 
-	_noteAt(x, y) {
+	_keyAt(x, y) {
 		const el = document.elementFromPoint(x, y);
-		return el && el.classList.contains("ns-key") && this.keysEl.contains(el) ? +el.dataset.note : -1;
+		return el && el.classList.contains("ns-key") && this.keysEl.contains(el) ? el : null;
 	}
 
-	_on(note) {
-		if (this.count[note]++ === 0 && !this.latched.has(note)) socket.send(`/play/note/${note}`, 1);
+	_noteAt(x, y) {
+		const el = this._keyAt(x, y);
+		return el ? +el.dataset.note : -1;
+	}
+
+	/** velocity of a finger at clientY on the key of `note` */
+	_vel(note, y) {
+		const el = this.keyOf.get(note);
+		return el ? velocityAt(el, y) : 1;
+	}
+
+	_on(note, vel) {
+		if (this.count[note]++ === 0 && !this.latched.has(note)) socket.send(`/play/note/${note}`, vel);
 	}
 
 	_off(note) {
@@ -133,7 +152,7 @@ class NoteStrip {
 			if (this.latched.delete(note)) {
 				if (this.count[note] === 0) socket.send(`/play/note/${note}`, 0);
 			} else {
-				if (this.count[note] === 0) socket.send(`/play/note/${note}`, 1);
+				if (this.count[note] === 0) socket.send(`/play/note/${note}`, this._vel(note, e.clientY));
 				this.latched.add(note);
 			}
 			return;
@@ -143,8 +162,10 @@ class NoteStrip {
 		if (e.target.hasPointerCapture && e.target.hasPointerCapture(e.pointerId)) {
 			e.target.releasePointerCapture(e.pointerId);
 		}
+		const vel = this._vel(note, e.clientY);
 		this.fingers.set(e.pointerId, note);
-		this._on(note);
+		this.fingerVel.set(e.pointerId, vel);
+		this._on(note, vel);
 	}
 
 	_move(e) {
@@ -153,7 +174,8 @@ class NoteStrip {
 		const prev = this.fingers.get(e.pointerId);
 		if (note === prev || note < 0) return; // gaps between pads keep the note
 		this.fingers.set(e.pointerId, note);
-		this._on(note);
+		// a slide keeps the velocity it started with (rows differ in height)
+		this._on(note, this.fingerVel.get(e.pointerId) ?? 96);
 		this._off(prev);
 	}
 
@@ -161,12 +183,14 @@ class NoteStrip {
 		const note = this.fingers.get(e.pointerId);
 		if (note === undefined) return;
 		this.fingers.delete(e.pointerId);
+		this.fingerVel.delete(e.pointerId);
 		this._off(note);
 	}
 
 	_releaseFingers() {
 		for (const note of this.fingers.values()) this._off(note);
 		this.fingers.clear();
+		this.fingerVel.clear();
 	}
 
 	_setHold(on) {
@@ -191,6 +215,7 @@ class NoteStrip {
 	/** Panic / All Notes Off: the engine forgot every note. */
 	_forget() {
 		this.fingers.clear();
+		this.fingerVel.clear();
 		this.count.fill(0);
 		this.latched.clear();
 		this.sounding.fill(0);

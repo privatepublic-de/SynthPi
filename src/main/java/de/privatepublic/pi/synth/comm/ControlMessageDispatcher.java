@@ -98,9 +98,20 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 		if (msg!=null && msg.length()>0) {
 			String[] parts = msg.split("=");
 			if (msg.startsWith("/play/note/")) {
+				// "/play/note/<n>=<v>": 0 off; 1 on at the default velocity;
+				// above 1 the MIDI velocity itself (the touch pads and keys
+				// send where the finger landed), between 0 and 1 its share of 127
 				String[] noteparts = msg.split("\\/|=");
 				int notenumber = Integer.valueOf(noteparts[3]);
-				MidiHandler.INSTANCE.sendNote(notenumber, msg.charAt(msg.length()-1)=='1');
+				float v;
+				try {
+					v = noteparts.length > 4 ? Float.parseFloat(noteparts[4]) : 0f;
+				} catch (NumberFormatException e) {
+					v = 0f;
+				}
+				if (!(v > 0f)) MidiHandler.INSTANCE.sendNote(notenumber, false);
+				else if (v == 1f) MidiHandler.INSTANCE.sendNote(notenumber, true);
+				else MidiHandler.INSTANCE.sendNote(notenumber, Math.max(1, Math.round(v > 1f ? v : v * 127f)));
 				return;
 			} else if (msg.startsWith("/play/sustain")) {
 				MidiHandler.INSTANCE.sendSustainPedal(msg.charAt(msg.length()-1)=='1');

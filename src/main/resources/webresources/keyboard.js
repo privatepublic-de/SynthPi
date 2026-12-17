@@ -1,8 +1,10 @@
 // On-screen piano, computer-keyboard MIDI input, and pitch/mod wheels.
 // All three are entry points for note play; group them in one module
-// since they share the /play/note/<n>=1|0 protocol.
+// since they share the /play/note/<n>=<velocity>|0 protocol. The Mod wheel
+// stays where it is left (a mouse cannot hold it while playing a key).
 
 import { socket } from "./socket.js";
+import { velocityAt } from "./velocity.js";
 
 const FIRST_NOTE = 36;
 
@@ -43,10 +45,10 @@ class Keyboard {
 			el.dataset.osc = path;
 
 			let pressed = false;
-			const press = () => {
+			const press = (y) => {
 				if (pressed) return;
 				pressed = true;
-				socket.send(path, 1);
+				socket.send(path, velocityAt(el, y)); // soft at the key's top, hard at its bottom
 			};
 			const release = () => {
 				if (!pressed) return;
@@ -54,12 +56,12 @@ class Keyboard {
 				socket.send(path, 0);
 			};
 
-			el.addEventListener("mousedown", press);
+			el.addEventListener("mousedown", (e) => press(e.clientY));
 			el.addEventListener("mouseup", release);
 			el.addEventListener("mouseleave", release);
 			el.addEventListener("touchstart", (e) => {
 				e.preventDefault();
-				press();
+				press(e.changedTouches[0].clientY);
 			}, { passive: false });
 			el.addEventListener("touchend", release);
 			el.addEventListener("touchcancel", release);

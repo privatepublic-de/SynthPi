@@ -294,9 +294,19 @@ public class MidiHandler {
 		detectedDeviceCount = -1;
 	}
 
+	/** The velocity of a note from the screen when it tells none. */
+	public static final int SCREEN_VELOCITY = 96;
+
 	public void sendNote(int number, boolean on) {
+		sendNote(number, on ? SCREEN_VELOCITY : 0);
+	}
+
+	/** A note from the screen: velocity 1–127, 0 a note-off. */
+	public void sendNote(int number, int velocity) {
+		if (number < 0 || number > 127) return;
+		final boolean on = velocity > 0;
 		try {
-			ShortMessage msg = new ShortMessage(on ? ShortMessage.NOTE_ON : ShortMessage.NOTE_OFF, P.MIDI_CHANNEL, number, 96);
+			ShortMessage msg = new ShortMessage(on ? ShortMessage.NOTE_ON : ShortMessage.NOTE_OFF, P.MIDI_CHANNEL, number, on ? Math.min(127, velocity) : 96);
 			s_receiver.send(msg, 0);
 		} catch (InvalidMidiDataException e) {
 			// can't happen with valid note numbers

@@ -124,7 +124,7 @@ const dragBubble = {
  * first touch never jumps; past an end it holds until the finger comes back);
  * double-tap resets to centre (bipolar) or 0; the
  * mouse wheel (desktop) moves it in 0..127 steps, with Shift one at a time.
- * data-push-return (the keyboard row's pitch and mod wheels): springs back
+ * data-push-return (the pitch wheels: the keyboard row, the note strip): springs back
  * to its rest (centre / 0) on release, and takes no mouse wheel.
  * Value display: server label (/label<path>) when available, else 0..127,
  * signed % for bipolar, "a : b" for mix faders.

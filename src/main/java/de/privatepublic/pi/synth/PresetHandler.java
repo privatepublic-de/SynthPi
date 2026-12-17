@@ -514,7 +514,9 @@ public class PresetHandler {
 			if (P.OSC_PATH[i]!=null) { // only performance parameters
 				JSONObject param = new JSONObject();
 				param.put(K.PATCH_PARAM_INDEX.key(), i);
-				param.put(K.PATCH_PARAM_VAL.key(), P.VAL[i]);
+				// the mod wheel is played, not part of the sound: stored at 0
+				// (the screen's Mod stays where it is left)
+				param.put(K.PATCH_PARAM_VAL.key(), i == P.MOD_WHEEL ? 0f : P.VAL[i]);
 				params.put(param);
 			}
 		}
