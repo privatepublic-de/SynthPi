@@ -1,0 +1,261 @@
+package de.privatepublic.pi.synth.sample;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * The samples the Granular engine plays, and which one each oscillator has.
+ * <p>
+ * Samples are the WAV files in {@code ~/synthpi/samples/} and those bundled
+ * in the jar ({@code /audio/samples/}, {@link #BUNDLED}); a bundled name wins,
+ * so factory patches sound the same on every machine. A patch stores the
+ * file name only.
+ * <p>
+ * {@link #select} picks an oscillator's sample. Loading runs on one
+ * background thread (or at once, {@link #setSynchronous}, for offline tools
+ * and the warm-up); the finished {@link Sample} is published by one volatile
+ * write, which the audio thread reads once per buffer ({@link #current}).
+ * Until then the oscillator keeps what it had. A missing or unreadable file
+ * plays the fallback (the first bundled sample) and says so through the
+ * {@link Listener}. Loaded samples are kept, least recently used dropped
+ * first above a memory budget (never one in use).
+ */
+public final class SampleLibrary {
+
+	private SampleLibrary() {}
+
+	/** Longer files are cut there. */
+	public static final double MAX_SECONDS = 60;
+	/** The samples in the jar, the first is the fallback. */
+	public static final String[] BUNDLED = { "Voice.wav", "Strings.wav", "Bells.wav", "Wind.wav" };
+	public static final File DIR = new File(new File(System.getProperty("user.home"), "synthpi"), "samples");
+	/** Loaded samples kept, in floats: ~128 MB, five 60 s samples or many short ones. */
+	private static final long BUDGET_FLOATS = 32L << 20;
+
+	/** Told when an oscillator's sample changes and when a file couldn't be played. Not the audio thread. */
+	public interface Listener {
+		void sampleChanged(int osc, Sample sample);
+		void notice(String text);
+	}
+
+	/** A sample to pick: its file name, from the jar or the folder, its size on disk. */
+	public record Entry(String name, boolean bundled, long bytes) {
+		public String label() { return displayName(name); }
+	}
+
+	private static volatile Sample current1, current2;
+	private static volatile Listener listener;
+
+	private static final String[] wanted = new String[2];
+	private static final LinkedHashMap<String, Sample> cache = new LinkedHashMap<>(16, .75f, true);
+	private static Sample fallback;
+	private static float engineRate;
+	private static boolean synchronous;
+	private static ExecutorService loader;
+
+	/** The sample of oscillator 1 or 2 now. Audio thread: one volatile read, no locks. */
+	public static Sample current(final int osc) {
+		return osc == 1 ? current1 : current2;
+	}
+
+	public static void setListener(Listener l) {
+		listener = l;
+	}
+
+	/** Loads samples on the calling thread from now on (offline tools, warm-up). */
+	public static synchronized void setSynchronous(boolean sync) {
+		synchronous = sync;
+	}
+
+	/**
+	 * Builds the fallback for this engine rate and gives it to both
+	 * oscillators. Again with another rate: every sample is built anew.
+	 */
+	public static synchronized void init(final float rate) {
+		if (rate == engineRate && fallback != null) return;
+		engineRate = rate;
+		cache.clear();
+		try {
+			fallback = loadNow(BUNDLED[0]);
+		}
+		catch (IOException e) {
+			// the jar is broken: a sine, so the engine still has something to read
+			log.error("Fallback sample {} unreadable: {}", BUNDLED[0], e.getMessage());
+			final float[] sine = new float[4800];
+			for (int i = 0; i < sine.length; i++) sine[i] = (float) Math.sin(2 * Math.PI * 100 * i / 4800.0);
+			try {
+				fallback = SampleBuilder.build(BUNDLED[0], new WavReader.Decoded(sine, 48000, 48, false), rate);
+			}
+			catch (WavReader.WavException never) {
+				throw new IllegalStateException(never);
+			}
+		}
+		cache.put(fallback.name, fallback);
+		for (int osc = 1; osc <= 2; osc++) {
+			wanted[osc - 1] = fallback.name;
+			publish(osc, fallback);
+		}
+	}
+
+	public static synchronized Sample fallback() {
+		return fallback;
+	}
+
+	/**
+	 * Picks the sample of oscillator 1 or 2 by file name (null or empty: the
+	 * fallback). Loaded already: at once; else when the loader has it.
+	 */
+	public static synchronized void select(final int osc, final String requested) {
+		if (fallback == null) throw new IllegalStateException("SampleLibrary.init first");
+		final String name = requested == null || requested.isEmpty() ? fallback.name : requested;
+		wanted[osc - 1] = name;
+		final Sample s = cache.get(name);
+		if (s != null) {
+			publish(osc, s);
+			return;
+		}
+		if (synchronous) {
+			load(name);
+			return;
+		}
+		if (loader == null) {
+			loader = Executors.newSingleThreadExecutor(r -> {
+				final Thread t = new Thread(r, "SampleLoader");
+				t.setDaemon(true);
+				t.setPriority(Thread.MIN_PRIORITY);
+				return t;
+			});
+		}
+		loader.execute(() -> load(name));
+	}
+
+	/** The sample name oscillator 1 or 2 asked for last (it may be loading). */
+	public static synchronized String selected(final int osc) {
+		return wanted[osc - 1];
+	}
+
+	/** Loads a sample for whoever still wants it; the fallback and a notice if it can't. */
+	private static void load(final String name) {
+		synchronized (SampleLibrary.class) {
+			if (!name.equals(wanted[0]) && !name.equals(wanted[1])) return; // picked past it
+			final Sample s = cache.get(name);
+			if (s != null) {
+				publishWanted(name, s);
+				return;
+			}
+		}
+		Sample s;
+		String problem = null;
+		final long t0 = System.nanoTime();
+		try {
+			s = loadNow(name);
+			log.info("Loaded sample {} in {} ms", s, (System.nanoTime() - t0) / 1000000);
+			if (s.truncated) problem = "Sample “" + displayName(name) + "” is cut at " + (int) MAX_SECONDS + " s";
+		}
+		catch (IOException e) {
+			log.warn("Sample {} not played: {}", name, e.getMessage());
+			problem = "Sample “" + displayName(name) + "” " + (e instanceof java.io.FileNotFoundException ? "not found" : e.getMessage())
+					+ ", playing “" + displayName(BUNDLED[0]) + "”";
+			s = null;
+		}
+		synchronized (SampleLibrary.class) {
+			if (s != null) {
+				cache.put(name, s);
+				trim();
+			}
+			publishWanted(name, s != null ? s : fallback);
+		}
+		final Listener l = listener;
+		if (problem != null && l != null) l.notice(problem);
+	}
+
+	private static void publishWanted(final String name, final Sample s) {
+		for (int osc = 1; osc <= 2; osc++) {
+			if (name.equals(wanted[osc - 1])) publish(osc, s);
+		}
+	}
+
+	private static void publish(final int osc, final Sample s) {
+		if (current(osc) == s) return;
+		if (osc == 1) current1 = s; else current2 = s;
+		final Listener l = listener;
+		if (l != null) l.sampleChanged(osc, s);
+	}
+
+	/** Drops the least recently used samples above the budget, never one in use. */
+	private static void trim() {
+		long total = 0;
+		for (Sample s : cache.values()) total += s.floats();
+		for (Iterator<Map.Entry<String, Sample>> it = cache.entrySet().iterator(); it.hasNext() && total > BUDGET_FLOATS;) {
+			final Sample s = it.next().getValue();
+			if (s == fallback || s == current1 || s == current2) continue;
+			total -= s.floats();
+			it.remove();
+		}
+	}
+
+	/** Reads and builds a sample on this thread, without keeping or publishing it. */
+	public static Sample loadNow(final String name) throws IOException {
+		try (InputStream in = open(name)) {
+			return SampleBuilder.build(name, WavReader.read(in, MAX_SECONDS), engineRate > 0 ? engineRate : 48000);
+		}
+	}
+
+	private static InputStream open(final String name) throws IOException {
+		if (isBundled(name)) {
+			final InputStream in = SampleLibrary.class.getResourceAsStream("/audio/samples/" + name);
+			if (in == null) throw new java.io.FileNotFoundException(name);
+			return in;
+		}
+		if (!isValidName(name)) throw new java.io.FileNotFoundException(name);
+		return new FileInputStream(new File(DIR, name));
+	}
+
+	public static boolean isBundled(final String name) {
+		for (String b : BUNDLED) if (b.equals(name)) return true;
+		return false;
+	}
+
+	/** A plain file name ending in .wav: no folders, nothing hidden. */
+	public static boolean isValidName(final String name) {
+		return name != null && name.length() <= 120 && !name.startsWith(".")
+				&& name.matches("[\\p{L}\\p{N} _.,()+'&-]+") && name.toLowerCase(Locale.ROOT).endsWith(".wav");
+	}
+
+	/** The name without ".wav", as the UI shows it. */
+	public static String displayName(final String name) {
+		return name.toLowerCase(Locale.ROOT).endsWith(".wav") ? name.substring(0, name.length() - 4) : name;
+	}
+
+	/** The bundled samples, then the folder's by name (a bundled name in the folder is hidden). */
+	public static List<Entry> list() {
+		final List<Entry> out = new ArrayList<>();
+		for (String b : BUNDLED) out.add(new Entry(b, true, 0));
+		final File[] files = DIR.listFiles();
+		if (files != null) {
+			Arrays.sort(files, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
+			for (File f : files) {
+				if (f.isFile() && isValidName(f.getName()) && !isBundled(f.getName())) {
+					out.add(new Entry(f.getName(), false, f.length()));
+				}
+			}
+		}
+		return out;
+	}
+
+	private static final Logger log = LoggerFactory.getLogger(SampleLibrary.class);
+}
