@@ -3052,6 +3052,13 @@ body:not(.desk) .tm-steps {
   stroke-width: 2.5;
   stroke-linejoin: round;
 }
+/* the desktop's curve where modulation has it now (fader-pads.js) */
+.xy-live-line {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
 /* crosshair: cutoff (vertical, through the peak) and resonance */
 .xy-h,
 .xy-v {

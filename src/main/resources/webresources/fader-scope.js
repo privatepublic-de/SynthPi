@@ -23,6 +23,14 @@
 //    Feedback and waves: the carrier until the pair repeats, without the
 //    Decay and Key scaling that change it while a note plays.
 //
+//  - Live (the desktop only, from modview.js): each display also draws, in a
+//    thin white line, the shape modulation gives it now: VA's Width, the
+//    Table's Wave (from the Wave Set), the Exciter's Position (the Pluck),
+//    FM's Amount and Feedback, the Additive pad's formant window. The
+//    partials' levels come from the engine and stay as set. The Pi draws
+//    only the Wave Set picture's live wave: a canvas ten times a second is
+//    too much there.
+//
 // Renders are rAF-debounced (dragging a fader floods updates). The synth
 // pushes the shape after a wave parameter or the engine changed; never ask
 // for it by sending the wave value back: it would edit a patch loaded since.
@@ -34,9 +42,17 @@ import { INSET } from "./fader-pads.js";
 import { onLive } from "./modview.js";
 
 const state = {
-	1: { wave: 0, set: 0, pw: 0.5, csv: null, formant: 0.5, focus: 0, nyq: null },
-	2: { wave: 0, set: 0, pw: 0.5, csv: null, formant: 0.5, focus: 0, nyq: null },
+	1: { wave: 0, set: 0, pw: 0.5, csv: null, formant: 0.5, focus: 0, nyq: null, lv: {} },
+	2: { wave: 0, set: 0, pw: 0.5, csv: null, formant: 0.5, focus: 0, nyq: null, lv: {} },
 };
+const DESK = document.body.classList.contains("desk");
+const LIVE = "#fff"; // as every live mark
+/** what the live line follows: key in state[n].lv -> path */
+const livePaths = (n) => ({
+	wave: `/osc/${n}/wave`, pw: `/osc/${n}/pw`, position: EXC_PATHS[n].position,
+	amount: `/osc/${n}/fm/amount`, feedback: `/osc/${n}/fm/feedback`,
+	formant: `/osc/${n}/add/formant`, focus: `/osc/${n}/add/focus`,
+});
 
 // Additive formant (AdditiveOscillator): Formant 0..1 is the partial number
 // 1..24 (FORMANT_TOP), linear, like the bars; the window's width in partials
@@ -97,24 +113,30 @@ function drawSpectrumPad(ctx, W, H, color, mags, s, grid, ink) {
 			ctx.fillText(String(k), xOf(i), 14);
 		}
 	}
-	// formant window: flat at 0 dB while Focus is 0 (off)
-	const c = s.formant * (FORMANT_TOP - 1);
-	const w = FORMANT_WIDE + (FORMANT_NARROW - FORMANT_WIDE) * s.focus;
-	const d = s.focus * FOCUS_DEPTH;
+	// formant window: flat at 0 dB while Focus is 0 (off); as set dashed,
+	// where modulation has it now solid
+	const window = (formant, focus) => {
+		const c = formant * (FORMANT_TOP - 1);
+		const w = FORMANT_WIDE + (FORMANT_NARROW - FORMANT_WIDE) * focus;
+		const d = focus * FOCUS_DEPTH;
+		ctx.beginPath();
+		for (let px = 0; px <= W; px += 2) {
+			const x = ((px - INSET) / step - c) / w;
+			const g = 1 - d + d * Math.exp(-x * x);
+			const y = yOf(20 * Math.log10(g));
+			px === 0 ? ctx.moveTo(px, y) : ctx.lineTo(px, y);
+		}
+		ctx.stroke();
+	};
 	ctx.strokeStyle = "#fff";
 	ctx.globalAlpha = 0.7;
 	ctx.lineWidth = 1.5;
 	ctx.setLineDash([4, 4]);
-	ctx.beginPath();
-	for (let px = 0; px <= W; px += 2) {
-		const x = ((px - INSET) / step - c) / w;
-		const g = 1 - d + d * Math.exp(-x * x);
-		const y = yOf(20 * Math.log10(g));
-		px === 0 ? ctx.moveTo(px, y) : ctx.lineTo(px, y);
-	}
-	ctx.stroke();
+	window(s.formant, s.focus);
 	ctx.setLineDash([]);
 	ctx.globalAlpha = 1;
+	const lv = s.lv;
+	if (lv.formant !== undefined || lv.focus !== undefined) window(lv.formant ?? s.formant, lv.focus ?? s.focus);
 }
 const tuning = { semi: 0.5, fine: 0.5 };
 /** Exciter: each string's settings (paths: layout.js EXC_PATHS) */
@@ -273,12 +295,15 @@ function renderExciter(num, ctx, W, H, color, ink, alone) {
 	const s = exc[num];
 	const leftW = alone ? W : Math.floor((W - SPLIT_GAP) / 2);
 	const burst = exciterBurst(s.excite, s.position);
+	const at = state[num].lv.position;
+	const live = at === undefined ? null : exciterBurst(s.excite, at);
 	if (alone) {
 		// the name beside the curve: the strip is low
 		const x = 38;
 		ctx.save();
 		ctx.translate(x, 0);
 		trace(ctx, W - x, H, color, EXC_LEN, (i) => burst[i % EXC_LEN]);
+		if (live) trace(ctx, W - x, H, LIVE, EXC_LEN, (i) => live[i % EXC_LEN], 5, 1.5);
 		ctx.restore();
 		names(ctx, ink, ["Pluck", 5]);
 		return;
@@ -286,6 +311,7 @@ function renderExciter(num, ctx, W, H, color, ink, alone) {
 	ctx.save();
 	ctx.translate(0, LABEL_H);
 	trace(ctx, leftW, H - LABEL_H, color, EXC_LEN, (i) => burst[i % EXC_LEN], 3);
+	if (live) trace(ctx, leftW, H - LABEL_H, LIVE, EXC_LEN, (i) => live[i % EXC_LEN], 3, 1.5);
 	ctx.restore();
 	const ringX = leftW + SPLIT_GAP;
 	drawRing(num, ctx, ringX, LABEL_H - 2, W - ringX, H - LABEL_H + 2, color);
@@ -358,11 +384,11 @@ function drawWaveSet(canvas, ctx, W, H, color, s) {
 	ctx.strokeStyle = color;
 	ctx.lineWidth = 2.5;
 	waveAt(s.wave);
-	if (s.live === undefined) return;
+	if (s.lv.wave === undefined) return;
 	// where modulation has it now, white as every live mark
-	ctx.strokeStyle = "#fff";
+	ctx.strokeStyle = LIVE;
 	ctx.lineWidth = 1.75;
-	waveAt(s.live);
+	waveAt(s.lv.wave);
 }
 
 // FM: each pair's faders (FmOscillator defaults until the synth sends them)
@@ -411,10 +437,10 @@ function vaSample(wave, pw, p) {
 	return p < pw ? 1 : -1;
 }
 
-function trace(ctx, W, H, color, n, yAt, pad = 5) {
+function trace(ctx, W, H, color, n, yAt, pad = 5, width = 2) {
 	const half = H / 2 - pad;
 	ctx.strokeStyle = color;
-	ctx.lineWidth = 2;
+	ctx.lineWidth = width;
 	ctx.lineJoin = "round";
 	ctx.beginPath();
 	for (let i = 0; i <= n; i++) {
@@ -450,6 +476,7 @@ function draw(canvas, num) {
 	if (m === "blep") {
 		// pulse edges need enough points to look vertical
 		trace(ctx, W, H, color, 200, (i) => vaSample(s.wave, s.pw, i / 200));
+		if (s.lv.pw !== undefined) trace(ctx, W, H, LIVE, 200, (i) => vaSample(s.wave, s.lv.pw, i / 200), 5, 1.5);
 	} else if ((m === "wt" || m === "add") && s.csv) {
 		const v = s.csv.split(",").map(Number);
 		if (!v.length) return;
@@ -473,14 +500,47 @@ function draw(canvas, num) {
 			}
 			const mid = (min + max) / 2, range = Math.max((max - min) / 2, 1);
 			trace(ctx, W, H, color, v.length - 1, (i) => (v[i] - mid) / range);
+			if (m === "wt" && s.lv.wave !== undefined) liveTable(ctx, W, H, s);
 		}
 	}
 	else if (m === "exc") renderExciter(num, ctx, W, H, color, ink(), !!canvas.closest(".oscblock.core"));
 	else if (m === "fm") {
 		const y = fmCycle(fm[num]);
 		trace(ctx, W, H, color, y.length - 1, (i) => Math.max(-1, Math.min(1, y[i])));
+		const lv = s.lv;
+		if (lv.amount !== undefined || lv.feedback !== undefined) {
+			const z = fmCycle({ ...fm[num], amount: lv.amount ?? fm[num].amount, feedback: lv.feedback ?? fm[num].feedback });
+			trace(ctx, W, H, LIVE, z.length - 1, (i) => Math.max(-1, Math.min(1, z[i])), 5, 1.5);
+		}
 	}
 	// Wavetable / Additive before the engine's first push: stays empty
+}
+
+/** the Table's wave where modulation has it, from the Wave Set (a blend of
+ * two neighbours, as WaveTables.waveValues), scaled like the engine's trace */
+function liveTable(ctx, W, H, s) {
+	if (!waveSets) return loadWaveSets();
+	const frames = waveSets[Math.max(0, Math.min(waveSets.length - 1, Math.floor(s.set * waveSets.length)))];
+	const last = frames.length - 1;
+	const pos = Math.max(0, Math.min(1, s.lv.wave)) * last;
+	const k = Math.min(Math.floor(pos), last - 1), mix = pos - k;
+	const a = frames[k], b = frames[k + 1], n = a.length;
+	const y = Array.from({ length: n }, (_, i) => a[i] * (1 - mix) + b[i] * mix);
+	const min = Math.min(...y), max = Math.max(...y);
+	const mid = (min + max) / 2, range = Math.max((max - min) / 2, 1e-6);
+	trace(ctx, W, H, LIVE, n, (i) => (y[i % n] - mid) / range, 5, 1.5);
+}
+
+const liveTodo = new Set();
+/** a live value moved: that oscillator's displays, once per frame */
+function scheduleLive(num) {
+	const asked = liveTodo.size > 0;
+	liveTodo.add(num);
+	if (asked) return;
+	requestAnimationFrame(() => {
+		for (const n of liveTodo) render(n);
+		liveTodo.clear();
+	});
 }
 
 function scheduleRender() {
@@ -498,10 +558,19 @@ export function initFaderScopes() {
 	for (const num of [1, 2]) {
 		document.querySelectorAll(`canvas[data-scope="${num}"][data-picture="set"]`).forEach((canvas) => {
 			onLive(`/osc/${num}/wave`, canvas, (v) => {
-				state[num].live = v;
+				state[num].lv.wave = v;
 				if (engineOf(num) === "wt") draw(canvas, num);
 			});
 		});
+		// the desktop: every display of the oscillator
+		const first = DESK && document.querySelector(`canvas[data-scope="${num}"]`);
+		if (!first) continue;
+		for (const [key, path] of Object.entries(livePaths(num))) {
+			onLive(path, first, (v) => {
+				state[num].lv[key] = v;
+				scheduleLive(num);
+			});
+		}
 	}
 	for (const num of [1, 2]) {
 		socket.onParam(`/osc/${num}/wave`, (v) => {

@@ -20,6 +20,7 @@
 // the faders own the exact-path /label subscriptions.
 
 import { socket } from "./socket.js";
+import { onLive } from "./modview.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -110,7 +111,7 @@ class XYPad {
 			? `<canvas class="xy-spectrum" data-scope="${this.spectrum}" data-pad></canvas>`
 			: `<svg class="xy-curve" aria-hidden="true">
 					<g class="xy-grid"></g>
-					<path class="xy-area"/><path class="xy-line"/>
+					<path class="xy-area"/><path class="xy-line"/><path class="xy-live-line"/>
 				</svg>`;
 		el.innerHTML = `
 			<div class="xy-field">
@@ -123,6 +124,14 @@ class XYPad {
 		this.gridEl = el.querySelector(".xy-grid");
 		this.area = el.querySelector(".xy-area");
 		this.line = el.querySelector(".xy-line");
+		this.liveLine = el.querySelector(".xy-live-line");
+		// the desktop also draws the curve where modulation has it now (the
+		// Pi only the dot: a whole curve ten times a second is too much there)
+		this.live = [undefined, undefined];
+		if (!this.spectrum && document.body.classList.contains("desk")) {
+			onLive(this.px, el, (v) => this.setLive(0, v));
+			onLive(this.py, el, (v) => this.setLive(1, v));
+		}
 		socket.onParam(this.px, (v) => {
 			if (!this.dragging) this.set(v, this.v[1]);
 		});
@@ -203,11 +212,35 @@ class XYPad {
 		this.gridEl.innerHTML = g;
 	}
 
+	setLive(axis, v) {
+		this.live[axis] = v;
+		if (this.livePending) return;
+		this.livePending = true;
+		requestAnimationFrame(() => {
+			this.livePending = false;
+			this.drawLive();
+		});
+	}
+
+	drawLive() {
+		const [x, y] = this.live;
+		const on = x !== undefined || y !== undefined;
+		this.liveLine.setAttribute("d", on && this.size[0] ? this.curve(x ?? this.v[0], y ?? this.v[1]) : "");
+	}
+
 	draw() {
 		const [w, h] = this.size;
 		if (!w || !h || this.spectrum) return;
-		const fc = Math.max(F_MIN, F_MAX * Math.pow(this.v[0], 4));
-		const res = this.v[1];
+		const d = this.curve(this.v[0], this.v[1]);
+		this.line.setAttribute("d", d);
+		this.area.setAttribute("d", `${d}L${w} ${h + 2}L0 ${h + 2}Z`);
+		this.drawLive();
+	}
+
+	/** the response for cutoff and resonance positions 0..1, as path data */
+	curve(cutoff, res) {
+		const [w] = this.size;
+		const fc = Math.max(F_MIN, F_MAX * Math.pow(cutoff, 4));
 		const span = w - 2 * INSET;
 		let d = "";
 		for (let px = 0; ; px += CURVE_STEP) {
@@ -218,8 +251,7 @@ class XYPad {
 			d += `${d ? "L" : "M"}${px} ${this.yOfDb(db).toFixed(1)}`;
 			if (px === w) break;
 		}
-		this.line.setAttribute("d", d);
-		this.area.setAttribute("d", `${d}L${w} ${h + 2}L0 ${h + 2}Z`);
+		return d;
 	}
 }
 
