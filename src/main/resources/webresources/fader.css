@@ -46,8 +46,8 @@
   --color: var(--tint-fx);
   color: var(--color);
 }
-/* each engine has its colour, so the five tell apart at a glance: VA keeps the old OSC gold. Hues spread round the
-   wheel (45° 90° 172° 228° 322°), each at least 7:1 under the cap's dark
+/* each engine has its colour, so the six tell apart at a glance: VA keeps the old OSC gold. Hues spread round the
+   wheel (45° 90° 172° 228° 322°, Granular 270° in the widest gap), each at least 7:1 under the cap's dark
    text; OSC_ENGINES order (P.OscillatorMode) */
 :root {
   --eng-blep: #e9c46a;
@@ -55,6 +55,7 @@
   --eng-add: #f08cc8;
   --eng-exc: #5ed3c5;
   --eng-fm: #94a6ff;
+  --eng-gran: #c99cf5;
 }
 /* one per oscillator, its engine's (fader.js wireOscBlocks) */
 body {
@@ -74,6 +75,7 @@ body {
 [data-engine="add"] { --eng: var(--eng-add); }
 [data-engine="exc"] { --eng: var(--eng-exc); }
 [data-engine="fm"] { --eng: var(--eng-fm); }
+[data-engine="gran"] { --eng: var(--eng-gran); }
 .mod[data-engine] {
   --color: var(--eng);
   color: var(--color);
@@ -89,6 +91,7 @@ body {
 .enginepick .pick-menu [data-value="2"] { --eng: var(--eng-add); }
 .enginepick .pick-menu [data-value="3"] { --eng: var(--eng-exc); }
 .enginepick .pick-menu [data-value="4"] { --eng: var(--eng-fm); }
+.enginepick .pick-menu [data-value="5"] { --eng: var(--eng-gran); }
 
 body.fui {
   margin: 0;
@@ -3963,6 +3966,7 @@ body.connecting #idle-screen {
 .fui .init-engine[data-engine="add"] { --eng: var(--eng-add); }
 .fui .init-engine[data-engine="exc"] { --eng: var(--eng-exc); }
 .fui .init-engine[data-engine="fm"] { --eng: var(--eng-fm); }
+.fui .init-engine[data-engine="gran"] { --eng: var(--eng-gran); }
 .fui .init-engine.on {
   color: #1a1715;
   background: var(--eng);

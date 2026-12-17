@@ -12,6 +12,7 @@ import de.privatepublic.pi.synth.modules.mod.TuringMachine;
 import de.privatepublic.pi.synth.modules.osc.AdditiveOscillator;
 import de.privatepublic.pi.synth.modules.osc.ExciterOscillator;
 import de.privatepublic.pi.synth.modules.osc.FmOscillator;
+import de.privatepublic.pi.synth.modules.osc.GranularOscillator;
 import de.privatepublic.pi.synth.modules.osc.FmWaves;
 import de.privatepublic.pi.synth.modules.osc.WaveTables;
 import de.privatepublic.pi.synth.sync.NoteValues;
@@ -102,6 +103,17 @@ public class FancyParam {
 		NAME[P.FM2_CARWAVE] = "FM 2 Car Wave";
 		NAME[P.FM_DECAY] = "FM Decay";
 		NAME[P.FM_KEY] = "FM Key Scaling";
+		for (int o = 0; o < 2; o++) {
+			final String g = "Osc " + (o + 1) + " Grain ";
+			NAME[P.GRAN1_POSITION + o] = g + "Position";
+			NAME[P.GRAN1_WIDTH + o] = g + "Width";
+			NAME[P.GRAN1_WINDOW + o] = g + "Window";
+			NAME[P.GRAN1_DENSITY + o] = g + "Density";
+			NAME[P.GRAN1_MOVEMENT + o] = g + "Movement";
+			NAME[P.GRAN1_SPRAY + o] = g + "Spray";
+			NAME[P.GRAN1_ROOT + o] = g + "Root";
+			NAME[P.GRAN1_KEY + o] = g + "Key Track";
+		}
 		
 		// modulation
 		NAME[P.MOD_RATE] = "LFO Frq";
@@ -236,6 +248,12 @@ public class FancyParam {
 	/** a phase deviation: one decimal below 10 */
 	private static String radians(final float r) {
 		return (r < 9.95f ? FORMAT_FLOAT.format(r) : FORMAT_INT.format(Math.round(r))) + " rad";
+	}
+
+	/** a time: one decimal below 10 ms, seconds from 1 s */
+	private static String ms(final float t) {
+		if (t >= 999.5f) return FORMAT_FLOAT2.format(t / 1000) + " s";
+		return (t < 9.95f ? FORMAT_FLOAT.format(t) : FORMAT_INT.format(Math.round(t))) + " ms";
 	}
 
 	public static String valueOf(int paramindex) {
@@ -440,6 +458,44 @@ public class FancyParam {
 			result = k == 0 ? "Off" : (k > 0 ? "+" : "") + k;
 			break;
 		}
+		case P.GRAN1_POSITION:
+		case P.GRAN2_POSITION:
+			result = FORMAT_INT.format(Math.round(value * 100)) + " %";
+			break;
+		case P.GRAN1_WIDTH:
+		case P.GRAN2_WIDTH:
+			result = ms(GranularOscillator.widthMs(value));
+			break;
+		case P.GRAN1_WINDOW:
+		case P.GRAN2_WINDOW:
+			result = GranularOscillator.windowName(value);
+			break;
+		case P.GRAN1_DENSITY:
+		case P.GRAN2_DENSITY: {
+			final float hz = GranularOscillator.densityHz(value);
+			result = (hz < 9.95f ? FORMAT_FLOAT.format(hz) : FORMAT_INT.format(Math.round(hz))) + " Hz";
+			break;
+		}
+		case P.GRAN1_MOVEMENT:
+		case P.GRAN2_MOVEMENT: {
+			final float m = GranularOscillator.movement(value);
+			result = Math.abs(m) < .005f ? "Freeze" : (m > 0 ? "×" : "−×") + FORMAT_FLOAT2.format(Math.abs(m));
+			break;
+		}
+		case P.GRAN1_SPRAY:
+		case P.GRAN2_SPRAY: {
+			final float t = GranularOscillator.sprayMs(value);
+			result = t < .05f ? "Off" : "±" + ms(t);
+			break;
+		}
+		case P.GRAN1_ROOT:
+		case P.GRAN2_ROOT:
+			result = GranularOscillator.noteName(GranularOscillator.rootNote(value));
+			break;
+		case P.GRAN1_KEY:
+		case P.GRAN2_KEY:
+			result = value > 0 ? "On" : "Off";
+			break;
 		case P.OSC2_TUNING_FINE:
 		case P.FM1_FINE:
 		case P.FM2_FINE:

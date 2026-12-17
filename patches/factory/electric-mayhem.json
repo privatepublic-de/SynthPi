@@ -6,7 +6,7 @@
   "hint": "hold low notes and let it sputter; the wheel makes it spit faster and hiss",
   "showcases": "pulses two octaves apart under an S&H band of a driven ladder, a looping envelope throwing in noise and speeding the S&H",
   "origin": "Bank batch 4: Electric Mayhem",
-  "version": 17,
+  "version": 18,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -345,6 +345,22 @@
     {"index": 340, "val": 0.625, "path": "/osc/1/exc/damping"},
     {"index": 341, "val": 0.0, "path": "/osc/2/sub/volume"},
     {"index": 342, "val": 0.0, "path": "/osc/2/sub/divide"},
-    {"index": 343, "val": 0.0, "path": "/osc/2/sub/wave"}
+    {"index": 343, "val": 0.0, "path": "/osc/2/sub/wave"},
+    {"index": 344, "val": 0.0, "path": "/osc/1/gran/position"},
+    {"index": 345, "val": 0.0, "path": "/osc/2/gran/position"},
+    {"index": 346, "val": 0.5, "path": "/osc/1/gran/width"},
+    {"index": 347, "val": 0.5, "path": "/osc/2/gran/width"},
+    {"index": 348, "val": 0.0, "path": "/osc/1/gran/window"},
+    {"index": 349, "val": 0.0, "path": "/osc/2/gran/window"},
+    {"index": 350, "val": 0.65, "path": "/osc/1/gran/density"},
+    {"index": 351, "val": 0.65, "path": "/osc/2/gran/density"},
+    {"index": 352, "val": 0.75, "path": "/osc/1/gran/movement"},
+    {"index": 353, "val": 0.75, "path": "/osc/2/gran/movement"},
+    {"index": 354, "val": 0.0, "path": "/osc/1/gran/spray"},
+    {"index": 355, "val": 0.0, "path": "/osc/2/gran/spray"},
+    {"index": 356, "val": 0.375, "path": "/osc/1/gran/root"},
+    {"index": 357, "val": 0.375, "path": "/osc/2/gran/root"},
+    {"index": 358, "val": 1.0, "path": "/osc/1/gran/key"},
+    {"index": 359, "val": 1.0, "path": "/osc/2/gran/key"}
   ]
 }

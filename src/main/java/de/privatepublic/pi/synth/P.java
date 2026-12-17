@@ -14,6 +14,7 @@ import de.privatepublic.pi.synth.modules.fx.Freeverb;
 import de.privatepublic.pi.synth.modules.fx.PlateReverb;
 import de.privatepublic.pi.synth.modules.mod.EnvADSR.EnvelopeParamConfig;
 import de.privatepublic.pi.synth.modules.osc.FmOscillator;
+import de.privatepublic.pi.synth.modules.osc.GranularOscillator;
 
 
 public class P {
@@ -27,13 +28,15 @@ public class P {
 	/** The oscillator engines, in the order their 0..1 value steps through
 	 * (selectedOscillatorMode, modeValue), with the names the synth shows.
 	 * Append new engines at the end: patches store the value, and adding an
-	 * engine needs a patch format step (PresetHandler, version 11 for FM). */
+	 * engine needs a patch format step (PresetHandler, version 11 for FM, 18 for
+	 * Granular). */
 	public static enum OscillatorMode {
 		BLEP("VA"),
 		WAVETABLE("Table"),
 		ADDITIVE("Additive"),
 		EXITER("Exciter"),
-		FM("FM");
+		FM("FM"),
+		GRANULAR("Granular");
 
 		private final String label;
 		OscillatorMode(String label) { this.label = label; }
@@ -185,7 +188,7 @@ public class P {
 	}
 
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 344;
+	public static final int PARAM_STORE_SIZE = 360;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -835,6 +838,31 @@ public class P {
 	public static final int OSC2_SUB_DIVIDE = 342;
 	public static final int OSC2_SUB_WAVE = 343;
 
+	// Granular (GranularOscillator, indices 344-359): each oscillator's own
+	// grain controls, laws in GranularOscillator. Position is where grains
+	// start in the sample (matrix: the Wave n column), Width the grain length
+	// (matrix: the PW n column), Window its shape, Density grains per second,
+	// Movement the playhead's speed (centre = freeze), Spray a random offset,
+	// Root the key that plays the sample as it is, Key on: pitch follows the
+	// note. The sample itself is a file name, kept with the patch, not here
+	// (SampleLibrary). Only the Granular engine reads them.
+	public static final int GRAN1_POSITION = 344;
+	public static final int GRAN2_POSITION = 345;
+	public static final int GRAN1_WIDTH = 346;
+	public static final int GRAN2_WIDTH = 347;
+	public static final int GRAN1_WINDOW = 348;
+	public static final int GRAN2_WINDOW = 349;
+	public static final int GRAN1_DENSITY = 350;
+	public static final int GRAN2_DENSITY = 351;
+	public static final int GRAN1_MOVEMENT = 352;
+	public static final int GRAN2_MOVEMENT = 353;
+	public static final int GRAN1_SPRAY = 354;
+	public static final int GRAN2_SPRAY = 355;
+	public static final int GRAN1_ROOT = 356;
+	public static final int GRAN2_ROOT = 357;
+	public static final int GRAN1_KEY = 358;
+	public static final int GRAN2_KEY = 359;
+
 	/**
 	 * One of these targets' modulation: every source times its depth (the
 	 * quartic centred VALXC, as all matrix depths), from the target's first
@@ -1191,6 +1219,22 @@ public class P {
 		OSC_PATH[FM_DECAY] = "/osc/fm/decay";
 		OSC_PATH[FM_KEY] = "/osc/fm/key";
 		OSC_PATH[REVERB_TYPE] = "/fx/reverb/type";
+		OSC_PATH[GRAN1_POSITION] = "/osc/1/gran/position";
+		OSC_PATH[GRAN2_POSITION] = "/osc/2/gran/position";
+		OSC_PATH[GRAN1_WIDTH] = "/osc/1/gran/width";
+		OSC_PATH[GRAN2_WIDTH] = "/osc/2/gran/width";
+		OSC_PATH[GRAN1_WINDOW] = "/osc/1/gran/window";
+		OSC_PATH[GRAN2_WINDOW] = "/osc/2/gran/window";
+		OSC_PATH[GRAN1_DENSITY] = "/osc/1/gran/density";
+		OSC_PATH[GRAN2_DENSITY] = "/osc/2/gran/density";
+		OSC_PATH[GRAN1_MOVEMENT] = "/osc/1/gran/movement";
+		OSC_PATH[GRAN2_MOVEMENT] = "/osc/2/gran/movement";
+		OSC_PATH[GRAN1_SPRAY] = "/osc/1/gran/spray";
+		OSC_PATH[GRAN2_SPRAY] = "/osc/2/gran/spray";
+		OSC_PATH[GRAN1_ROOT] = "/osc/1/gran/root";
+		OSC_PATH[GRAN2_ROOT] = "/osc/2/gran/root";
+		OSC_PATH[GRAN1_KEY] = "/osc/1/gran/key";
+		OSC_PATH[GRAN2_KEY] = "/osc/2/gran/key";
 
 		// LFO 2
 		OSC_PATH[LFO2_RATE] = "/mod/2/rate";
@@ -1558,6 +1602,15 @@ public class P {
 			d[FM1_AMOUNT] = .35f;
 			d[FM2_AMOUNT] = .35f;
 			d[FM_KEY] = .5f;
+			// Granular: 50 ms Hann grains, ~30 a second, the playhead at
+			// ×1 from the start, no spray, root C3, following the keys
+			for (int o = 0; o < 2; o++) {
+				d[GRAN1_WIDTH + o] = .5f;
+				d[GRAN1_DENSITY + o] = .65f;
+				d[GRAN1_MOVEMENT + o] = .75f;
+				d[GRAN1_ROOT + o] = GranularOscillator.rootValue(GranularOscillator.ROOT_DEFAULT);
+				d[GRAN1_KEY + o] = 1;
+			}
 			// LFO 2: off (amount 0), a few Hz, every depth neutral
 			d[LFO2_RATE] = .5f;
 			d[MOD_LFO2_PITCH_AMOUNT] = .5f;

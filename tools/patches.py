@@ -96,8 +96,10 @@ def modes():
 MODES = modes()
 # patch format 11 appended FM: older patches store the mode in four steps (n/3)
 MODES_BEFORE_11 = MODES[:4]
+# patch format 18 appended Granular: formats 11-17 store it in five steps (n/4)
+MODES_BEFORE_18 = MODES[:5]
 # engines the bank is voiced for later (no warning while it has none)
-ENGINES_LATER = {"FM"}
+ENGINES_LATER = {"FM", "Granular"}
 
 
 def osc_part():
@@ -546,7 +548,8 @@ def engine_of(p, paths):
     """The patch's engine ("VA"), or both where they differ ("VA+FM"), read in
     the patch's own format (a Pi with an older jar still saves its own)."""
     values = {paths.get(q["index"]): q["val"] for q in p["params"]}
-    names = MODES if p.get("version", 1) >= 11 else MODES_BEFORE_11
+    version = p.get("version", 1)
+    names = MODES if version >= 18 else MODES_BEFORE_18 if version >= 11 else MODES_BEFORE_11
     osc1 = values.get("/osc/mode", 0)
     # one engine for both before format 16
     osc2 = values.get("/osc/2/mode", osc1) if p.get("version", 1) >= 16 else osc1

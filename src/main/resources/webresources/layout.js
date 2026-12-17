@@ -110,6 +110,7 @@ export const OSC_ENGINES = [
 	{ key: "add", name: "Additive" },
 	{ key: "exc", name: "Exciter" },
 	{ key: "fm", name: "FM" },
+	{ key: "gran", name: "Granular" },
 ];
 const OSC_MODES = OSC_ENGINES.map((e) => e.key);
 /** each oscillator's engine parameter (OSC 1's path is older than OSC 2's) */

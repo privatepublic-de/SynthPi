@@ -199,9 +199,13 @@ public class PresetHandler {
 	 *   <li>17 — the matrix's PW n column moves an Exciter's Position
 	 *       (ExciterOscillator); it did nothing there. Depths an older patch
 	 *       has left in it go to neutral where oscillator n is an Exciter.</li>
+	 *   <li>18 — a sixth engine, Granular, appended: {@code OSC_MODE} and
+	 *       {@code OSC2_MODE} step in fifths (n/5, were n/4). Older loads
+	 *       keep their engines ({@link #modeFrom17}); the steps before read
+	 *       the five-engine value ({@link #modeBefore18}).</li>
 	 * </ul>
 	 */
-	public static final int CURRENT_PATCH_VERSION = 17;
+	public static final int CURRENT_PATCH_VERSION = 18;
 
 	/** Brings a patch's assembled parameter values (defaults + its own) from
 	 * {@code version} up to {@link #CURRENT_PATCH_VERSION}. */
@@ -256,7 +260,7 @@ public class PresetHandler {
 			// the steps above read the four-engine value
 			v[P.OSC_MODE] = modeFrom10(v[P.OSC_MODE]);
 		}
-		if (version < 12 && P.selectedOscillatorMode(v[P.OSC_MODE]) == P.OscillatorMode.EXITER) {
+		if (version < 12 && modeBefore18(v[P.OSC_MODE]) == P.OscillatorMode.EXITER) {
 			// the Exciter's output went up ×4 (P.EXCITER_OUTPUT_TRIM); master
 			// gain is Volume⁴, so Volume × 4^-¼ keeps the patch's level
 			v[P.VOLUME] *= EXCITER_VOLUME_FROM_11;
@@ -289,10 +293,15 @@ public class PresetHandler {
 			neutralIfExciter(v, P.OSC_MODE, ADD_COLUMNS[1]);
 			neutralIfExciter(v, P.OSC2_MODE, ADD_COLUMNS[3]);
 		}
+		if (version < 18) {
+			// last: the steps above read the five-engine value
+			v[P.OSC_MODE] = modeFrom17(v[P.OSC_MODE]);
+			v[P.OSC2_MODE] = modeFrom17(v[P.OSC2_MODE]);
+		}
 	}
 
 	private static void neutralIfExciter(final float[] v, final int mode, final int[] cells) {
-		if (P.selectedOscillatorMode(v[mode]) == P.OscillatorMode.EXITER) {
+		if (modeBefore18(v[mode]) == P.OscillatorMode.EXITER) {
 			for (final int cell : cells) v[cell] = .5f;
 		}
 	}
@@ -355,7 +364,7 @@ public class PresetHandler {
 		final int[] formant = { P.ADD1_FORMANT, P.ADD2_FORMANT };
 		final int[] wDest = { P.ADD1_WAVE_DEST, P.ADD2_WAVE_DEST };
 		final int[] pDest = { P.ADD1_PW_DEST, P.ADD2_PW_DEST };
-		final boolean additive = P.selectedOscillatorMode(v[P.OSC_MODE]) == P.OscillatorMode.ADDITIVE;
+		final boolean additive = modeBefore18(v[P.OSC_MODE]) == P.OscillatorMode.ADDITIVE;
 		final int top = AdditiveOscillator.FORMANT_TOP - 1;
 		for (int o = 0; o < 2; o++) {
 			final double k = Math.pow(2, 5 * v[formant[o]]);
@@ -387,6 +396,17 @@ public class PresetHandler {
 	/** A format-10 OSC_MODE (four engines, n/3) as today's (n/4, FM appended). */
 	static float modeFrom10(final float oldVal) {
 		return Math.round(oldVal * 3) / 4f;
+	}
+
+	/** A format-17 engine value (five engines, n/4) as today's (n/5, Granular appended). */
+	static float modeFrom17(final float oldVal) {
+		return Math.round(oldVal * 4) / 5f;
+	}
+
+	/** The engine of a format-11-to-17 engine value (five engines, n/4):
+	 * the migration steps before 18 read it. */
+	static P.OscillatorMode modeBefore18(final float oldVal) {
+		return P.OscillatorMode.values()[Math.max(0, Math.min(4, Math.round(oldVal * 4)))];
 	}
 
 	/** Whether a format-10-or-older OSC_MODE (four engines) is the Exciter. */
