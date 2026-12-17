@@ -95,6 +95,8 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 		SampleLibrary.setListener(new SampleLibrary.Listener() {
 			@Override
 			public void sampleChanged(int osc, Sample sample) {
+				// the picture fetches the new outline (/sample-outline.json)
+				sendToAll("/osc/" + osc + "/gran/loaded=" + sample.name + "\n");
 				// a sample picked in the UI brings its root key along, once it's loaded
 				if (sample.name.equals(rootFromPick[osc - 1])) {
 					rootFromPick[osc - 1] = null;

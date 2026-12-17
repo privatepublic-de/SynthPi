@@ -114,6 +114,9 @@ public class JettyWebServerInterface {
 				response.write(true, ByteBuffer.wrap(bytes), callback);
 				return true;
 			}
+			if (SampleHttp.handle(target, request, response, callback)) {
+				return true; // the Granular engine's samples: list, outline, upload
+			}
 			String fileName = target.length() <= 1 ? "index.html" : target.substring(1);
 			CachedResource res = CachedResource.get(fileName);
 			if (res != null) {

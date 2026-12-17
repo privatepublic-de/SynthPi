@@ -33,8 +33,7 @@ public final class WavReader {
 	public static Decoded read(final InputStream source, final double maxSeconds) throws IOException {
 		final InputStream in = source instanceof BufferedInputStream ? source : new BufferedInputStream(source, 1 << 16);
 		final byte[] head = new byte[12];
-		readFully(in, head, 12);
-		if (!tag(head, 0, "RIFF") || !tag(head, 8, "WAVE")) {
+		if (readUpTo(in, head, 12) < 12 || !tag(head, 0, "RIFF") || !tag(head, 8, "WAVE")) {
 			throw new WavException("not a WAV file");
 		}
 		int format = 0, channels = 0, rate = 0, bits = 0, blockAlign = 0;

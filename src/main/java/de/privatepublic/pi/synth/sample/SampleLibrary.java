@@ -217,6 +217,40 @@ public final class SampleLibrary {
 		}
 	}
 
+	/**
+	 * An uploaded file into the samples folder under {@code name}: read and
+	 * built first (a file that isn't a playable WAV, or runs longer than
+	 * {@link #MAX_SECONDS}, is refused with the reason), then moved in place
+	 * in one step. Kept loaded, and played at once where an oscillator
+	 * wanted that name (a replaced file). Not the audio thread.
+	 */
+	public static Sample store(final String name, final File upload) throws IOException {
+		if (!isValidName(name)) throw new WavReader.WavException("not a plain .wav file name");
+		if (isBundled(name)) throw new WavReader.WavException("that name belongs to a built-in sample");
+		final Sample s;
+		try (InputStream in = new java.io.BufferedInputStream(new FileInputStream(upload), 1 << 16)) {
+			final WavReader.Decoded d = WavReader.read(in, MAX_SECONDS);
+			if (d.truncated()) throw new WavReader.WavException("longer than " + (int) MAX_SECONDS + " s: trim it first");
+			s = SampleBuilder.build(name, d, engineRate > 0 ? engineRate : 48000);
+		}
+		DIR.mkdirs();
+		java.nio.file.Files.move(upload.toPath(), new File(DIR, name).toPath(),
+				java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+		synchronized (SampleLibrary.class) {
+			cache.remove(name);
+			cache.put(name, s);
+			trim();
+			publishWanted(name, s);
+		}
+		log.info("Stored sample {}", s);
+		return s;
+	}
+
+	/** Whether the samples folder has a file of that name. */
+	public static boolean exists(final String name) {
+		return isValidName(name) && new File(DIR, name).isFile();
+	}
+
 	/** Reads and builds a sample on this thread, without keeping or publishing it. */
 	public static Sample loadNow(final String name) throws IOException {
 		try (InputStream in = open(name)) {
