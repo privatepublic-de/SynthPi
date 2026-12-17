@@ -92,6 +92,15 @@ function column(c) {
 	return { from, live };
 }
 
+/** the matrix columns source r has a depth for */
+export function routedColumns(r) {
+	const out = [];
+	PATHS[r].forEach((path, c) => {
+		if (path && Math.abs((sources[r].depths.get(path) ?? 0.5) - 0.5) > NEUTRAL) out.push(c);
+	});
+	return out;
+}
+
 /** the sources (matrix rows) with a depth for matrix column c */
 export function routedTo(c) {
 	return sources.filter((s) => {

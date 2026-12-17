@@ -1519,6 +1519,9 @@ body.notestrip-open .page[data-page="fx"] .mod {
 .fui .mtx-halves button + button {
   margin-left: 0;
 }
+.fui .mtx-halves button {
+  gap: 6px;
+}
 .fui .mtx-halves button.on {
   background: var(--color);
   border-color: var(--color);
@@ -1610,9 +1613,23 @@ body:not([data-delay-type="digital"]) .digital-only .tf-why {
 .fui .toggle.idle {
   opacity: 0.4;
 }
-/* MTX: a matrix column the engine doesn't read ("—"), and the routings of an
-   LFO whose Amount is 0 (wireLfoMute) */
-.mtx .tf.dead,
+/* MTX: a matrix column the engine doesn't read ("—"): its name alone, no
+   fader to touch (the room is half a column, layoutMatrix); with a depth
+   left in it (.set, from another engine) its fader stays, dimmed, to be
+   seen and set back */
+.mtx .tf.dead:not(.set) {
+  pointer-events: none;
+}
+.mtx .tf.dead:not(.set) > :not(label) {
+  visibility: hidden;
+}
+.mtx .tf.dead > label {
+  color: var(--ink-off);
+}
+.mtx .tf.dead.set {
+  opacity: 0.4;
+}
+/* and the routings of an LFO whose Amount is 0 (wireLfoMute) */
 .page.mtx.mute-0 .mod > .sub[data-sub="0"],
 .page.mtx.mute-1 .mod > .sub[data-sub="1"] {
   opacity: 0.4;

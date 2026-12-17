@@ -24,7 +24,7 @@ import { initFaderScopes } from "./fader-scope.js";
 import { initEnvGraphs } from "./envgraph.js";
 import { initPads } from "./fader-pads.js";
 import { initAddMods } from "./addmods.js";
-import { initModSources, watchSource } from "./modsources.js";
+import { initModSources, routedColumns, watchSource } from "./modsources.js";
 import { initModSheet } from "./modsheet.js";
 import { initRouting } from "./routing.js";
 import { initTuringSteps } from "./turing.js";
@@ -806,7 +806,8 @@ function layoutMatrix() {
 /** Pi: a row of two tabs under the source tabs shows one half of the
  * target groups each (the source row needs its full width for its nine tabs
  * and their badges): pick a source, then its targets; showInMatrix shows
- * the half of a column (an mtx-column event) */
+ * the half of a column (an mtx-column event). Each tab's badge counts the
+ * picked source's routings in its half, so a hidden one is never a guess. */
 function matrixHalves(page) {
 	const sw = document.createElement("div");
 	sw.className = "mtx-halves seg";
@@ -817,9 +818,25 @@ function matrixHalves(page) {
 		b.type = "button";
 		b.setAttribute("role", "tab");
 		b.dataset.half = String(h);
-		b.textContent = label;
+		b.innerHTML = `${label}<span class="mc">0</span>`;
 		sw.appendChild(b);
 	});
+	// matrix column → its half
+	const halfOfCol = new Map();
+	MTX_GROUPS.forEach(([, targets], g) => targets.forEach(([c]) => halfOfCol.set(Number(c), halfOf(g))));
+	const counts = () => {
+		const r = Number(page.querySelector(".sources button.on")?.dataset.sub ?? 0);
+		const n = MATRIX.halves.map(() => 0);
+		for (const c of routedColumns(r)) n[halfOfCol.get(c) ?? 0]++;
+		sw.querySelectorAll("button").forEach((b, h) => {
+			const mc = b.querySelector(".mc");
+			const t = String(n[h]);
+			if (mc.textContent !== t) mc.textContent = t; // touch only what changed: Pi repaints
+			b.classList.toggle("mod-live", n[h] > 0);
+		});
+	};
+	page.querySelector(".sources").addEventListener("click", counts); // after the tab's own handler
+	MTX_SOURCES.forEach((_n, r) => watchSource(r, counts));
 	page.querySelector(".sources").after(sw);
 	page.classList.add("halves");
 	const show = (h) => {
@@ -836,6 +853,7 @@ function matrixHalves(page) {
 		const b = e.target.closest("button");
 		if (b) show(Number(b.dataset.half));
 	});
+	counts();
 	page.addEventListener("mtx-column", (e) => {
 		const m = page.querySelector(`.tf[data-mtx-col="${e.detail}"]`)?.closest(".mod");
 		if (m) show(Number(m.dataset.half));
@@ -998,6 +1016,12 @@ function wireMatrixTargets(faders) {
 		layoutMatrix();
 	};
 	const soon = socket.batched(relabel);
+	// a depth left in a column the engine doesn't read keeps its fader
+	// (dimmed) so it can be seen and set back; an unused one shows its name alone
+	for (const f of faders) {
+		if (!(f.el.dataset.mtxCol in SHAPE_COLUMNS) || !f.el.dataset.osc) continue;
+		socket.onParam(f.el.dataset.osc, (v) => f.el.classList.toggle("set", Math.abs(v - 0.5) > 0.004));
+	}
 	for (const [col, [path]] of Object.entries(ADD_MTX_COLUMNS)) {
 		socket.onParam(path, (v) => {
 			dest[col] = Math.round(v * (ADD_DESTS.length - 1));
