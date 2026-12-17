@@ -63,7 +63,7 @@ LEVEL_WINDOW_DB = 2.0
 PEAK_LIMITED = 0.8  # below the level window with a peak within 2 dB of full scale: a note, not a warning
 TAIL_MAX_S = 8.0
 LOAD_MAX_PCT = 65.0   # offline render, 6 voices, on the Pi
-META_KEYS = ["slot", "name", "tags", "status", "hint", "showcases", "origin", "version", "date"]
+META_KEYS = ["slot", "name", "tags", "status", "hint", "showcases", "origin", "version", "date", "samples"]
 STATUSES = ["sketch", "voiced", "approved"]
 
 
@@ -171,8 +171,24 @@ def built_patch(p):
            "version": p.get("version", 1), "date": p.get("date", 0)}
     if p.get("hint"):
         out["hint"] = p["hint"]
+    if p.get("samples"):
+        out["samples"] = p["samples"]
     out["params"] = [{"index": q["index"], "val": q["val"]} for q in p["params"]]
     return out
+
+
+def bundled_samples():
+    """The samples in the jar (SampleLibrary.BUNDLED): all a factory patch may use."""
+    src = (SRC / "sample" / "SampleLibrary.java").read_text()
+    return re.findall(r'"([^"]+\.wav)"', re.search(r"BUNDLED\s*=\s*\{(.*?)\}", src, re.S).group(1))
+
+
+def take_samples(p, src):
+    """A patch's samples (by file name) from its source, or none."""
+    if any(src.get("samples") or []):
+        p["samples"] = src["samples"]
+    else:
+        p.pop("samples", None)
 
 
 # ---- sources --------------------------------------------------------------
@@ -257,6 +273,7 @@ def cmd_pull(a):
     p["version"] = src["version"]
     p["date"] = src.get("date", int(time.time() * 1000))
     p["params"] = src["params"]
+    take_samples(p, src)
     f = write_patch(p, paths)
     print(f'{what} slot {p["slot"]:2d} "{p["name"]}" {p["tags"]} -> {f.relative_to(REPO)}')
     if src["_from_version"] != src["version"]:
@@ -308,6 +325,7 @@ def cmd_list(a):
 
 def static_problems(bank, release):
     vocab, version = vocabulary(), current_version()
+    bundled = bundled_samples()
     known = set(vocab["type"] + vocab["character"] + vocab["behaviour"])
     errors, warnings = [], []
     names, slots = {}, {}
@@ -346,6 +364,9 @@ def static_problems(bank, release):
             errors.append(f"{where}: format v{p.get('version')}, current is v{version} (pull it again)")
         if not p.get("params"):
             errors.append(f"{where}: no parameters")
+        for s in p.get("samples") or []:
+            if s and s not in bundled:
+                errors.append(f'{where}: sample "{s}" is not in the jar (factory patches use {", ".join(bundled)})')
         if p.get("status") not in STATUSES:
             warnings.append(f'{where}: status "{p.get("status")}" (one of {", ".join(STATUSES)})')
         elif release and p.get("status") != "approved":
@@ -669,9 +690,15 @@ def editor_api(path, d, paths, vocab):
                 raise BankError("the synth didn't send " + ", ".join(missing[:5]))
             new = [{"index": q["index"], "val": 0.0 if q["index"] == WHEEL else float(d["values"][paths[q["index"]]])}
                    for q in p["params"]]
-            if all(abs(a["val"] - b["val"]) < 1e-6 for a, b in zip(new, p["params"])):
+            # the synth reports both oscillators' samples: kept where one plays Granular
+            gran = MODES.index("Granular")
+            samples = [name if round(d["values"].get(mode, 0) * (len(MODES) - 1)) == gran else ""
+                       for name, mode in zip(d["values"].get("samples") or ["", ""], ("/osc/mode", "/osc/2/mode"))]
+            samples = samples if any(samples) else []
+            if all(abs(a["val"] - b["val"]) < 1e-6 for a, b in zip(new, p["params"])) and samples == (p.get("samples") or []):
                 return {"ok": True, "message": f'"{p["name"]}": the synth has the same sound, nothing changed'}
             p["params"] = new
+            take_samples(p, {"samples": samples})
             stamp(p)
             edit.write(p, paths)
             what = f'"{p["name"]}": sound taken from the synth'
@@ -691,6 +718,7 @@ def editor_api(path, d, paths, vocab):
                     if src.get("hint"):
                         p["hint"] = src["hint"]
             p["version"], p["params"] = src["version"], src["params"]
+            take_samples(p, src)
             stamp(p)
             if target is None or not d.get("keepmeta"):
                 rename(edit, p, src["name"], paths)

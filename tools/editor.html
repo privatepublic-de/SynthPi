@@ -214,14 +214,16 @@ function connect() {
 	ws.onclose = () => { dot.className = 'dot err'; ws = null; renderSide(); say('The synth is not reachable', 'bad'); };
 	ws.onmessage = e => { if (capture) capture(String(e.data)); };
 }
-function sendParams(params) {
+function sendParams(params, samples) {
 	const mode = q => ['/osc/mode', '/osc/2/mode'].includes(state.paths[q.index]); // the engines first
 	const sorted = [...params].sort((a, b) => mode(b) - mode(a));
 	for (const q of sorted) if (state.paths[q.index]) ws.send(`${state.paths[q.index]}=${q.val}`);
+	// the samples as the patch has them (empty: the fallback); Root stays the patch's
+	(samples || ['', '']).forEach((name, i) => ws.send(`/command/sample=${i + 1} ${name || 'Voice.wav'}`));
 }
 function takeValues() { // every parameter value the synth has now: /command/updaterequest answers with all of them
 	return new Promise((resolve, reject) => {
-		const values = {};
+		const values = {}, samples = ['', ''];
 		const timer = setTimeout(() => { capture = null; reject(new Error('no answer from the synth')); }, 5000);
 		capture = text => {
 			let done = false;
@@ -230,9 +232,10 @@ function takeValues() { // every parameter value the synth has now: /command/upd
 				if (i < 0) continue;
 				const path = line.slice(0, i);
 				if (path === '/patch/name') done = true;
+				else if (/^\/osc\/[12]\/gran\/sample$/.test(path)) samples[+path[5] - 1] = line.slice(i + 1);
 				else if (!path.startsWith('/label/') && !path.startsWith('/option/')) { const v = parseFloat(line.slice(i + 1)); if (!isNaN(v)) values[path] = v; }
 			}
-			if (done) { clearTimeout(timer); capture = null; resolve(values); }
+			if (done) { clearTimeout(timer); capture = null; values.samples = samples; resolve(values); }
 		};
 		ws.send('/command/updaterequest=1');
 	});
@@ -252,7 +255,7 @@ $('#side').addEventListener('click', async e => {
 		const out = await api('meta', { file: p.file, name: form.name, slot: form.slot, tags: form.tags, hint: form.hint, showcases: form.showcases });
 		if (!out.error) { slot = form.slot; prefs.slot = slot; savePrefs(); form = null; renderBank(); renderSide(); }
 	}
-	else if (t.id === 'load') { sendParams(p.params); loaded = p.file; renderBank(); say(`“${p.name}” loaded into the synth`, 'ok'); }
+	else if (t.id === 'load') { sendParams(p.params, p.samples); loaded = p.file; renderBank(); say(`“${p.name}” loaded into the synth`, 'ok'); }
 	else if (t.id === 'take') {
 		if (loaded !== p.file && !confirm(`“${p.name}” wasn't loaded into the synth from here. Take whatever the synth has now as its sound anyway?`)) return;
 		try { const values = await takeValues(); await api('params', { file: p.file, values }); }
@@ -263,7 +266,7 @@ $('#side').addEventListener('click', async e => {
 		if (loaded === p.file) loaded = null;
 		await api('delete', { file: p.file });
 	}
-	else if (t.dataset.uplay) { const u = users[+t.dataset.uplay]; sendParams(u.params); loaded = null; renderBank(); say(`User patch “${u.name}” loaded into the synth`, 'ok'); }
+	else if (t.dataset.uplay) { const u = users[+t.dataset.uplay]; sendParams(u.params, u.samples); loaded = null; renderBank(); say(`User patch “${u.name}” loaded into the synth`, 'ok'); }
 	else if (t.dataset.uput) {
 		const u = users[+t.dataset.uput], keep = $('#keepmeta') ? $('#keepmeta').checked : false;
 		if (p && !confirm(`Replace the sound of “${p.name}” (slot ${slot}) with the user patch “${u.name}”?` + (keep ? `\nName, tags and hint of “${p.name}” stay.` : `\nIt takes the name “${u.name}” and its tags.`))) return;

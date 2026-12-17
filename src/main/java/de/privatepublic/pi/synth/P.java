@@ -15,6 +15,7 @@ import de.privatepublic.pi.synth.modules.fx.PlateReverb;
 import de.privatepublic.pi.synth.modules.mod.EnvADSR.EnvelopeParamConfig;
 import de.privatepublic.pi.synth.modules.osc.FmOscillator;
 import de.privatepublic.pi.synth.modules.osc.GranularOscillator;
+import de.privatepublic.pi.synth.sample.SampleLibrary;
 
 
 public class P {
@@ -163,6 +164,20 @@ public class P {
 	/** The current sound is now the unedited one. */
 	public static void markPatchClean() {
 		PATCH_BASELINE = TARGET_VAL.clone();
+		PATCH_BASELINE_SAMPLES = currentSamples();
+	}
+
+	/** The sample names the sound started from, with {@link #PATCH_BASELINE}. */
+	public static volatile String[] PATCH_BASELINE_SAMPLES = { "", "" };
+
+	/** Each oscillator's sample name now (SampleLibrary): what a patch stores. */
+	public static String[] currentSamples() {
+		return new String[] { SampleLibrary.selected(1), SampleLibrary.selected(2) };
+	}
+
+	/** Whether oscillator 1 or 2 is set to Granular (by the set values, as the comparison below). */
+	public static boolean isGranular(final int osc) {
+		return selectedOscillatorMode(TARGET_VAL[osc == 1 ? OSC_MODE : OSC2_MODE]) == OscillatorMode.GRANULAR;
 	}
 
 	/** True if a stored parameter of the sound differs from what it started
@@ -175,6 +190,13 @@ public class P {
 		for (int i=0;i<PARAM_STORE_SIZE;i++) {
 			if (OSC_PATH[i] != null && i != MOD_WHEEL && !isTuringStep(i)
 					&& Math.abs(TARGET_VAL[i] - base[i]) > 1e-4f) {
+				return true;
+			}
+		}
+		// a sample counts where its oscillator plays it
+		final String[] samples = PATCH_BASELINE_SAMPLES;
+		for (int osc = 1; osc <= 2; osc++) {
+			if (isGranular(osc) && !SampleLibrary.selected(osc).equals(samples[osc - 1])) {
 				return true;
 			}
 		}

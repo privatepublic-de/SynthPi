@@ -1,5 +1,6 @@
 package de.privatepublic.pi.synth;
 
+import de.privatepublic.pi.synth.sample.SampleLibrary;
 import de.privatepublic.pi.synth.modules.osc.AdditiveOscillator;
 import java.io.File;
 import java.io.FileInputStream;
@@ -70,6 +71,7 @@ public class PresetHandler {
 	public static void initPatch(int engine, int styleSlot) {
 		final InitSound init = initSound(engine, styleSlot);
 		P.setAllAtBufferStart(init.values);
+		applySamples(init.samples);
 		P.markPatchClean();
 		P.LAST_PATCH_LOAD_NANOS = System.nanoTime();
 		P.LAST_LOADED_PATCH_NAME = init.name;
@@ -84,10 +86,12 @@ public class PresetHandler {
 		public final String name;
 		public final String[] tags;
 		public final float[] values;
-		InitSound(String name, String[] tags, float[] values) {
+		public final String[] samples;
+		InitSound(String name, String[] tags, float[] values, String[] samples) {
 			this.name = name;
 			this.tags = tags;
 			this.values = values;
+			this.samples = samples;
 		}
 	}
 
@@ -115,7 +119,7 @@ public class PresetHandler {
 			name = style.name + " " + mode.label();
 			tags = withoutTemplate(style.tags);
 		}
-		return new InitSound(name, tags, v);
+		return new InitSound(name, tags, v, init != null ? init.samples : NO_SAMPLES);
 	}
 
 	/** The patch in slot {@code slot} of F1, or null. */
@@ -541,7 +545,29 @@ public class PresetHandler {
 			}
 		}
 		preset.put(K.PATCH_PARAMS_LIST.key(), params);
+		// the samples of the oscillators that play one
+		if (P.isGranular(1) || P.isGranular(2)) {
+			final JSONArray samples = new JSONArray();
+			for (int osc = 1; osc <= 2; osc++) samples.put(P.isGranular(osc) ? SampleLibrary.selected(osc) : "");
+			preset.put(K.PATCH_SAMPLES.key(), samples);
+		}
 		return preset;
+	}
+
+	/** No samples: the fallback on both oscillators. */
+	static final String[] NO_SAMPLES = { "", "" };
+
+	/** A stored patch's samples, by file name ({@link #NO_SAMPLES} without any). */
+	public static String[] samplesOf(JSONObject p) {
+		final JSONArray a = p.optJSONArray(K.PATCH_SAMPLES.key());
+		if (a == null) return NO_SAMPLES;
+		return new String[] { a.optString(0, ""), a.optString(1, "") };
+	}
+
+	/** Gives each oscillator its sample (SampleLibrary loads what it hasn't yet). */
+	public static void applySamples(final String[] samples) {
+		SampleLibrary.select(1, samples[0]);
+		SampleLibrary.select(2, samples[1]);
 	}
 
 	/**
@@ -676,6 +702,8 @@ public class PresetHandler {
 		final int version;
 		final int[] index;
 		final float[] val;
+		/** each oscillator's sample by file name, "" for none */
+		final String[] samples;
 
 		Patch(JSONObject p) {
 			name = p.getString(K.PATCH_NAME.key());
@@ -683,6 +711,7 @@ public class PresetHandler {
 			slot = p.optInt(K.PATCH_SLOT.key(), -1);
 			tags = PatchTags.of(p);
 			version = p.optInt("version", 1);
+			samples = samplesOf(p);
 			final JSONArray params = p.getJSONArray(K.PATCH_PARAMS_LIST.key());
 			final int[] ix = new int[params.length()];
 			final float[] v = new float[params.length()];
@@ -847,7 +876,8 @@ public class PresetHandler {
 	 * latest. Values as set (TARGET_VAL), the baseline it was edited from
 	 * (so it comes back edited, and Save still means its patch), name, tags,
 	 * id and bank. */
-	private record KeptSound(float[] values, float[] baseline, String name, String[] tags, String id, int bank) {}
+	private record KeptSound(float[] values, float[] baseline, String[] samples, String[] baselineSamples,
+			String name, String[] tags, String id, int bank) {}
 
 	private static volatile KeptSound kept = null;
 
@@ -861,7 +891,7 @@ public class PresetHandler {
 		if (!P.isPatchModified()) {
 			return;
 		}
-		kept = new KeptSound(P.TARGET_VAL.clone(), P.PATCH_BASELINE, P.LAST_LOADED_PATCH_NAME,
+		kept = new KeptSound(P.TARGET_VAL.clone(), P.PATCH_BASELINE, P.currentSamples(), P.PATCH_BASELINE_SAMPLES, P.LAST_LOADED_PATCH_NAME,
 				P.LAST_LOADED_PATCH_TAGS, P.LAST_LOADED_PATCH_ID, currentBank);
 	}
 
@@ -884,7 +914,9 @@ public class PresetHandler {
 		kept = null;
 		keepEditedSound();
 		P.setAllAtBufferStart(k.values);
+		applySamples(k.samples);
 		P.PATCH_BASELINE = k.baseline;
+		P.PATCH_BASELINE_SAMPLES = k.baselineSamples;
 		P.LAST_PATCH_LOAD_NANOS = System.nanoTime();
 		P.LAST_LOADED_PATCH_NAME = k.name;
 		P.LAST_LOADED_PATCH_TAGS = k.tags;
@@ -902,6 +934,7 @@ public class PresetHandler {
 		}
 		keepEditedSound();
 		P.setAllAtBufferStart(patchValues(patch));
+		applySamples(patch.samples);
 		P.markPatchClean();
 		P.LAST_PATCH_LOAD_NANOS = System.nanoTime();
 		P.LAST_LOADED_PATCH_NAME = patch.name;
@@ -1586,6 +1619,7 @@ public class PresetHandler {
 			final InitSound init = initSound(P.OscillatorMode.values()[0].ordinal(), -1);
 			P.setToDefaults();
 			P.setAll(init.values);
+			applySamples(init.samples);
 			P.markPatchClean();
 			P.LAST_LOADED_PATCH_NAME = init.name;
 			P.LAST_LOADED_PATCH_TAGS = init.tags;
@@ -1621,10 +1655,12 @@ public class PresetHandler {
 			if (stored != null && name.equals(stored.name)) {
 				P.setToDefaults();
 				P.setAll(patchValues(stored));
+				applySamples(stored.samples);
 				P.markPatchClean();
 			}
 			P.setToDefaults();
 			P.setAll(v);
+			applySamples(samplesOf(patch));
 			if (stored == null || !name.equals(stored.name)) {
 				P.markPatchClean();
 			}
@@ -1656,7 +1692,9 @@ public class PresetHandler {
 		PATCH_DATE("date"), 
 		PATCH_PARAM_INDEX("index"), 
 		PATCH_PARAM_VAL("val"), 
-		PATCH_PARAMS_LIST("params"), 
+		PATCH_PARAMS_LIST("params"),
+		/** each oscillator's sample, by file name ("" where it isn't Granular); missing: none */
+		PATCH_SAMPLES("samples"), 
 		
 		PREF_MIDI_CHANNEL("midichannel"), 
 		PREF_PITCH_BEND_RANGE("pitchbendrange"), 

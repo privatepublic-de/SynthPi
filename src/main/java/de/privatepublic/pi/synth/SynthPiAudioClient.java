@@ -167,6 +167,7 @@ public class SynthPiAudioClient implements AudioClient {
 		final String[] patchTags = P.LAST_LOADED_PATCH_TAGS;
 		final String patchId = P.LAST_LOADED_PATCH_ID;
 		final float[] patchBaseline = P.PATCH_BASELINE;
+		final String[] patchBaselineSamples = P.PATCH_BASELINE_SAMPLES;
 		try {
 			runWarmup();
 		} catch (Throwable t) {
@@ -181,6 +182,7 @@ public class SynthPiAudioClient implements AudioClient {
 		P.LAST_LOADED_PATCH_TAGS = patchTags;
 		P.LAST_LOADED_PATCH_ID = patchId;
 		P.PATCH_BASELINE = patchBaseline;
+		P.PATCH_BASELINE_SAMPLES = patchBaselineSamples;
 		de.privatepublic.pi.synth.modules.osc.AdditiveOscillator.forgetPlayedNotes(); // the warm-up's notes
 		log.info("JIT warmup complete in {} ms ({} buffers, {} estimated).",
 				(System.nanoTime() - t0) / 1000000, warmupBuffers, warmupExpected);

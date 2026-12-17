@@ -83,11 +83,13 @@ public final class SampleLibrary {
 
 	/**
 	 * Builds the fallback for this engine rate and gives it to both
-	 * oscillators. Again with another rate: every sample is built anew.
+	 * oscillators, then loads what they were given before (a sound restored
+	 * at startup). Again with another rate: every sample is built anew.
 	 */
 	public static synchronized void init(final float rate) {
 		if (rate == engineRate && fallback != null) return;
 		engineRate = rate;
+		final String[] before = wanted.clone();
 		cache.clear();
 		try {
 			fallback = loadNow(BUNDLED[0]);
@@ -108,6 +110,7 @@ public final class SampleLibrary {
 		for (int osc = 1; osc <= 2; osc++) {
 			wanted[osc - 1] = fallback.name;
 			publish(osc, fallback);
+			if (before[osc - 1] != null && !before[osc - 1].equals(fallback.name)) select(osc, before[osc - 1]);
 		}
 	}
 
@@ -120,7 +123,11 @@ public final class SampleLibrary {
 	 * fallback). Loaded already: at once; else when the loader has it.
 	 */
 	public static synchronized void select(final int osc, final String requested) {
-		if (fallback == null) throw new IllegalStateException("SampleLibrary.init first");
+		if (fallback == null) {
+			// before init (a sound restored at startup): init loads it
+			wanted[osc - 1] = requested == null || requested.isEmpty() ? null : requested;
+			return;
+		}
 		final String name = requested == null || requested.isEmpty() ? fallback.name : requested;
 		wanted[osc - 1] = name;
 		final Sample s = cache.get(name);
@@ -143,9 +150,11 @@ public final class SampleLibrary {
 		loader.execute(() -> load(name));
 	}
 
-	/** The sample name oscillator 1 or 2 asked for last (it may be loading). */
+	/** The sample name oscillator 1 or 2 asked for last (it may be loading,
+	 * or missing and the fallback playing): what a patch stores. */
 	public static synchronized String selected(final int osc) {
-		return wanted[osc - 1];
+		final String w = wanted[osc - 1];
+		return w != null ? w : BUNDLED[0];
 	}
 
 	/** Loads a sample for whoever still wants it; the fallback and a notice if it can't. */

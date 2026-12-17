@@ -12,6 +12,9 @@ import org.eclipse.jetty.websocket.api.Session;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import de.privatepublic.pi.synth.sample.Sample;
+import de.privatepublic.pi.synth.sample.SampleLibrary;
+import de.privatepublic.pi.synth.modules.osc.GranularOscillator;
 import de.privatepublic.pi.synth.FancyParam;
 import de.privatepublic.pi.synth.DisplayDimmer;
 import de.privatepublic.pi.synth.P;
@@ -62,6 +65,9 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 		PANIC("/command/panic"),
 		TEMPO("/command/tempo"),
 		MOD_VIEW("/command/modview"),
+		// before SAMPLE: find() matches prefixes
+		SAMPLE_PICK("/command/samplepick"),
+		SAMPLE("/command/sample"),
 		PARAMETER_MESSAGE("\\uNkNoWn");
 		
 		private String path;
@@ -86,7 +92,78 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 		MidiHandler.registerReceiver((IPitchBendReceiver)this);
 		MidiHandler.registerReceiver((IMidiNoteReceiver)this);
 		ClockInput.setBpmListener(this::sendToAll); // tempo source and readout
+		SampleLibrary.setListener(new SampleLibrary.Listener() {
+			@Override
+			public void sampleChanged(int osc, Sample sample) {
+				// a sample picked in the UI brings its root key along, once it's loaded
+				if (sample.name.equals(rootFromPick[osc - 1])) {
+					rootFromPick[osc - 1] = null;
+					takeRoot(osc, sample);
+				}
+			}
+			@Override
+			public void notice(String text) {
+				SynthPi.uiMessage(text + ".");
+				sendToAll("/patch/notice=" + text);
+			}
+		});
 		log.info("Initialized control message dispatcher");
+	}
+
+	/** A sample picked in the UI, until it is loaded: its root key sets Root. */
+	private final String[] rootFromPick = new String[2];
+
+	/** Root to the sample's own root key, if its file names one. */
+	private void takeRoot(int osc, Sample sample) {
+		if (sample.rootNote < 0) return;
+		final int ix = osc == 1 ? P.GRAN1_ROOT : P.GRAN2_ROOT;
+		P.set(ix, GranularOscillator.rootValue(sample.rootNote));
+		update(ix);
+	}
+
+	/**
+	 * "/command/sample=&lt;osc&gt; &lt;file name&gt;": oscillator 1 or 2 plays that
+	 * sample; with {@code takeRoot} ("/command/samplepick", a pick in the
+	 * UI) Root follows the file's root key where it has one.
+	 */
+	private void pickSample(String arg, boolean withRoot) {
+		final int sp = arg.indexOf(' ');
+		if (sp < 1) return;
+		final int osc;
+		try {
+			osc = Integer.parseInt(arg.substring(0, sp));
+		} catch (NumberFormatException e) {
+			return;
+		}
+		final String name = arg.substring(sp + 1).trim();
+		if ((osc != 1 && osc != 2) || !(SampleLibrary.isBundled(name) || SampleLibrary.isValidName(name))) {
+			log.warn("Bad sample pick: {}", arg);
+			return;
+		}
+		rootFromPick[osc - 1] = withRoot ? name : null;
+		SampleLibrary.select(osc, name);
+		final Sample now = SampleLibrary.current(osc);
+		if (withRoot && now != null && now.name.equals(name) && name.equals(rootFromPick[osc - 1])) {
+			// loaded already (no change to wait for)
+			rootFromPick[osc - 1] = null;
+			takeRoot(osc, now);
+		}
+		sendToAll(sampleMessage(osc));
+		sendModifiedIfFlipped();
+	}
+
+	/** "/osc/n/gran/sample=&lt;file name&gt;": the sample oscillator n asked for. */
+	private static String sampleMessage(int osc) {
+		return "/osc/" + osc + "/gran/sample=" + SampleLibrary.selected(osc) + "\n";
+	}
+
+	/** /patch/modified, if it flipped. */
+	private void sendModifiedIfFlipped() {
+		final boolean modified = P.isPatchModified();
+		if (modified != modifiedSent) {
+			modifiedSent = modified;
+			sendToAll("/patch/modified=" + (modified ? 1 : 0) + "\n");
+		}
 	}
 	
 	/**
@@ -236,6 +313,12 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 			case PANIC:
 				MidiHandler.INSTANCE.sendPanic();
 				break;
+			case SAMPLE_PICK: // picked in the UI: Root follows the file's root key
+				pickSample(msg.substring(msg.indexOf('=') + 1), true);
+				break;
+			case SAMPLE: // as a patch has it (bank editor): Root stays
+				pickSample(msg.substring(msg.indexOf('=') + 1), false);
+				break;
 			case MOD_VIEW: // live modulation marks off / on, for measurements (not stored; "=0" never gets here)
 				ModView.ENABLED = !msg.trim().endsWith("=off");
 				break;
@@ -314,6 +397,7 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 		completeMsg.append(AdditiveOscillator.nyquistView());
 		completeMsg.append("/config/programfrom0="+(P.PROGRAM_FROM_0?1:0)+"\n");
 		completeMsg.append("/patch/kept="+PresetHandler.keptName()+"\n");
+		completeMsg.append(sampleMessage(1)).append(sampleMessage(2));
 		completeMsg.append("/patch/slot="+PresetHandler.loadedPlace()+"\n");
 		completeMsg.append("/patch/name="+P.LAST_LOADED_PATCH_NAME);
 		String completeMessage = completeMsg.toString();

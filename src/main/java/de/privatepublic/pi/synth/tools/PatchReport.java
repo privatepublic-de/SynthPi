@@ -145,6 +145,7 @@ public final class PatchReport {
 
 	private static JSONObject render(JSONObject patch, File wav) throws IOException {
 		final float[] v = PresetHandler.valuesOf(patch);
+		PresetHandler.applySamples(PresetHandler.samplesOf(patch)); // loaded at once (synchronous)
 		P.setToDefaults();
 		de.privatepublic.pi.synth.util.Seeds.reset(0x5EEDL); // same noise, drift and shimmer every run
 		final AnalogSynth s = new AnalogSynth(false);
