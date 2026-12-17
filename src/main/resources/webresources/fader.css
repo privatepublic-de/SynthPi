@@ -2904,11 +2904,10 @@ body.desk #limiter > i {
 .env-live {
   display: none;
   position: absolute;
-  width: 16px;
-  height: 16px;
-  margin: -8px 0 0 -8px;
-  box-sizing: border-box;
-  border: 3px solid #fff;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  background: color-mix(in srgb, var(--ink) 70%, transparent);
   border-radius: 50%;
   pointer-events: none;
 }
@@ -3055,8 +3054,9 @@ body:not(.desk) .tm-steps {
 /* the desktop's curve where modulation has it now (fader-pads.js) */
 .xy-live-line {
   fill: none;
-  stroke: #fff;
-  stroke-width: 1.5;
+  stroke: var(--ink);
+  stroke-opacity: 0.35;
+  stroke-width: 1;
   stroke-linejoin: round;
 }
 /* crosshair: cutoff (vertical, through the peak) and resonance */
@@ -3178,9 +3178,12 @@ body:not(.desk) .tm-steps {
 }
 
 /* ---- live modulation marks (modview.js) ----------------------------------- */
-/* On the track's right edge: the range as a thin strip, the mark a short white
-   needle that also shows over the cap. --m, --lo, --hi: positions as --v. No
-   transition on the Pi (see .meter-ch): ten small steps a second. */
+/* Kept quiet, beside what they mark rather than over it: on a fader the range
+   is a thin strip just outside the track's right edge and the mark a small
+   arrow there pointing in; on the pad each axis's range is a bar on its edge
+   (cutoff along the bottom, resonance up the left) and the mark a small dot.
+   --m, --lo, --hi: positions as --v. No transition on the Pi (see .meter-ch):
+   ten small steps a second. */
 .tf-live,
 .tf-reach,
 .xy-live,
@@ -3191,47 +3194,58 @@ body:not(.desk) .tm-steps {
 }
 .tf.live .tf-live {
   display: block;
-  right: -4px;
-  width: 8px; /* clear of the value in the cap */
-  height: 4px;
-  margin-top: -2px;
+  right: -5px;
+  width: 4px;
+  height: 7px;
+  margin-top: -3.5px;
   top: calc(13px + (1 - var(--m, 0)) * (100% - 26px));
-  background: #fff;
-  border-radius: 2px;
-  box-shadow: 0 0 0 1.5px var(--well);
+  background: color-mix(in srgb, var(--ink) 80%, transparent);
+  clip-path: polygon(100% 0, 0 50%, 100% 100%);
 }
 .tf.reach .tf-reach {
   display: block;
-  right: 0;
-  width: 4px;
+  right: -4px;
+  width: 2px;
   top: calc(13px + (1 - var(--hi, 1)) * (100% - 26px));
   bottom: calc(13px + var(--lo, 0) * (100% - 26px));
-  background: color-mix(in srgb, var(--ink) 62%, var(--track));
-  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 35%, transparent);
+  border-radius: 1px;
 }
 /* the pad: an axis without modulation stays at the point's own --x / --y */
 .xy-field.livex .xy-live,
 .xy-field.livey .xy-live {
   display: block;
-  width: 16px;
-  height: 16px;
-  margin: -8px 0 0 -8px;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
   border-radius: 50%;
-  border: 3px solid #fff;
-  box-sizing: border-box;
+  background: color-mix(in srgb, var(--ink) 70%, transparent);
   left: calc(13px + var(--mx, var(--x, 0)) * (100% - 26px));
   top: calc(13px + (1 - var(--my, var(--y, 0))) * (100% - 26px));
-  box-shadow: 0 0 0 1.5px var(--well);
 }
 .xy-field.reachx .xy-reach,
 .xy-field.reachy .xy-reach {
   display: block;
-  left: calc(10px + var(--lox, var(--x, 0)) * (100% - 26px));
-  right: calc(10px + (1 - var(--hix, var(--x, 0))) * (100% - 26px));
-  top: calc(10px + (1 - var(--hiy, var(--y, 0))) * (100% - 26px));
-  bottom: calc(10px + var(--loy, var(--y, 0)) * (100% - 26px));
-  background: color-mix(in srgb, var(--ink) 20%, transparent);
-  border-radius: 3px;
+  inset: 0;
+}
+.xy-field.reachx .xy-reach::before,
+.xy-field.reachy .xy-reach::after {
+  content: "";
+  position: absolute;
+  background: color-mix(in srgb, var(--ink) 35%, transparent);
+  border-radius: 1.5px;
+}
+.xy-field.reachx .xy-reach::before {
+  bottom: 2px;
+  height: 3px;
+  left: calc(13px + var(--lox, 0) * (100% - 26px));
+  right: calc(13px + (1 - var(--hix, 0)) * (100% - 26px));
+}
+.xy-field.reachy .xy-reach::after {
+  left: 2px;
+  width: 3px;
+  top: calc(13px + (1 - var(--hiy, 0)) * (100% - 26px));
+  bottom: calc(13px + var(--loy, 0) * (100% - 26px));
 }
 body.desk .tf-live {
   transition: top 0.09s linear;
