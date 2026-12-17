@@ -1849,8 +1849,37 @@ body:not([data-delay-type="digital"]) .digital-only .tf-why {
 .fui .facet-tabs .n:empty {
   display: none;
 }
-.fui .facet-tabs .tag-clear {
+/* name search: right, before Clear (patches.js; the kiosk types it on
+   the on-screen keyboard) */
+.fui .facet-tabs .patch-search {
+  -webkit-appearance: none;
+  appearance: none;
+  align-self: center;
+  box-sizing: border-box;
+  width: 150px;
+  min-width: 0;
+  height: 30px;
   margin-left: auto;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--well);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.fui .facet-tabs .patch-search::placeholder {
+  color: var(--ink-off);
+}
+.fui .facet-tabs .patch-search:focus {
+  outline: none;
+  border-color: var(--hi);
+}
+.fui .facet-tabs .patch-search:not(:placeholder-shown) {
+  border-color: var(--hi);
+}
+.fui .facet-tabs .tag-clear {
+  margin-left: 4px;
   padding-right: 2px;
   color: var(--ink-dim);
 }
@@ -2596,6 +2625,20 @@ body.osk-open #savepatchwindow {
   top: 6px;
   transform: translate(-50%, 0);
   max-height: calc(100vh - 252px);
+}
+/* the patch browser too, while its name search is typed: the header's
+   buttons and the chips give their room to the matching patches (Done
+   brings them back) */
+body.osk-open #patchlistwindow {
+  top: 6px;
+  transform: translate(-50%, 0);
+  height: calc(100vh - 290px); /* + its padding: ends above the keyboard */
+  max-height: none;
+}
+body.osk-open #patchlistwindow .modal-header,
+body.osk-open #patchlistwindow .tag-band,
+body.osk-open #patchlistwindow .tag-band-labels {
+  display: none;
 }
 
 /* ---- Out strip (every page): volume, level meter, limiter, MIDI ----------- */

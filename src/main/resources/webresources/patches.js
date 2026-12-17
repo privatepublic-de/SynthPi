@@ -14,6 +14,7 @@
 import { socket } from "./socket.js";
 import * as modal from "./modal.js";
 import { isKiosk } from "./kiosk.js";
+import { initOnScreenKeyboard } from "./osk.js";
 import { OSC_ENGINES, ENGINE_PATHS, engineNameOf } from "./layout.js";
 import { InitPicker } from "./initpicker.js";
 import { BankGrid, FACTORY_BANKS, USER_BANKS, isUserBank, onNumbering, parsePlace, setFromZero, slotLabel } from "./banks.js";
@@ -50,6 +51,31 @@ class Patches {
 		onNumbering(() => this.items.forEach((item) => this._labelRow(item)));
 		this.vocab = null;
 		this.filter = loadFilter();
+		// name search: a part of the name, any case and accents; Clear empties
+		// it, and so does closing the browser (previous / next would step
+		// through its matches alone). The kiosk types it on the on-screen
+		// keyboard.
+		this.search = "";
+		this.searchEl = document.createElement("input");
+		this.searchEl.type = "search";
+		this.searchEl.className = "patch-search";
+		this.searchEl.placeholder = "Name";
+		this.searchEl.setAttribute("aria-label", "Search patch names");
+		this.searchEl.autocomplete = "off";
+		this.searchEl.spellcheck = false;
+		this.searchEl.addEventListener("input", () => {
+			this.search = foldName(this.searchEl.value.trim());
+			this._applyFilter();
+			this.loadWindow.querySelector(".listcontent").scrollTop = 0; // the first matches
+		});
+		if (isKiosk) initOnScreenKeyboard([this.searchEl]);
+		new MutationObserver(() => {
+			if (this.search && !this.loadWindow.classList.contains("shown")) {
+				this.searchEl.value = "";
+				this.search = "";
+				this._applyFilter();
+			}
+		}).observe(this.loadWindow, { attributes: true, attributeFilter: ["class"] });
 		// save dialog: the tags picked, kept while the dialog is open
 		this.saveTags = [];
 		this._tagsTouched = false;
@@ -351,7 +377,7 @@ class Patches {
 		this.initPicker?.setPatches(this.items);
 		this.noMatch = document.createElement("div");
 		this.noMatch.className = "empty";
-		this.noMatch.textContent = "No patch has all of these tags. Tap a lit tag to drop it, or Clear.";
+		this.noMatch.textContent = "No patch matches. Tap a lit tag to drop it, shorten the name, or Clear.";
 		this._renderFilter();
 		this._applyFilter();
 		this._scrollToCurrent(); // list arrived or changed while open
@@ -478,6 +504,7 @@ class Patches {
 	_matches(item, except, withTemplates = false) {
 		const f = this.filter;
 		if (!withTemplates && item.source === "factory" && item.tags.includes(TEMPLATE_TAG) && !f.type.includes(TEMPLATE_TAG)) return false;
+		if (this.search && !(item.folded ??= foldName(item.name)).includes(this.search)) return false;
 		for (const facet of FACETS) {
 			if (facet === except) continue;
 			const sel = f[facet];
@@ -523,13 +550,17 @@ class Patches {
 			b.setAttribute("role", "tab");
 			b.title = t.title;
 			b.innerHTML = `${t.label}<span class="n"></span>`;
+			// a tap on the shown tab folds its chips away (more rows of
+			// patches, on the Pi most of all); any tab unfolds them again
 			b.addEventListener("click", () => {
+				this.filter.fold = this.filter.tab === t.key && !this.filter.fold;
 				this.filter.tab = t.key;
 				this._applyFilter();
 			});
 			tabs.appendChild(b);
 			this.tabs.push({ el: b, ...t });
 		}
+		tabs.appendChild(this.searchEl);
 		const clear = document.createElement("button");
 		clear.type = "button";
 		clear.className = "tag-clear";
@@ -537,6 +568,8 @@ class Patches {
 		clear.textContent = "Clear";
 		clear.addEventListener("click", () => {
 			for (const facet of FACETS) this.filter[facet] = [];
+			this.searchEl.value = "";
+			this.search = "";
 			this._applyFilter();
 		});
 		tabs.appendChild(clear);
@@ -616,14 +649,14 @@ class Patches {
 		}
 		if (!FILTER_TABS.some((t) => t.key === f.tab)) f.tab = FILTER_TABS[0].key;
 		for (const t of this.tabs || []) {
-			const on = t.key === f.tab;
+			const on = t.key === f.tab && !f.fold;
 			const picked = t.facets.reduce((sum, k) => sum + f[k].length, 0);
 			t.el.classList.toggle("on", on);
 			t.el.setAttribute("aria-selected", on ? "true" : "false");
 			t.el.querySelector(".n").textContent = picked || "";
 			this.bands[t.key].hidden = !on;
 		}
-		if (this.clearBtn) this.clearBtn.classList.toggle("zero", !FACETS.some((k) => f[k].length > 0));
+		if (this.clearBtn) this.clearBtn.classList.toggle("zero", !this.search && !FACETS.some((k) => f[k].length > 0));
 		this.loadWindow.querySelectorAll(".patch-view button").forEach((b) => {
 			const on = b.dataset.view === f.view;
 			b.classList.toggle("on", on);
@@ -1048,6 +1081,11 @@ function tagBand(vocab, key, make) {
 	return band;
 }
 
+/** a name for the search: lower case, no accents */
+function foldName(name) {
+	return name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
 // engine tags before they were named as on the OSC page's Mode buttons:
 // a filter saved by an older version still finds its patches
 const OLD_ENGINE_TAGS = { BLEP: "VA", Wavetable: "Table" };
@@ -1056,7 +1094,10 @@ const FILTER_KEY = "synthpi.patchfilter";
 
 /** The list filter of this browser (a view setting, not synth state). */
 function loadFilter() {
-	const f = { view: "list", tab: "type", type: [], character: [], behaviour: [], auto: [], source: [] };
+	// folded: the chip band hidden under its tab, at first on the Pi page
+	// alone (its dialog shows five rows of patches under the chips)
+	const fold = !document.body.classList.contains("desk");
+	const f = { view: "list", tab: "type", fold, type: [], character: [], behaviour: [], auto: [], source: [] };
 	try {
 		const s = JSON.parse(localStorage.getItem(FILTER_KEY));
 		if (s && typeof s === "object") {
@@ -1065,6 +1106,7 @@ function loadFilter() {
 			if (s.source === "banks") f.view = "banks";
 			else if (SOURCE_TAGS[s.source]) s.source = [SOURCE_TAGS[s.source]];
 			if (FILTER_TABS.some((t) => t.key === s.tab)) f.tab = s.tab;
+			if (typeof s.fold === "boolean") f.fold = s.fold;
 			for (const k of FACETS) if (Array.isArray(s[k])) f[k] = s[k].filter((t) => typeof t === "string").map((t) => OLD_ENGINE_TAGS[t] || t);
 		}
 	} catch (_e) {

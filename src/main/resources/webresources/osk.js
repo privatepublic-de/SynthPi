@@ -149,7 +149,22 @@ export function initOnScreenKeyboard(inputs) {
 				}, 0);
 				return;
 			}
+			// A tap elsewhere (a patch in the browser's results): close the
+			// keyboard only once the tap is through, or the layout moves under
+			// the finger and the tap misses what it was meant for.
+			if (pointerDown) {
+				window.addEventListener("pointerup", () => setTimeout(() => {
+					if (input === i && document.activeElement !== i) hide();
+				}, 0), { once: true, capture: true });
+				return;
+			}
 			hide();
 		});
 	}
 }
+
+// a finger or button is down (the tap that blurs an input)
+let pointerDown = false;
+window.addEventListener("pointerdown", () => (pointerDown = true), true);
+window.addEventListener("pointerup", () => (pointerDown = false), true);
+window.addEventListener("pointercancel", () => (pointerDown = false), true);
