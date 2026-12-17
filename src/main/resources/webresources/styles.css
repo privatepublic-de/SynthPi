@@ -254,35 +254,6 @@ body.restarting.connecting .row {
   color: var(--color-darkened);
   margin-left: 6px;
 }
-/* Save stays reachable while the dialog scrolls */
-.settings-footer {
-  position: sticky;
-  bottom: -16px; /* .modal bottom padding */
-  margin: 4px -20px -16px;
-  padding: 10px 20px 16px;
-  background: var(--color-body);
-  border-top: 1px solid var(--color-dark);
-}
-/* like the save dialog's main button (fader.css .save-primary): bottom
-   right, same size */
-.settings-footer {
-  display: flex;
-  justify-content: flex-end;
-}
-.settings-form .settings-save {
-  height: 48px;
-  min-width: 140px;
-  padding: 0 22px;
-  background: var(--hi);
-  border: 1px solid var(--hi);
-  color: var(--hi-ink);
-  border-radius: 6px;
-  cursor: pointer;
-  font: inherit;
-  font-size: 16px;
-  font-weight: bold;
-}
-
 .settings-section-label {
   font-size: 13px;
   color: var(--color-darkened);

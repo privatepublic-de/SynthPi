@@ -2368,8 +2368,7 @@ body.osk-open #savepatchwindow .save-replace-open {
 .fui #settingswindow {
   width: 560px;
 }
-/* the dialog scrolls as a whole: title and × stay on top, like Save
-   Settings at the bottom (styles.css .settings-footer) */
+/* the dialog scrolls as a whole: title and × stay on top */
 .fui #settingswindow .modal-header {
   position: sticky;
   top: -16px; /* .modal top padding */
@@ -2410,18 +2409,36 @@ body.osk-open #savepatchwindow .save-replace-open {
   background: #4fb84f;
   box-shadow: 0 0 0 2px rgba(79, 184, 79, 0.3);
 }
-/* a setting's switch reads like the On chips: lamp, then "On" */
-.fui .settings-form .setting-row input[type="checkbox"] {
-  margin: 0 0 0 auto;
+/* a setting's on/off is a slide switch like those in the columns (the box
+   itself hidden in the row's label, the whole row toggles it); green like
+   the lamps, Settings has no page colour */
+.fui .settings-form .setting-row input.sw-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  box-shadow: none;
+  background: none;
 }
-.fui .settings-form .setting-row .sw-on {
-  margin: 0 4px 0 -10px; /* the row's gap is 16 px */
-  color: var(--ink-dim);
+.fui .settings-form .setting-row .sw-track {
+  --color: #4fb84f;
+  flex: 0 0 58px;
+  margin-left: auto;
 }
-.fui .settings-form input[type="checkbox"]:checked + .sw-on {
-  color: var(--ink);
+.fui .settings-form input.sw-input:checked + .sw-track {
+  border-color: var(--color);
+  background: color-mix(in srgb, var(--color) 32%, var(--well));
 }
-.fui .settings-form input[type="checkbox"]:focus-visible {
+.fui .settings-form input.sw-input:checked + .sw-track::after {
+  content: "On";
+  left: auto;
+  right: 2.5px;
+  background: var(--color);
+  color: #1a1715;
+}
+.fui .settings-form input[type="checkbox"]:focus-visible,
+.fui .settings-form input.sw-input:focus-visible + .sw-track {
   outline: 2px solid var(--hi);
   outline-offset: 2px;
 }

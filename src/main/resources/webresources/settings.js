@@ -1,7 +1,9 @@
 // Settings modal: MIDI port selection, polyphony, pitch bend range + fix, audio
 // buffer size, audio device, output limiter. Triggered by the gear button in the
-// status bar; uses /command/settings/load + /settings response, saves via
-// /command/settings/save with the full JSON object.
+// status bar; uses /command/settings/load + /settings response. Like every
+// control of the synth, a change applies at once (/command/settings/save with
+// the full JSON object); there is no Save button and nothing to lose on ×.
+// Only a new output device asks first: the synth restarts for it.
 //
 // The "transfer performance data" field still lives on the server but no longer
 // has UI. We preserve its current value on save (object spread of _lastSettings)
@@ -14,15 +16,16 @@ class Settings {
 	constructor() {
 		this.modalEl = document.getElementById("settingswindow");
 		this._lastSettings = null;
-		// Raw JSON of the last /settings answer; the dialog opens instantly from
-		// it and a newer answer only replaces the form while it's untouched.
+		// Raw JSON of the last /settings answer (or of what was sent since);
+		// the dialog opens instantly from it and a newer answer only replaces
+		// the form while it's untouched.
 		this._settingsJSON = null;
 		this._dirty = false;
 
 		const btn = document.getElementById("btn-settings");
 		if (btn) btn.addEventListener("click", () => this.open());
 		this.modalEl.addEventListener("input", () => (this._dirty = true));
-		this.modalEl.addEventListener("change", () => (this._dirty = true));
+		this.modalEl.addEventListener("change", (e) => this._changed(e));
 
 		socket.onCommand("/settings", (path, value) => {
 			if (value === this._settingsJSON) return;
@@ -50,9 +53,6 @@ class Settings {
 	open() {
 		if (this._settingsJSON === null) {
 			this.modalEl.querySelector(".settings-content").innerHTML = '<div class="loading">Loading settings …</div>';
-		} else if (this._dirty) {
-			// discard unsaved edits from last time; otherwise the form is current
-			this._render(JSON.parse(this._settingsJSON));
 		}
 		this._dirty = false;
 		modal.open(this.modalEl);
@@ -121,26 +121,22 @@ class Settings {
 				<div class="settings-section-label">Synth</div>
 				<label class="setting-row"><span>Polyphony</span> <select name="polyphonyvoices">${polyOptions}</select></label>
 				<label class="setting-row"><span>Pitch Bend Range</span> <select name="pitchbendrange">${bendOptions}</select></label>
-				<label class="setting-row"><span>Pitch Bend: macOS Mode <small>on for macOS; switch it if bends jump or go the wrong way</small></span> <input type="checkbox" name="pitchbendfix" ${s.pitchbendfix ? "checked" : ""}><span class="sw-on">On</span></label>
+				<label class="setting-row"><span>Pitch Bend: macOS Mode <small>on for macOS; switch it if bends jump or go the wrong way</small></span> <input type="checkbox" class="sw-input" name="pitchbendfix" ${s.pitchbendfix ? "checked" : ""}><span class="sw-track" aria-hidden="true"></span></label>
 				<div class="settings-section-label">Audio</div>
 				<label class="setting-row"><span>Buffer Size <small>needs restart</small></span> <select name="audiobuffersize">${bufferOptions}</select></label>
 				<label class="setting-row"><span>Output Device <small>needs restart</small></span> <select name="audiodevicename">${deviceOptions}</select></label>
-				<label class="setting-row"><span>Output Limiter</span> <input type="checkbox" name="limiterenabled" ${s.limiterenabled ? "checked" : ""}><span class="sw-on">On</span></label>
+				<label class="setting-row"><span>Output Limiter</span> <input type="checkbox" class="sw-input" name="limiterenabled" ${s.limiterenabled ? "checked" : ""}><span class="sw-track" aria-hidden="true"></span></label>
 				${s.displaybacklight ? `
 				<div class="settings-section-label">Display</div>
 				<label class="setting-row"><span>Brightness <small>lower = less power draw</small></span>
 					<span class="range-wrap"><input type="range" name="displaybrightness" min="10" max="100" step="5" value="${s.displaybrightness}">
 					<span class="displaybrightness-value">${s.displaybrightness}%</span></span></label>` : ""}
 				<div class="settings-section-label">MIDI Inputs</div>
-				<label class="setting-row"><span>Follow MIDI Clock <small>synced LFOs, loops and delay follow an incoming clock; off: always the tempo under Out</small></span> <input type="checkbox" name="midiclock" ${s.midiclock !== false ? "checked" : ""}><span class="sw-on">On</span></label>
-				<label class="setting-row"><span>Program Numbers From 0 <small>slots show the MIDI program number (0–127) instead of counting from 1</small></span> <input type="checkbox" name="programfrom0" ${s.programfrom0 ? "checked" : ""}><span class="sw-on">On</span></label>
+				<label class="setting-row"><span>Follow MIDI Clock <small>synced LFOs, loops and delay follow an incoming clock; off: always the tempo under Out</small></span> <input type="checkbox" class="sw-input" name="midiclock" ${s.midiclock !== false ? "checked" : ""}><span class="sw-track" aria-hidden="true"></span></label>
+				<label class="setting-row"><span>Program Numbers From 0 <small>slots show the MIDI program number (0–127) instead of counting from 1</small></span> <input type="checkbox" class="sw-input" name="programfrom0" ${s.programfrom0 ? "checked" : ""}><span class="sw-track" aria-hidden="true"></span></label>
 				${portsSection}
-				<div class="settings-footer">
-					<button class="settings-save" type="button">Save Settings</button>
-				</div>
 			</div>
 		`;
-		content.querySelector(".settings-save").addEventListener("click", () => this._save());
 		const poweroff = content.querySelector(".system-poweroff");
 		if (poweroff) {
 			poweroff.addEventListener("click", async () => {
@@ -169,7 +165,31 @@ class Settings {
 		}
 	}
 
-	_save() {
+	/** A setting changed: apply it now. A new output device restarts the
+	 * synth, so that one asks first and goes back if not. */
+	async _changed(e) {
+		const el = e.target;
+		if (!el.name) return; // the brightness slider: on release (change), not while dragged
+		if (el.name === "audiodevicename") {
+			const now = this._lastSettings.audiodevicename || "";
+			if (el.value === now) return;
+			const name = el.value || "the system default";
+			if (await modal.ask(`Play through ${name}?\nThe synth restarts for it.`, "Restart")) {
+				this._save(el.value);
+				modal.closeAll();
+			} else {
+				el.value = now;
+				el.dispatchEvent(new Event("change")); // not bubbling: only the select sheet's button follows
+			}
+			return;
+		}
+		this._save();
+	}
+
+	/** Sends the form. The output device only as confirmed (`device`):
+	 * a stored device that isn't connected shows as System Default, and
+	 * sending that along with another setting would restart the synth. */
+	_save(device = this._lastSettings.audiodevicename) {
 		const form = this.modalEl.querySelector(".settings-form");
 		const get = (name) => form.querySelector(`[name="${name}"]`);
 
@@ -182,7 +202,6 @@ class Settings {
 			};
 		});
 
-		const newDevice = get("audiodevicename").value;
 		const data = {
 			...this._lastSettings,
 			midiports,
@@ -190,7 +209,7 @@ class Settings {
 			pitchbendrange: parseInt(get("pitchbendrange").value),
 			pitchbendfix: get("pitchbendfix").checked,
 			audiobuffersize: parseInt(get("audiobuffersize").value),
-			audiodevicename: newDevice,
+			audiodevicename: device,
 			limiterenabled: get("limiterenabled").checked,
 			midiclock: get("midiclock").checked,
 			programfrom0: get("programfrom0").checked,
@@ -198,8 +217,9 @@ class Settings {
 		if (get("displaybrightness")) {
 			data.displaybrightness = parseInt(get("displaybrightness").value);
 		}
-		socket.send("/command/settings/save", JSON.stringify(data));
-		modal.closeAll();
+		this._lastSettings = data;
+		this._settingsJSON = JSON.stringify(data);
+		socket.send("/command/settings/save", this._settingsJSON);
 	}
 }
 
