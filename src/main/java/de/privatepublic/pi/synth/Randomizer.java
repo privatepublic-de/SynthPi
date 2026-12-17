@@ -8,6 +8,8 @@ import org.slf4j.LoggerFactory;
 import de.privatepublic.pi.synth.modules.mod.TuringMachine;
 import de.privatepublic.pi.synth.modules.osc.FmOscillator;
 import de.privatepublic.pi.synth.modules.osc.FmWaves;
+import de.privatepublic.pi.synth.modules.osc.GranularOscillator;
+import de.privatepublic.pi.synth.sample.SampleLibrary;
 
 /**
  * Random patches. An archetype sets the envelopes, the filter's sweep, the
@@ -63,14 +65,15 @@ public class Randomizer {
 		randomize(osc1, osc2);
 	}
 
-	/** An engine, weighted toward VA and Table. */
+	/** An engine, weighted toward VA and Table; Granular about one roll in twelve. */
 	private static P.OscillatorMode pickEngine() {
 		final float roll = fullRange();
-		if (roll < 0.36f) return P.OscillatorMode.BLEP;
-		if (roll < 0.63f) return P.OscillatorMode.WAVETABLE;
-		if (roll < 0.78f) return P.OscillatorMode.ADDITIVE;
-		if (roll < 0.90f) return P.OscillatorMode.EXITER;
-		return P.OscillatorMode.FM;
+		if (roll < 0.33f) return P.OscillatorMode.BLEP;
+		if (roll < 0.58f) return P.OscillatorMode.WAVETABLE;
+		if (roll < 0.72f) return P.OscillatorMode.ADDITIVE;
+		if (roll < 0.83f) return P.OscillatorMode.EXITER;
+		if (roll < 0.92f) return P.OscillatorMode.FM;
+		return P.OscillatorMode.GRANULAR;
 	}
 
 	/** A random patch with these engines. */
@@ -198,6 +201,33 @@ public class Randomizer {
 			if (struck ? enable(.8f) : enable(.15f)) P.setDirectly(P.FM_DECAY, range(wild ? .05f : .2f, .7f));
 			if (enable(.3f)) P.setDirectly(P.FM_KEY, range(.5f, .75f));
 		}
+
+		// Granular: any sample there is (the folder's too), its own root key;
+		// pads and drones drift slowly through it with Spray and long grains,
+		// played sounds read near real speed with shorter, denser grains;
+		// mostly Hann, now and then a harder window or a backwards playhead
+		final String[] samples = { "", "" };
+		if (osc1 == P.OscillatorMode.GRANULAR || osc2 == P.OscillatorMode.GRANULAR) {
+			final java.util.List<SampleLibrary.Entry> list = SampleLibrary.list();
+			final boolean slow = archetype == Archetype.PAD || archetype == Archetype.DRONE;
+			for (int i = 0; i < 2; i++) {
+				if ((i == 0 ? osc1 : osc2) != P.OscillatorMode.GRANULAR) continue;
+				final int o = i; // GRAN1_* + o
+				final String name = list.get(RANDOM.nextInt(list.size())).name();
+				samples[i] = name;
+				final int root = SampleLibrary.rootOf(name);
+				P.setDirectly(P.GRAN1_ROOT + o, GranularOscillator.rootValue(root >= 0 ? root : GranularOscillator.ROOT_DEFAULT));
+				P.setDirectly(P.GRAN1_POSITION + o, fullRange());
+				P.setDirectly(P.GRAN1_WIDTH + o, wild ? fullRange() : slow ? range(.55f, .85f) : range(.35f, .65f));
+				P.setDirectly(P.GRAN1_DENSITY + o, wild ? fullRange() : slow ? range(.45f, .75f) : range(.6f, .85f));
+				P.setDirectly(P.GRAN1_WINDOW + o, enable(wild ? .5f : .25f) ? fullRange() : 0);
+				final float move = slow ? range(.52f, .68f) : range(.68f, .8f);
+				P.setDirectly(P.GRAN1_MOVEMENT + o, enable(wild ? .35f : .1f) ? 1 - move : move);
+				P.setDirectly(P.GRAN1_SPRAY + o, enable(slow ? .7f : wild ? .5f : .2f) ? range(.1f, slow ? .6f : .35f) : 0);
+				P.setDirectly(P.GRAN1_KEY + o, wild && enable(.15f) ? 0 : 1);
+			}
+		}
+		PresetHandler.applySamples(samples);
 
 		// Sub oscillator — occasional bass weight, more often on basses. One:
 		// OSC 1's, OSC 2's where only that is VA (two would pile up the low end)

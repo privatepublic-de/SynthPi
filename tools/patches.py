@@ -56,7 +56,7 @@ MAC_USER = Path.home() / "synthpi" / "user-patches.json"
 OVERRIDE = "synthpi/factory-patches.json"  # relative to the home directory
 
 SLOTS = 128           # slots of factory bank F1 = program numbers (patches/BANKING.md)
-TEMPLATE_SLOTS = range(112, 128)  # engine Inits 112-116 (117-119 free), style templates 120-127
+TEMPLATE_SLOTS = range(112, 128)  # engine Inits 112-117 (118-119 free), style templates 120-127
 NAME_MAX = 16
 ENGINE_MIN = 8
 LEVEL_WINDOW_DB = 2.0

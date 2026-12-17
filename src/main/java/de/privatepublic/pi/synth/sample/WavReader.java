@@ -100,6 +100,34 @@ public final class WavReader {
 		return new Decoded(mono, rate, root, truncated);
 	}
 
+	/**
+	 * The root key alone (MIDI note from the {@code smpl} chunk, −1 if there
+	 * is none or the file isn't a WAV): walks the chunk headers and skips the
+	 * audio, so it costs a few reads, not the file.
+	 */
+	public static int rootNote(final InputStream source) {
+		try {
+			final InputStream in = source instanceof BufferedInputStream ? source : new BufferedInputStream(source, 4096);
+			final byte[] head = new byte[12];
+			if (readUpTo(in, head, 12) < 12 || !tag(head, 0, "RIFF") || !tag(head, 8, "WAVE")) return -1;
+			final byte[] ch = new byte[8];
+			while (readChunkHeader(in, ch)) {
+				final long size = u32(ch, 4);
+				if (tag(ch, 0, "smpl")) {
+					final byte[] s = new byte[16];
+					if (size < 16 || readUpTo(in, s, 16) < 16) return -1;
+					final long note = u32(s, 12);
+					return note <= 127 ? (int) note : -1;
+				}
+				if (tag(ch, 0, "data") && (size == 0 || size == 0xFFFFFFFFL)) return -1; // no way past it
+				skip(in, size + (size & 1));
+			}
+		} catch (IOException e) {
+			// unreadable: no root
+		}
+		return -1;
+	}
+
 	private static void checkFormat(int format, int channels, int rate, int bits, int blockAlign) throws WavException {
 		if (channels < 1) throw new WavException("no channels");
 		if (rate < 4000 || rate > 384000) throw new WavException("unusual sample rate " + rate);

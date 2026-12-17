@@ -246,6 +246,20 @@ public final class SampleLibrary {
 		return s;
 	}
 
+	/** A sample's root key (MIDI note, −1: none, or no such file): from the
+	 * loaded sample, else from the file's header. Not the audio thread. */
+	public static int rootOf(final String name) {
+		synchronized (SampleLibrary.class) {
+			final Sample s = cache.get(name);
+			if (s != null) return s.rootNote;
+		}
+		try (InputStream in = open(name)) {
+			return WavReader.rootNote(in);
+		} catch (IOException e) {
+			return -1;
+		}
+	}
+
 	/** Whether the samples folder has a file of that name. */
 	public static boolean exists(final String name) {
 		return isValidName(name) && new File(DIR, name).isFile();

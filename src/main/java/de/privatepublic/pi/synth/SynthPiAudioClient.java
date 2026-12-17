@@ -168,6 +168,8 @@ public class SynthPiAudioClient implements AudioClient {
 		final String patchId = P.LAST_LOADED_PATCH_ID;
 		final float[] patchBaseline = P.PATCH_BASELINE;
 		final String[] patchBaselineSamples = P.PATCH_BASELINE_SAMPLES;
+		// the random rounds pick samples too: the sound's own come back after
+		final String[] samples = P.currentSamples();
 		try {
 			runWarmup();
 		} catch (Throwable t) {
@@ -183,6 +185,7 @@ public class SynthPiAudioClient implements AudioClient {
 		P.LAST_LOADED_PATCH_ID = patchId;
 		P.PATCH_BASELINE = patchBaseline;
 		P.PATCH_BASELINE_SAMPLES = patchBaselineSamples;
+		PresetHandler.applySamples(samples);
 		de.privatepublic.pi.synth.modules.osc.AdditiveOscillator.forgetPlayedNotes(); // the warm-up's notes
 		log.info("JIT warmup complete in {} ms ({} buffers, {} estimated).",
 				(System.nanoTime() - t0) / 1000000, warmupBuffers, warmupExpected);
