@@ -1478,6 +1478,17 @@ body.notestrip-open .page[data-page="fx"] .mod {
   overflow: hidden;
   font-variant-numeric: tabular-nums;
 }
+/* a glyph fader's cap (Granular's Window): the value's shape */
+.tf-cap svg {
+  width: 24px;
+  height: 13px;
+  vertical-align: middle;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
 .tf label {
   order: -1; /* label above the track, right under the module header */
   box-sizing: border-box;

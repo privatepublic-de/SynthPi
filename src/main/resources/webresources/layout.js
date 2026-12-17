@@ -80,7 +80,9 @@
 //             rest: the step a double-tap returns to (default 0). Value
 //             text from the synth (wave and ratio names)
 //   glyphs    select: the options as wave symbols (controls.js GLYPHS), their
-//             names as tooltips; a strip always has them
+//             names as tooltips; a strip always has them. Stepped fader:
+//             the cap draws the value's shape (fader.js CAP_GLYPHS, keyed
+//             by the synth's value name: Granular's Window)
 //   hideLabel select: no label line over the options (the Sub's Wave: the
 //             module title says it); still its accessible name
 //   mod       fader: the matrix column (matrix.js TARGETS index) that
@@ -310,7 +312,7 @@ function granOsc(n) {
 			{ kind: "fader", path: p("density"), label: "Density", serverLabel: true, col: 3 },
 			{ kind: "fader", path: p("movement"), label: "Movement", bipolar: true, serverLabel: true, col: 1, row: 2 },
 			{ kind: "fader", path: p("spray"), label: "Spray", serverLabel: true, col: 2, row: 2 },
-			{ kind: "fader", path: p("window"), label: "Window", steps: 4, col: 3, row: 2 },
+			{ kind: "fader", path: p("window"), label: "Window", steps: 4, glyphs: true, col: 3, row: 2 },
 		],
 	};
 }

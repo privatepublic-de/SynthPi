@@ -71,6 +71,16 @@ for (const t of ["pointerdown", "pointermove", "pointerup", "pointercancel"]) {
 }
 
 
+/** Shapes a glyph fader's cap draws for the synth's value names (layout.js
+ * glyphs): Granular's grain windows, one grain each, its rise and fall. */
+const capGlyph = (d) => `<svg viewBox="0 0 28 14" aria-hidden="true"><path d="${d}"/></svg>`;
+const CAP_GLYPHS = {
+	Hann: capGlyph("M2 12 C7.5 12 9.5 2 14 2 S20.5 12 26 12"),
+	Tri: capGlyph("M2 12 L14 2 L26 12"),
+	Trapez: capGlyph("M2 12 L8 2 L20 2 L26 12"),
+	Square: capGlyph("M2 12 L3 2 L25 2 L26 12"),
+};
+
 /**
  * The value over the finger while a fader is dragged: the cap under the
  * finger can't be read. One element for all faders, on the body (outside
@@ -95,7 +105,7 @@ const dragBubble = {
 		// the page's colour (--color is set on the page, the bubble is on the body)
 		this.el.style.setProperty("--color", getComputedStyle(fader.el).getPropertyValue("--color"));
 		this.name.textContent = fader.labelEl.textContent;
-		this.text(fader.cap.textContent);
+		this.text(fader.capValue());
 		this.el.hidden = false;
 		this.move(e);
 		return true;
@@ -151,6 +161,7 @@ class TouchFader {
 		this.active = false;
 		this.lastTap = 0;
 		this.horiz = el.classList.contains("horiz");
+		this.capGlyphs = el.dataset.capGlyphs !== undefined;
 		this.steps = this.bipolar ? 0 : parseInt(el.dataset.steps || "0", 10);
 		if (this.steps < 2) this.steps = 0;
 		this.rest = this.steps ? parseInt(el.dataset.rest || "0", 10) / (this.steps - 1) : 0;
@@ -214,11 +225,25 @@ class TouchFader {
 			if (this.useServerLabel) {
 				socket.onLabel(this.path, (value) => {
 					this.serverLabel = true;
-					this.cap.textContent = formatLabel(value);
+					const t = formatLabel(value);
+					this.capText = t;
+					// a glyph fader (layout.js glyphs: Granular's Window) draws
+					// the value's shape; its name stays for the bubble and aria
+					if (this.capGlyphs && CAP_GLYPHS[t]) {
+						this.cap.innerHTML = CAP_GLYPHS[t];
+						this.cap.title = t;
+					} else {
+						this.cap.textContent = t;
+					}
 					this._valueText();
 				});
 			}
 		}
+	}
+
+	/** the value as text: the synth's name for it where the cap shows a glyph */
+	capValue() {
+		return this.serverLabel && this.capText !== undefined ? this.capText : this.cap.textContent;
 	}
 
 	setLabel(text) {
@@ -405,8 +430,8 @@ class TouchFader {
 	}
 
 	_valueText() {
-		this.el.setAttribute("aria-valuetext", this.cap.textContent);
-		if (this.bubble) dragBubble.text(this.cap.textContent);
+		this.el.setAttribute("aria-valuetext", this.capValue());
+		if (this.bubble) dragBubble.text(this.capValue());
 	}
 }
 
