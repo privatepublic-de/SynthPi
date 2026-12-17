@@ -35,7 +35,7 @@ body.fui.desk {
 .desk #main {
   flex: 1 1 auto;
   display: grid;
-  grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)) 76px;
+  grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)) 62px;
   grid-template-rows: repeat(var(--rows, 1), minmax(0, 1fr));
   max-height: calc(var(--rows, 1) * 720px);
 }

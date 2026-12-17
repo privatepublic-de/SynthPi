@@ -695,7 +695,16 @@ document.addEventListener("pointerdown", (e) => {
  * number and a bar filling it from the right), and the header light
  * (connection, fader.css) flashing on MIDI notes. */
 function initOutStrip() {
-	const meters = [document.getElementById("meter-l"), document.getElementById("meter-r")];
+	// the level meter fills the Volume track in place of its fill, left channel
+	// left, under the cap: a sign of life and the overall level, the cap's
+	// value stays the number to read
+	const track = document.querySelector('#outstrip .tf[data-osc="/amp/volume"] .tf-track');
+	const box = document.createElement("div");
+	box.className = "tf-meters";
+	box.setAttribute("aria-hidden", "true"); // the slider is Volume
+	box.innerHTML = '<div class="meter-ch"><i></i></div><div class="meter-ch"><i></i></div>';
+	track.prepend(box); // under the cap and the live marks
+	const meters = [...box.querySelectorAll("i")];
 	// linear peak -> % of a -48..0 dBFS scale
 	const toPct = (v) => (v > 0 ? Math.max(0, Math.min(100, ((20 * Math.log10(v) + 48) / 48) * 100)) : 0);
 	socket.onCommand("/meter/out", (_p, value) => {

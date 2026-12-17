@@ -2588,7 +2588,7 @@ body:not(.desk) #outstrip {
   margin-left: auto;
 }
 #outstrip {
-  flex: 0 0 76px;
+  flex: 0 0 62px;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -2636,21 +2636,25 @@ body.connected #midi-led.on {
   flex: 1;
   min-height: 0;
   display: flex;
-  gap: 3px;
-  padding: 0 4px; /* even: a meter bar on either side of the fader */
+  padding: 0 2px;
 }
 .out-body .tf {
   flex: 1;
 }
-.meter {
+/* the level meter inside the Volume track, in place of its fill (fader.js) */
+#outstrip .tf-fill {
+  display: none;
+}
+.tf-meters {
+  position: absolute;
+  inset: 3px;
   display: flex;
   gap: 2px;
-  padding-top: 20px; /* start level with the fader track, below its label */
 }
 .meter-ch {
   position: relative;
-  width: 5px;
-  border-radius: 2px;
+  flex: 1;
+  border-radius: 3px;
   overflow: hidden;
   /* -48..0 dBFS: green to -12 dB (75%), amber to -3 dB (93.75%), red above */
   background: linear-gradient(to top, #5fbf5f 0%, #5fbf5f 75%, #e9a84a 75%, #e9a84a 93.75%, #e05a4f 93.75%);

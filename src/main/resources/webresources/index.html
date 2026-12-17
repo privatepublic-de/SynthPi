@@ -38,10 +38,8 @@
     <aside id="outstrip" class="cat4">
       <header><span class="t">Out</span><span class="sp"></span><span id="midi-led" title="Connection to the synth (flashes on MIDI notes)"></span></header>
       <div class="out-body">
-        <!-- the level meter flanks the fader: left channel left, right right -->
-        <div class="meter" title="Output level (left)"><div class="meter-ch"><i id="meter-l"></i></div></div>
+        <!-- the level meter sits in the Volume track (left and right channel), under the cap: fader.js -->
         <div class="tf" data-osc="/amp/volume" data-label="Volume" data-mtx="14"></div>
-        <div class="meter" title="Output level (right)"><div class="meter-ch"><i id="meter-r"></i></div></div>
       </div>
       <div id="limiter" title="Output limiter: gain reduction (bar: 0 to −12 dB)"><i></i><span>LIM</span></div>
       <!-- tempo of the synced LFOs, loops and delay (tempo.js) -->
