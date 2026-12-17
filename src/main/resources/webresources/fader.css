@@ -1554,25 +1554,32 @@ body[data-filter-routing="serial"] .tf.split-only > label,
 body:not([data-delay-type="digital"]) .tf.digital-only > label {
   opacity: 0.4; /* still legible on the Pi's panel, but clearly off */
 }
-/* a ghost fader: no value, its empty track says why (layout-render GHOST_WHY) */
+/* a ghost fader: no track, no value, only an outline of where it goes and
+   a short note at its top saying why (layout-render GHOST_WHY): an empty
+   place, not a second control that looks stuck */
 body[data-filter-routing="serial"] .split-only .tf-track > :not(.tf-why),
 body:not([data-delay-type="digital"]) .digital-only .tf-track > :not(.tf-why) {
   display: none;
+}
+body[data-filter-routing="serial"] .split-only .tf-track,
+body:not([data-delay-type="digital"]) .digital-only .tf-track {
+  background: transparent;
+  box-shadow: none;
+  outline: 1px dashed var(--line);
+  outline-offset: -1px;
 }
 .tf-why {
   display: none;
   position: absolute;
   inset: 0;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  writing-mode: vertical-rl;
-  transform: rotate(180deg); /* reads bottom to top, like a fader label */
-  font-size: 12px;
-  line-height: 1.2;
-  white-space: nowrap;
+  padding: 8px 2px 0;
+  font-size: 11px;
+  line-height: 1.25;
+  text-align: center;
   overflow: hidden;
-  color: var(--ink);
-  opacity: 0.7;
+  color: var(--ink-off);
 }
 body[data-filter-routing="serial"] .split-only .tf-why,
 body:not([data-delay-type="digital"]) .digital-only .tf-why {

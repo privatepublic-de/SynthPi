@@ -771,8 +771,13 @@ class Patches {
 		// Pre-fill name input from current patch name display.
 		const nameInput = document.getElementById("savename");
 		// A late /saveinfo reply must not overwrite a name being typed.
+		// A sound that only Save as New can keep (a factory patch, an edit
+		// of one) gets a name no patch has yet ("Squelch 2"): two patches of
+		// one name read as the same sound in the list.
 		if (!this._nameTouched) {
-			nameInput.value = fromTemplate || !this.patchNameDisplay ? "" : this.patchNameDisplay.textContent;
+			const name = fromTemplate || !this.patchNameDisplay ? "" : this.patchNameDisplay.textContent;
+			const own = this.saveLoaded && this.saveLoaded.source === "user";
+			nameInput.value = name && !own ? this._freeName(name) : name;
 		}
 		this._renderSaveActions();
 		this._renderSlots(info.existingPatches || []);
@@ -783,6 +788,19 @@ class Patches {
 			nameInput.focus();
 			nameInput.select();
 		}
+	}
+
+	/** `name`, or if a patch has it the first "name 2", "name 3", … none has */
+	_freeName(name) {
+		const taken = new Set(this.items.map((i) => i.name.toLowerCase()));
+		if (!taken.has(name.toLowerCase())) return name;
+		const m = name.match(/^(.*\S)\s+(\d+)$/);
+		const base = m ? m[1] : name;
+		for (let n = m ? Number(m[2]) + 1 : 2; n < 1000; n++) {
+			const next = `${base} ${n}`;
+			if (!taken.has(next.toLowerCase())) return next;
+		}
+		return name;
 	}
 
 	/** The save buttons and the line under them say what will happen. */
