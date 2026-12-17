@@ -172,6 +172,20 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 	private final float[] gPhInc = new float[GRAINS];
 	/** Where OSC 2's sync sends a grain's read back to: its start, at the phase of a cycle's start. */
 	private final float[] gRestart = new float[GRAINS];
+	// a grain to start in this buffer, per slot (gStartAt: its sample, -1 none)
+	private final int[] gStartAt = new int[GRAINS];
+	private final float[][] nData = new float[GRAINS][];
+	private final float[][] nWin = new float[GRAINS][];
+	private final int[] nLen = new int[GRAINS];
+	private final int[] nIdx = new int[GRAINS];
+	private final float[] nFrac = new float[GRAINS];
+	private final float[] nScale = new float[GRAINS];
+	private final float[] nPhInc = new float[GRAINS];
+	private final float[] nRestart = new float[GRAINS];
+	// per buffer: each sample's read step, the grain sum, the sum after a sync
+	private final float[] rateBuf = new float[P.SAMPLE_BUFFER_SIZE];
+	private final float[] accBuf = new float[P.SAMPLE_BUFFER_SIZE];
+	private final float[] afterBuf = new float[P.SAMPLE_BUFFER_SIZE];
 	private int next = 0;
 
 	private float head = 0;       // playhead, share of the sample
@@ -375,6 +389,14 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 		// a root period in level-0 samples
 		final float rootPeriod = sr / rootHz;
 
+		// pass 1, per sample: pitch, the note's cycle, where grains start.
+		// A slot starts at most one grain per buffer: a slot comes round
+		// every GRAINS grains, at least 8 × 240 samples apart.
+		final float[] rates = rateBuf;
+		final int[] startAt = gStartAt;
+		final boolean[] sync = syncOnFrameBuffer;
+		final boolean syncHere = syncIs;
+		for (int g = 0; g < GRAINS; g++) startAt[g] = -1;
 		for (int i = from; i < to; i++) {
 			if (effFreq != targetFreq) {
 				if (effFreq < targetFreq) effFreq += glide;
@@ -396,8 +418,10 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 			cyc += freq * invSr;
 			final boolean wrapped = cyc >= 1;
 			if (wrapped) cyc -= (int) cyc;
+			if (!second) sync[i] = wrapped;
 			final float rateRaw = freq * invBase; // level-0 samples per output sample
 			final float rate = rateRaw > 0 ? rateRaw : 0;
+			rates[i] = rate;
 
 			// a new grain
 			wait -= 1;
@@ -439,93 +463,69 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 				int pi = (int) pos;
 				if (pi >= lk) pi = lk - 1;
 				final float glen = Math.min(widthMs(clamp01(widCtl + lfoVal * widLfo + modEnvVal * widEnv1)) * sr * .001f, lenMax);
-				on[g] = true;
-				data[g] = s.level[k];
-				wins[g] = win;
-				len[g] = lk;
-				idx[g] = pi;
-				frac[g] = pos - pi;
-				scale[g] = sc;
-				ph[g] = 0;
-				phInc[g] = WIN_SIZE / (glen > 16 ? glen : 16);
+				startAt[g] = i;
+				nData[g] = s.level[k];
+				nWin[g] = win;
+				nLen[g] = lk;
+				nIdx[g] = pi;
+				nFrac[g] = pos - pi;
+				nScale[g] = sc;
+				nPhInc[g] = WIN_SIZE / (glen > 16 ? glen : 16);
 				// sync: back to the start, less the cycle gone by (Key on aligned it to cyc)
 				float rp = keyTrack ? pos - cyc * rootPeriod * sc : pos;
 				rp -= (float) Math.floor(rp / lk) * lk;
-				restart[g] = rp >= 0 && rp < lk ? rp : 0;
+				nRestart[g] = rp >= 0 && rp < lk ? rp : 0;
 			}
+			if (syncHere && sync[i]) cyc = 0; // the cycle starts over with OSC 1's
+		}
 
-			// the grains
-			float val = 0;
-			for (int g = 0; g < GRAINS; g++) {
-				if (!on[g]) continue;
-				final float[] d = data[g];
-				final int j = idx[g];
-				final float t = frac[g];
-				// 4-point Catmull-Rom around frame j (padded: frame j at j + 1)
-				final float xm1 = d[j], x0 = d[j + 1], x1 = d[j + 2], x2 = d[j + 3];
-				final float c1 = .5f * (x1 - xm1);
-				final float c2 = xm1 - 2.5f * x0 + 2 * x1 - .5f * x2;
-				final float c3 = .5f * (x2 - xm1) + 1.5f * (x0 - x1);
-				final float y = ((c3 * t + c2) * t + c1) * t + x0;
-				final float p = ph[g];
-				final int wi = (int) p;
-				final float[] w = wins[g];
-				val += y * (w[wi] + (w[wi + 1] - w[wi]) * (p - wi));
-				// on
-				float inc = rate * scale[g];
-				if (inc > INC_MAX) inc = INC_MAX;
-				float f = t + inc;
-				final int adv = (int) f;
-				int jn = j + adv;
-				if (jn >= len[g]) jn -= len[g];
-				idx[g] = jn;
-				frac[g] = f - adv;
-				final float pn = p + phInc[g];
-				if (pn >= WIN_SIZE) {
-					on[g] = false;
-					data[g] = null;
-				}
-				ph[g] = pn;
+		// pass 2, grain by grain over the buffer (its state stays in registers):
+		// the sum before OSC 2's sync, and at a sync the sum after it
+		final float[] acc = accBuf, aft = afterBuf;
+		for (int i = from; i < to; i++) { acc[i] = 0; aft[i] = 0; }
+		for (int g = 0; g < GRAINS; g++) {
+			final int at = startAt[g];
+			if (on[g]) {
+				// the grain playing, until it ends (or a new one takes its place)
+				playGrain(g, from, at >= 0 ? at : to, rates, sync, syncHere, acc, aft);
 			}
-			val *= gainRamp;
+			if (at >= 0) {
+				on[g] = true;
+				data[g] = nData[g];
+				wins[g] = nWin[g];
+				len[g] = nLen[g];
+				idx[g] = nIdx[g];
+				frac[g] = nFrac[g];
+				scale[g] = nScale[g];
+				ph[g] = 0;
+				phInc[g] = nPhInc[g];
+				restart[g] = nRestart[g];
+				nData[g] = null; // no hold on a sample swapped out
+				playGrain(g, at, to, rates, sync, syncHere, acc, aft);
+			}
+		}
+
+		// pass 3: level, ring, sync's fade, out
+		for (int i = from; i < to; i++) {
+			float val = acc[i] * gainRamp;
 			gainRamp += gainStep;
-
 			if (second) {
-				if (syncIs && syncOnFrameBuffer[i]) {
+				final float lfoVal = lfo.bufferedValueAt(i);
+				if (syncHere && sync[i]) {
 					// hard sync: with OSC 1's cycle every grain reads from its
-					// start again (its window runs on), the cycle starts over;
-					// fade the jump
-					float after = 0;
-					for (int g = 0; g < GRAINS; g++) {
-						if (!on[g]) continue;
-						final float rp = restart[g];
-						final int rj = (int) rp;
-						final float rt = rp - rj;
-						idx[g] = rj;
-						frac[g] = rt;
-						final float[] d = data[g];
-						final float xm1 = d[rj], x0 = d[rj + 1], x1 = d[rj + 2], x2 = d[rj + 3];
-						final float y = ((((.5f * (x2 - xm1) + 1.5f * (x0 - x1)) * rt + (xm1 - 2.5f * x0 + 2 * x1 - .5f * x2)) * rt
-								+ .5f * (x1 - xm1)) * rt) + x0;
-						final float p = ph[g];
-						final int wi = (int) p;
-						final float[] w = wins[g];
-						after += y * (w[wi] + (w[wi + 1] - w[wi]) * (p - wi));
-					}
-					after *= gainRamp;
+					// start again (its window runs on); fade the jump
+					final float after = aft[i] * gainRamp;
 					syncCorrection += val - after;
 					syncFadeRemaining = SYNC_FADE_SAMPLES;
 					syncCorrectionStep = syncCorrection / SYNC_FADE_SAMPLES;
-					cyc = 0;
 					val = after;
 				}
-				final float ring = clamp01(ringCtl + lfoVal * modAmount * lfoRingAmt + modEnvVal * ampModAmount);
+				final float ring = clamp01(ringCtl + lfoVal * modAmount * lfoRingAmt + modEnvBuf[i] * ampModAmount);
 				outBuf[i] = (val + applySyncCorrection()) * (1 + ring * (am_buffer[i] - 1)) * vol;
 			}
 			else {
 				am_buffer[i] = val;
 				outBuf[i] = val * vol;
-				syncOnFrameBuffer[i] = wrapped;
 			}
 		}
 
@@ -539,5 +539,56 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 		rnd = seed;
 		gainPrev = gain;
 		effectiveFrequency = effFreq;
+	}
+
+	/**
+	 * Grain g from sample {@code a} to {@code b} (or until its window ends):
+	 * adds it to {@code acc}; at OSC 2's sync it reads from its restart and
+	 * adds that to {@code aft}. Its state stays in locals for the run.
+	 */
+	private void playGrain(final int g, final int a, final int b, final float[] rates, final boolean[] sync,
+			final boolean syncHere, final float[] acc, final float[] aft) {
+		final float[] d = gData[g];
+		final float[] w = gWin[g];
+		final int len = gLen[g];
+		final float sc = gScale[g], phInc = gPhInc[g], rp = gRestart[g];
+		int j = gIdx[g];
+		float t = gFrac[g], p = gPh[g];
+		for (int i = a; i < b; i++) {
+			// 4-point Catmull-Rom around frame j (padded: frame j at j + 1)
+			final float xm1 = d[j], x0 = d[j + 1], x1 = d[j + 2], x2 = d[j + 3];
+			final float c1 = .5f * (x1 - xm1);
+			final float c2 = xm1 - 2.5f * x0 + 2 * x1 - .5f * x2;
+			final float c3 = .5f * (x2 - xm1) + 1.5f * (x0 - x1);
+			final float y = ((c3 * t + c2) * t + c1) * t + x0;
+			final int wi = (int) p;
+			acc[i] += y * (w[wi] + (w[wi + 1] - w[wi]) * (p - wi));
+			// on
+			float inc = rates[i] * sc;
+			if (inc > INC_MAX) inc = INC_MAX;
+			final float f = t + inc;
+			final int adv = (int) f;
+			j += adv;
+			if (j >= len) j -= len;
+			t = f - adv;
+			p += phInc;
+			if (p >= WIN_SIZE) {
+				gOn[g] = false;
+				gData[g] = null;
+				return;
+			}
+			if (syncHere && sync[i]) {
+				j = (int) rp;
+				t = rp - j;
+				final float ya = d[j], y0 = d[j + 1], y1 = d[j + 2], y2 = d[j + 3];
+				final float after = ((((.5f * (y2 - ya) + 1.5f * (y0 - y1)) * t + (ya - 2.5f * y0 + 2 * y1 - .5f * y2)) * t
+						+ .5f * (y1 - ya)) * t) + y0;
+				final int wa = (int) p;
+				aft[i] += after * (w[wa] + (w[wa + 1] - w[wa]) * (p - wa));
+			}
+		}
+		gIdx[g] = j;
+		gFrac[g] = t;
+		gPh[g] = p;
 	}
 }

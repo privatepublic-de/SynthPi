@@ -220,6 +220,7 @@ public class SynthPiAudioClient implements AudioClient {
 		warmupWavetable(warm, buffers, wL, wR, chord);
 		warmupExciter(warm, buffers, wL, wR, chord);
 		warmupFm(warm, buffers, wL, wR, chord);
+		warmupGranular(warm, buffers, wL, wR, chord);
 		warmupLfo2(warm, buffers, wL, wR, chord);
 		warmupTuring(warm, buffers, wL, wR, chord);
 		warmupSync(warm, buffers, wL, wR, chord);
@@ -327,8 +328,8 @@ public class SynthPiAudioClient implements AudioClient {
 	}
 
 	/** Filter routing (serial, parallel, per oscillator), Filter 1 on, Filter 2 on:
-	 * the ten RouteFilters cases, one per settle tour segment (five engines
-	 * × two FX sets). */
+	 * the ten RouteFilters cases, one per settle tour segment (six engines
+	 * × two FX sets: twelve segments, the first two cases twice). */
 	private static final float[][] SETTLE_ROUTES = {
 		{0f, 1f, 1f}, {0f, 1f, 0f}, {0f, 0f, 1f}, {0f, 0f, 0f},
 		{.5f, 1f, 1f}, {.5f, 1f, 0f}, {.5f, 0f, 1f},
@@ -631,6 +632,69 @@ public class SynthPiAudioClient implements AudioClient {
 		}
 	}
 
+	/**
+	 * Granular (GranularOscillator): every Window, Density and Width from
+	 * sparse to more grains than there are slots (shortened grains), the
+	 * playhead backwards, frozen and fast, Spray, Key on (grains aligned to
+	 * the note) and off, grains wrapping at the sample's end, a sample swap
+	 * under held notes, Position and Width on the matrix (per-sample and
+	 * per-buffer sources), notes from the lowest to the highest octave level
+	 * and pitch modulation past the read cap, sync, ring mod, glide and
+	 * legato. Same reason as {@link #warmupAdditive}. Each oscillator gets
+	 * its sample back afterwards.
+	 */
+	private static void warmupGranular(AnalogSynth warm, List<FloatBuffer> buffers, FloatBuffer wL, FloatBuffer wR, int[] chord) {
+		final String keep1 = SampleLibrary.selected(1), keep2 = SampleLibrary.selected(2);
+		SampleLibrary.setSynchronous(true);
+		try {
+			final int[] high = {96, 103, 108, 115, 120, 127};
+			final int[] low = {0, 7, 12, 19, 24, 28};
+			final float[][] steps = {
+				{P.GRAN1_WINDOW, 0f, P.GRAN2_WINDOW, 1f, P.GRAN1_DENSITY, 1f, P.GRAN2_DENSITY, 0f},
+				{P.GRAN1_WINDOW, .4f, P.GRAN2_WINDOW, .7f, P.GRAN1_WIDTH, 1f, P.GRAN2_WIDTH, 0f, P.GRAN2_DENSITY, 1f},
+				{P.GRAN1_MOVEMENT, 0f, P.GRAN2_MOVEMENT, .5f, P.GRAN1_SPRAY, 1f, P.GRAN2_SPRAY, .3f, P.GRAN1_DENSITY, .3f},
+				{P.GRAN1_MOVEMENT, 1f, P.GRAN2_MOVEMENT, .2f, P.GRAN1_POSITION, .97f, P.GRAN2_POSITION, .99f, P.GRAN2_WIDTH, 1f},
+				{P.GRAN1_KEY, 0f, P.GRAN2_KEY, 0f, P.GRAN1_ROOT, 0f, P.GRAN2_ROOT, 1f},
+				{P.GRAN1_KEY, 1f, P.GRAN2_KEY, 1f, P.GRAN1_ROOT, .5f, P.GRAN2_ROOT, .375f, P.GRAN1_SPRAY, 0f},
+				{P.MOD_AMOUNT_BASE, .6f, P.MOD_PITCH_AMOUNT, .8f, P.MOD_WAVE1_AMOUNT, 1f, P.MOD_PW2_AMOUNT, 0f,
+					P.MOD_ENV1_WAVE2_AMOUNT, .9f, P.MOD_ENV1_PW1_AMOUNT, .8f, P.MOD_ENV1_PITCH2_AMOUNT, 1f},
+				{P.MOD_ENV2_WAVE1_AMOUNT, .9f, P.MOD_VEL_WAVE2_AMOUNT, .9f, P.MOD_KEY_PW1_AMOUNT, .2f, P.MOD_ENV1_PITCH_AMOUNT, 0f,
+					P.MOD_ENV1_PITCH2_AMOUNT, .5f},
+				{P.OSC2_SYNC, 1f, P.OSC2_TUNING, .7f, P.OSC2_AM, .6f},
+				{P.OSC2_SYNC, 0f, P.OSC2_AM, 0f, P.OSC_GLIDE_RATE, .3f, P.OSC_MONO, 1f},
+			};
+			for (int pass = 0; pass < 2; pass++) {
+				P.setToDefaults();
+				P.setModes(P.OscillatorMode.GRANULAR, P.OscillatorMode.GRANULAR);
+				P.setDirectly(P.AMP_ENV_S, 1f);
+				SampleLibrary.select(1, SampleLibrary.BUNDLED[pass]);
+				SampleLibrary.select(2, SampleLibrary.BUNDLED[3 - pass]);
+				noteAll(warm, chord, ShortMessage.NOTE_ON);
+				renderBuffers(warm, buffers, wL, wR, 16);
+				for (int k = 0; k < steps.length; k++) {
+					final float[] step = steps[k];
+					for (int i = 0; i < step.length; i += 2) P.set((int) step[i], step[i + 1]);
+					if (k == 3) SampleLibrary.select(1, SampleLibrary.BUNDLED[2]); // a swap under held notes
+					renderBuffers(warm, buffers, wL, wR, 24);
+					for (final int[] notes : new int[][] {high, low, chord}) {
+						noteAll(warm, chord, ShortMessage.NOTE_OFF);
+						noteAll(warm, notes, ShortMessage.NOTE_ON);
+						renderBuffers(warm, buffers, wL, wR, 8);
+						noteAll(warm, notes, ShortMessage.NOTE_OFF);
+					}
+					noteAll(warm, chord, ShortMessage.NOTE_ON);
+					renderBuffers(warm, buffers, wL, wR, 8);
+				}
+				noteAll(warm, chord, ShortMessage.NOTE_OFF);
+				renderBuffers(warm, buffers, wL, wR, 30);
+			}
+		} finally {
+			SampleLibrary.select(1, keep1);
+			SampleLibrary.select(2, keep2);
+			SampleLibrary.setSynchronous(false);
+		}
+	}
+
 	/** Time for the shortest FM Decay (20 ms half-life) to fall below its
 	 * floor of 1e-4 (about 13 half-lives, 0.27 s), with room to spare. */
 	private static final float FM_DECAY_FLOOR_SECONDS = .43f;
@@ -821,7 +885,7 @@ public class SynthPiAudioClient implements AudioClient {
 	 * the progress shown while warming up: update the first from the
 	 * "JIT warmup complete" log line when the warm-up changes.
 	 */
-	private static final int WARMUP_FIXED_BUFFERS = 9424 + 2 * 160; // measured 2026-12-12, with FM
+	private static final int WARMUP_FIXED_BUFFERS = 9424 + 2 * 160 + 1212; // measured 2026-12-12, with FM; + Granular 2026-12-17
 	private static final int WARMUP_BUFFERS_PER_PATCH = 32;
 	private static volatile int warmupBuffers = 0;
 	private static int warmupExpected = 1;
