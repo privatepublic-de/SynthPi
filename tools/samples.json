@@ -150,12 +150,12 @@
    "origin": "Versilian Community Sample Library (VCSL), Versilian Studios: Didgeridoo, sustain 8",
    "license": "CC0 1.0",
    "channel": "L",
-   "root": null,
-   "cents": 0,
+   "root": 37,
+   "cents": 48,
    "skip": 0,
    "seconds": 12,
    "tailDb": -60,
-   "about": "one channel: the two barely correlate (0.09)"
+   "about": "a sustained drone, one channel: the two barely correlate (0.09); retuned: it sat 48 cents sharp of C#2"
   },
   {
    "name": "Sitar.wav",
