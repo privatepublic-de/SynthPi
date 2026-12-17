@@ -40,8 +40,10 @@ public final class SampleLibrary {
 
 	/** Longer files are cut there. */
 	public static final double MAX_SECONDS = 60;
-	/** The samples in the jar, the first is the fallback. */
-	public static final String[] BUNDLED = { "Voice.wav", "Strings.wav", "Bells.wav", "Wind.wav" };
+	/** The samples in the jar, the first is the fallback (src/main/resources/audio/samples/SOURCES.md). */
+	public static final String[] BUNDLED = { "Voice.wav", "Piano.wav", "Viola.wav", "Violin Tremolo.wav", "Contrabass.wav",
+			"Kalimba.wav", "Nyunga Nyunga.wav", "Dan Tranh.wav", "Dan Tranh Glide.wav", "Vibraphone.wav",
+			"Bowed Vibraphone.wav", "Wine Glass.wav", "Didgeridoo.wav", "Wind.wav" };
 	public static final File DIR = new File(new File(System.getProperty("user.home"), "synthpi"), "samples");
 	/** Loaded samples kept, in floats: ~128 MB, five 60 s samples or many short ones. */
 	private static final long BUDGET_FLOATS = 32L << 20;

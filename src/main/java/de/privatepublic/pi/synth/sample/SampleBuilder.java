@@ -126,7 +126,7 @@ public final class SampleBuilder {
 
 	/** Windowed-sinc resampling, from a kernel table (no sin per tap):
 	 * cutoff 0.46 of the lower rate's half. Outside the file it reads silence. */
-	static float[] resample(final float[] x, final double from, final double to) {
+	public static float[] resample(final float[] x, final double from, final double to) {
 		final double ratio = from / to; // input samples per output sample
 		final double fc = .46 * Math.min(1.0, 1.0 / ratio); // cycles per input sample
 		final double half = ZEROS / (2 * fc); // kernel half-width in input samples

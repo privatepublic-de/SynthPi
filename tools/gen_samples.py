@@ -1,17 +1,15 @@
 #!/usr/bin/env python3
 """Generates the Granular engine's bundled samples (src/main/resources/audio/samples/).
 
-Four short mono files, 16-bit, 48 kHz, each a different kind of material for
-grains to read:
+Two of the bundled samples (the others are recorded instruments, built by
+tools.SampleBuild from tools/samples.json), short mono files, 16-bit, 48 kHz:
 
   Voice.wav    a sung vowel on C3 with vibrato, moving a - e - i - o - u:
                Position walks through the vowels (the fallback sample)
-  Strings.wav  a C major chord of detuned saws, a low-pass opening and closing
-  Bells.wav    a pentatonic bell phrase in C, inharmonic partials
   Wind.wav     noise through a slowly sweeping resonant band-pass, no pitch
 
-All but Wind carry a sampler chunk with root key 48 (C3), the default of the
-Root fader, so the reader's root path and the fader's are both exercised.
+(strings() and bells() made two more until the recorded set replaced them.)
+Voice carries a sampler chunk with root key 48 (C3), Wind none.
 Each file fades in and out over 10 ms: grains read the sample as a loop.
 Deterministic (seeded noise), pure Python, about half a minute.
 
@@ -168,8 +166,7 @@ def main():
     out_dir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
         os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'main', 'resources', 'audio', 'samples')
     os.makedirs(out_dir, exist_ok=True)
-    for name, fn, root in (('Voice', voice, ROOT), ('Strings', strings, ROOT),
-                           ('Bells', bells, ROOT), ('Wind', wind, None)):
+    for name, fn, root in (('Voice', voice, ROOT), ('Wind', wind, None)):
         write_wav(os.path.join(out_dir, name + '.wav'), fn(), root)
         print('wrote', name + '.wav')
 

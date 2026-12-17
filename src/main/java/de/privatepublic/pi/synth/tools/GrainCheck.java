@@ -99,7 +99,7 @@ public final class GrainCheck {
 			final float[] v = granular(SampleLibrary.BUNDLED[1], SampleLibrary.BUNDLED[1]);
 			v[P.GRAN1_DENSITY] = v[P.GRAN2_DENSITY] = Float.parseFloat(d.split(" ")[1]);
 			final double db = rmsDb(render(v, new int[] { 48 }, 1.5, 0), (int) (.5 * sr)) - vaDb;
-			System.out.printf(Locale.ROOT, "  Strings, %-11s %+5.1f dB%n", d, db);
+			System.out.printf(Locale.ROOT, "  %s, %-11s %+5.1f dB%n", SampleLibrary.displayName(SampleLibrary.BUNDLED[1]), d, db);
 		}
 
 		System.out.println("\n== Sync 2: OSC 2 alone (Granular, Voice) under OSC 1 (VA), level with Sync against without");

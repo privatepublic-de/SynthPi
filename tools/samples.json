@@ -1,0 +1,184 @@
+{
+ "_doc": "Granular's bundled samples, built by tools.SampleBuild (java -cp SynthPi.jar de.privatepublic.pi.synth.tools.SampleBuild tools/samples.json). Each source is cut from its onset (+skip s) to at most `seconds`, or where it falls below tailDb, taken from one channel (L, R) or both (mix), retuned by -cents, resampled to 48 kHz, DC removed, peak -1 dBFS, faded at both ends, written as 16-bit mono with the root key (MIDI note, null: none) in its smpl chunk. Voice and Wind are generated (tools/gen_samples.py) and listed here only for SOURCES.md.",
+ "samples": [
+  {
+   "name": "Piano.wav",
+   "url": "https://raw.githubusercontent.com/sgossner/VCSL/master/Chordophones/Zithers/Grand%20Piano%2C%20Steinway%20B/NoSus/JHPiano_NoSus_Close_C4_vl3_rr1.wav",
+   "origin": "Versilian Community Sample Library (VCSL), Versilian Studios: Grand Piano, Steinway B (JHPiano_NoSus_Close_C4_vl3)",
+   "license": "CC0 1.0",
+   "channel": "L",
+   "root": 60,
+   "cents": 0,
+   "skip": 0,
+   "seconds": 12,
+   "tailDb": -60,
+   "about": "a held C4, close mics, no pedal; one channel: the two mics barely correlate (0.03) and their sum sounds hollow"
+  },
+  {
+   "name": "Viola.wav",
+   "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Strings/Viola%20Section/susvib/ViolaEns_susvib_C4_v2_1.wav",
+   "origin": "VSCO 2 Community Edition, Versilian Studios: Viola Section, sustain with vibrato (C4)",
+   "license": "CC0 1.0",
+   "channel": "mix",
+   "root": 60,
+   "cents": 0,
+   "skip": 0,
+   "seconds": 5.4,
+   "tailDb": -60,
+   "about": "a section's bowed C4 with its scratch; cut before the repeat heard at about 5.5 s"
+  },
+  {
+   "name": "Violin Tremolo.wav",
+   "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Strings/Violin%20Section/Trem/VlnEns_Trem_C4_v2.wav",
+   "origin": "VSCO 2 Community Edition, Versilian Studios: Violin Section, tremolo (C4)",
+   "license": "CC0 1.0",
+   "channel": "mix",
+   "root": 60,
+   "cents": 0,
+   "skip": 0,
+   "seconds": 8,
+   "tailDb": -60,
+   "about": ""
+  },
+  {
+   "name": "Contrabass.wav",
+   "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Strings/Solo%20Contrabass/SusVib/BKCtbss_SusVib_E1_v3_rr1.wav",
+   "origin": "VSCO 2 Community Edition, Versilian Studios: Solo Contrabass, sustain with vibrato (E1)",
+   "license": "CC0 1.0",
+   "channel": "mix",
+   "root": 28,
+   "cents": 0,
+   "skip": 0,
+   "seconds": 4.4,
+   "tailDb": -60,
+   "about": "cut before its texture repeats (after 4.46 s, measured)"
+  },
+  {
+   "name": "Kalimba.wav",
+   "url": "https://raw.githubusercontent.com/sgossner/VCSL/master/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_G3_k6_50_100_rr2.wav",
+   "origin": "Versilian Community Sample Library (VCSL), Versilian Studios: Kalimba, Tanzania (MBira3 pluck G3)",
+   "license": "CC0 1.0",
+   "channel": "mix",
+   "root": 55,
+   "cents": 16,
+   "skip": 0,
+   "seconds": 4,
+   "tailDb": -60,
+   "about": "retuned: 16 cents sharp of G3"
+  },
+  {
+   "name": "Nyunga Nyunga.wav",
+   "url": "https://raw.githubusercontent.com/sgossner/VCSL/master/Idiophones/Plucked%20Idiophones/Nyunga%20Nyunga%2C%20Mozambique%2C%20Low%20F/Mbira2_Normal_MainSpirit_C4_k14_vl3_rr2.wav",
+   "origin": "Versilian Community Sample Library (VCSL), Versilian Studios: Nyunga Nyunga, Mozambique (C4)",
+   "license": "CC0 1.0",
+   "channel": "mix",
+   "root": 60,
+   "cents": 0,
+   "skip": 0,
+   "seconds": 4,
+   "tailDb": -60,
+   "about": ""
+  },
+  {
+   "name": "Dan Tranh.wav",
+   "url": "https://raw.githubusercontent.com/sgossner/VCSL/master/Chordophones/Zithers/Dan%20Tranh/Normal/G%233_f_1.wav",
+   "origin": "Versilian Community Sample Library (VCSL), Versilian Studios: Dan Tranh (Vietnamese zither), G#3 forte",
+   "license": "CC0 1.0",
+   "channel": "mix",
+   "root": 56,
+   "cents": 0,
+   "skip": 0,
+   "seconds": 6.5,
+   "tailDb": -60,
+   "about": ""
+  },
+  {
+   "name": "Dan Tranh Glide.wav",
+   "url": "https://raw.githubusercontent.com/sgossner/VCSL/master/Chordophones/Zithers/Dan%20Tranh/Gliss/Gliss_Dwn_Swl_mf_1.wav",
+   "origin": "Versilian Community Sample Library (VCSL), Versilian Studios: Dan Tranh, downward glissando",
+   "license": "CC0 1.0",
+   "channel": "mix",
+   "root": null,
+   "cents": 0,
+   "skip": 0,
+   "seconds": 10,
+   "tailDb": -60,
+   "about": ""
+  },
+  {
+   "name": "Vibraphone.wav",
+   "url": "https://raw.githubusercontent.com/sgossner/VCSL/master/Idiophones/Struck%20Idiophones/Vibraphone/Hard%20Mallets/Vibes_hard_C3_v3_rr1_Main.wav",
+   "origin": "Versilian Community Sample Library (VCSL), Versilian Studios: Vibraphone, hard mallet C3",
+   "license": "CC0 1.0",
+   "channel": "mix",
+   "root": 48,
+   "cents": 0,
+   "skip": 0,
+   "seconds": 7,
+   "tailDb": -60,
+   "about": ""
+  },
+  {
+   "name": "Bowed Vibraphone.wav",
+   "url": "https://raw.githubusercontent.com/sgossner/VCSL/master/Idiophones/Struck%20Idiophones/Vibraphone/Bowed/Vibes_bowed_G3_rr1_Main.wav",
+   "origin": "Versilian Community Sample Library (VCSL), Versilian Studios: Vibraphone, bowed G3",
+   "license": "CC0 1.0",
+   "channel": "mix",
+   "root": 55,
+   "cents": 0,
+   "skip": 0,
+   "seconds": 13,
+   "tailDb": -60,
+   "about": ""
+  },
+  {
+   "name": "Wine Glass.wav",
+   "url": "https://raw.githubusercontent.com/sgossner/VCSL/master/Idiophones/Friction%20Idiophones/Wine%20Glasses/Sustains/Slow/glass1_D%234_Slow_1_Main.wav",
+   "origin": "Versilian Community Sample Library (VCSL), Versilian Studios: Wine Glasses, glass 1 D#4, slow",
+   "license": "CC0 1.0",
+   "channel": "mix",
+   "root": 63,
+   "cents": 29,
+   "skip": 0,
+   "seconds": 15,
+   "tailDb": -60,
+   "about": "retuned: 29 cents sharp of D#4"
+  },
+  {
+   "name": "Didgeridoo.wav",
+   "url": "https://raw.githubusercontent.com/sgossner/VCSL/master/Aerophones/Lip%20Aerophones/Didgeridoo/Didgeridoo1_Sus8_Main.wav",
+   "origin": "Versilian Community Sample Library (VCSL), Versilian Studios: Didgeridoo, sustain 8",
+   "license": "CC0 1.0",
+   "channel": "L",
+   "root": null,
+   "cents": 0,
+   "skip": 0,
+   "seconds": 12,
+   "tailDb": -60,
+   "about": "one channel: the two barely correlate (0.09)"
+  }
+ ],
+ "generated": [
+  {
+   "name": "Voice.wav",
+   "origin": "generated by tools/gen_samples.py (SynthPi)",
+   "license": "part of SynthPi",
+   "about": "a sung vowel on C3 moving a-e-i-o-u: the fallback"
+  },
+  {
+   "name": "Wind.wav",
+   "origin": "generated by tools/gen_samples.py (SynthPi)",
+   "license": "part of SynthPi",
+   "about": "noise through a sweeping resonant band-pass"
+  }
+ ],
+ "pending": [
+  {
+   "name": "Sitar.wav",
+   "url": "https://freesound.org/people/deleted_user_229898/sounds/42192/",
+   "origin": "Freesound: sitar01.flac, the main string Ma (F3) with sympathetic strings",
+   "license": "CC0 1.0",
+   "about": "needs a Freesound login: download, then add an entry with \"file\" set to its path"
+  }
+ ]
+}
