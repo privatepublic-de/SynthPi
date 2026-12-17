@@ -126,9 +126,22 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		Key.releaseAll();
 		if (receiveMidi) {
 			MidiHandler.registerReceiver(this);
+			ModView.engine = this;
 		}
 	}
 	
+	/** for the display only (ModView): the newest held voice, else the newest
+	 * still sounding, null in silence */
+	AnalogSynthVoice newestVoice() {
+		AnalogSynthVoice best = null;
+		for (int i = 0; i < P.POLYPHONY; i++) {
+			final AnalogSynthVoice v = voices[i];
+			if (!v.isActive()) continue;
+			if (best == null || (v.isHeld() == best.isHeld() ? v.lastTriggered > best.lastTriggered : v.isHeld())) best = v;
+		}
+		return best;
+	}
+
 	/** All Sound Off: set from any thread, handled at the start of the next {@link #process}. */
 	private volatile boolean soundOffRequested = false;
 	/** Length of the All Sound Off output fade. 40 ms: voices are killed in 15 ms and

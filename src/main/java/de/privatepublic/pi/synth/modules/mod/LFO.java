@@ -283,6 +283,29 @@ public class LFO {
 		indexOffset = (indexOffset + nframes*tableIndexIncrement) % WAVE_LENGHT;
 	}
 	
+	/** The Rate fader in Hz, and back (clamped to the fader). */
+	public static float rateHz(final float fader) {
+		return LOW_FREQ * (float) Math.pow(HI_FREQ / LOW_FREQ, fader);
+	}
+	public static float ratePosition(final float hz) {
+		return (float) (Math.log(Math.max(hz, LOW_FREQ) / LOW_FREQ) / Math.log(HI_FREQ / LOW_FREQ));
+	}
+
+	/** for the display only (ModView): cycles per second now; S&H: new values per second */
+	public float viewHz() {
+		if (paraIndexSync >= 0 && P.IS[paraIndexSync]) {
+			return (float) (TempoClock.beatsPerSample * P.SAMPLE_RATE_HZ / NoteValues.BEATS[NoteValues.lfoIndex(P.VAL[paraIndexLfoRate])]);
+		}
+		return currentWave == TABLES[WAVE_SH] ? tableIndexIncrement * P.SAMPLE_RATE_HZ : tableIndexIncrement;
+	}
+	/** the lowest value of a wave (Type parameter): the square runs 0..1, the others -1..1 */
+	public static float viewLow(final float type) {
+		return (int) (type * WAVE_COUNT_CALC) == 4 ? 0f : -1f;
+	}
+	public float viewMiddle() {
+		return (viewLow(P.VAL[paraIndexLfoType]) + 1f) * .5f;
+	}
+
 //	private float idx;
 	
 	public float valueAt(final int index) {

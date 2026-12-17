@@ -28,6 +28,7 @@ import { initModSources, watchSource } from "./modsources.js";
 import { initModSheet } from "./modsheet.js";
 import { initRouting } from "./routing.js";
 import { initTuringSteps } from "./turing.js";
+import { initModView } from "./modview.js";
 import { initNoteStrip } from "./notestrip.js";
 
 const OSC_KEY = "synthpi.fader.osc";
@@ -1163,6 +1164,7 @@ document.addEventListener("DOMContentLoaded", () => {
 		socket.onParam(el.dataset.idleOn, (v) => el.classList.toggle("idle", whenOn ? v > 0 : v <= 0));
 	});
 	initTuringSteps();
+	initModView();
 	if (isDesk) {
 		initLearn();
 		initKeyboard();

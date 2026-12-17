@@ -1328,6 +1328,18 @@ public class P {
 						turingViewSent = tm;
 						ControlMessageDispatcher.INSTANCE.sendToAll(tm);
 					}
+					// live modulation marks (modview.js): where the matrix puts the
+					// controls now, and how far it can
+					final String mv = de.privatepublic.pi.synth.modules.ModView.view(!silent);
+					if (!mv.equals(modViewSent)) {
+						modViewSent = mv;
+						ControlMessageDispatcher.INSTANCE.sendToAll(mv);
+					}
+					final String mr = de.privatepublic.pi.synth.modules.ModView.range();
+					if (!mr.equals(modRangeSent)) {
+						modRangeSent = mr;
+						ControlMessageDispatcher.INSTANCE.sendToAll(mr);
+					}
 					// additive pad: which partials the sounding note's Nyquist
 					// fade cuts, when that changed (most notes cut nothing)
 					final String nq = de.privatepublic.pi.synth.modules.osc.AdditiveOscillator.nyquistView();
@@ -1584,6 +1596,7 @@ public class P {
 
 	private static String turingViewSent = "";
 	private static String nyquistViewSent = "";
+	private static String modViewSent = "/mod/view=\n", modRangeSent = "/mod/range=\n";
 
 	/** "/turing/view=step;v1,v2,..." (the loop's values, -1..1, two decimals). */
 	public static String turingView() {

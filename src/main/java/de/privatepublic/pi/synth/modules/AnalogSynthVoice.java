@@ -418,6 +418,15 @@ public class AnalogSynthVoice {
 		return timestamp-lastTriggered;
 	}
 	
+	// for the display only (ModView, read by P's timer)
+	float env1Value() { return modEnvelope.outValue; }
+	float env2Value() { return env2.outValue; }
+	float keyNorm() { return keyNorm; }
+	float noteVelocity() { return noteVelocity; }
+	float turingValue() { return P.IS[P.TURING_KEY] ? turingHeld : P.TURING_GLOBAL; }
+	LFO lfo(final int n) { return n == 1 ? lfo : lfo2; }
+	MultiModeFilter filter(final int n) { return n == 1 ? filter1 : filter2; }
+
 	float envelopeValue() {
 		return envelope.outValue;
 	}

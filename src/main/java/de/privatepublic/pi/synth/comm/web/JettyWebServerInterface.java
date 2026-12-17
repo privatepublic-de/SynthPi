@@ -175,6 +175,7 @@ public class JettyWebServerInterface {
 			"settings.js",
 			"tempo.js",
 			"turing.js",
+			"modview.js",
 			"fm-wave.js",
 			"learn.js",
 			"matrix.js",

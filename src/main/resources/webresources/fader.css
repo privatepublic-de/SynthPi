@@ -3155,6 +3155,69 @@ body:not(.desk) .tm-steps {
   opacity: 0.45;
 }
 
+/* ---- live modulation marks (modview.js) ----------------------------------- */
+/* On the track's right edge: the range as a thin strip, the mark a short white
+   needle that also shows over the cap. --m, --lo, --hi: positions as --v. No
+   transition on the Pi (see .meter-ch): ten small steps a second. */
+.tf-live,
+.tf-reach,
+.xy-live,
+.xy-reach {
+  display: none;
+  position: absolute;
+  pointer-events: none;
+}
+.tf.live .tf-live {
+  display: block;
+  right: -4px;
+  width: 8px; /* clear of the value in the cap */
+  height: 4px;
+  margin-top: -2px;
+  top: calc(13px + (1 - var(--m, 0)) * (100% - 26px));
+  background: #fff;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1.5px var(--well);
+}
+.tf.reach .tf-reach {
+  display: block;
+  right: 0;
+  width: 4px;
+  top: calc(13px + (1 - var(--hi, 1)) * (100% - 26px));
+  bottom: calc(13px + var(--lo, 0) * (100% - 26px));
+  background: color-mix(in srgb, var(--ink) 62%, var(--track));
+  border-radius: 2px;
+}
+/* the pad: an axis without modulation stays at the point's own --x / --y */
+.xy-field.livex .xy-live,
+.xy-field.livey .xy-live {
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-sizing: border-box;
+  left: calc(13px + var(--mx, var(--x, 0)) * (100% - 26px));
+  top: calc(13px + (1 - var(--my, var(--y, 0))) * (100% - 26px));
+  box-shadow: 0 0 0 1.5px var(--well);
+}
+.xy-field.reachx .xy-reach,
+.xy-field.reachy .xy-reach {
+  display: block;
+  left: calc(10px + var(--lox, var(--x, 0)) * (100% - 26px));
+  right: calc(10px + (1 - var(--hix, var(--x, 0))) * (100% - 26px));
+  top: calc(10px + (1 - var(--hiy, var(--y, 0))) * (100% - 26px));
+  bottom: calc(10px + var(--loy, var(--y, 0)) * (100% - 26px));
+  background: color-mix(in srgb, var(--ink) 20%, transparent);
+  border-radius: 3px;
+}
+body.desk .tf-live {
+  transition: top 0.09s linear;
+}
+body.desk .xy-live {
+  transition: top 0.09s linear, left 0.09s linear;
+}
+
 /* Horizontal faders (the routing sheet): label
    above the track, the value in the cap (a narrow cap: more travel) */
 .pad-faders {

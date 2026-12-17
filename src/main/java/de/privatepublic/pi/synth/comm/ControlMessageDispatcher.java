@@ -20,6 +20,7 @@ import de.privatepublic.pi.synth.PresetHandler;
 import de.privatepublic.pi.synth.Randomizer;
 import de.privatepublic.pi.synth.SynthPi;
 import de.privatepublic.pi.synth.comm.web.SynthSocket;
+import de.privatepublic.pi.synth.modules.ModView;
 import de.privatepublic.pi.synth.modules.osc.AdditiveOscillator;
 import de.privatepublic.pi.synth.modules.osc.WaveTables;
 
@@ -60,6 +61,7 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 		SYSTEM_REBOOT("/command/system/reboot"),
 		PANIC("/command/panic"),
 		TEMPO("/command/tempo"),
+		MOD_VIEW("/command/modview"),
 		PARAMETER_MESSAGE("\\uNkNoWn");
 		
 		private String path;
@@ -223,6 +225,9 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 			case PANIC:
 				MidiHandler.INSTANCE.sendPanic();
 				break;
+			case MOD_VIEW: // live modulation marks off / on, for measurements (not stored; "=0" never gets here)
+				ModView.ENABLED = !msg.trim().endsWith("=off");
+				break;
 			case TEMPO: // internal tempo (whole BPM); a running MIDI clock still wins
 				if (parts.length == 2) {
 					try {
@@ -294,6 +299,7 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 		completeMsg.append("/display/idle="+(DisplayDimmer.isIdle()?1:0)+"\n");
 		completeMsg.append(ClockInput.bpmMessage());
 		completeMsg.append(P.turingView());
+		completeMsg.append(ModView.range());
 		completeMsg.append(AdditiveOscillator.nyquistView());
 		completeMsg.append("/config/programfrom0="+(P.PROGRAM_FROM_0?1:0)+"\n");
 		completeMsg.append("/patch/kept="+PresetHandler.keptName()+"\n");

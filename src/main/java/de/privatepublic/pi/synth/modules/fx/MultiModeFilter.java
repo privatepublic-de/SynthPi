@@ -94,6 +94,10 @@ public class MultiModeFilter {
 		frqKeyTrackMult = (float) Math.pow(freq / 440.0, P.VAL[p_track_keyboard]);
 	}
 	
+	/** for the display only (ModView): the filter envelope and the key tracking factor */
+	public float viewEnv() { return filterEnv.outValue; }
+	public float viewTrack() { return frqKeyTrackMult; }
+
 	public void noteOff() {
 		filterEnv.noteOff();
 	}
