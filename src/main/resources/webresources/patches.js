@@ -471,9 +471,13 @@ class Patches {
 		return facet === "auto" ? item.auto : item.tags;
 	}
 
-	/** Does the item pass every facet except `except`? */
-	_matches(item, except) {
+	/** Does the item pass every facet except `except`? The factory's
+	 * templates (Init and style templates, F1·112–127, reached through
+	 * Init) only show while the Template tag is picked, unless
+	 * `withTemplates`; your own templates always show. */
+	_matches(item, except, withTemplates = false) {
 		const f = this.filter;
+		if (!withTemplates && item.source === "factory" && item.tags.includes(TEMPLATE_TAG) && !f.type.includes(TEMPLATE_TAG)) return false;
 		for (const facet of FACETS) {
 			if (facet === except) continue;
 			const sel = f[facet];
@@ -603,7 +607,7 @@ class Patches {
 			let n = 0;
 			for (const item of this.items) {
 				if (!this._facetTags(item, c.facet).includes(c.tag)) continue;
-				if (this._matches(item, c.facet)) n++;
+				if (this._matches(item, c.facet, c.tag === TEMPLATE_TAG)) n++;
 			}
 			const on = f[c.facet].includes(c.tag);
 			c.el.classList.toggle("on", on);
@@ -980,6 +984,8 @@ const FACETS = ["type", "character", "behaviour", "auto", "source"];
 
 // the source facet's chips (in the tab row): where a patch comes from
 const SOURCE_TAGS = { user: "User", factory: "Factory" };
+// the tag of the Init and style templates: the factory's are hidden from the list unless picked
+const TEMPLATE_TAG = "Template";
 
 // The filter shows one band of chips at a time, chosen by these tabs.
 const FILTER_TABS = [
