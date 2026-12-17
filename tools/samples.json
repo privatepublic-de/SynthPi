@@ -167,9 +167,9 @@
    "root": 52,
    "cents": 47,
    "skip": 0,
-   "seconds": 20,
+   "seconds": 9,
    "tailDb": -60,
-   "about": "one plucked string, its sympathetic strings ringing on; retuned: it sat 47 cents sharp of E3 (a quarter tone flat of F3, the player's own tuning). Needs the source downloaded from Freesound (login) into samples-audition/"
+   "about": "one plucked string, its sympathetic strings ringing on: the first of the source's four plucks (the next starts at 10.96 s); retuned: it sat 47 cents sharp of E3 (a quarter tone flat of F3, the player's own tuning). Needs the source downloaded from Freesound (login) into samples-audition/"
   }
  ],
  "generated": [
