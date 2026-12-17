@@ -13,6 +13,7 @@ import de.privatepublic.pi.synth.modules.osc.AdditiveOscillator;
 import de.privatepublic.pi.synth.modules.osc.BlepOscillator;
 import de.privatepublic.pi.synth.modules.osc.ExciterOscillator;
 import de.privatepublic.pi.synth.modules.osc.FmOscillator;
+import de.privatepublic.pi.synth.modules.osc.GranularOscillator;
 import de.privatepublic.pi.synth.modules.osc.IOscillator;
 import de.privatepublic.pi.synth.modules.osc.OscillatorBase;
 import de.privatepublic.pi.synth.modules.osc.WaveTableOscillator;
@@ -65,6 +66,8 @@ public class AnalogSynthVoice {
 	private final BlepOscillator osc2_blep = new BlepOscillator(IOscillator.SECONDARY_OSC, env2, lfo, lfo2);
 	private final FmOscillator osc1_fm = new FmOscillator(IOscillator.PRIMARY_OSC, lfo, lfo2);
 	private final FmOscillator osc2_fm = new FmOscillator(IOscillator.SECONDARY_OSC, lfo, lfo2);
+	private final GranularOscillator osc1_gran = new GranularOscillator(IOscillator.PRIMARY_OSC, lfo, lfo2);
+	private final GranularOscillator osc2_gran = new GranularOscillator(IOscillator.SECONDARY_OSC, lfo, lfo2);
 	
 	private final MultiModeFilter filter1 = new MultiModeFilter(
 			P.FILTER1_FREQ, 
@@ -115,6 +118,7 @@ public class AnalogSynthVoice {
 		case EXITER:   return osc1_pluck;
 		case BLEP:     return osc1_blep;
 		case FM:       return osc1_fm;
+		case GRANULAR: return osc1_gran;
 		case WAVETABLE: default: return osc1_va;
 		}
 	}
@@ -126,6 +130,7 @@ public class AnalogSynthVoice {
 		case EXITER:   return osc2_pluck;
 		case BLEP:     return osc2_blep;
 		case FM:       return osc2_fm;
+		case GRANULAR: return osc2_gran;
 		case WAVETABLE: default: return osc2_va;
 		}
 	}
@@ -138,11 +143,13 @@ public class AnalogSynthVoice {
 	 * sixteen of them in one buffer would run over its deadline. */
 	static int takeOversLeft = 0;
 
-	/** A legato note: FM takes the new pitch only (its operators run on),
-	 * the other engines (and an FM new to this note) are triggered. */
+	/** A legato note: FM and Granular take the new pitch only (operators,
+	 * grains and playhead run on), the other engines (and one new to this
+	 * note) are triggered. */
 	private static void legato(final OscillatorBase osc, final OscillatorBase playing, final FmOscillator fm,
-			final float frequency, final float velocity) {
+			final GranularOscillator gran, final float frequency, final float velocity) {
 		if (osc == fm && osc == playing) fm.legato(frequency, velocity);
+		else if (osc == gran && osc == playing) gran.legato(frequency, velocity);
 		else osc.trigger(frequency, velocity);
 	}
 
@@ -494,8 +501,8 @@ public class AnalogSynthVoice {
 		if (P.IS[P.TURING_KEY]) turingHeld = turing.keyStep(); // legato: a new note, a new step
 		final OscillatorBase osc1 = osc1(P.VAL_OSC1_MODE);
 		final OscillatorBase osc2 = osc2(P.VAL_OSC2_MODE);
-		legato(osc1, playing1, osc1_fm, frequency, velocity);
-		legato(osc2, playing2, osc2_fm, frequency, velocity);
+		legato(osc1, playing1, osc1_fm, osc1_gran, frequency, velocity);
+		legato(osc2, playing2, osc2_fm, osc2_gran, frequency, velocity);
 		playing1 = osc1;
 		playing2 = osc2;
 		AnalogSynth.lastTriggeredFrequency = frequency;
@@ -731,6 +738,10 @@ public class AnalogSynthVoice {
 				osc1_fm.env2Val = env2Snap;
 				osc1_fm.processBuffer1st(nframes, osc1Vol, syncBuffer, am_buffer, modEnvBuf, osc1OutBuf);
 				break;
+			case GRANULAR:
+				osc1_gran.env2Val = env2Snap;
+				osc1_gran.processBuffer1st(nframes, osc1Vol, syncBuffer, am_buffer, modEnvBuf, osc1OutBuf);
+				break;
 			case WAVETABLE:
 			default:
 				osc1_va.env2Val = env2Snap;
@@ -756,6 +767,10 @@ public class AnalogSynthVoice {
 			case FM:
 				osc2_fm.env2Val = env2Snap;
 				osc2_fm.processBuffer2nd(nframes, osc2Vol, syncBuffer, am_buffer, modEnvBuf, osc2OutBuf);
+				break;
+			case GRANULAR:
+				osc2_gran.env2Val = env2Snap;
+				osc2_gran.processBuffer2nd(nframes, osc2Vol, syncBuffer, am_buffer, modEnvBuf, osc2OutBuf);
 				break;
 			case WAVETABLE:
 			default:

@@ -1,5 +1,6 @@
 package de.privatepublic.pi.synth.tools;
 
+import de.privatepublic.pi.synth.sample.SampleLibrary;
 import java.nio.FloatBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -49,6 +50,8 @@ public final class RandomReport {
 		if (rest.size() > 1) seed = Long.parseLong(rest.get(1));
 		P.POLYPHONY = 6;
 		WaveTables.init();
+		SampleLibrary.setSynchronous(true); // a render hears its samples from the start
+		SampleLibrary.init(P.SAMPLE_RATE_HZ);
 		LFO.init();
 		Randomizer.seed(seed);
 

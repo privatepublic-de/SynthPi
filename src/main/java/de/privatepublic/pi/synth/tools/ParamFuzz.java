@@ -1,5 +1,6 @@
 package de.privatepublic.pi.synth.tools;
 
+import de.privatepublic.pi.synth.sample.SampleLibrary;
 import java.io.File;
 import java.nio.FloatBuffer;
 import java.nio.charset.StandardCharsets;
@@ -164,6 +165,8 @@ public final class ParamFuzz {
 		}
 		P.POLYPHONY = 6; // the Pi's setting
 		WaveTables.init();
+		SampleLibrary.setSynchronous(true); // a render hears its samples from the start
+		SampleLibrary.init(P.SAMPLE_RATE_HZ);
 		LFO.init();
 		final float[] defaults = P.defaultValues().clone();
 		for (int i = 0; i < 3; i++) run("warm", defaults, null, new Random(0)); // JIT

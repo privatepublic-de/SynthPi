@@ -1,5 +1,6 @@
 package de.privatepublic.pi.synth;
 
+import de.privatepublic.pi.synth.sample.SampleLibrary;
 import java.lang.management.CompilationMXBean;
 import java.lang.management.ManagementFactory;
 import java.nio.FloatBuffer;
@@ -117,6 +118,7 @@ public class SynthPiAudioClient implements AudioClient {
 		P.MILLIS_PER_SAMPLE_FRAME = 1000f/P.SAMPLE_RATE_HZ;
 		bufferTimeNS = (long)(((double) context.getMaxBufferSize() / context.getSampleRate()) * 1e9);
 		WaveTables.init();
+		SampleLibrary.init(P.SAMPLE_RATE_HZ); // the fallback sample on both oscillators
 		LFO.init();
 		jitWarmup();
 		synthengine = new AnalogSynth();

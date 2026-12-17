@@ -1,5 +1,6 @@
 package de.privatepublic.pi.synth.tools;
 
+import de.privatepublic.pi.synth.sample.SampleLibrary;
 import java.io.BufferedOutputStream;
 import java.io.DataOutputStream;
 import java.io.File;
@@ -89,6 +90,8 @@ public final class PatchReport {
 		final String outFile = files.get(files.size() - 1);
 		P.POLYPHONY = 6; // the Pi's setting
 		WaveTables.init(); // as SynthPiAudioClient does at startup
+		SampleLibrary.setSynchronous(true); // a render hears its samples from the start
+		SampleLibrary.init(P.SAMPLE_RATE_HZ);
 		LFO.init();
 		final JSONArray out = new JSONArray();
 		boolean warm = false;
