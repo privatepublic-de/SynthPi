@@ -156,6 +156,20 @@
    "seconds": 12,
    "tailDb": -60,
    "about": "one channel: the two barely correlate (0.09)"
+  },
+  {
+   "name": "Sitar.wav",
+   "url": "https://freesound.org/people/deleted_user_229898/sounds/42192/",
+   "file": "samples-audition/42192__deleted_user_229898__sitar01.flac",
+   "origin": "Freesound: sitar01.flac (deleted_user_229898), the main string Ma with sympathetic strings",
+   "license": "CC0 1.0",
+   "channel": "mix",
+   "root": 52,
+   "cents": 47,
+   "skip": 0,
+   "seconds": 20,
+   "tailDb": -60,
+   "about": "one plucked string, its sympathetic strings ringing on; retuned: it sat 47 cents sharp of E3 (a quarter tone flat of F3, the player's own tuning). Needs the source downloaded from Freesound (login) into samples-audition/"
   }
  ],
  "generated": [
@@ -172,13 +186,5 @@
    "about": "noise through a sweeping resonant band-pass"
   }
  ],
- "pending": [
-  {
-   "name": "Sitar.wav",
-   "url": "https://freesound.org/people/deleted_user_229898/sounds/42192/",
-   "origin": "Freesound: sitar01.flac, the main string Ma (F3) with sympathetic strings",
-   "license": "CC0 1.0",
-   "about": "needs a Freesound login: download, then add an entry with \"file\" set to its path"
-  }
- ]
+ "pending": []
 }
