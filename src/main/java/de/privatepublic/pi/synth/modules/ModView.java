@@ -437,6 +437,27 @@ public final class ModView {
 		return b.append('\n').toString();
 	}
 
+	/** "/lfo/view=v1;v2": the newest note's LFO 1 and 2 as their waves are
+	 * now (-1..1, before Depth), "low:high" for one faster than {@link #FAST_HZ}
+	 * (it would only alias), nothing in silence (the LFO module's header, lfoview.js).
+	 * Turned over: pitch and cutoff take 1 - lfo, so a positive depth moves them
+	 * the way the shapes are named (Down falls) and drawn. */
+	public static String lfos() {
+		try {
+			final AnalogSynthVoice v = ENABLED ? shownVoice() : null;
+			if (v == null) return "/lfo/view=\n";
+			return "/lfo/view=" + lfoNow(v.lfo(1), P.MOD_LFO_TYPE) + ";" + lfoNow(v.lfo(2), P.LFO2_TYPE) + "\n";
+		} catch (RuntimeException e) {
+			return failed("/lfo/view=\n", e);
+		}
+	}
+
+	private static String lfoNow(final LFO lfo, final int type) {
+		if (lfo.viewHz() > FAST_HZ) return "-1:" + -LFO.viewLow(P.VAL[type]);
+		final float v = -lfo.bufferedValueAt(0);
+		return String.valueOf(Math.round((v > 1 ? 1 : v < -1 ? -1 : v) * 50) / 50f);
+	}
+
 	/** tools: the depth table, to check it against matrix.js */
 	public static void main(final String[] args) {
 		P.setToDefaults();

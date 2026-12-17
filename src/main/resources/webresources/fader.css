@@ -3083,6 +3083,47 @@ body:not(.desk) .tm-steps {
   margin: 0 4px;
 }
 
+/* an LFO's value now (lfoview.js): a bar from the middle line, a faint
+   band over the range of one too fast to show; empty in silence */
+.lfo-live {
+  position: relative;
+  flex: 0 1 64px;
+  min-width: 24px; /* the desktop's narrowest pane leaves the tabs ~24 px */
+  height: 14px;
+  margin: 0 2px 0 4px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--color) 10%, transparent);
+  overflow: hidden;
+}
+.lfo-live::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid color-mix(in srgb, var(--color) 35%, transparent);
+}
+.lfo-live i,
+.lfo-live b {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  display: none;
+}
+.lfo-live i {
+  left: 50%;
+  width: 50%;
+  transform-origin: left center;
+  background: var(--color);
+}
+.lfo-live b {
+  background: color-mix(in srgb, var(--color) 40%, transparent);
+}
+.lfo-live.on:not(.fast) i,
+.lfo-live.on.fast b {
+  display: block;
+}
+
 .fui .chip.envview svg {
   width: 18px;
   height: 18px;

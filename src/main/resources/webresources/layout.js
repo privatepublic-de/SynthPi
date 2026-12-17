@@ -85,8 +85,9 @@
 //             then shows as a pill, a button to its routings
 //             (modsources.js). Additive's spectrum
 //             faders get theirs from their picks (addmods.js)
-// Header items: { kind: toggle | pick | segselect | view | switch | steps | modbtn, ... }
+// Header items: { kind: toggle | pick | segselect | view | switch | steps | lfoview | modbtn, ... }
 //   steps: the Turing machine's line, one bar per step
+//   lfoview: path "/mod/{n}/...": LFO n's value now, a bar (lfoview.js)
 //   toggle: a lamp chip in the header, the last resort for a module's
 //   switch;
 //   idleOn path = drawn dimmed while that parameter is 0; tip = hover text
@@ -469,10 +470,11 @@ export const PAGES = [
 				id: "lfo", title: "LFO", span: 3, core: true, instances: [1, 2], switch: "lfo",
 				header: [
 					{ kind: "switch", mod: "LFO {n}", left: true },
+					{ kind: "lfoview", path: "/mod/{n}/type" },
 				],
 				controls: [
 					{
-						kind: "select", path: "/mod/{n}/type", label: "Shape", options: ["Sine", "Tri", "Down", "Up", "Square", "S&H"], col: 1,
+						kind: "select", path: "/mod/{n}/type", label: "Shape", options: ["Sine", "Tri", "Down", "Up", "Square", "S&H"], glyphs: true, col: 1,
 						foot: [
 							{ path: "/mod/{n}/sync", label: "Sync", tip: "Rate in note values of the MIDI clock" },
 							{ path: "/mod/{n}/reset", label: "Retrig", tip: "Restart the LFO on each note" },

@@ -50,6 +50,10 @@ const GLYPHS = {
 	// narrower than half, as a pulse is drawn; its Shape fader sets the real width
 	Pulse: glyph("M1 11 L1 3 L5 3 L5 11 L14 11 L14 3 L18 3 L18 11 L27 11"),
 	Square: glyph("M1 11 L1 3 L7.5 3 L7.5 11 L14 11 L14 3 L20.5 3 L20.5 11 L27 11"),
+	// the LFO's ramps (Up is the Saw) and its random steps
+	Down: glyph("M1 3 L14 11 L14 3 L27 11 L27 3"),
+	Up: glyph("M1 11 L14 3 L14 11 L27 3 L27 11"),
+	"S&H": glyph("M1 8 L5.5 8 L5.5 4 L10 4 L10 10 L14.5 10 L14.5 5.5 L19 5.5 L19 11 L23.5 11 L23.5 6.5 L27 6.5"),
 };
 
 export class Select {

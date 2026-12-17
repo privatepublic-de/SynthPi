@@ -28,6 +28,7 @@ import { initModSources, routedColumns, watchSource } from "./modsources.js";
 import { initModSheet } from "./modsheet.js";
 import { initRouting } from "./routing.js";
 import { initTuringSteps } from "./turing.js";
+import { initLfoView } from "./lfoview.js";
 import { initModView } from "./modview.js";
 import { initNoteStrip } from "./notestrip.js";
 
@@ -1197,6 +1198,7 @@ document.addEventListener("DOMContentLoaded", () => {
 		socket.onParam(el.dataset.idleOn, (v) => el.classList.toggle("idle", whenOn ? v > 0 : v <= 0));
 	});
 	initTuringSteps();
+	initLfoView();
 	initModView();
 	if (isDesk) {
 		initLearn();

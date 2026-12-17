@@ -179,6 +179,9 @@ function headerItem(item, mod, n) {
 		case "steps":
 			// the Turing machine's line (turing.js)
 			return '<div class="tm-steps" aria-hidden="true"></div>';
+		case "lfoview":
+			// LFO n's value now (lfoview.js)
+			return `<div class="lfo-live sub" data-sub="${n}" data-lfo="${n}" title="LFO ${n} now, as it moves pitch and cutoff" aria-hidden="true"><b></b><i></i></div>`;
 		case "pick":
 			return `<div${attrs([["class", "pick chip"], ["data-osc", item.path], ["data-list", item.options.join(",")], ["title", item.tip]])}></div>`;
 		case "modbtn":
