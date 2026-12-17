@@ -310,7 +310,7 @@ function granOsc(n) {
 			{ kind: "fader", path: p("density"), label: "Density", serverLabel: true, col: 3 },
 			{ kind: "fader", path: p("movement"), label: "Movement", bipolar: true, serverLabel: true, col: 1, row: 2 },
 			{ kind: "fader", path: p("spray"), label: "Spray", serverLabel: true, col: 2, row: 2 },
-			{ kind: "fader", path: p("window"), label: "Window", serverLabel: true, col: 3, row: 2 },
+			{ kind: "fader", path: p("window"), label: "Window", steps: 4, col: 3, row: 2 },
 		],
 	};
 }

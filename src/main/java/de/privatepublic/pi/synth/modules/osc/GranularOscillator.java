@@ -88,11 +88,17 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 	/** Default root: C3. */
 	public static final int ROOT_DEFAULT = 48;
 
-	/** The Window fader's shapes, in order: a value names the nearest. */
-	public static final String[] WINDOW_NAMES = { "Hann", "Triangle", "Trapezoid", "Square" };
+	/** The Window fader's shapes, its steps in order (layout.js: steps 4): Hann,
+	 * triangle, trapezoid, near-square; short, the Pi's fader caps are narrow. */
+	public static final String[] WINDOW_NAMES = { "Hann", "Tri", "Trapez", "Square" };
+
+	/** The shape a Window value selects: the nearest step. */
+	public static int windowIndex(final float v) {
+		return Math.round(clamp01(v) * (WINDOW_NAMES.length - 1));
+	}
 
 	public static String windowName(final float v) {
-		return WINDOW_NAMES[Math.round(clamp01(v) * (WINDOW_NAMES.length - 1))];
+		return WINDOW_NAMES[windowIndex(v)];
 	}
 
 	private static final String[] NOTES = { "C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B" };
@@ -102,21 +108,17 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 		return NOTES[Math.floorMod(note, 12)] + (Math.floorDiv(note, 12) - 1);
 	}
 
-	// ---- windows: WINDOW_STEPS tables morphing through the four shapes
+	// ---- windows: one table per shape (a stepped fader: no blends between them)
 
-	private static final int WIN_SIZE = 1024, WINDOW_STEPS = 33;
-	/** [step][WIN_SIZE + 2]: one guard point for the linear read at the end. */
-	private static final float[][] WINDOWS = new float[WINDOW_STEPS][];
+	private static final int WIN_SIZE = 1024;
+	/** [shape][WIN_SIZE + 2]: one guard point for the linear read at the end. */
+	private static final float[][] WINDOWS = new float[WINDOW_NAMES.length][];
 	static {
-		for (int s = 0; s < WINDOW_STEPS; s++) {
-			final float pos = s * (WINDOW_NAMES.length - 1) / (float) (WINDOW_STEPS - 1);
-			final int a = Math.min((int) pos, WINDOW_NAMES.length - 2);
-			final float t = pos - a;
+		for (int a = 0; a < WINDOWS.length; a++) {
 			final float[] w = new float[WIN_SIZE + 2];
 			double sq = 0;
 			for (int i = 0; i <= WIN_SIZE; i++) {
-				final double x = i / (double) WIN_SIZE;
-				w[i] = (float) ((1 - t) * shape(a, x) + t * shape(a + 1, x));
+				w[i] = (float) shape(a, i / (double) WIN_SIZE);
 				sq += w[i] * w[i];
 			}
 			// every shape as loud as the Hann (mean square 3/8): Window
@@ -124,7 +126,7 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 			final float g = (float) Math.sqrt(.375 / (sq / (WIN_SIZE + 1)));
 			for (int i = 0; i <= WIN_SIZE; i++) w[i] *= g;
 			w[WIN_SIZE + 1] = 0;
-			WINDOWS[s] = w;
+			WINDOWS[a] = w;
 		}
 	}
 
@@ -368,7 +370,7 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 		}
 		float gainRamp = gainPrev;
 		final float gainStep = (gain - gainPrev) / n;
-		final float[] win = WINDOWS[Math.round(clamp01(P.VAL[windowIx]) * (WINDOW_STEPS - 1))];
+		final float[] win = WINDOWS[windowIndex(P.VAL[windowIx])];
 		final float sprayShare = s != null ? sprayMs(P.VAL[sprayIx]) * .002f / s.seconds : 0; // ± → ×2, of the sample
 		final boolean keyTrack = P.IS[keyIx];
 		final float rootHz = P.MIDI_NOTE_FREQUENCY_HZ[rootNote(P.VAL[rootIx])];
