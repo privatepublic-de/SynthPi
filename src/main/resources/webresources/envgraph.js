@@ -178,7 +178,7 @@ class EnvGraph {
 	}
 
 	/** the dot of the running envelope, on the curve as last drawn (no
-	 * measuring: this runs ten times a second) */
+	 * measuring: this runs thirty times a second) */
 	placeLive() {
 		const g = this.drawn, at = this.at;
 		const on = !!g && at !== undefined;

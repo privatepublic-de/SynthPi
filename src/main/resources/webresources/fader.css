@@ -2763,14 +2763,15 @@ body.connected #midi-led.on {
   background: var(--track);
 }
 /* Smooth meter only on the desktop. On the Pi, a transition restarted by every
-   10 Hz meter update means ~60 fps repaints while playing; WPE paints on the
+   30 Hz meter update means ~60 fps repaints while playing; WPE paints on the
    CPU and that memory traffic starved the audio thread (sound card underruns).
-   Plain 10 Hz steps cost next to nothing. Same for the MIDI LED's fade. */
+   Plain 30 Hz steps cost far less (Pi 4B: transitions +55-85 % of a core,
+   steps +25-35 %, and the audio thread renders slower while it repaints). Same for the MIDI LED's fade. */
 body.desk .meter-ch i {
-  transition: height 0.09s linear;
+  transition: height 0.03s linear;
 }
 body.desk #limiter > i {
-  transition: width 0.09s linear;
+  transition: width 0.03s linear;
 }
 /* limiter: a recessed display (the well colour, no outline), so it doesn't
    read as a button. While limiting: the gain reduction in dB and a red bar
@@ -3045,7 +3046,7 @@ body.desk #limiter > i {
 }
 
 /* the Turing machine's line in its header (turing.js). No transition:
-   on the Pi a bar steps at most ten times a second, as the level meter
+   on the Pi a bar steps at most 30 times a second, as the level meter
    (a transition restarted by every update repaints at ~60 fps and starves
    the Pi's audio thread) */
 .tm-steps {
@@ -3351,10 +3352,10 @@ body:not(.desk) .tm-steps {
   bottom: calc(13px + var(--loy, 0) * (100% - 26px));
 }
 body.desk .tf-live {
-  transition: top 0.09s linear;
+  transition: top 0.03s linear;
 }
 body.desk .xy-live {
-  transition: top 0.09s linear, left 0.09s linear;
+  transition: top 0.03s linear, left 0.03s linear;
 }
 
 /* Horizontal faders (the routing sheet): label

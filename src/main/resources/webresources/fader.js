@@ -716,7 +716,7 @@ function initOutStrip() {
 	const gr = lim.querySelector("i");
 	const GR_RANGE_DB = 12; // full bar: the usual few dB still show
 	socket.onCommand("/label/limiter/reduction", (_p, value) => {
-		// server sends (envelope - 1) * 0.2 + 1 every 100 ms while the limiter
+		// server sends (envelope - 1) * 0.2 + 1 30 times a second (P.VIEW_HZ) while the limiter
 		// reduces, then 1 once
 		const env = (parseFloat(value) - 1) / 0.2 + 1;
 		const db = env > 1 ? 20 * Math.log10(env) : 0;

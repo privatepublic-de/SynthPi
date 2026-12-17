@@ -6,8 +6,8 @@ import de.privatepublic.pi.synth.modules.mod.LFO;
 
 /**
  * Where modulation puts the controls right now, for the live marks of the web
- * UI (modview.js): read from the engine by P's display timer, ten times a
- * second, never by the audio thread. The values are read while the engine
+ * UI (modview.js): read from the engine by P's display timer ({@link P#VIEW_HZ}
+ * times a second), never by the audio thread. The values are read while the engine
  * runs on (a mark may mix two neighbouring chunks: fine for a display).
  *
  * The laws are the engine's, worked out again here from the sources and the
@@ -15,7 +15,7 @@ import de.privatepublic.pi.synth.modules.mod.LFO;
  * AnalogSynthVoice, MultiModeFilter, LFO, the delays) belongs here too.
  *
  * One voice is shown: the newest held one, else the newest still sounding.
- * An LFO faster than {@link #FAST_HZ} would only alias at ten values a second:
+ * An LFO faster than {@link #FAST_HZ} would only alias at thirty values a second:
  * the mark takes its middle, the range shows how far it goes.
  */
 public final class ModView {
@@ -27,7 +27,7 @@ public final class ModView {
 	/** The engine that plays (not the warm-up's). */
 	static volatile AnalogSynth engine;
 
-	private static final float FAST_HZ = 3f;
+	private static final float FAST_HZ = 10f; // three looks a cycle
 	private static final float NEUTRAL = 0.004f; // as modsources.js
 	/** a move smaller than this isn't sent: below a pixel on the Pi */
 	private static final float STEPS = 250f;

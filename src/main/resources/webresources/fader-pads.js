@@ -126,7 +126,7 @@ class XYPad {
 		this.line = el.querySelector(".xy-line");
 		this.liveLine = el.querySelector(".xy-live-line");
 		// the desktop also draws the curve where modulation has it now (the
-		// Pi only the dot: a whole curve ten times a second is too much there)
+		// Pi only the dot: a whole curve thirty times a second is too much there)
 		this.live = [undefined, undefined];
 		if (!this.spectrum && document.body.classList.contains("desk")) {
 			onLive(this.px, el, (v) => this.setLive(0, v));

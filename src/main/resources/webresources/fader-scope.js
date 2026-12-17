@@ -28,7 +28,7 @@
 //    Table's Wave (from the Wave Set), the Exciter's Position (the Pluck),
 //    FM's Amount and Feedback, the Additive pad's formant window. The
 //    partials' levels come from the engine and stay as set. The Pi draws
-//    only the Wave Set picture's live wave: a canvas ten times a second is
+//    only the Wave Set picture's live wave: a canvas 30 times a second is
 //    too much there.
 //
 // Renders are rAF-debounced (dragging a fader floods updates). The synth

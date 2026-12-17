@@ -2,10 +2,10 @@
 // envelope and key tracking) puts a control right now, beside its cap, which
 // stays where it was set.
 //
-// "/mod/view=path:position;..." (ModView.java, at most ten times a second,
+// "/mod/view=path:position;..." (ModView.java, at most 30 times a second,
 // only when something moved): the newest note's values; a control that isn't
 // listed has no mark. "/mod/range=path:low:high;...": how far its routings can
-// move it, sent when a setting changed. An LFO too fast for ten steps a second
+// move it, sent when a setting changed. An LFO too fast for 30 steps a second (above 10 Hz)
 // shows as the range alone, with the mark in its middle.
 //
 // No transition and no frame loop on the Pi: a mark steps and repaints its own

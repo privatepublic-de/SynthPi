@@ -18,6 +18,9 @@ import de.privatepublic.pi.synth.modules.osc.FmOscillator;
 
 public class P {
 
+	/** how often the display timer sends meter, limiter and live views */
+	public static final int VIEW_HZ = 30;
+
 	@SuppressWarnings("unused")
 	private static final Logger log = LoggerFactory.getLogger(P.class);
 	
@@ -1304,7 +1307,9 @@ public class P {
 		// defaults!
 		setToDefaults();
 		
-		// send limiter status thread
+		// the display timer: meter, limiter, Turing line, live modulation marks,
+		// VIEW_HZ times a second (30: measured on the Pi 4B 2026-12-17, +25-35 % of
+		// one core in the kiosk and no dropouts; 60 Hz or CSS transitions cost twice that)
 
 		Timer timer = new Timer("LimiterState", true);
 		timer.schedule(new TimerTask() {
@@ -1366,7 +1371,7 @@ public class P {
 					}
 				}
 			}
-		}, 2000, 100);
+		}, 2000, 1000 / VIEW_HZ);
 
 		
 	}

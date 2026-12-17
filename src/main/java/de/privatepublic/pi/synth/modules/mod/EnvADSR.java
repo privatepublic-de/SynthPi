@@ -172,8 +172,8 @@ public class EnvADSR {
 		}
 	}
 
-	/** a loop shorter than this would only flicker at ten looks a second */
-	private static final float VIEW_LOOP_MILLIS = 333;
+	/** a loop shorter than this would only flicker at thirty looks a second */
+	private static final float VIEW_LOOP_MILLIS = 111;
 
 	/**
 	 * For the display only (ModView): where in its course the envelope is, the
