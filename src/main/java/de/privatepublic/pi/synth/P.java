@@ -1429,10 +1429,14 @@ public class P {
 						granViewSent = gv;
 						ControlMessageDispatcher.INSTANCE.sendToAll(gv);
 					}
-					final String gh = de.privatepublic.pi.synth.modules.ModView.heads();
-					if (!gh.equals(granHeadSent)) {
-						granHeadSent = gh;
-						ControlMessageDispatcher.INSTANCE.sendToAll(gh);
+					// (at most GRAN_HEAD_HZ: the kiosk's cost follows its repaints)
+					if (++granHeadTick >= VIEW_HZ / GRAN_HEAD_HZ) {
+						granHeadTick = 0;
+						final String gh = de.privatepublic.pi.synth.modules.ModView.heads();
+						if (!gh.equals(granHeadSent)) {
+							granHeadSent = gh;
+							ControlMessageDispatcher.INSTANCE.sendToAll(gh);
+						}
 					}
 					// additive pad: which partials the sounding note's Nyquist
 					// fade cuts, when that changed (most notes cut nothing)
@@ -1703,6 +1707,11 @@ public class P {
 	private static String lfoViewSent = "/lfo/view=\n";
 	private static String granViewSent = "/gran/view=;\n";
 	private static String granHeadSent = "/gran/head=;\n";
+	private static int granHeadTick = 0;
+	/** Updates of the Pi page's Granular line a second (/gran/head): the kiosk
+	 * repaints each one; at 30 a fast playhead cost it ~35 points of a core
+	 * (Pi 4B, 2026-12-17) */
+	public static final int GRAN_HEAD_HZ = 10;
 	private static String modViewSent = "/mod/view=\n", modRangeSent = "/mod/range=\n";
 
 	/** "/turing/view=step;v1,v2,..." (the loop's values, -1..1, two decimals). */

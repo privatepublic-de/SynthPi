@@ -9,8 +9,8 @@
 //
 // The Pi page draws less: the line where grains start and Spray's reach
 // around it as a band ("/gran/head=s1;s2", in 256 steps of the sample, sent
-// only when the line moves a step), so it repaints only while the playhead
-// moves, and not at all when frozen. The grains' bars change on every tick:
+// only when the line moves a step and at most 10 times a second: P.GRAN_HEAD_HZ),
+// so it repaints only while the playhead moves, and not at all when frozen. The grains' bars change on every tick:
 // 37 points of a core in the kiosk (Pi 4B, measured 2026-12-17).
 //
 // Elements of their own over the canvas, moved by transform and opacity,
