@@ -2997,6 +2997,16 @@ body.desk #limiter > i {
   background: #fff;
   opacity: 0;
 }
+/* the Pi page: Spray's reach around the start, a faint band (1px wide, scaled) */
+.gran-live.heads s {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  transform-origin: left center;
+  background: rgba(255, 255, 255, 0.22);
+}
 .scope canvas {
   display: block;
   width: 100%;

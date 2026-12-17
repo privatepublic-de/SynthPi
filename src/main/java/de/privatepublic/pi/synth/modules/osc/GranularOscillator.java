@@ -556,6 +556,11 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 	 * through its window it is (0..1), shares of the sample; "" before a
 	 * buffer has played.
 	 */
+	/** Where grains start now, share of the sample, −1 before a buffer has played (ModView.heads). */
+	public float viewStart() {
+		return viewStart;
+	}
+
 	public void view(final StringBuilder b) {
 		final float vs = viewStart;
 		if (vs < 0) return;

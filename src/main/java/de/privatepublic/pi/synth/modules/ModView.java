@@ -456,6 +456,30 @@ public final class ModView {
 		}
 	}
 
+	/** Steps of {@link #heads}: about a pixel of the widest picture on the Pi. */
+	private static final int HEAD_STEPS = 256;
+
+	/** "/gran/head=s1;s2": where the newest note's grains start on each
+	 * Granular oscillator, in {@link #HEAD_STEPS} steps of the sample (so it
+	 * changes only when the line would move), nothing for another engine or
+	 * in silence. The Pi page draws this and Spray around it instead of the
+	 * grains (grainview.js), so it repaints only when the playhead moves. */
+	public static String heads() {
+		try {
+			final AnalogSynthVoice v = ENABLED ? shownVoice() : null;
+			final StringBuilder b = new StringBuilder("/gran/head=");
+			for (int n = 1; n <= 2; n++) {
+				if (n == 2) b.append(';');
+				final GranularOscillator g = v != null && v.isActive() ? v.granular(n) : null;
+				final float s = g != null ? g.viewStart() : -1;
+				if (s >= 0) b.append(Math.round(s * HEAD_STEPS) % HEAD_STEPS);
+			}
+			return b.append('\n').toString();
+		} catch (RuntimeException e) {
+			return failed("/gran/head=;\n", e);
+		}
+	}
+
 	/** "/lfo/view=v1;v2": the newest note's LFO 1 and 2 as their waves are
 	 * now (-1..1, before Depth), "low:high" for one faster than {@link #FAST_HZ}
 	 * (it would only alias), nothing in silence (the LFO module's header, lfoview.js).
