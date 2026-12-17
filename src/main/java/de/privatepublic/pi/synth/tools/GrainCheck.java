@@ -121,6 +121,22 @@ public final class GrainCheck {
 			if (!ok) problems++;
 		}
 
+		System.out.println("\n== Once: Kalimba (2.5 s) held 6 s; what sounds after the playhead ran out, against the first second");
+		for (String dir : new String[] { "forwards", "backwards" }) {
+			for (float once : new float[] { 0, 1 }) {
+				final float[] v = granular("Kalimba.wav", "Kalimba.wav");
+				v[P.GRAN1_ONCE] = once;
+				v[P.AMP_ENV_S] = 1;
+				if (dir.equals("backwards")) { v[P.GRAN1_POSITION] = .5f; v[P.GRAN1_MOVEMENT] = .25f; } // from the middle at ×−1
+				final float[] y = render(v, new int[] { 60 }, 6, 0);
+				final double first = rmsDb(java.util.Arrays.copyOfRange(y, (int) (.05 * sr), (int) (1.0 * sr)), 0);
+				final double after = rmsDb(java.util.Arrays.copyOfRange(y, (int) (3.2 * sr), (int) (5.9 * sr)), 0) - first;
+				final boolean ok = once > 0 ? after < -60 : after > -40;
+				System.out.printf(Locale.ROOT, "  %-9s Once %s: %6.1f dB %s%n", dir, once > 0 ? "on " : "off", after, ok ? "" : "PROBLEM");
+				if (!ok) problems++;
+			}
+		}
+
 		System.out.println("\n== Repeatable, robust");
 		{
 			final float[] v = granular(SampleLibrary.BUNDLED[3], SampleLibrary.BUNDLED[1]);

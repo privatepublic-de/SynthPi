@@ -345,14 +345,21 @@ const partials = (n) => ({
 	],
 });
 // Granular: the oscillator's sample (a picker in the caption's line, as the
-// Sub's waves: samples.js), the key that plays it as it is (Root) and Key:
-// off, every key plays the sample at its own pitch
+// Sub's waves: samples.js), the key that plays it as it is (Root), Key (off:
+// every key plays the sample at its own pitch) and Once (Movement plays it
+// once, no loop: a pluck or a strike that ends)
 const sample = (n) => ({
 	id: `sample${n}`, engine: "gran", title: null, header: false, span: 2, side: true,
 	controls: [
 		{ kind: "samplepick", osc: n, label: "Sample", strip: true },
 		{ kind: "fader", path: `/osc/${n}/gran/root`, label: "Root", serverLabel: true, col: 1 },
-		{ kind: "stack", col: 2, items: [{ path: `/osc/${n}/gran/key`, label: "Key", tip: "Key tracking (off: every key plays the sample at its own pitch)" }] },
+		{
+			kind: "stack", col: 2,
+			items: [
+				{ path: `/osc/${n}/gran/key`, label: "Key", tip: "Key tracking (off: every key plays the sample at its own pitch)" },
+				{ path: `/osc/${n}/gran/once`, label: "Once", tip: "Movement plays the sample once: the playhead stops at its end (backwards: at its start) instead of looping" },
+			],
+		},
 	],
 });
 // FM: the depth's (index's) Decay and Key scaling, of both oscillators

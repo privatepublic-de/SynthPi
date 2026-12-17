@@ -113,6 +113,7 @@ public class FancyParam {
 			NAME[P.GRAN1_SPRAY + o] = g + "Spray";
 			NAME[P.GRAN1_ROOT + o] = g + "Root";
 			NAME[P.GRAN1_KEY + o] = g + "Key Track";
+			NAME[P.GRAN1_ONCE + o] = g + "Once";
 		}
 		
 		// modulation
@@ -494,6 +495,8 @@ public class FancyParam {
 			break;
 		case P.GRAN1_KEY:
 		case P.GRAN2_KEY:
+		case P.GRAN1_ONCE:
+		case P.GRAN2_ONCE:
 			result = value > 0 ? "On" : "Off";
 			break;
 		case P.OSC2_TUNING_FINE:

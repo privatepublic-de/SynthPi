@@ -210,7 +210,7 @@ public class P {
 	}
 
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 360;
+	public static final int PARAM_STORE_SIZE = 362;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -884,6 +884,10 @@ public class P {
 	public static final int GRAN2_ROOT = 357;
 	public static final int GRAN1_KEY = 358;
 	public static final int GRAN2_KEY = 359;
+	/** Granular: Movement plays the sample once (the playhead stops at its end,
+	 * backwards at its start; no grain reads past it). Off (0) in older patches: they loop. */
+	public static final int GRAN1_ONCE = 360;
+	public static final int GRAN2_ONCE = 361;
 
 	/**
 	 * One of these targets' modulation: every source times its depth (the
@@ -1257,6 +1261,8 @@ public class P {
 		OSC_PATH[GRAN2_ROOT] = "/osc/2/gran/root";
 		OSC_PATH[GRAN1_KEY] = "/osc/1/gran/key";
 		OSC_PATH[GRAN2_KEY] = "/osc/2/gran/key";
+		OSC_PATH[GRAN1_ONCE] = "/osc/1/gran/once";
+		OSC_PATH[GRAN2_ONCE] = "/osc/2/gran/once";
 
 		// LFO 2
 		OSC_PATH[LFO2_RATE] = "/mod/2/rate";

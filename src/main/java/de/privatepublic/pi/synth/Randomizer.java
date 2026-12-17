@@ -225,6 +225,9 @@ public class Randomizer {
 				P.setDirectly(P.GRAN1_MOVEMENT + o, enable(wild ? .35f : .1f) ? 1 - move : move);
 				P.setDirectly(P.GRAN1_SPRAY + o, enable(slow ? .7f : wild ? .5f : .2f) ? range(.1f, slow ? .6f : .35f) : 0);
 				P.setDirectly(P.GRAN1_KEY + o, wild && enable(.15f) ? 0 : 1);
+				// a pluck or a strike read forwards: now and then once, a note that ends
+				final boolean struck = archetype == Archetype.PLUCK || archetype == Archetype.KEYS;
+				P.setDirectly(P.GRAN1_ONCE + o, struck && P.VAL[P.GRAN1_MOVEMENT + o] > .5f && enable(.5f) ? 1 : 0);
 			}
 		}
 		PresetHandler.applySamples(samples);

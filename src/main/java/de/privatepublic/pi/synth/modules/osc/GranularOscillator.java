@@ -158,7 +158,7 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 	private final int osc;
 
 	// the parameters and matrix depths of this oscillator
-	private final int positionIx, widthIx, windowIx, densityIx, movementIx, sprayIx, rootIx, keyIx;
+	private final int positionIx, widthIx, windowIx, densityIx, movementIx, sprayIx, rootIx, keyIx, onceIx;
 	private final int wfLfoIx, wfEnv1Ix, wfEnv2Ix, wfPressIx, wfKeyIx, wfVelIx, wfWheelIx, wfLfo2Ix, wfTuringIx;
 	private final int pwLfoIx, pwEnv1Ix, pwEnv2Ix, pwPressIx, pwKeyIx, pwVelIx, pwWheelIx, pwLfo2Ix, pwTuringIx;
 
@@ -218,6 +218,7 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 		sprayIx = one ? P.GRAN1_SPRAY : P.GRAN2_SPRAY;
 		rootIx = one ? P.GRAN1_ROOT : P.GRAN2_ROOT;
 		keyIx = one ? P.GRAN1_KEY : P.GRAN2_KEY;
+		onceIx = one ? P.GRAN1_ONCE : P.GRAN2_ONCE;
 		// Position: the matrix's Wave n column
 		wfLfoIx = one ? P.MOD_WAVE1_AMOUNT : P.MOD_WAVE2_AMOUNT;
 		wfEnv1Ix = one ? P.MOD_ENV1_WAVE_AMOUNT : P.MOD_ENV1_WAVE2_AMOUNT;
@@ -373,6 +374,8 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 		final float[] win = WINDOWS[windowIndex(P.VAL[windowIx])];
 		final float sprayShare = s != null ? sprayMs(P.VAL[sprayIx]) * .002f / s.seconds : 0; // ± → ×2, of the sample
 		final boolean keyTrack = P.IS[keyIx];
+		// Once: the playhead stops at the sample's end (backwards: its start), no grain reads past it
+		final boolean once = P.IS[onceIx];
 		final float rootHz = P.MIDI_NOTE_FREQUENCY_HZ[rootNote(P.VAL[rootIx])];
 		// the pitch a key gives, over the pitch the sample plays at as it is
 		final float invBase = keyTrack ? 1f / rootHz : (frequency > 0 ? 1f / frequency : 0);
@@ -436,7 +439,7 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 				if (wait <= 0) wait = interval; // Density jumped up
 				if (s != null) spawn = true;
 			}
-			if (spawn) {
+			grain: if (spawn) {
 				spawn = false;
 				final int g = next;
 				next = (g + 1) & (GRAINS - 1);
@@ -446,6 +449,7 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 				seed ^= seed << 5;
 				final float r = (seed >>> 8) * (1f / (1 << 24)) - .5f; // −½..½
 				float at = posCtl + lfoVal * posLfo + modEnvVal * posEnv1 + hd + r * sprayShare;
+				if (once && !(at >= 0 && at < 1)) break grain; // played through: no new grains
 				at -= (float) Math.floor(at);
 				if (!(at >= 0 && at < 1)) at = 0; // NaN
 				if (keyTrack) {
@@ -493,7 +497,7 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 			final int at = startAt[g];
 			if (on[g]) {
 				// the grain playing, until it ends (or a new one takes its place)
-				playGrain(g, from, at >= 0 ? at : to, rates, sync, syncHere, acc, aft);
+				playGrain(g, from, at >= 0 ? at : to, rates, sync, syncHere, once, acc, aft);
 			}
 			if (at >= 0) {
 				on[g] = true;
@@ -507,7 +511,7 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 				phInc[g] = nPhInc[g];
 				restart[g] = nRestart[g];
 				nData[g] = null; // no hold on a sample swapped out
-				playGrain(g, at, to, rates, sync, syncHere, acc, aft);
+				playGrain(g, at, to, rates, sync, syncHere, once, acc, aft);
 			}
 		}
 
@@ -536,11 +540,17 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 		}
 
 		hd += headStep * n;
-		hd -= (float) Math.floor(hd);
-		if (!(hd >= 0 && hd < 1)) hd = 0; // NaN
+		if (once) {
+			// not wrapped: past either end the grains stop (kept in range, NaN too)
+			if (!(hd > -2 && hd < 2)) hd = hd > 0 ? 2 : -2;
+		}
+		else {
+			hd -= (float) Math.floor(hd);
+			if (!(hd >= 0 && hd < 1)) hd = 0; // NaN
+		}
 		if (s != null) {
 			final float vs = posCtl + hd;
-			viewStart = vs - (float) Math.floor(vs);
+			viewStart = once ? (vs >= 0 && vs < 1 ? vs : -1) : vs - (float) Math.floor(vs);
 		}
 		if (!(cyc >= 0 && cyc < 1)) cyc = 0;
 		head = hd;
@@ -585,7 +595,7 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 	 * adds that to {@code aft}. Its state stays in locals for the run.
 	 */
 	private void playGrain(final int g, final int a, final int b, final float[] rates, final boolean[] sync,
-			final boolean syncHere, final float[] acc, final float[] aft) {
+			final boolean syncHere, final boolean once, final float[] acc, final float[] aft) {
 		final float[] d = gData[g];
 		final float[] w = gWin[g];
 		final int len = gLen[g];
@@ -607,7 +617,14 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 			final float f = t + inc;
 			final int adv = (int) f;
 			j += adv;
-			if (j >= len) j -= len;
+			if (j >= len) {
+				if (once) { // the sample's end: the grain ends with it (it fades out there)
+					gOn[g] = false;
+					gData[g] = null;
+					return;
+				}
+				j -= len;
+			}
 			t = f - adv;
 			p += phInc;
 			if (p >= WIN_SIZE) {
