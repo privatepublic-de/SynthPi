@@ -9,8 +9,17 @@
 # session between two checks), notes held at that moment would hang, because
 # rtpmidid sends nothing on disconnect. The bridge then sends All Notes Off
 # (CC 123) on all 16 channels into the VirMIDI port the synth listens to.
+#
+# Latency log: each check pings the connected peer once (a held Wi-Fi packet
+# shows there; rtpmidid's own clock sync runs too rarely to catch it). Once a
+# minute one line goes to the journal: ping average / maximum / lost, and
+# rtpmidid's clock-sync latency; a ping lost or over SLOW_MS is logged at once.
+# The journal keeps no MIDI timing otherwise. Read it with
+#   journalctl -u synthpi-midi-bridge --since "..."
 set -u
 INTERVAL="${SYNTHPI_MIDI_BRIDGE_INTERVAL:-2}"
+SLOW_MS="${SYNTHPI_MIDI_BRIDGE_SLOW_MS:-30}"
+REPORT_EVERY=$(( 60 / INTERVAL ))
 CONTROL_SOCK=/var/run/rtpmidid/control.sock
 
 rtp_sessions() {  # one "peer-id:local-ssrc:remote-ssrc" per connected network session
@@ -37,7 +46,12 @@ for p in status["result"]["router"]:
         # the local SSRC is new for every session: a reconnect within one
         # check interval keeps peer id and remote SSRC, but not this
         print("%s:%s:%s" % (p["id"], peer["local"]["ssrc"], peer["remote"]["ssrc"]))
+        lat = peer.get("latency_ms") or {}
+        print("peer %s %s %s" % (peer["remote"].get("hostname", "-"), lat.get("last", "-"), lat.get("average", "-")))
 EOF
+}
+ping_ms() {  # $1 = host, prints the round trip in ms or "lost"
+  ping -c 1 -W 1 -n "$1" 2>/dev/null | sed -n -E 's/.*time=([0-9.]+) ms.*/\1/p' | grep . || echo lost
 }
 all_notes_off() {  # $1 = VirMIDI client number
   local bytes="" ch
@@ -64,6 +78,8 @@ connected() {  # $1 = sender "c:p", $2 = receiver "c:p"
 
 echo "synthpi-midi-bridge: linking rtpmidid connections to VirMIDI"
 SESSIONS=""
+SAMPLES=""   # this minute's pings, "lost" for a lost one
+CHECKS=0
 while true; do
   RTP=$(client_id 'rtpmidid')
   VIR=$(client_id "Virtual Raw MIDI[^']*")
@@ -75,7 +91,9 @@ while true; do
       fi
     done
   fi
-  NOW=$(rtp_sessions)
+  STATUS=$(rtp_sessions)
+  NOW=$(grep -v '^peer ' <<< "$STATUS")
+  PEER=$(grep -m1 '^peer ' <<< "$STATUS")
   if [ -n "$SESSIONS" ] && [ -n "$VIR" ]; then
     for s in $SESSIONS; do
       if ! grep -qx "$s" <<< "$NOW"; then
@@ -86,5 +104,26 @@ while true; do
     done
   fi
   SESSIONS="$NOW"
+  if [ -n "$PEER" ]; then
+    read -r _ HOST SYNC_LAST SYNC_AVG <<< "$PEER"
+    MS=$(ping_ms "$HOST")
+    SAMPLES+="$MS "
+    if [ "$MS" = lost ]; then
+      echo "network MIDI to $HOST: ping lost"
+    elif awk -v m="$MS" -v s="$SLOW_MS" 'BEGIN { exit !(m > s) }'; then
+      echo "network MIDI to $HOST: ping $MS ms"
+    fi
+  fi
+  CHECKS=$(( CHECKS + 1 ))
+  if [ "$CHECKS" -ge "$REPORT_EVERY" ]; then
+    if [ -n "$SAMPLES" ]; then
+      awk -v h="$HOST" -v sl="$SYNC_LAST" -v sa="$SYNC_AVG" '{
+          for (i = 1; i <= NF; i++) if ($i == "lost") lost++; else { n++; sum += $i; if ($i + 0 > max) max = $i + 0 } }
+        END { printf "network MIDI to %s: ping avg %.1f max %.1f ms, %d lost of %d; rtpmidid sync %s ms (avg %s)\n",
+          h, n ? sum / n : 0, max, lost, n + lost, sl, sa }' <<< "$SAMPLES"
+    fi
+    SAMPLES=""
+    CHECKS=0
+  fi
   sleep "$INTERVAL"
 done
