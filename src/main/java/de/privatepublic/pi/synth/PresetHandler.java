@@ -1560,8 +1560,17 @@ public class PresetHandler {
 	
 	public static void loadRecentPatch() {
 		if (!userRecentFile().exists()) {
-			// first start on a fresh install (e.g. a new Raspberry Pi card)
-			log.info("No recent patch yet, starting with defaults");
+			// first start on a fresh install (e.g. a new Raspberry Pi card):
+			// Init VA, as the Init picker loads it, not the bare defaults
+			// (filter off, a fast LFO at full depth, 2 ms release)
+			final InitSound init = initSound(P.OscillatorMode.values()[0].ordinal(), -1);
+			P.setToDefaults();
+			P.setAll(init.values);
+			P.markPatchClean();
+			P.LAST_LOADED_PATCH_NAME = init.name;
+			P.LAST_LOADED_PATCH_TAGS = init.tags;
+			P.LAST_LOADED_PATCH_ID = null;
+			log.info("No recent patch yet, starting with {}", init.name);
 			return;
 		}
 		try {
