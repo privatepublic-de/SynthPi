@@ -96,6 +96,7 @@ public class MultiModeFilter {
 	
 	/** for the display only (ModView): the filter envelope and the key tracking factor */
 	public float viewEnv() { return filterEnv.outValue; }
+	public float viewEnvPosition() { return filterEnv.viewPosition(); }
 	public float viewTrack() { return frqKeyTrackMult; }
 
 	public void noteOff() {

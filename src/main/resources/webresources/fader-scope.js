@@ -31,6 +31,7 @@ import { socket } from "./socket.js";
 import { EXC_PATHS, ENGINE_PATHS, engineOf, modeKeyOf } from "./layout.js";
 import { fmCycle } from "./fm-wave.js";
 import { INSET } from "./fader-pads.js";
+import { onLive } from "./modview.js";
 
 const state = {
 	1: { wave: 0, set: 0, pw: 0.5, csv: null, formant: 0.5, focus: 0, nyq: null },
@@ -347,13 +348,21 @@ function drawWaveSet(canvas, ctx, W, H, color, s) {
 		backdrops.set(canvas, (back = { key, c }));
 	}
 	ctx.drawImage(back.c, 0, 0, W, H);
-	const pos = Math.max(0, Math.min(1, s.wave)) * last;
-	const k = Math.min(Math.floor(pos), last - 1), mix = pos - k;
-	const a = frames[k], b = frames[k + 1];
+	ctx.lineJoin = "round";
+	const waveAt = (wave) => {
+		const pos = Math.max(0, Math.min(1, wave)) * last;
+		const k = Math.min(Math.floor(pos), last - 1), mix = pos - k;
+		const a = frames[k], b = frames[k + 1];
+		line(ctx, pos, (i) => a[i] * (1 - mix) + b[i] * mix, a.length);
+	};
 	ctx.strokeStyle = color;
 	ctx.lineWidth = 2.5;
-	ctx.lineJoin = "round";
-	line(ctx, pos, (i) => a[i] * (1 - mix) + b[i] * mix, a.length);
+	waveAt(s.wave);
+	if (s.live === undefined) return;
+	// where modulation has it now, white as every live mark
+	ctx.strokeStyle = "#fff";
+	ctx.lineWidth = 1.75;
+	waveAt(s.live);
 }
 
 // FM: each pair's faders (FmOscillator defaults until the synth sends them)
@@ -485,6 +494,15 @@ function scheduleRender() {
 }
 
 export function initFaderScopes() {
+	// the Wave Set picture's live line: its canvas alone is drawn again
+	for (const num of [1, 2]) {
+		document.querySelectorAll(`canvas[data-scope="${num}"][data-picture="set"]`).forEach((canvas) => {
+			onLive(`/osc/${num}/wave`, canvas, (v) => {
+				state[num].live = v;
+				if (engineOf(num) === "wt") draw(canvas, num);
+			});
+		});
+	}
 	for (const num of [1, 2]) {
 		socket.onParam(`/osc/${num}/wave`, (v) => {
 			state[num].wave = v;

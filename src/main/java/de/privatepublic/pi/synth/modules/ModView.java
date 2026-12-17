@@ -415,6 +415,28 @@ public final class ModView {
 		return out.toString();
 	}
 
+	/** each envelope by its Attack parameter, as AnalogSynthVoice.envPosition counts them */
+	private static final int[] ENVS = { P.AMP_ENV_A, P.FILTER1_ENV_A, P.FILTER2_ENV_A, P.MOD_ENV1_A, P.MOD_ENV2_A };
+
+	/** "/env/view=attack path:position;…": where the newest note's envelopes
+	 * are ({@link de.privatepublic.pi.synth.modules.mod.EnvADSR#viewPosition}), those at rest left out */
+	public static String envelopes() {
+		final StringBuilder b = new StringBuilder("/env/view=");
+		try {
+			final AnalogSynthVoice v = ENABLED ? shownVoice() : null;
+			for (int i = 0; v != null && i < ENVS.length; i++) {
+				if (i == 1 && !P.IS[P.FILTER1_ON] || i == 2 && !P.IS[P.FILTER2_ON]) continue;
+				final float at = v.envPosition(i);
+				if (at < 0) continue;
+				if (b.charAt(b.length() - 1) != '=') b.append(';');
+				b.append(P.OSC_PATH[ENVS[i]]).append(':').append(Math.round(at * 100) / 100f);
+			}
+		} catch (RuntimeException e) {
+			return failed("/env/view=\n", e);
+		}
+		return b.append('\n').toString();
+	}
+
 	/** tools: the depth table, to check it against matrix.js */
 	public static void main(final String[] args) {
 		P.setToDefaults();

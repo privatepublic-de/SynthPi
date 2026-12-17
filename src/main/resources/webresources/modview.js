@@ -21,11 +21,26 @@ import { socket } from "./socket.js";
  * The positions are set on the marks themselves: on the fader or pad they
  * would be inherited by everything in it, and restyle it all. */
 const controls = new Map();
+/** the same for envelopes: Attack path -> graphs */
+const envelopes = new Map();
 
-function add(path, control) {
-	if (!controls.has(path)) controls.set(path, []);
+function add(path, control, map = controls) {
+	if (!map.has(path)) map.set(path, []);
 	control.page = control.el.closest(".page"); // none: the Out strip, always there
-	controls.get(path).push(control);
+	map.get(path).push(control);
+}
+
+/** a display that draws a control's live position itself: fn(0..1, or
+ * undefined without one), while el's page is shown */
+export function onLive(path, el, fn) {
+	add(path, { el, follow: fn });
+}
+
+/** an envelope graph: fn(position, or undefined at rest). The position counts
+ * the stages: 0..1 attack, 1..2 decay, 3 sustain, 4..5 release, the part after
+ * the point being the time gone in it (EnvADSR.viewPosition) */
+export function onEnvelope(attackPath, el, fn) {
+	add(attackPath, { el, follow: fn }, envelopes);
 }
 
 const parse = (value) => new Map(value.trim().split(";").filter(Boolean).map((entry) => {
@@ -35,10 +50,11 @@ const parse = (value) => new Map(value.trim().split(";").filter(Boolean).map((en
 
 const isShown = (c) => !c.page || c.page.classList.contains("shown");
 
-/** one kind of message (marks or ranges), drawn by draw(control, numbers or undefined) */
+/** one kind of message, drawn by draw(control, numbers or undefined) */
 class View {
-	constructor(path, draw) {
+	constructor(path, draw, map = controls) {
 		this.draw = draw;
+		this.map = map;
 		this.last = new Map();
 		socket.onCommand(path, (_path, value) => this.update(parse(value)));
 	}
@@ -52,24 +68,28 @@ class View {
 	}
 
 	apply(path) {
-		for (const c of controls.get(path) ?? []) if (isShown(c)) this.draw(c, this.last.get(path));
+		for (const c of this.map.get(path) ?? []) if (isShown(c)) this.draw(c, this.last.get(path));
 	}
 
 	/** a page came up */
 	catchUp(page) {
-		for (const [path, list] of controls) {
+		for (const [path, list] of this.map) {
 			for (const c of list) if (c.page === page) this.draw(c, this.last.get(path));
 		}
 	}
 }
 
+const follow = (c, v) => c.follow(v?.[0]);
+
 function drawMark(c, v) {
+	if (c.follow) return follow(c, v);
 	c.el.classList.toggle(`live${c.axis}`, !!v);
 	if (v) c.mark.style.setProperty(`--m${c.axis}`, c.flip ? 1 - v[0] : v[0]);
 	else c.mark.style.removeProperty(`--m${c.axis}`); // a pad's other axis may go on: back to the point's own
 }
 
 function drawRange(c, v) {
+	if (c.follow) return;
 	c.el.classList.toggle(`reach${c.axis}`, !!v);
 	if (!v) {
 		c.reach.style.removeProperty(`--lo${c.axis}`);
@@ -97,7 +117,7 @@ export function initModView() {
 		add(el.dataset.x, { ...parts, axis: "x" });
 		add(el.dataset.y, { ...parts, axis: "y" });
 	});
-	const views = [new View("/mod/view", drawMark), new View("/mod/range", drawRange)];
+	const views = [new View("/mod/view", drawMark), new View("/mod/range", drawRange), new View("/env/view", follow, envelopes)];
 	const shown = new Set(document.querySelectorAll(".page.shown"));
 	const watch = new MutationObserver((changes) => {
 		for (const { target } of changes) {

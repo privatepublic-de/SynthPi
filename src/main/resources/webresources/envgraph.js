@@ -11,6 +11,10 @@
 // level of the loop.
 // Same picture with Sync, where the whole loop lasts the Decay note value.
 //
+// While a note plays, a hollow dot runs along the curve where the newest
+// note's envelope is (modview.js), stepping as the live marks do. It moves
+// evenly through a stage's width, as the stage does through its time.
+//
 // A touch grabs the nearest point and drags it relatively (no jump to the
 // finger): A and R sideways, D/S sideways = decay, up/down = sustain. Times
 // move at half the finger's speed for finer control; sustain 1:1.
@@ -19,6 +23,7 @@
 // per module; the choice is remembered in this browser.
 
 import { socket } from "./socket.js";
+import { onEnvelope } from "./modview.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const STORE_KEY = "synthpi.envview";
@@ -75,6 +80,14 @@ class EnvGraph {
 			this.svg.appendChild(c);
 			return c;
 		});
+		// an element over the graph, not a circle in it: the Pi's browser draws a
+		// whole SVG again when something in it moves (three times the cost)
+		this.live = document.createElement("i");
+		this.live.className = "env-live";
+		onEnvelope(this.paths[0], el, (at) => {
+			this.at = at;
+			this.placeLive();
+		});
 		this.valueRow = document.createElement("div");
 		this.valueRow.className = "env-values";
 		this.valueEls = NAMES.map((n, i) => {
@@ -86,7 +99,7 @@ class EnvGraph {
 			this.valueRow.appendChild(s);
 			return s.querySelector("span");
 		});
-		el.append(this.svg, this.valueRow);
+		el.append(this.svg, this.valueRow, this.live);
 		// the module's faders for these parameters hide in graph view
 		const mod = el.closest(".mod");
 		for (const p of this.paths) mod.querySelector(`.tf[data-osc="${p}"]`)?.classList.add("env-fader");
@@ -145,6 +158,7 @@ class EnvGraph {
 	draw() {
 		const g = this.geometry();
 		if (!g.W || !g.H) return;
+		this.drawn = g;
 		this.svg.setAttribute("viewBox", `0 0 ${g.W} ${g.H}`);
 		const [[xA, yA], [xD, yS], [xR, yR]] = g.pts;
 		// decay and release bend like an exponential fall
@@ -160,6 +174,34 @@ class EnvGraph {
 			this.dots[i].setAttribute("cx", x);
 			this.dots[i].setAttribute("cy", y);
 		});
+		this.placeLive();
+	}
+
+	/** the dot of the running envelope, on the curve as last drawn (no
+	 * measuring: this runs ten times a second) */
+	placeLive() {
+		const g = this.drawn, at = this.at;
+		const on = !!g && at !== undefined;
+		if (on !== this.liveOn) {
+			this.liveOn = on;
+			this.live.classList.toggle("on", on);
+		}
+		if (!on) return;
+		const [[xA], [xD, yS], [xR]] = g.pts;
+		const part = at % 1;
+		// decay and release are drawn as Q curves: x goes with t², what is left
+		// of the fall with (1 − t)²
+		const left = (1 - Math.sqrt(part)) ** 2;
+		let x, y;
+		if (at < 1) [x, y] = [PAD + part * (xA - PAD), g.bot - part * g.h];
+		else if (at < 2) [x, y] = [xA + part * (xD - xA), yS - left * (yS - g.top)];
+		else if (at < 4) [x, y] = [this.loop ? xD : (xD + g.xE) / 2, yS];
+		else {
+			const from = this.loop ? xD : g.xE, level = this.loop ? (g.top + g.bot) / 2 : yS;
+			[x, y] = [from + part * (xR - from), g.bot - left * (g.bot - level)];
+		}
+		this.live.style.left = `${x.toFixed(1)}px`;
+		this.live.style.top = `${y.toFixed(1)}px`;
 	}
 
 	/** repeat bars as in a score, |: and :|, round the loop; without their

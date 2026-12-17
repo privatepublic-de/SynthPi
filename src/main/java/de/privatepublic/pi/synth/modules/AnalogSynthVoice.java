@@ -421,6 +421,16 @@ public class AnalogSynthVoice {
 	// for the display only (ModView, read by P's timer)
 	float env1Value() { return modEnvelope.outValue; }
 	float env2Value() { return env2.outValue; }
+	/** 0 Amp, 1 and 2 the filters', 3 and 4 Env 1 and 2: EnvADSR.viewPosition */
+	float envPosition(final int n) {
+		switch (n) {
+		case 0: return envelope.viewPosition();
+		case 1: return filter1.viewEnvPosition();
+		case 2: return filter2.viewEnvPosition();
+		case 3: return modEnvelope.viewPosition();
+		default: return env2.viewPosition();
+		}
+	}
 	float keyNorm() { return keyNorm; }
 	float noteVelocity() { return noteVelocity; }
 	float turingValue() { return P.IS[P.TURING_KEY] ? turingHeld : P.TURING_GLOBAL; }

@@ -42,6 +42,8 @@ public class EnvADSR {
 	 * note-off (release); the voice sets them just before. 1 = the faders. */
 	public float attackScale = 1f;
 	public float timeScale = 1f;
+	/** the level the release (or fade out) started at, for the display */
+	private float releaseFrom = 0;
 	
 	@SuppressWarnings("incomplete-switch")
 	public float nextValue() {
@@ -144,6 +146,7 @@ public class EnvADSR {
 	public void queueNoteOn(float velocity, Runnable trigger) {
 		this.trigger = trigger;
 		if (outValue>ZERO_THRESHOLD) {
+			releaseFrom = value;
 			releaseCoeff = initStep(value, ZERO_THRESHOLD, QUEUE_MILLIS);
 			state = State.QUEUE;	
 		}
@@ -154,6 +157,7 @@ public class EnvADSR {
 	
 	public void noteOff() {
 		if (state==State.ATTACK || state==State.DECAY || state==State.DECAY_LOOP || state==State.HOLD) {
+			releaseFrom = value;
 			releaseCoeff = initStep(value, ZERO_THRESHOLD, time(conf.release(), timeScale));
 			state = State.RELEASE;
 		}
@@ -162,9 +166,54 @@ public class EnvADSR {
 	/** Fades out within {@link #KILL_MILLIS} from any sounding state (overload guard). */
 	public void kill() {
 		if (state != State.REST) {
+			releaseFrom = value;
 			releaseCoeff = initStep(value, ZERO_THRESHOLD, KILL_MILLIS);
 			state = State.RELEASE;
 		}
+	}
+
+	/** a loop shorter than this would only flicker at ten looks a second */
+	private static final float VIEW_LOOP_MILLIS = 333;
+
+	/**
+	 * For the display only (ModView): where in its course the envelope is, the
+	 * stage plus how much of its time has passed: 0..1 attack, 1..2 decay, 3
+	 * sustain (or decayed to nothing), 4..5 release; -1 at rest or in a loop
+	 * too fast to show. Worked out from the level, so nothing counts along in
+	 * {@link #nextValue}.
+	 */
+	public float viewPosition() {
+		final State st = state;
+		final float v = Math.max(value, ZERO_THRESHOLD), peak = velocityFactor;
+		if ((st == State.ATTACK || st == State.DECAY_LOOP) && conf.loopMode()) {
+			final float period = loopSynced ? loopLength * P.MILLIS_PER_SAMPLE_FRAME : timeAttack + timeDecay;
+			if (period < VIEW_LOOP_MILLIS) return -1;
+		}
+		switch (st) {
+		case ATTACK: // the rise is 4u(1−u) of a peak 5 % too high, cut where it reaches the level
+			return part(riseTime(v / (peak * 1.05f)) / riseTime(1 / 1.05f));
+		case DECAY:
+		case DECAY_LOOP: {
+			final float to = Math.max(sustainValue, ZERO_THRESHOLD);
+			final float gone = (float) (Math.log(peak / v) / Math.log(peak / to));
+			return gone < 1 ? 1 + part(gone) : 3; // full sustain (0/0): no decay to show
+		}
+		case HOLD:
+			return 3;
+		case RELEASE:
+			return 4 + part((float) (Math.log(releaseFrom / v) / Math.log(releaseFrom / ZERO_THRESHOLD)));
+		default:
+			return -1;
+		}
+	}
+
+	private static float riseTime(final float share) {
+		return (1 - (float) Math.sqrt(Math.max(0, 1 - share))) * .5f;
+	}
+
+	/** within a stage: never quite its end, which is the next one's start */
+	private static float part(final float v) {
+		return v > 0 ? Math.min(v, .99f) : 0; // NaN: 0
 	}
 
 	private static float initStep(float levelCurrent, float levelEnd, float releaseTime) {

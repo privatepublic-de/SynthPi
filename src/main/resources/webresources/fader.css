@@ -2900,6 +2900,21 @@ body.desk #limiter > i {
   r: 13px;
   fill: #fff;
 }
+/* the running envelope (envgraph.js): as the pad's live dot, over the handles */
+.env-live {
+  display: none;
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  box-sizing: border-box;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.env-live.on {
+  display: block;
+}
 .env-values {
   display: flex;
   justify-content: space-between;

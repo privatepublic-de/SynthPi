@@ -1335,6 +1335,11 @@ public class P {
 						modViewSent = mv;
 						ControlMessageDispatcher.INSTANCE.sendToAll(mv);
 					}
+					final String ev = de.privatepublic.pi.synth.modules.ModView.envelopes();
+					if (!ev.equals(envViewSent)) {
+						envViewSent = ev;
+						ControlMessageDispatcher.INSTANCE.sendToAll(ev);
+					}
 					final String mr = de.privatepublic.pi.synth.modules.ModView.range();
 					if (!mr.equals(modRangeSent)) {
 						modRangeSent = mr;
@@ -1596,6 +1601,7 @@ public class P {
 
 	private static String turingViewSent = "";
 	private static String nyquistViewSent = "";
+	private static String envViewSent = "/env/view=\n";
 	private static String modViewSent = "/mod/view=\n", modRangeSent = "/mod/range=\n";
 
 	/** "/turing/view=step;v1,v2,..." (the loop's values, -1..1, two decimals). */
