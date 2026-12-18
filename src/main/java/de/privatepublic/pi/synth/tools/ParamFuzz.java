@@ -292,8 +292,10 @@ public final class ParamFuzz {
 			v[P.FM1_FEEDBACK] = .5f;
 			v[P.FM2_MODWAVE] = FmWaves.value(FmWaves.SQUARE);
 			v[P.FM1_CARWAVE] = FmWaves.value(FmWaves.LOGSAW);
-			v[P.FM_DECAY] = .5f;
-			v[P.FM_KEY] = .7f;
+			v[P.FM1_CONTOUR] = .25f;
+			v[P.FM2_CONTOUR] = .8f;
+			v[P.FM1_KEY] = .7f;
+			v[P.FM2_KEY] = .3f;
 			m.put(P.OscillatorMode.FM.name(), v);
 		}
 		return m;

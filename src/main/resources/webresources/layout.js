@@ -339,12 +339,13 @@ const vaSub = (n) => ({
 const waveSet = (n) => ({ id: `waveset${n}`, engine: "wt", title: "Wave Set", span: 2, side: true, scope: n, picture: "set", controls: [] });
 // Exciter: how long a note rings (Damping, Decay)
 const ring = (n) => ({ id: `ring${n}`, engine: "exc", title: "Fade", span: 2, side: true, scope: n, picture: "ring", controls: [] });
-// Additive: the partials' decay and shimmer, of both oscillators
+// Additive: the partials over the note (Contour: left the upper ones die
+// away, right they bloom in, the centre static) and their detune (Shimmer)
 const partials = (n) => ({
-	id: `partials${n}`, engine: "add", title: "Partials", span: 2, side: true, shared: true,
+	id: `partials${n}`, engine: "add", title: "Partials", span: 2, side: true,
 	controls: [
-		{ kind: "fader", path: "/osc/add/decay", label: "Decay", col: 1 },
-		{ kind: "fader", path: "/osc/add/shimmer", label: "Shimmer", col: 2 },
+		{ kind: "fader", path: `/osc/${n}/add/contour`, label: "Contour", bipolar: true, serverLabel: true, col: 1 },
+		{ kind: "fader", path: `/osc/${n}/add/shimmer`, label: "Shimmer", col: 2 },
 	],
 });
 // Granular: the oscillator's sample (its name is the headline, a button that
@@ -365,12 +366,13 @@ const sample = (n) => ({
 		},
 	],
 });
-// FM: the depth's (index's) Decay and Key scaling, of both oscillators
+// FM: the depth (index) over the note (Contour: left it falls, right it
+// rises from 0, the centre static) and across the keyboard (Key Scale)
 const fmDepth = (n) => ({
-	id: `fmindex${n}`, engine: "fm", title: "FM Depth", span: 2, side: true, shared: true,
+	id: `fmindex${n}`, engine: "fm", title: "FM Depth", span: 2, side: true,
 	controls: [
-		{ kind: "fader", path: "/osc/fm/decay", label: "Decay", col: 1 },
-		{ kind: "fader", path: "/osc/fm/key", label: "Key Scale", bipolar: true, serverLabel: true, col: 2 },
+		{ kind: "fader", path: `/osc/${n}/fm/contour`, label: "Contour", bipolar: true, serverLabel: true, col: 1 },
+		{ kind: "fader", path: `/osc/${n}/fm/key`, label: "Key Scale", bipolar: true, serverLabel: true, col: 2 },
 	],
 });
 // everything that goes into the filters: the oscillators' balance, ring

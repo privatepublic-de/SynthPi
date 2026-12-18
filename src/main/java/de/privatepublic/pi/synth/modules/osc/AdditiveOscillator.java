@@ -30,15 +30,16 @@ import de.privatepublic.pi.synth.modules.mod.LFO;
  * <li>Stretch (bipolar): partial k at k^(1+s), compressed … harmonic … bell</li>
  * <li>Comb: notches spaced across the partials (the fundamental stays)</li>
  * </ul>
- * and shared by both: Decay (upper partials die faster over the note) and
- * Shimmer (a small fixed random detune per partial, the fundamental stays).
+ * and over the note: Contour (left: the upper partials die faster; right:
+ * they bloom in from a dark start, {@link Contour}) and Shimmer (a small
+ * fixed random detune per partial, the fundamental stays).
  * The matrix Wave / PW columns modulate the spectrum control their
  * destination pick names (default Bright / Odd/Even).
  *
  * <p>Partials fade out towards Nyquist and are skipped above it. The sum is
  * loudness-normalised (with a capped make-up gain, so a comb or a narrow
- * formant can't blow a tiny residue up to full level); Decay is applied after
- * the normalisation so it really decays.
+ * formant can't blow a tiny residue up to full level); Contour is applied after
+ * the normalisation so it really decays (and blooms).
  *
  * <p>Allocation- and lock-free after construction.
  */
@@ -70,17 +71,31 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 	private static final float MAX_STRETCH = 0.35f;
 	/** Shimmer: partial detune up to ±1 % at full. */
 	private static final float MAX_SHIMMER = 0.01f;
-	/** Decay: halvings per second per octave of partial number, from the
-	 * shortest (fader just above 0) to the longest (fader at 1). 0 = no decay. */
+	/** Contour's decay: halvings per second per octave of partial number, from the
+	 * shortest to the longest. */
 	private static final float MAX_DECAY = 40f, MIN_DECAY = 0.1f;
+	/** Contour's swell: the darkness it starts from, in halvings per octave of
+	 * partial number (partial 2 at −60 dB). It halves {@link #SWELL_SPEED}
+	 * times per swell half-time, so that after one it is 1 (partial 2 at
+	 * −6 dB, half open, as FM's index at half); below {@link #SWELL_DONE} it
+	 * is open. */
+	private static final float SWELL_DARK = 10f, SWELL_DONE = 1e-3f;
+	private static final float SWELL_SPEED = (float) (Math.log(SWELL_DARK) / Math.log(2));
 	private static final float LOG2E = 1.4426950f;
 
-	/** Decay fader → halvings per second per octave of partial number: 0 = no
-	 * decay, then from {@link #MAX_DECAY} (shortest) exponentially down to
-	 * {@link #MIN_DECAY} (longest) at 1. */
+	/** The old Decay fader (patch format 19; Contour's decay side, {@link
+	 * Contour#decayPos}) → halvings per second per octave of partial number:
+	 * 0 = no decay, then from {@link #MAX_DECAY} (shortest) exponentially
+	 * down to {@link #MIN_DECAY} (longest) at 1. */
 	public static float decayRate(float v) {
 		if (!(v > 0)) return 0;
 		return MAX_DECAY * (float) Math.pow(MIN_DECAY / MAX_DECAY, Math.min(v, 1f));
+	}
+
+	/** Contour fader → decay rate as {@link #decayRate}; 0 off its decay side. */
+	public static float contourDecayRate(final float c) {
+		final float v = Contour.decayPos(c);
+		return v >= 0 ? MAX_DECAY * (float) Math.pow(MIN_DECAY / MAX_DECAY, Math.min(v, 1f)) : 0;
 	}
 
 	/** Fader value for a decay rate (inverse of {@link #decayRate}); 0 for no decay. */
@@ -136,7 +151,12 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 	private float fundPhase = 0;     // OSC 1: fundamental cycle 0..1 for hard sync
 	private float fundInc = 0;
 	private float lastF0 = -1, lastStretch = -1, lastShimmer = -1, lastDecayRate = -1, lastDecayVal = -1;
-	private float noteTime = 0;      // seconds since the note started (Decay)
+	private float noteTime = 0;      // seconds since the note started (Contour)
+	/** Contour's swell: darkness left (halvings per octave), and its last value applied */
+	private float swellDark = SWELL_DARK, lastSwellDark = 0;
+	/** partials with a level (before Contour) as of the last recompute */
+	private int levelTop = 0;
+	private final int contourIx, shimmerIx;
 	/** OSC 2: ring mod depth of the current control block (0 plain, 1 OSC 1 × OSC 2) */
 	private float ring;
 	/** OSC 2: ring mod depth per sample (held per control block) */
@@ -155,6 +175,8 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 	public AdditiveOscillator(boolean primaryOrSecondary, LFO lfo, LFO lfo2) {
 		super(primaryOrSecondary);
 		oscNo = primaryOrSecondary ? 1 : 2;
+		contourIx = primaryOrSecondary ? P.ADD1_CONTOUR : P.ADD2_CONTOUR;
+		shimmerIx = primaryOrSecondary ? P.ADD1_SHIMMER : P.ADD2_SHIMMER;
 		this.lfo = lfo;
 		this.lfo2 = lfo2;
 		MidiHandler.registerReceiver(this);
@@ -179,6 +201,8 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 		noteTime = 0;
 		for (int i = 0; i < PARTIALS; i++) decayFac[i] = 1f;
 		lastDecayRate = -1; // re-derive the decay multipliers and levels
+		swellDark = SWELL_DARK;
+		lastSwellDark = -1; // and the swell's start (or none)
 	}
 
 	@Override
@@ -279,7 +303,7 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 	private float pwLfo, pwEnv1, pwEnv2, pwPress, pwKey, pwVel, pwWheel;
 	private final float[] ctlBase = new float[CONTROLS];
 	private int waveDest, pwDest;
-	private float shimmer, decayRate;
+	private float shimmer, decayRate, swellSec;
 	private float modAmount, env2v, pressure, wheel;
 	private float amBase, amEnv1, amLfo, amEnv2, amPress, amKey, amVel, amWheel;
 	private boolean syncIs;
@@ -305,12 +329,13 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 		env2v = env2Val;
 		pressure = P.CHANNEL_PRESSURE;
 		wheel = P.VAL[P.MOD_WHEEL];
-		final float shim = P.VAL[P.ADD_SHIMMER];
+		final float shim = P.VAL[shimmerIx];
 		shimmer = MAX_SHIMMER * shim * shim;
-		final float dec = P.VAL[P.ADD_DECAY];
-		if (dec != lastDecayVal) {
-			decayRate = decayRate(dec);
-			lastDecayVal = dec;
+		final float con = P.VAL[contourIx];
+		if (con != lastDecayVal) {
+			decayRate = contourDecayRate(con);
+			swellSec = Contour.swellSeconds(con);
+			lastDecayVal = con;
 		}
 		final float[] b = ctlBase;
 		if (isBase) {
@@ -488,12 +513,13 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 			}
 			for (int i = 0; i < last; i++) level[i] *= norm;
 			for (int i = last; i < PARTIALS; i++) level[i] = 0;
+			levelTop = last;
 			System.arraycopy(ctl, 0, lastCtl, 0, CONTROLS);
 			lastF0 = f0;
 			last = Math.max(last, sounding); // keep partials that are still fading out
 		}
 
-		// Decay: per-partial factor, advanced by a fixed multiplier per block
+		// Contour, decay: per-partial factor, advanced by a fixed multiplier per block
 		final boolean decaying = decayRate > 0;
 		if (decayRate != lastDecayRate) {
 			final float perBlock = -decayRate * BLOCK * invSr;
@@ -504,6 +530,18 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 			lastDecayRate = decayRate;
 			shapeChanged = true;
 		}
+		// Contour, swell: partial k at k^−dark, the darkness halving every
+		// swellSec (off the swell side it is open: a swell set mid-note
+		// leaves the note as it is)
+		final float dark = swellSec > 0 ? swellDark : 0;
+		if (dark != lastSwellDark) {
+			for (int i = 0; i < PARTIALS; i++) decayFac[i] = exp2(-(decayRate * noteTime + dark) * LOG2K[i]);
+			lastSwellDark = dark;
+			shapeChanged = true;
+			last = Math.max(last, levelTop); // partials the swell brings in
+		}
+		final float darkNext = swellSec > 0 ? swellDark * exp2(-SWELL_SPEED * BLOCK * invSr / swellSec) : 0;
+		swellDark = darkNext < SWELL_DONE ? 0 : darkNext;
 
 		final int prevActive = active;
 		if (shapeChanged || freqChanged || decaying) {

@@ -210,7 +210,7 @@ public class P {
 	}
 
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 364;
+	public static final int PARAM_STORE_SIZE = 370;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -670,9 +670,11 @@ public class P {
 	public static final int ADD2_WAVE_DEST = 190;
 	public static final int ADD1_PW_DEST = 191;
 	public static final int ADD2_PW_DEST = 192;
-	// shared: spectral decay over the note, per-partial random detune
-	public static final int ADD_DECAY = 193;
-	public static final int ADD_SHIMMER = 194;
+	// Shimmer: a fixed random detune per partial (OSC 2's: ADD2_SHIMMER).
+	// 193 was the shared spectral Decay, read only by the migration to
+	// patch format 20 (ADD1_CONTOUR, ADD2_CONTOUR took over): no path.
+	public static final int ADD_DECAY_V19 = 193;
+	public static final int ADD1_SHIMMER = 194;
 
 	// Exciter (ExciterOscillator), string 2's own burst and damping. String 1
 	// keeps OSC1_WAVE (Excite); its Damping is EXC1_DAMPING (OSC2_WAVE before
@@ -850,8 +852,11 @@ public class P {
 	public static final int FM2_MODWAVE = 333;
 	public static final int FM1_CARWAVE = 334;
 	public static final int FM2_CARWAVE = 335;
-	public static final int FM_DECAY = 336;
-	public static final int FM_KEY = 337;
+	/** the shared index Decay before patch format 20 (FM1_CONTOUR,
+	 * FM2_CONTOUR took over): read only by the migration, no path */
+	public static final int FM_DECAY_V19 = 336;
+	/** Key scaling of OSC 1's index (OSC 2's: FM2_KEY) */
+	public static final int FM1_KEY = 337;
 	/** Reverb type: 0 Room (Freeverb), on = Plate (PlateReverb, Mutable
 	 * Instruments Elements' plate); 0 keeps older patches unchanged. */
 	public static final int REVERB_TYPE = 338;
@@ -901,6 +906,19 @@ public class P {
 	 * patches: untuned. */
 	public static final int OSC1_TUNING = 362;
 	public static final int OSC1_TUNING_FINE = 363;
+	/** Contour (Additive, FM; laws in {@link de.privatepublic.pi.synth.modules.osc.Contour}):
+	 * each oscillator's timbre over the note, one bipolar fader. Left of the
+	 * centre a decay (Additive: the upper partials die away; FM: the index
+	 * falls), the centre static, right of it a swell (Additive: the upper
+	 * partials bloom in; FM: the index rises from 0). Patch format 20 split the
+	 * shared Decay (ADD_DECAY_V19, FM_DECAY_V19) into these, and Shimmer and
+	 * FM Key into ADD1/2_SHIMMER, FM1/2_KEY. */
+	public static final int ADD1_CONTOUR = 364;
+	public static final int ADD2_CONTOUR = 365;
+	public static final int FM1_CONTOUR = 366;
+	public static final int FM2_CONTOUR = 367;
+	public static final int ADD2_SHIMMER = 368;
+	public static final int FM2_KEY = 369;
 
 	/**
 	 * One of these targets' modulation: every source times its depth (the
@@ -973,7 +991,8 @@ public class P {
 		ADD2_STRETCH,
 		ADD1_COMB,
 		ADD2_COMB,
-		ADD_SHIMMER,
+		ADD1_SHIMMER,
+		ADD2_SHIMMER,
 		FM1_FINE,
 		FM2_FINE,
 		FM1_AMOUNT,
@@ -1236,8 +1255,10 @@ public class P {
 		OSC_PATH[ADD2_WAVE_DEST] = "/osc/2/add/wavedest";
 		OSC_PATH[ADD1_PW_DEST] = "/osc/1/add/pwdest";
 		OSC_PATH[ADD2_PW_DEST] = "/osc/2/add/pwdest";
-		OSC_PATH[ADD_DECAY] = "/osc/add/decay";
-		OSC_PATH[ADD_SHIMMER] = "/osc/add/shimmer";
+		OSC_PATH[ADD1_SHIMMER] = "/osc/1/add/shimmer";
+		OSC_PATH[ADD2_SHIMMER] = "/osc/2/add/shimmer";
+		OSC_PATH[ADD1_CONTOUR] = "/osc/1/add/contour";
+		OSC_PATH[ADD2_CONTOUR] = "/osc/2/add/contour";
 		OSC_PATH[EXC1_DAMPING] = "/osc/1/exc/damping";
 		OSC_PATH[EXC2_EXCITE] = "/osc/2/exc/excite";
 		OSC_PATH[EXC2_DAMPING] = "/osc/2/exc/damping";
@@ -1257,8 +1278,10 @@ public class P {
 		OSC_PATH[FM2_MODWAVE] = "/osc/2/fm/modwave";
 		OSC_PATH[FM1_CARWAVE] = "/osc/1/fm/carwave";
 		OSC_PATH[FM2_CARWAVE] = "/osc/2/fm/carwave";
-		OSC_PATH[FM_DECAY] = "/osc/fm/decay";
-		OSC_PATH[FM_KEY] = "/osc/fm/key";
+		OSC_PATH[FM1_KEY] = "/osc/1/fm/key";
+		OSC_PATH[FM2_KEY] = "/osc/2/fm/key";
+		OSC_PATH[FM1_CONTOUR] = "/osc/1/fm/contour";
+		OSC_PATH[FM2_CONTOUR] = "/osc/2/fm/contour";
 		OSC_PATH[REVERB_TYPE] = "/fx/reverb/type";
 		OSC_PATH[GRAN1_POSITION] = "/osc/1/gran/position";
 		OSC_PATH[GRAN2_POSITION] = "/osc/2/gran/position";
@@ -1655,14 +1678,20 @@ public class P {
 			d[EXC1_DECAY] = 1;
 			d[EXC2_DECAY] = 1;
 			// FM: both pairs at ratio 1, a moderate index, no feedback, sines;
-			// Decay off, no key scaling
+			// Contour static, no key scaling
 			d[FM1_RATIO] = FmOscillator.ratioValue(1);
 			d[FM2_RATIO] = FmOscillator.ratioValue(1);
 			d[FM1_FINE] = .5f;
 			d[FM2_FINE] = .5f;
 			d[FM1_AMOUNT] = .35f;
 			d[FM2_AMOUNT] = .35f;
-			d[FM_KEY] = .5f;
+			d[FM1_KEY] = .5f;
+			d[FM2_KEY] = .5f;
+			// Contour static (Additive, FM)
+			d[ADD1_CONTOUR] = .5f;
+			d[ADD2_CONTOUR] = .5f;
+			d[FM1_CONTOUR] = .5f;
+			d[FM2_CONTOUR] = .5f;
 			// Granular: 50 ms Hann grains, ~30 a second, the playhead at
 			// ×1 from the start, no spray, root C3, following the keys
 			for (int o = 0; o < 2; o++) {

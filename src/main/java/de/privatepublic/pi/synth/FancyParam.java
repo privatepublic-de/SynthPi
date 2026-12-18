@@ -10,6 +10,7 @@ import de.privatepublic.pi.synth.modules.mod.EnvADSR;
 import de.privatepublic.pi.synth.modules.mod.LFO;
 import de.privatepublic.pi.synth.modules.mod.TuringMachine;
 import de.privatepublic.pi.synth.modules.osc.AdditiveOscillator;
+import de.privatepublic.pi.synth.modules.osc.Contour;
 import de.privatepublic.pi.synth.modules.osc.ExciterOscillator;
 import de.privatepublic.pi.synth.modules.osc.FmOscillator;
 import de.privatepublic.pi.synth.modules.osc.GranularOscillator;
@@ -83,8 +84,10 @@ public class FancyParam {
 		NAME[P.ADD2_WAVE_DEST] = "Osc 2 Wave Mod Target";
 		NAME[P.ADD1_PW_DEST] = "Osc 1 PW Mod Target";
 		NAME[P.ADD2_PW_DEST] = "Osc 2 PW Mod Target";
-		NAME[P.ADD_DECAY] = "Spectral Decay";
-		NAME[P.ADD_SHIMMER] = "Partial Shimmer";
+		NAME[P.ADD1_CONTOUR] = "Osc 1 Spectral Contour";
+		NAME[P.ADD2_CONTOUR] = "Osc 2 Spectral Contour";
+		NAME[P.ADD1_SHIMMER] = "Osc 1 Partial Shimmer";
+		NAME[P.ADD2_SHIMMER] = "Osc 2 Partial Shimmer";
 		NAME[P.EXC2_EXCITE] = "Osc 2 Excite";
 		NAME[P.EXC2_DAMPING] = "Osc 2 Damping";
 		NAME[P.EXC1_DECAY] = "Osc 1 Decay";
@@ -103,8 +106,10 @@ public class FancyParam {
 		NAME[P.FM2_MODWAVE] = "FM 2 Mod Wave";
 		NAME[P.FM1_CARWAVE] = "FM 1 Car Wave";
 		NAME[P.FM2_CARWAVE] = "FM 2 Car Wave";
-		NAME[P.FM_DECAY] = "FM Decay";
-		NAME[P.FM_KEY] = "FM Key Scaling";
+		NAME[P.FM1_CONTOUR] = "Osc 1 FM Contour";
+		NAME[P.FM2_CONTOUR] = "Osc 2 FM Contour";
+		NAME[P.FM1_KEY] = "Osc 1 FM Key Scaling";
+		NAME[P.FM2_KEY] = "Osc 2 FM Key Scaling";
 		for (int o = 0; o < 2; o++) {
 			final String g = "Osc " + (o + 1) + " Grain ";
 			NAME[P.GRAN1_POSITION + o] = g + "Position";
@@ -385,12 +390,11 @@ public class FancyParam {
 		case P.ADD2_FOCUS:
 			result = value > 0 ? String.valueOf(Math.round(value * 100)) : "Off"; // an amount: bare, no %
 			break;
-		case P.ADD_DECAY: {
-			// time for a partial an octave above the fundamental to halve
-			final float r = AdditiveOscillator.decayRate(value);
-			if (r <= 0) result = "Off";
-			else if (1 / r < 1) result = Math.round(1000 / r) + " ms";
-			else result = FORMAT_FLOAT2.format(1 / r) + " s";
+		case P.ADD1_CONTOUR:
+		case P.ADD2_CONTOUR: {
+			// decay: the time for a partial an octave above the fundamental to halve
+			final float r = AdditiveOscillator.contourDecayRate(value);
+			result = Contour.label(value, r > 0 ? 1 / r : 0);
 			break;
 		}
 		case P.EXC1_DECAY:
@@ -470,15 +474,13 @@ public class FancyParam {
 		case P.FM2_CARWAVE:
 			result = FmWaves.NAMES[FmWaves.index(value)];
 			break;
-		case P.FM_DECAY: {
-			// the index's half-life
-			final float t = FmOscillator.decaySeconds(value);
-			if (t <= 0) result = "Off";
-			else if (t < 1) result = Math.round(t * 1000) + " ms";
-			else result = FORMAT_FLOAT2.format(t) + " s";
+		case P.FM1_CONTOUR:
+		case P.FM2_CONTOUR:
+			// decay: the index's half-life
+			result = Contour.label(value, FmOscillator.decaySeconds(value));
 			break;
-		}
-		case P.FM_KEY: {
+		case P.FM1_KEY:
+		case P.FM2_KEY: {
 			final int k = Math.round((value - .5f) * 200);
 			result = k == 0 ? "Off" : (k > 0 ? "+" : "") + k;
 			break;

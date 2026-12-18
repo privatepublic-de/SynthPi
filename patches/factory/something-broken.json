@@ -6,7 +6,7 @@
   "hint": "hold notes and let them stutter; the wheel breaks it further",
   "showcases": "a sine ring-modulated at an odd ratio, the ratio jumping by S&H, a looping envelope throwing in the second oscillator and noise",
   "origin": "Bank batch 3: Something Broken",
-  "version": 19,
+  "version": 20,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -195,8 +195,7 @@
     {"index": 190, "val": 0.0, "path": "/osc/2/add/wavedest"},
     {"index": 191, "val": 0.2, "path": "/osc/1/add/pwdest"},
     {"index": 192, "val": 0.2, "path": "/osc/2/add/pwdest"},
-    {"index": 193, "val": 0.0, "path": "/osc/add/decay"},
-    {"index": 194, "val": 0.0, "path": "/osc/add/shimmer"},
+    {"index": 194, "val": 0.0, "path": "/osc/1/add/shimmer"},
     {"index": 195, "val": 0.333333, "path": "/osc/2/exc/excite"},
     {"index": 196, "val": 0.5, "path": "/osc/2/exc/damping"},
     {"index": 197, "val": 1.0, "path": "/osc/1/exc/decay"},
@@ -338,8 +337,7 @@
     {"index": 333, "val": 0.0, "path": "/osc/2/fm/modwave"},
     {"index": 334, "val": 0.0, "path": "/osc/1/fm/carwave"},
     {"index": 335, "val": 0.0, "path": "/osc/2/fm/carwave"},
-    {"index": 336, "val": 0.0, "path": "/osc/fm/decay"},
-    {"index": 337, "val": 0.5, "path": "/osc/fm/key"},
+    {"index": 337, "val": 0.5, "path": "/osc/1/fm/key"},
     {"index": 338, "val": 0.0, "path": "/fx/reverb/type"},
     {"index": 339, "val": 0.0, "path": "/osc/2/mode"},
     {"index": 340, "val": 0.375, "path": "/osc/1/exc/damping"},
@@ -363,6 +361,14 @@
     {"index": 358, "val": 1.0, "path": "/osc/1/gran/key"},
     {"index": 359, "val": 1.0, "path": "/osc/2/gran/key"},
     {"index": 360, "val": 0.0, "path": "/osc/1/gran/once"},
-    {"index": 361, "val": 0.0, "path": "/osc/2/gran/once"}
+    {"index": 361, "val": 0.0, "path": "/osc/2/gran/once"},
+    {"index": 362, "val": 0.5, "path": "/osc/1/tuning"},
+    {"index": 363, "val": 0.5, "path": "/osc/1/tuning/fine"},
+    {"index": 364, "val": 0.5, "path": "/osc/1/add/contour"},
+    {"index": 365, "val": 0.5, "path": "/osc/2/add/contour"},
+    {"index": 366, "val": 0.5, "path": "/osc/1/fm/contour"},
+    {"index": 367, "val": 0.5, "path": "/osc/2/fm/contour"},
+    {"index": 368, "val": 0.0, "path": "/osc/2/add/shimmer"},
+    {"index": 369, "val": 0.5, "path": "/osc/2/fm/key"}
   ]
 }

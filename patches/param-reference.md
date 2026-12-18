@@ -311,8 +311,8 @@ A looping line of step values; its matrix row has LFO 2's targets (plus LFO 2 am
 | Focus | `/osc/n/add/focus` | 0 = formant **off**. Width (exp(−x²) scale) 6 − 5.55·focus partials: ±6 … 0.45 (one partial alone). Off-peak floor (1−.98·focus), −34 dB at 1 |
 | Stretch | `/osc/n/add/stretch` | ratio k^(1+.35c³). .5 harmonic, .75 → k^1.044, 1 → k^1.35 (bell), 0 → k^0.65 (:229-233) |
 | Comb | `/osc/n/add/comb` | gain .5+.5cos(2π·i·.5v²), i = k−1, fundamental kept. 1 = even partials notched (:220,229) |
-| Decay | `/osc/add/decay` | 0 = off; else partial k × 2^(−r·t·log2 k), r = 40·(0.1/40)^v halvings/s per octave of k: .1 → 22, .3 → 6.6, .5 → 2, 1 → 0.1 (higher = longer; label = 1/r, the halving time of partial 2) |
-| Shimmer | `/osc/add/shimmer` | fixed random detune per partial ±1 %·v², fundamental exact (:269-270) |
+| Contour | `/osc/n/add/contour` | bipolar, format 20 (was the shared Decay, `/osc/add/decay`). **c ≤ .48 decay:** v = c/.48, partial k × 2^(−r·t·log2 k), r = 40·(0.1/40)^v halvings/s per octave of k: c .05 → 22, .14 → 6.6, .24 → 2, .48 → 0.1 (label "↓ 1/r", the halving time of partial 2). **.48–.52 static** (default .5). **c ≥ .52 swell:** partial k × k^(−d), d from 10 (partial 2 at −60 dB) halving log2 10 times per τ, so d = 1 (half open) at τ = 0.01·300^w s, w = (c−.52)/.48: 10 ms … 3 s (label "↑ τ"). Old Decay v → c = .48·v, 0 → .5 |
+| Shimmer | `/osc/n/add/shimmer` | fixed random detune per partial ±1 %·v², fundamental exact (:269-270); per oscillator since format 20 |
 | wavedest, pwdest | `/osc/n/add/wavedest`, `pwdest` | `round(v·5)`: 0 Bright, .2 Odd/Even, .4 Formant, .6 Focus, .8 Stretch, 1 Comb (:281-282,314). Defaults: wave → Bright, pw → Odd/Even |
 
 - With OSC2 volume 0 (mix 0), OSC2 is paused (:559).
@@ -388,11 +388,11 @@ Two modulator → carrier pairs: OSC 1 and OSC 2 each one pair; Mix, Ring, OSC 2
 |---|---|---|
 | `/osc/n/fm/ratio` | modulator : carrier, steps `round(v·19)` of 0.25 0.5 1 1.5 2 3 4 5 6 7 8 9 10 12 14 16 20 24 28 32 (step k at k/19) | 2/19 (×1) |
 | `/osc/n/fm/fine` | modulator detune, VALXC·100 cents (±100 at the ends, quartic) | .5 |
-| `/osc/n/fm/amount` | index = 12 rad · v² (v = fader + Wave n column), × Key × Decay | .35 (1.5 rad) |
+| `/osc/n/fm/amount` | index = 12 rad · v² (v = fader + Wave n column), × Key × Contour | .35 (1.5 rad) |
 | `/osc/n/fm/feedback` | modulator self-modulation, 2.6 rad · v² over the mean of its last two outputs; noise from about .8 | 0 |
 | `/osc/n/fm/modwave`, `/carwave` | `round(v·7)`: Sine, Half, Abs, Pulse, Alt, Camel, Square, Log Saw (the OPL3's eight; Log Saw is the OPL's exponential ramp) | 0 |
-| `/osc/fm/decay` | index half-life 0.02 s · 500^v (20 ms … 10 s), 0 = off; restarts at note-on, legato keeps it running | 0 |
-| `/osc/fm/key` | index × 2^(−2·VALC·k), k = octaves from A4 / 4 clamped ±1: +1 = ×¼ four octaves up and ×4 four down; 0.5 = off | .5 |
+| `/osc/n/fm/contour` | bipolar, format 20 (was the shared Decay, `/osc/fm/decay`). **c ≤ .48 decay:** index half-life 0.02 s · 500^(c/.48) (20 ms … 10 s). **.48–.52 static.** **c ≥ .52 swell:** index × (1 − 2^(−t/τ)), τ = 0.01·300^w s, w = (c−.52)/.48 (10 ms … 3 s). Restarts at note-on, legato keeps it running. Old Decay v → c = .48·v, 0 → .5 | .5 |
+| `/osc/n/fm/key` | index × 2^(−2·VALC·k), k = octaves from A4 / 4 clamped ±1: +1 = ×¼ four octaves up and ×4 four down; 0.5 = off; per oscillator since format 20 | .5 |
 
 - **Bounds:** the index is capped per buffer by Carson's rule, the main sidebands under 0.45·fs: `cap = ((MAXF − hc·f0)/(hm·fm) − 1)/hc`, hm = 1 + .35·(mod wave harmonics − 1) + .5·feedback rad, never below **2 rad** (`INDEX_FLOOR`; since 2026-12-18, was a stricter bound with a tail and feedback at full weight, which left high ratios with nearly no index). So high notes and high ratios keep some FM and alias a little; pointy carriers blend to a sine where their harmonics, weighted the same way (1 + .35·(h − 1)), don't fit: from about G7, and wave jumps are spread over their actual phase step.
 - **Levels:** carrier waves are DC-free and scaled to the sine's RMS. At defaults about −15.5 dB RMS (VA −14).
@@ -617,8 +617,8 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 190 | `/osc/2/add/wavedest` | ADD2_WAVE_DEST | 0 |
 | 191 | `/osc/1/add/pwdest` | ADD1_PW_DEST | 0.2 |
 | 192 | `/osc/2/add/pwdest` | ADD2_PW_DEST | 0.2 |
-| 193 | `/osc/add/decay` | ADD_DECAY | 0 |
-| 194 | `/osc/add/shimmer` | ADD_SHIMMER | 0 |
+| 193 | — (format ≤ 19: `/osc/add/decay`) | ADD_DECAY_V19 | 0 |
+| 194 | `/osc/1/add/shimmer` | ADD1_SHIMMER | 0 |
 | 195 | `/osc/2/exc/excite` | EXC2_EXCITE | 0.33333 |
 | 196 | `/osc/2/exc/damping` | EXC2_DAMPING | 0.5 |
 | 197 | `/osc/1/exc/decay` | EXC1_DECAY | 1 |
@@ -745,8 +745,8 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 333 | `/osc/2/fm/modwave` | FM2_MODWAVE | 0 |
 | 334 | `/osc/1/fm/carwave` | FM1_CARWAVE | 0 |
 | 335 | `/osc/2/fm/carwave` | FM2_CARWAVE | 0 |
-| 336 | `/osc/fm/decay` | FM_DECAY | 0 |
-| 337 | `/osc/fm/key` | FM_KEY | 0.5 |
+| 336 | — (format ≤ 19: `/osc/fm/decay`) | FM_DECAY_V19 | 0 |
+| 337 | `/osc/1/fm/key` | FM1_KEY | 0.5 |
 | 338 | `/fx/reverb/type` | REVERB_TYPE | 0 |
 | 339 | `/osc/2/mode` | OSC2_MODE | 0 |
 | 340 | `/osc/1/exc/damping` | EXC1_DAMPING | 0.5 |
@@ -755,3 +755,9 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 343 | `/osc/2/sub/wave` | OSC2_SUB_WAVE | 0 |
 | 362 | `/osc/1/tuning` | OSC1_TUNING | 0.5 |
 | 363 | `/osc/1/tuning/fine` | OSC1_TUNING_FINE | 0.5 |
+| 364 | `/osc/1/add/contour` | ADD1_CONTOUR | 0.5 |
+| 365 | `/osc/2/add/contour` | ADD2_CONTOUR | 0.5 |
+| 366 | `/osc/1/fm/contour` | FM1_CONTOUR | 0.5 |
+| 367 | `/osc/2/fm/contour` | FM2_CONTOUR | 0.5 |
+| 368 | `/osc/2/add/shimmer` | ADD2_SHIMMER | 0 |
+| 369 | `/osc/2/fm/key` | FM2_KEY | 0.5 |

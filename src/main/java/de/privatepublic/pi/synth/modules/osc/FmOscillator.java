@@ -17,7 +17,7 @@ import de.privatepublic.pi.synth.util.FastCalc;
  * Ringmod, OSC 2 Tune and Sync work between them as in the other engines.
  *
  * The index follows Amount plus its matrix column (Wave n), times Key
- * scaling and the Decay envelope, and is capped by Carson's rule so the main
+ * scaling (Key) and the {@link Contour} (falling or rising over the note), and is capped by Carson's rule so the main
  * sidebands stay below {@link #NYQUIST_SHARE} of the sample rate, but never
  * below {@link #INDEX_FLOOR}: some aliasing is taken, high ratios and high
  * notes keep their FM character instead of turning into a sine. A pointy
@@ -55,7 +55,7 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 	/** The index the cap never goes below, in radians: the ratio stays audible
 	 * on every note, at the price of aliasing high up. */
 	public static final float INDEX_FLOOR = 2f;
-	/** Decay: the index halves in 20 ms just above 0, in 10 s at 1. */
+	/** Contour's decay: the index halves in 20 ms at its shortest, in 10 s at its longest. */
 	private static final float DECAY_SHORTEST = .02f, DECAY_SPAN = 500f;
 	private static final float INV_2PI = (float) (1 / (2 * Math.PI));
 
@@ -81,23 +81,25 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 		return FEEDBACK_MAX * v * v;
 	}
 
-	/** Index half-life in seconds for the Decay fader; 0 = no decay. */
-	public static float decaySeconds(final float v) {
-		return v > 0 ? DECAY_SHORTEST * (float) Math.pow(DECAY_SPAN, Math.min(v, 1f)) : 0;
+	/** Index half-life in seconds for the Contour fader; 0 = no decay (static or swell). */
+	public static float decaySeconds(final float c) {
+		final float v = Contour.decayPos(c);
+		return v >= 0 ? DECAY_SHORTEST * (float) Math.pow(DECAY_SPAN, Math.min(v, 1f)) : 0;
 	}
 
 	private final LFO lfo;
 	private final LFO lfo2;
 
 	// the parameters and matrix depths of this pair (OSC 1 or OSC 2)
-	private final int ratioIx, fineIx, amountIx, feedbackIx, modWaveIx, carWaveIx;
+	private final int ratioIx, fineIx, amountIx, feedbackIx, modWaveIx, carWaveIx, contourIx, keyIx;
 	private final int wfLfoIx, wfEnv1Ix, wfEnv2Ix, wfPressIx, wfKeyIx, wfVelIx, wfWheelIx, wfLfo2Ix, wfTuringIx;
 	private final int pwLfoIx, pwEnv1Ix, pwEnv2Ix, pwPressIx, pwKeyIx, pwVelIx, pwWheelIx, pwLfo2Ix, pwTuringIx;
 
 	private float phC = 0, phM = 0;   // carrier, modulator phase (cycles)
 	private float fb1 = 0, fb2 = 0;   // the modulator's last two outputs
 	private float carPush = 0;        // the carrier's last phase offset (cycles)
-	private float decayEnv = 1;
+	/** Contour: the decay's factor, and the swell's distance from full (1 − its factor) */
+	private float decayEnv = 1, swellLeft = 1;
 	// the per-buffer part of Amount, Feedback and the index cap where the last buffer ended
 	private float amountPrev, feedbackPrev, capPrev, decayPrev;
 	private boolean fresh = true;
@@ -117,6 +119,8 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 		feedbackIx = one ? P.FM1_FEEDBACK : P.FM2_FEEDBACK;
 		modWaveIx = one ? P.FM1_MODWAVE : P.FM2_MODWAVE;
 		carWaveIx = one ? P.FM1_CARWAVE : P.FM2_CARWAVE;
+		contourIx = one ? P.FM1_CONTOUR : P.FM2_CONTOUR;
+		keyIx = one ? P.FM1_KEY : P.FM2_KEY;
 		// Amount: the matrix's Wave n column
 		wfLfoIx = one ? P.MOD_WAVE1_AMOUNT : P.MOD_WAVE2_AMOUNT;
 		wfEnv1Ix = one ? P.MOD_ENV1_WAVE_AMOUNT : P.MOD_ENV1_WAVE2_AMOUNT;
@@ -141,7 +145,7 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 	}
 
 	/**
-	 * A new note on a silent voice: phases, feedback and the Decay envelope
+	 * A new note on a silent voice: phases, feedback and the Contour
 	 * start over, so every note of a patch sounds alike (and offline renders
 	 * repeat). Legato notes take {@link #legato} instead.
 	 */
@@ -154,6 +158,7 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 		fb2 = 0;
 		carPush = 0;
 		decayEnv = 1;
+		swellLeft = 1;
 		fresh = true;
 		syncCorrection = 0;
 		syncCorrectionStep = 0;
@@ -161,7 +166,7 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 	}
 
 	/** A legato note (mono, a key still held): the new pitch only; phases and
-	 * the Decay envelope run on, as the envelopes do. */
+	 * the Contour run on, as the envelopes do. */
 	public void legato(final float frequency, final float velocity) {
 		super.trigger(frequency, velocity);
 	}
@@ -295,17 +300,26 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 		final float modEdgeMin = room > 0 ? hc * cap * fm0 / room : .2f;
 		final float modEdge = Math.max(FmWaves.edge(Math.min(fm0 * invSr, maxInc)), Math.min(modEdgeMin, .2f));
 
-		// Key scaling (×¼ … ×4 over ±4 octaves at the ends) and the Decay envelope
-		final float keyGain = FastCalc.exp2(-2f * P.VALC[P.FM_KEY] * kn);
-		final float decaySec = decaySeconds(P.VAL[P.FM_DECAY]);
-		float decayEnd = decaySec > 0 ? decayEnv * FastCalc.exp2(-n * invSr / decaySec) : 1;
-		if (decayEnd < 1e-4f) decayEnd = 0;
+		// Key scaling (×¼ … ×4 over ±4 octaves at the ends) and the Contour:
+		// a decay (the index halves every decaySec), or a swell (it rises
+		// from 0, half the way left every swellSec); static: both at full. A
+		// swell set while a note sounds leaves it at full (swellLeft 0).
+		final float keyGain = FastCalc.exp2(-2f * P.VALC[keyIx] * kn);
+		final float contour = P.VAL[contourIx];
+		final float decaySec = decaySeconds(contour);
+		final float swellSec = Contour.swellSeconds(contour);
+		float decayNow = decaySec > 0 ? decayEnv * FastCalc.exp2(-n * invSr / decaySec) : 1;
+		if (decayNow < 1e-4f) decayNow = 0;
+		float swellNow = swellSec > 0 ? swellLeft * FastCalc.exp2(-n * invSr / swellSec) : 0;
+		if (swellNow < 1e-4f) swellNow = 0;
+		final float decayEnd = decayNow * (1 - swellNow);
 
 		if (fresh) {
 			amountPrev = amountCtl;
 			feedbackPrev = feedbackCtl;
 			capPrev = cap;
-			decayPrev = decayEnv;
+			// a swell starts from 0 (a static Contour leaves swellLeft unused)
+			decayPrev = decayEnv * (1 - (swellSec > 0 ? swellLeft : 0));
 			fresh = false;
 		}
 		float amtRamp = amountPrev;
@@ -417,7 +431,8 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 		feedbackPrev = feedbackCtl;
 		capPrev = cap;
 		decayPrev = decayEnd;
-		decayEnv = decayEnd;
+		decayEnv = decayNow;
+		swellLeft = swellNow;
 	}
 
 	/** The carrier wave, DC taken off and at a sine's loudness, blended

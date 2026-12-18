@@ -2,6 +2,7 @@ package de.privatepublic.pi.synth;
 
 import de.privatepublic.pi.synth.sample.SampleLibrary;
 import de.privatepublic.pi.synth.modules.osc.AdditiveOscillator;
+import de.privatepublic.pi.synth.modules.osc.Contour;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
@@ -210,9 +211,13 @@ public class PresetHandler {
 	 *   <li>19 — the mix faders (OSC 1·2, Filter 1·2) follow a sine / cosine
 	 *       law, {@link P#mixGain}, instead of √pos: stored positions move
 	 *       so the gains stay ({@link #mixFrom18}).</li>
+	 *   <li>20 — Additive's and FM's shared Decay became each oscillator's
+	 *       Contour (decay … static … swell, {@code Contour}): both get the
+	 *       old Decay at the same time ({@code Contour.fromDecay}), off =
+	 *       static. Shimmer and FM Key split per oscillator the same way.</li>
 	 * </ul>
 	 */
-	public static final int CURRENT_PATCH_VERSION = 19;
+	public static final int CURRENT_PATCH_VERSION = 20;
 
 	/** Brings a patch's assembled parameter values (defaults + its own) from
 	 * {@code version} up to {@link #CURRENT_PATCH_VERSION}. */
@@ -236,8 +241,8 @@ public class PresetHandler {
 		}
 		if (version < 5) {
 			// was rate = 40 v² halvings/s per octave of partial number
-			final float old = v[P.ADD_DECAY];
-			v[P.ADD_DECAY] = AdditiveOscillator.decayValue(40f * old * old);
+			final float old = v[P.ADD_DECAY_V19];
+			v[P.ADD_DECAY_V19] = AdditiveOscillator.decayValue(40f * old * old);
 		}
 		if (version < 6) {
 			v[P.OSC1_WAVE_SET] = waveSetFrom7(v[P.OSC1_WAVE_SET]);
@@ -308,6 +313,12 @@ public class PresetHandler {
 		if (version < 19) {
 			v[P.OSC_1_2_MIX] = mixFrom18(v[P.OSC_1_2_MIX]);
 			v[P.FILTER_PARALLEL_MIX] = mixFrom18(v[P.FILTER_PARALLEL_MIX]);
+		}
+		if (version < 20) {
+			v[P.ADD1_CONTOUR] = v[P.ADD2_CONTOUR] = Contour.fromDecay(v[P.ADD_DECAY_V19]);
+			v[P.FM1_CONTOUR] = v[P.FM2_CONTOUR] = Contour.fromDecay(v[P.FM_DECAY_V19]);
+			v[P.ADD2_SHIMMER] = v[P.ADD1_SHIMMER];
+			v[P.FM2_KEY] = v[P.FM1_KEY];
 		}
 	}
 

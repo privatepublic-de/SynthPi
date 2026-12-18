@@ -375,8 +375,9 @@ public class SynthPiAudioClient implements AudioClient {
 			{P.ADD1_FOCUS, .7f, P.ADD2_FOCUS, .4f},
 			{P.ADD1_COMB, .4f, P.ADD2_COMB, .2f},
 			{P.ADD1_STRETCH, .8f, P.ADD2_STRETCH, .2f},
-			{P.ADD_SHIMMER, .5f},
-			{P.ADD_DECAY, .4f},
+			{P.ADD1_SHIMMER, .5f, P.ADD2_SHIMMER, .3f},
+			{P.ADD1_CONTOUR, .2f, P.ADD2_CONTOUR, .8f},
+			{P.ADD1_CONTOUR, .9f, P.ADD2_CONTOUR, .1f},
 			{P.MOD_AMOUNT_BASE, .5f, P.MOD_PITCH_AMOUNT, .6f, P.MOD_PITCH2_AMOUNT, .6f},
 			{P.MOD_WAVE1_AMOUNT, .8f, P.MOD_WAVE2_AMOUNT, .8f, P.MOD_PW1_AMOUNT, .7f, P.MOD_PW2_AMOUNT, .7f},
 			{P.ADD1_WAVE_DEST, .2f, P.ADD2_WAVE_DEST, .4f, P.ADD1_PW_DEST, .6f, P.ADD2_PW_DEST, .8f},
@@ -597,7 +598,7 @@ public class SynthPiAudioClient implements AudioClient {
 	private static void warmupFm(AnalogSynth warm, List<FloatBuffer> buffers, FloatBuffer wL, FloatBuffer wR, int[] chord) {
 		final int[] high = {96, 103, 108, 115, 120, 127};
 		final int[] low = {0, 7, 12, 19, 24, 28};
-		final float[][] steps = new float[FmWaves.COUNT + 7][];
+		final float[][] steps = new float[FmWaves.COUNT + 8][];
 		for (int w = 0; w < FmWaves.COUNT; w++) {
 			// every wave as modulator on one pair and carrier on the other
 			final float v = FmWaves.value(w), u = FmWaves.value(FmWaves.COUNT - 1 - w);
@@ -606,8 +607,9 @@ public class SynthPiAudioClient implements AudioClient {
 		}
 		int k = FmWaves.COUNT;
 		steps[k++] = new float[] {P.FM1_AMOUNT, 1f, P.FM2_AMOUNT, 0f, P.FM1_RATIO, 1f, P.FM2_RATIO, 0f, P.FM1_FINE, .9f};
-		steps[k++] = new float[] {P.FM_DECAY, .3f, P.FM_KEY, 1f, P.FM2_AMOUNT, .8f, P.FM2_FINE, .1f};
-		steps[k++] = new float[] {P.FM_DECAY, 0f, P.FM_KEY, 0f, P.FM1_RATIO, FmOscillator.ratioValue(1)};
+		steps[k++] = new float[] {P.FM1_CONTOUR, .15f, P.FM2_CONTOUR, .8f, P.FM1_KEY, 1f, P.FM2_KEY, .2f, P.FM2_AMOUNT, .8f, P.FM2_FINE, .1f};
+		steps[k++] = new float[] {P.FM1_CONTOUR, .9f, P.FM2_CONTOUR, .3f, P.FM1_KEY, 0f, P.FM2_KEY, .8f};
+		steps[k++] = new float[] {P.FM1_CONTOUR, .5f, P.FM2_CONTOUR, .5f, P.FM1_KEY, .5f, P.FM2_KEY, .5f, P.FM1_RATIO, FmOscillator.ratioValue(1)};
 		steps[k++] = new float[] {P.MOD_AMOUNT_BASE, .6f, P.MOD_PITCH_AMOUNT, .8f, P.MOD_WAVE1_AMOUNT, 1f, P.MOD_PW2_AMOUNT, 0f,
 			P.MOD_ENV1_WAVE2_AMOUNT, .9f, P.MOD_ENV1_PW1_AMOUNT, .8f};
 		steps[k++] = new float[] {P.MOD_ENV2_WAVE1_AMOUNT, .9f, P.MOD_VEL_WAVE2_AMOUNT, .9f, P.MOD_KEY_PW1_AMOUNT, .2f, P.MOD_ENV1_PITCH_AMOUNT, 0f};
@@ -632,7 +634,8 @@ public class SynthPiAudioClient implements AudioClient {
 				renderBuffers(warm, buffers, wL, wR, 8);
 			}
 			// the shortest Decay, held until the index has died out (its floor)
-			P.set(P.FM_DECAY, .001f);
+			P.set(P.FM1_CONTOUR, 0f);
+			P.set(P.FM2_CONTOUR, 0f);
 			noteAll(warm, chord, ShortMessage.NOTE_OFF);
 			noteAll(warm, chord, ShortMessage.NOTE_ON);
 			renderBuffers(warm, buffers, wL, wR, fmDecayFloorBuffers());
@@ -704,7 +707,7 @@ public class SynthPiAudioClient implements AudioClient {
 		}
 	}
 
-	/** Time for the shortest FM Decay (20 ms half-life) to fall below its
+	/** Time for the shortest FM Contour decay (20 ms half-life) to fall below its
 	 * floor of 1e-4 (about 13 half-lives, 0.27 s), with room to spare. */
 	private static final float FM_DECAY_FLOOR_SECONDS = .43f;
 

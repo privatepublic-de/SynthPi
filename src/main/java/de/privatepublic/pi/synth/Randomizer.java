@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import de.privatepublic.pi.synth.modules.mod.TuringMachine;
+import de.privatepublic.pi.synth.modules.osc.Contour;
 import de.privatepublic.pi.synth.modules.osc.FmOscillator;
 import de.privatepublic.pi.synth.modules.osc.FmWaves;
 import de.privatepublic.pi.synth.modules.osc.GranularOscillator;
@@ -152,7 +153,11 @@ public class Randomizer {
 
 		// Additive spectrum: Odd/Even sits on the PW fader, so roll it wider;
 		// formant, stretch and comb now and then, decay mostly for struck sounds
+		// Contour (Additive, FM): mostly static; a decay for struck sounds, a
+		// swell now and then, more often for pads and drones
+		final boolean swells = archetype == Archetype.PAD || archetype == Archetype.DRONE;
 		if (osc1 == P.OscillatorMode.ADDITIVE || osc2 == P.OscillatorMode.ADDITIVE) {
+			final boolean struck = archetype == Archetype.PLUCK || archetype == Archetype.KEYS;
 			final int[][] add = {
 				{P.OSC1_PULSE_WIDTH, P.ADD1_FORMANT, P.ADD1_FOCUS, P.ADD1_STRETCH, P.ADD1_COMB, P.ADD1_WAVE_DEST, P.ADD1_PW_DEST},
 				{P.OSC2_PULSE_WIDTH, P.ADD2_FORMANT, P.ADD2_FOCUS, P.ADD2_STRETCH, P.ADD2_COMB, P.ADD2_WAVE_DEST, P.ADD2_PW_DEST},
@@ -168,17 +173,19 @@ public class Randomizer {
 				// matrix columns: mostly Bright / Odd/Even, sometimes Formant or Comb
 				if (enable(.3f)) P.setDirectly(o[5], (RANDOM.nextBoolean() ? 2 : 5) / 5f);
 				if (enable(.3f)) P.setDirectly(o[6], (RANDOM.nextBoolean() ? 2 : 3) / 5f);
+				// decay: partial 2 halving in ~80 ms … 1.2 s and beyond
+				final int contour = i == 0 ? P.ADD1_CONTOUR : P.ADD2_CONTOUR;
+				if (struck ? enable(.8f) : enable(.12f)) P.setDirectly(contour, Contour.fromDecay(range(wild ? .1f : .3f, .85f)));
+				else if (enable(swells ? .35f : .08f)) P.setDirectly(contour, range(.6f, wild ? 1 : .9f));
+				if (enable(.25f)) P.setDirectly(i == 0 ? P.ADD1_SHIMMER : P.ADD2_SHIMMER, range(.2f, .7f));
 			}
-			// Decay: halving time of partial 2 from ~80 ms (.2) to ~1.2 s (.65) and beyond
-			final boolean struck = archetype == Archetype.PLUCK || archetype == Archetype.KEYS;
-			if (struck ? enable(.8f) : enable(.12f)) P.setDirectly(P.ADD_DECAY, range(wild ? .1f : .3f, .85f));
-			if (enable(.25f)) P.setDirectly(P.ADD_SHIMMER, range(.2f, .7f));
 		}
 
 		// FM: musical ratios (OSC 2 now and then a tine or a bell partial), an
 		// index that sings rather than screams, feedback for buzz, mostly sines;
-		// struck sounds get the index Decay, as a DX7 patch would
+		// Contour as above
 		if (osc1 == P.OscillatorMode.FM || osc2 == P.OscillatorMode.FM) {
+			final boolean struck = archetype == Archetype.PLUCK || archetype == Archetype.KEYS || archetype == Archetype.BASS;
 			final float[] ratios1 = { .5f, 1, 1, 1, 2, 2, 3, 4 };
 			final float[] ratios2 = { 1, 1, 2, 3, 4, 5, 7, 14 };
 			final int[][] fm = {
@@ -196,10 +203,12 @@ public class Randomizer {
 				if (enable(wild ? .5f : .2f)) P.setDirectly(o[4], FmWaves.value(RANDOM.nextInt(FmWaves.COUNT)));
 				// a detuned modulator: bells and beating
 				if (enable(wild ? .4f : .12f)) P.setDirectly(o[5], range(.3f, .7f));
+				// the index decays for struck sounds, as a DX7 patch's would
+				final int contour = i == 0 ? P.FM1_CONTOUR : P.FM2_CONTOUR;
+				if (struck ? enable(.8f) : enable(.15f)) P.setDirectly(contour, Contour.fromDecay(range(wild ? .05f : .2f, .7f)));
+				else if (enable(swells ? .35f : .08f)) P.setDirectly(contour, range(.6f, wild ? 1 : .85f));
+				if (enable(.3f)) P.setDirectly(i == 0 ? P.FM1_KEY : P.FM2_KEY, range(.5f, .75f));
 			}
-			final boolean struck = archetype == Archetype.PLUCK || archetype == Archetype.KEYS || archetype == Archetype.BASS;
-			if (struck ? enable(.8f) : enable(.15f)) P.setDirectly(P.FM_DECAY, range(wild ? .05f : .2f, .7f));
-			if (enable(.3f)) P.setDirectly(P.FM_KEY, range(.5f, .75f));
 		}
 
 		// Granular: any sample there is (the folder's too), its own root key;
