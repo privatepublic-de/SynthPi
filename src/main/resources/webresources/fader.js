@@ -12,7 +12,7 @@ import { Toggle, Select } from "./controls.js";
 import { initPatches } from "./patches.js";
 import { initSettings } from "./settings.js";
 import { initTempo } from "./tempo.js";
-import { PATHS } from "./matrix.js";
+import { PATHS, isDepth, depthText } from "./matrix.js";
 import { MATRIX, ADD_DESTS, ADD_MTX_COLUMNS, SHAPE_COLUMNS, ENGINE_PATHS, engineOf, modeKeyOf, shapeColumnName } from "./layout.js";
 import { buildFaderPages, buildDeskPanes } from "./layout-render.js";
 import { initLearn } from "./learn.js";
@@ -140,7 +140,8 @@ const dragBubble = {
  * data-push-return (the pitch wheels: the keyboard row, the note strip): springs back
  * to its rest (centre / 0) on release, and takes no mouse wheel.
  * Value display: server label (/label<path>) when available, else 0..127,
- * signed % for bipolar, "a : b" for mix faders.
+ * signed % for bipolar (a matrix depth: as the engine applies it, matrix.js depthText),
+ * "a : b" for mix faders.
  * Mix faders (OSC 1·2, Filter 1·2) are drawn centred and upside down: the
  * first source at the top ("1"), the second at the bottom ("2"); the value
  * sent is unchanged (0 = first source only).
@@ -420,6 +421,8 @@ class TouchFader {
 		if (this.mix) {
 			const p = Math.round(v * 100);
 			this.cap.textContent = `${100 - p}:${p}`;
+		} else if (this.bipolar && isDepth(this.path)) {
+			this.cap.textContent = depthText(this.path, v); // as the engine applies it
 		} else if (this.bipolar) {
 			const p = Math.round((v - 0.5) * 200);
 			this.cap.textContent = p > 0 ? `+${p}` : `${p}`;
@@ -973,10 +976,7 @@ function matrixMap(page, seg) {
 			});
 			// the fader's label: what the column modulates now
 			const fader = () => page.querySelector(`.tf[data-osc="${path}"]`);
-			const amount = () => {
-				const p = Math.round((value - 0.5) * 200);
-				return `${p > 0 ? "+" : ""}${p}`;
-			};
+			const amount = () => depthText(path, value);
 			cell.addEventListener("focus", () => cell.setAttribute("aria-label", `${name} to ${fader()?.ariaLabel} ${amount()}`));
 			cell.addEventListener("pointerenter", () => {
 				cell.title = `${name} → ${fader()?.ariaLabel} ${amount()}`;

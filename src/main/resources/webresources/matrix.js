@@ -100,3 +100,37 @@ export const PATHS = [
 		"/turing/depth/res/1", "/turing/depth/res/2", "/turing/depth/attack", "/turing/depth/time",
 	],
 ];
+
+const DEPTHS = new Set(PATHS.flat().filter(Boolean));
+
+/** The depths the engine reads on the plain centred curve (ModView.depth):
+ * Env 1 / 2 on the PW columns, Env 1 on Ring. All others are quartic. */
+const PLAIN = new Set([
+	"/mod/env/depth/pw/1", "/mod/env/depth/pw/2",
+	"/mod/env/2/depth/pw/1", "/mod/env/2/depth/pw/2",
+	"/mod/env/depth/am",
+]);
+
+/** is path a matrix depth */
+export const isDepth = (path) => DEPTHS.has(path);
+
+/**
+ * A matrix depth (fader value 0..1, centre 0.5) as the engine applies it, in
+ * per cent of full depth: for the targets that add to a control (Wave, PW,
+ * Position, Mix, Res, ...) how far it moves that control, in per cent of its
+ * travel, at the source's full swing. The quartic curve gives +50 at 84 % of
+ * the fader's travel up from the centre, +6 at half way.
+ */
+export function depthPercent(path, v) {
+	const c = (v - 0.5) * 2;
+	return (PLAIN.has(path) ? c : Math.sign(c) * c * c * c * c) * 100;
+}
+
+/** depthPercent as text: one decimal below 10, a sign but none on 0 */
+export function depthText(path, v, minus = "-") {
+	const p = depthPercent(path, v);
+	const a = Math.abs(p);
+	const t = a < 9.95 ? a.toFixed(1) : String(Math.round(a));
+	if (t === "0.0") return "0";
+	return `${p > 0 ? "+" : minus}${t}`;
+}

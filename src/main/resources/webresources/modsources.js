@@ -19,7 +19,7 @@
 // spectrum faders: addmods.js.
 
 import { socket } from "./socket.js";
-import { PATHS } from "./matrix.js";
+import { PATHS, depthText } from "./matrix.js";
 import { MATRIX } from "./layout.js";
 
 const NEUTRAL = 0.004; // matrix depths are bipolar around 0.5
@@ -85,8 +85,7 @@ function column(c) {
 		const path = PATHS[s.r][c];
 		const v = path ? s.depths.get(path) ?? 0.5 : 0.5;
 		if (Math.abs(v - 0.5) <= NEUTRAL) continue;
-		const p = Math.round((v - 0.5) * 200);
-		from.push(`${s.name} ${p > 0 ? "+" : "−"}${Math.abs(p)}`);
+		from.push(`${s.name} ${depthText(path, v, "−")}`);
 		if (!isMuted(s)) live = true;
 	}
 	return { from, live };
