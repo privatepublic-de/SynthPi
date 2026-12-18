@@ -23,7 +23,8 @@ import de.privatepublic.pi.synth.util.FastCalc;
  * notes keep their FM character instead of turning into a sine. A pointy
  * modulator wave and feedback widen the spectrum by what their (falling)
  * harmonics add, not as if each were at full strength. Pointy carrier waves
- * turn into a sine where their own harmonics wouldn't fit.
+ * turn into a sine where even those weighted harmonics wouldn't fit (from
+ * about G7 at 48 kHz; was E6 before 2026-12-18).
  * Matrix sources that only change once per buffer (Env 2, LFO 2, Turing,
  * key, velocity, wheel, pressure) and the parameter values are ramped
  * across the buffer, so a fast envelope on the index doesn't step.
@@ -45,11 +46,12 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 	private static final float NYQUIST_SHARE = .45f;
 	/** Index bound, Carson's rule: the main sidebands reach (index + 1)·hm
 	 * modulator frequencies out, hm the modulator's spread: 1 for a sine, plus
-	 * MOD_HARMONIC_WEIGHT per extra harmonic of a pointy wave and
+	 * HARMONIC_WEIGHT per extra harmonic of a pointy wave (the carrier's
+	 * counted the same way, for its blend to a sine and the cap) and
 	 * FEEDBACK_SPREAD per radian of feedback (their harmonics fall off, so
 	 * counting them at full strength, as before 2026-12-18, left high ratios
 	 * nearly no index). */
-	private static final float MOD_HARMONIC_WEIGHT = .35f, FEEDBACK_SPREAD = .5f;
+	private static final float HARMONIC_WEIGHT = .35f, FEEDBACK_SPREAD = .5f;
 	/** The index the cap never goes below, in radians: the ratio stays audible
 	 * on every note, at the price of aliasing high up. */
 	public static final float INDEX_FLOOR = 2f;
@@ -267,7 +269,8 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 		final int carWave = FmWaves.index(P.VAL[carWaveIx]);
 		final float carDc = FmWaves.CARRIER_DC[carWave];
 		final float carGain = FmWaves.CARRIER_GAIN[carWave];
-		final float carHarmonics = FmWaves.HARMONICS[carWave];
+		// a pointy carrier's harmonics, weighted by how fast they fall off
+		final float carHarmonics = 1 + HARMONIC_WEIGHT * (FmWaves.HARMONICS[carWave] - 1);
 
 		float effFreq = effectiveFrequency;
 		final float targetFreq = targetFrequency;
@@ -283,7 +286,7 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 		final float carShape = fit > 0 ? (fit < 1 ? fit : 1) : 0; // 1 = the wave, 0 = a sine
 		final float fbNow = clamp01(feedbackCtl);
 		final float hc = 1 + (carHarmonics - 1) * carShape;
-		final float hm = 1 + MOD_HARMONIC_WEIGHT * (FmWaves.HARMONICS[modWave] - 1) + FEEDBACK_SPREAD * feedbackRadians(fbNow);
+		final float hm = 1 + HARMONIC_WEIGHT * (FmWaves.HARMONICS[modWave] - 1) + FEEDBACK_SPREAD * feedbackRadians(fbNow);
 		final float capRad = ((limitHz - hc * f0) / (hm * fm0) - 1) / hc;
 		final float cap = (capRad > INDEX_FLOOR ? capRad : INDEX_FLOOR) * INV_2PI; // cycles
 		// a jump in the modulator is a jump in the carrier's phase: spread it so

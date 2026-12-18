@@ -36,7 +36,7 @@ All `*/depth/*` matrix cells default to **0.5 (neutral)** except the two LFO 1 d
 | /osc/2/tuning · /tuning/fine | .5 · .6667 | 0 st · +1.23 ct |
 | /osc/1/tuning · /tuning/fine | .5 · .5 | 0 st · 0 ct (params 362 · 363, from 2026-12-18; older patches have none: untuned) |
 | /osc/mix · /osc/gain | .5 · .8 | equal (gains sin / cos of π/2·mix, `P.mixGain`) · 0.307 per-osc scale |
-| /osc/1/pw · /osc/2/pw | .5 · .5 | the plain wave: square pulse; sine / tri / saw unbent. The fader is "Shape" (bipolar, centre .5) and shapes every VA wave (clamped .05–.95): pulse width, sine phase distortion (peak at pw; steepness limited to 4 samples per half), triangle skew (peak at pw; near the ends a ramp), double saw (plus a copy |pw−.5| of a cycle later, RMS-levelled; ends ≈ octave saw) |
+| /osc/1/pw · /osc/2/pw | .5 · .5 | the plain wave: square pulse; sine / tri / saw unbent. The fader is "Shape" (bipolar, centre .5) and shapes every VA wave (clamped .05–.95): pulse width, sine phase distortion (peak at pw; steepness limited to 2 samples per half), triangle skew (peak at pw; near the ends a ramp), double saw (plus a copy |pw−.5| of a cycle later, RMS-levelled; ends ≈ octave saw) |
 | /osc/2/keytrack | 1 | on |
 | /amp/volume | .79 | ×0.623 (−4.1 dB) |
 | /amp/env/1..4 | 0,0,1,0 | 2 ms, 2 ms, full, 2 ms |
@@ -377,7 +377,7 @@ Starting points (unmeasured; check with PatchReport):
 - **Movement:** the Wave fader, wheel and pressure (once an audio buffer) are
   smoothed over 5 ms, and their sum with Env 2, LFO 2 and Turing (once per
   16 samples) ramps: steps hissed. LFO 1 and Env 1 run per sample.
-- **Position:** pos = wave·(frames−1). Linear crossfade of the two neighbouring frames, × a level compensation 1+comp·w(1−w) (WaveTableOscillator.java:133-147). Bands are half-octave, band-limited.
+- **Position:** pos = wave·(frames−1). Linear crossfade of the two neighbouring frames, × a level compensation 1+comp·w(1−w) (WaveTableOscillator.java:133-147). Bands are half-octave, band-limited: a band keeps the harmonics below SR − 6 kHz at its top note, so aliasing folds back above 6 kHz (18 kHz before 2026-12-18).
 - **Ring and sync** as §4.4–4.5. The sync reset reads phase 0 of the current frame blend. PW has no effect.
 
 ## 10a. FM (FmOscillator.java, FmWaves.java; since patch format v11)
@@ -394,7 +394,7 @@ Two modulator → carrier pairs: OSC 1 and OSC 2 each one pair; Mix, Ring, OSC 2
 | `/osc/fm/decay` | index half-life 0.02 s · 500^v (20 ms … 10 s), 0 = off; restarts at note-on, legato keeps it running | 0 |
 | `/osc/fm/key` | index × 2^(−2·VALC·k), k = octaves from A4 / 4 clamped ±1: +1 = ×¼ four octaves up and ×4 four down; 0.5 = off | .5 |
 
-- **Bounds:** the index is capped per buffer by Carson's rule, the main sidebands under 0.45·fs: `cap = ((MAXF − hc·f0)/(hm·fm) − 1)/hc`, hm = 1 + .35·(mod wave harmonics − 1) + .5·feedback rad, never below **2 rad** (`INDEX_FLOOR`; since 2026-12-18, was a stricter bound with a tail and feedback at full weight, which left high ratios with nearly no index). So high notes and high ratios keep some FM and alias a little; pointy carriers blend to a sine where their own harmonics don't fit, and wave jumps are spread over their actual phase step.
+- **Bounds:** the index is capped per buffer by Carson's rule, the main sidebands under 0.45·fs: `cap = ((MAXF − hc·f0)/(hm·fm) − 1)/hc`, hm = 1 + .35·(mod wave harmonics − 1) + .5·feedback rad, never below **2 rad** (`INDEX_FLOOR`; since 2026-12-18, was a stricter bound with a tail and feedback at full weight, which left high ratios with nearly no index). So high notes and high ratios keep some FM and alias a little; pointy carriers blend to a sine where their harmonics, weighted the same way (1 + .35·(h − 1)), don't fit: from about G7, and wave jumps are spread over their actual phase step.
 - **Levels:** carrier waves are DC-free and scaled to the sine's RMS. At defaults about −15.5 dB RMS (VA −14).
 - **Scope:** drawn in the browser from the parameters (`fm-wave.js`), not from audio.
 

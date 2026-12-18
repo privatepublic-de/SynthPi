@@ -343,8 +343,9 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		return val + bend * (polyBlamp(cycleDistance(p, 0f) * invDt, dt) - polyBlamp(cycleDistance(p, pw) * invDt, dt));
 	}
 
-	/** shortest half of a bent sine, in samples */
-	private static final float SINE_BEND_MIN_SAMPLES = 4f;
+	/** shortest half of a bent sine, in samples (4 until 2026-12-18: Shape
+	 * lost a third of its travel by C7; 2 aliases a little more up there) */
+	private static final float SINE_BEND_MIN_SAMPLES = 2f;
 	private static final float TWO_PI = (float) (2 * Math.PI);
 
 	/**

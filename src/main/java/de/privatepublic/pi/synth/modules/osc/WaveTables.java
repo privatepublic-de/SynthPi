@@ -20,10 +20,13 @@ import de.privatepublic.pi.synth.util.IOUtils;
  * gain for all bands) and resynthesised once per pitch band. Bands are half an
  * octave wide; a band keeps the harmonics that stay below
  * {@code SR - ALIAS_FLOOR_HZ} at the band's top note, so anything that folds
- * back lands above {@link #ALIAS_FLOOR_HZ}. A band's table length is the next
- * power of two of 32 × its harmonic count (512..4096): non-harmonic residue
- * (interpolation + aliasing below 18 kHz) measured at −67 dB or lower for the
- * brightest frames, with a small cache footprint (the old 16k tables made the
+ * back lands above {@link #ALIAS_FLOOR_HZ}: 6 kHz since 2026-12-18 (was
+ * 18 kHz, which cut high notes down to a few harmonics, so a set's Wave
+ * sweep, Glass's and Reso's high partials above all, did little above C6;
+ * some aliasing is taken for that). A band's table length is the next
+ * power of two of 32 × its harmonic count (512..4096): interpolation residue
+ * measured at −67 dB or lower for the brightest frames (with the old 18 kHz
+ * floor), with a small cache footprint (the old 16k tables made the
  * oscillator cache-bound on the Pi 3B). Bands with the same harmonic count
  * share one array. Checked with ~/synthpi/bench/WTCheck.java.
  *
@@ -56,7 +59,7 @@ public class WaveTables {
 
 	static final float TARGET_RMS = 0.5f;
 	static final float PEAK_CEILING = 1.25f;
-	static final float ALIAS_FLOOR_HZ = 18000f;
+	static final float ALIAS_FLOOR_HZ = 6000f;
 	private static final float FIRST_BAND_TOP_HZ = (float) (27.5 * Math.sqrt(2));
 	private static final int MAX_HARMONICS = 299;
 	private static final int MIN_TABLE = 512, MAX_TABLE = 4096;
