@@ -616,6 +616,7 @@ body.fui {
   border-radius: 8px;
   box-shadow: var(--plate-lift);
   overflow-y: auto;
+  overflow-x: hidden; /* never sideways: on the Pi a few pixels too wide drew a grey scrollbar under the rows */
 }
 .modsheet::-webkit-scrollbar {
   width: 6px;
