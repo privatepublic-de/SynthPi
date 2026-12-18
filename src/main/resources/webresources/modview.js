@@ -1,6 +1,7 @@
 // Live modulation marks: where the matrix (on the filter pad also the filter's
 // envelope and key tracking) puts a control right now, beside its cap, which
-// stays where it was set.
+// stays where it was set. On a fader the mark is a second cap, an outline
+// only, under the real one.
 //
 // "/mod/view=path:position;..." (ModView.java, at most 30 times a second,
 // only when something moved): the newest note's values; a control that isn't
@@ -106,7 +107,8 @@ export function initModView() {
 	document.querySelectorAll(".tf[data-osc]").forEach((el) => {
 		const track = el.querySelector(".tf-track");
 		if (!track || el.dataset.mtxCol !== undefined) return;
-		track.insertAdjacentHTML("beforeend", '<i class="tf-reach"></i><i class="tf-live"></i>');
+		// the mark goes under the cap: its outline where modulation has the value
+		track.querySelector(".tf-cap").insertAdjacentHTML("beforebegin", '<i class="tf-reach"></i><i class="tf-live"></i>');
 		add(el.dataset.osc, { el, mark: track.querySelector(".tf-live"), reach: track.querySelector(".tf-reach"), axis: "", flip: el.dataset.mix !== undefined });
 	});
 	document.querySelectorAll(".xypad").forEach((el) => {
