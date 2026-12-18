@@ -505,6 +505,11 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 				// a sync / loop switch changes how these faders read (note values)
 				msgLabel.append("/label").append(P.OSC_PATH[peer]).append('=').append(FancyParam.valueOf(peer)).append('\n');
 			}
+			if (paramIndex==P.GRAN1_DENSITY || paramIndex==P.GRAN2_DENSITY) {
+				// where Width stops: the fader marks the rest of its travel (grainview.js)
+				msgLabel.append("/osc/").append(paramIndex - P.GRAN1_DENSITY + 1).append("/gran/widthstop=")
+						.append(GranularOscillator.widthStop(P.TARGET_VAL[paramIndex])).append('\n');
+			}
 			// special case for enums
 			if (paramIndex==P.FILTER1_TYPE || paramIndex==P.FILTER2_TYPE || paramIndex==P.FILTER_PARALLEL || paramIndex==P.MOD_LFO_TYPE || paramIndex==P.OSC_MODE || paramIndex==P.OSC2_MODE) {
 				msgLabel.append("/option");

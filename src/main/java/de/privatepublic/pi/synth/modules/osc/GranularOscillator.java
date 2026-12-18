@@ -52,6 +52,18 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 		return WIDTH_MIN_MS * (float) Math.pow(WIDTH_MAX_MS / WIDTH_MIN_MS, clamp01(v));
 	}
 
+	/** The longest grain at Density v, in ms: GRAINS of them sound at once
+	 * (render's lenMax, a sample short of it), so Width stops there. */
+	public static float longestMs(final float densityV) {
+		return GRAINS * 1000f / densityHz(densityV);
+	}
+
+	/** The Width fader value from which grains are as long as Density lets
+	 * them be (Width above it changes nothing); 1 or more: never. The UI marks it. */
+	public static float widthStop(final float densityV) {
+		return (float) (Math.log(longestMs(densityV) / WIDTH_MIN_MS) / Math.log(WIDTH_MAX_MS / WIDTH_MIN_MS));
+	}
+
 	public static final float DENSITY_MIN_HZ = 1, DENSITY_MAX_HZ = 200;
 	/** Grains started per second: 1 to 200, exponential. */
 	public static float densityHz(final float v) {

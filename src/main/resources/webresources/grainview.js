@@ -27,6 +27,24 @@ const DESK = document.body.classList.contains("desk");
 export function initGrainView() {
 	if (DESK) initGrains();
 	else initHeads();
+	initWidthStops();
+}
+
+/** Width stops where grains are as long as Density lets them be (8 at once):
+ * the travel above it is hatched, "/osc/n/gran/widthstop=v" (v ≥ 1: none),
+ * sent with Density (GranularOscillator.widthStop). Static, set on the fader. */
+function initWidthStops() {
+	for (const n of [1, 2]) {
+		const faders = [...document.querySelectorAll(`.tf[data-osc="/osc/${n}/gran/width"]`)];
+		faders.forEach((el) => el.querySelector(".tf-cap")?.insertAdjacentHTML("beforebegin", '<i class="tf-stop"></i>'));
+		socket.onCommand(`/osc/${n}/gran/widthstop`, (_path, value) => {
+			const stop = Math.max(0, Number(value));
+			for (const el of faders) {
+				el.classList.toggle("stops", stop < 1);
+				el.style.setProperty("--stop", Math.min(stop, 1));
+			}
+		});
+	}
 }
 
 /** the Pi page: the start line and Spray around it */

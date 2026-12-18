@@ -3881,6 +3881,28 @@ body:not(.desk) .tm-steps {
   opacity: 0.45;
 }
 
+/* ---- Granular Width's stop (grainview.js) --------------------------------- */
+/* Width beyond the longest grain Density allows changes nothing: that part
+   of the track is hatched, its lower edge a line (static: set with Density).
+   --stop: the position as --v along the whole track. */
+.tf-stop {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc((1 - var(--stop, 1)) * 100%);
+  box-sizing: border-box;
+  border-radius: 6px 6px 0 0;
+  border-bottom: 2px solid color-mix(in srgb, var(--color) 80%, white);
+  background: repeating-linear-gradient(135deg,
+    color-mix(in srgb, var(--color) 32%, transparent) 0 2px, transparent 2px 7px);
+  pointer-events: none;
+}
+.tf.stops .tf-stop {
+  display: block;
+}
+
 /* ---- modulation ranges (modview.js) ---------------------------------------- */
 /* Static, nothing moves: on a fader the reach of its routings is a dimension
    line up the track's right edge, |<--->| on end: a thin line between two
