@@ -3880,52 +3880,102 @@ body:not(.desk) .tm-steps {
   opacity: 0.45;
 }
 
-/* ---- live modulation marks (modview.js) ----------------------------------- */
-/* Kept quiet, beside what they mark rather than over it: on a fader the range
-   is a thin strip just outside the track's right edge and the mark a cap's
-   outline under the real one; on the pad each axis's range is a bar on its edge
-   (cutoff along the bottom, resonance up the left) and the mark a small dot.
-   --m, --lo, --hi: positions as --v. No transition on the Pi (see .meter-ch):
-   ten small steps a second. */
-.tf-live,
+/* ---- modulation ranges (modview.js) ---------------------------------------- */
+/* Static, nothing moves: on a fader the reach of its routings is a dimension
+   line up the track's right edge, |<--->| on end: a thin line between two
+   ticks, with arrowheads at the ticks where the range is long enough for them
+   (a container query on the mark), in a tint of the control's colour. Where
+   the cap covers it, the cap draws its share itself, under its number (placed
+   by the track's height: the track is a size container, 100cqh). On the pad each axis's range is a bar on its
+   edge (cutoff along the bottom, resonance up the left). --lo, --hi:
+   positions as --v along the whole track (as the fill), set on the fader
+   (they change only with a setting). */
+.tf.reach {
+  --ra: calc((1 - var(--hi, 1)) * 100%);
+  --rb: calc(var(--lo, 0) * 100%);
+  --rm: color-mix(in srgb, var(--color) 70%, white);
+  --rmw: 7px; /* the mark's width */
+}
+.tf-track {
+  container-type: size;
+}
 .tf-reach,
-.xy-live,
 .xy-reach {
   display: none;
   position: absolute;
   pointer-events: none;
 }
-/* a fader's mark: a cap's outline under the real one (which covers it while
-   modulation stays near the set value) */
-.tf.live .tf-live {
-  display: block;
-  left: calc(-1 * var(--tf-cap));
-  right: calc(-1 * var(--tf-cap));
-  height: 26px;
-  top: calc((1 - var(--m, 0)) * (100% - 26px));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color) 40%, transparent);
-  border-radius: 5px;
-}
+/* clipped to the track's shape */
 .tf.reach .tf-reach {
   display: block;
-  right: -4px;
-  width: 2px;
-  top: calc(13px + (1 - var(--hi, 1)) * (100% - 26px));
-  bottom: calc(13px + var(--lo, 0) * (100% - 26px));
-  background: color-mix(in srgb, var(--ink) 35%, transparent);
-  border-radius: 1px;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
 }
-/* the pad: an axis without modulation stays at the point's own --x / --y */
-.xy-field.livex .xy-live,
-.xy-field.livey .xy-live {
-  display: block;
-  width: 6px;
-  height: 6px;
-  margin: -3px 0 0 -3px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--ink) 70%, transparent);
-  left: calc(13px + var(--mx, var(--x, 0)) * (100% - 26px));
-  top: calc(13px + (1 - var(--my, var(--y, 0))) * (100% - 26px));
+/* the mark: ticks as its borders, the line its ::before, the arrowheads
+   its two children */
+.tf-mark {
+  position: absolute;
+  right: 1px;
+  width: var(--rmw);
+  top: var(--ra);
+  bottom: var(--rb);
+  box-sizing: border-box;
+  border-top: 1.5px solid var(--rm);
+  border-bottom: 1.5px solid var(--rm);
+  container-type: size;
+}
+.tf-mark::before {
+  content: "";
+  position: absolute;
+  left: calc(50% - 0.75px);
+  width: 1.5px;
+  top: 0;
+  bottom: 0;
+  background: var(--rm);
+}
+.tf-mark > b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 5px;
+  background: var(--rm);
+}
+.tf-mark > b:first-child {
+  top: 0;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.tf-mark > b:last-child {
+  bottom: 0;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+/* too short for two arrowheads and some line between them: ticks only */
+@container (max-height: 16px) {
+  .tf-mark > b {
+    display: none;
+  }
+}
+/* the cap's share: the line and any tick that falls in the cap, as its
+   ::after, under its number (z-index -1 in the cap's own stacking context),
+   in its text colour; no arrowheads in the cap */
+.tf.reach .tf-cap {
+  z-index: 0;
+}
+.tf.reach .tf-cap::after {
+  --wa: calc((1 - var(--hi, 1)) * 100cqh - (1 - var(--v, 0)) * (100cqh - 26px));
+  --wb: calc((1 - var(--lo, 0)) * 100cqh - (1 - var(--v, 0)) * (100cqh - 26px));
+  --cm: color-mix(in srgb, var(--on-color, #1a1715) 55%, transparent);
+  content: "";
+  position: absolute;
+  z-index: -1;
+  right: calc(var(--tf-cap) + 1px);
+  width: var(--rmw);
+  top: var(--wa);
+  height: calc(var(--wb) - var(--wa));
+  box-sizing: border-box;
+  border-top: 1.5px solid var(--cm);
+  border-bottom: 1.5px solid var(--cm);
+  background: linear-gradient(var(--cm), var(--cm)) center / 1.5px 100% no-repeat;
 }
 .xy-field.reachx .xy-reach,
 .xy-field.reachy .xy-reach {
@@ -3950,12 +4000,6 @@ body:not(.desk) .tm-steps {
   width: 3px;
   top: calc(13px + (1 - var(--hiy, 0)) * (100% - 26px));
   bottom: calc(13px + var(--loy, 0) * (100% - 26px));
-}
-body.desk .tf-live {
-  transition: top 0.03s linear;
-}
-body.desk .xy-live {
-  transition: top 0.03s linear, left 0.03s linear;
 }
 
 /* Horizontal faders (the routing sheet): label

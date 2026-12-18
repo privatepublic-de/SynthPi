@@ -1,26 +1,27 @@
-// Live modulation marks: where the matrix (on the filter pad also the filter's
-// envelope and key tracking) puts a control right now, beside its cap, which
-// stays where it was set. On a fader the mark is a second cap, an outline
-// only, under the real one.
+// Modulation marks. Faders and the XY pads show how far their routings can
+// move them, statically: "/mod/range=path:low:high;..." (ModView.java), sent
+// when a setting changed. On a fader the reach is a dimension line, |<--->| on
+// end, up the track's right edge and through the cap (fader.css), on the pad
+// a bar on each axis's edge. Nothing on them moves while notes play: live marks there
+// made the page restless.
 //
-// "/mod/view=path:position;..." (ModView.java, at most 30 times a second,
-// only when something moved): the newest note's values; a control that isn't
-// listed has no mark. "/mod/range=path:low:high;...": how far its routings can
-// move it, sent when a setting changed. An LFO too fast for 30 steps a second (above 10 Hz)
-// shows as the range alone, with the mark in its middle.
+// What does follow the sound: "/mod/view=path:position;..." (at most 30 times
+// a second, only when something moved; the newest note's values) for the
+// displays that draw a control's live position themselves (onLive: the Wave
+// Set's line, the desktop's curves), and "/env/view" for the envelope dots.
 //
 // No transition and no frame loop on the Pi: a mark steps and repaints its own
-// few pixels, as the level meter does (fader.css). On an XY pad: a hollow
-// second dot, the range a tinted field.
+// few pixels, as the level meter does (fader.css).
 
 import { socket } from "./socket.js";
 
 // Marks on a page that isn't shown are left alone (half of all updates, and
 // the Pi's browser is slow at them); a page that comes up gets its own at once.
 
-/** path -> the controls that show it: { el, mark, reach, page, axis: "" (fader) | "x" | "y", flip }.
- * The positions are set on the marks themselves: on the fader or pad they
- * would be inherited by everything in it, and restyle it all. */
+/** path -> the controls that show it: { el, reach, page, axis: "" (fader) | "x" | "y", flip },
+ * or { el, follow } for a display. A pad's range is set on its mark (on the pad
+ * it would restyle all in it); a fader's on the fader, which its cap and track
+ * both read (a few elements, and only when a setting changes). */
 const controls = new Map();
 /** the same for envelopes: Attack path -> graphs */
 const envelopes = new Map();
@@ -82,11 +83,9 @@ class View {
 
 const follow = (c, v) => c.follow(v?.[0]);
 
+/** faders and pads show no live position: only displays follow it */
 function drawMark(c, v) {
-	if (c.follow) return follow(c, v);
-	c.el.classList.toggle(`live${c.axis}`, !!v);
-	if (v) c.mark.style.setProperty(`--m${c.axis}`, c.flip ? 1 - v[0] : v[0]);
-	else c.mark.style.removeProperty(`--m${c.axis}`); // a pad's other axis may go on: back to the point's own
+	if (c.follow) follow(c, v);
 }
 
 function drawRange(c, v) {
@@ -107,18 +106,18 @@ export function initModView() {
 	document.querySelectorAll(".tf[data-osc]").forEach((el) => {
 		const track = el.querySelector(".tf-track");
 		if (!track || el.dataset.mtxCol !== undefined) return;
-		// the mark goes under the cap: its outline where modulation has the value
-		track.querySelector(".tf-cap").insertAdjacentHTML("beforebegin", '<i class="tf-reach"></i><i class="tf-live"></i>');
-		add(el.dataset.osc, { el, mark: track.querySelector(".tf-live"), reach: track.querySelector(".tf-reach"), axis: "", flip: el.dataset.mix !== undefined });
+		// the dimension line on the track, under the cap (which draws its own share)
+		track.querySelector(".tf-cap").insertAdjacentHTML("beforebegin", '<i class="tf-reach"><i class="tf-mark"><b></b><b></b></i></i>');
+		add(el.dataset.osc, { el, reach: el, axis: "", flip: el.dataset.mix !== undefined });
 	});
 	document.querySelectorAll(".xypad").forEach((el) => {
 		const field = el.querySelector(".xy-field");
 		field.querySelector(".xy-h").insertAdjacentHTML("beforebegin", '<i class="xy-reach"></i>');
-		field.insertAdjacentHTML("beforeend", '<i class="xy-live"></i>');
-		const parts = { el: field, mark: field.querySelector(".xy-live"), reach: field.querySelector(".xy-reach") };
+		const parts = { el: field, reach: field.querySelector(".xy-reach") };
 		add(el.dataset.x, { ...parts, axis: "x" });
 		add(el.dataset.y, { ...parts, axis: "y" });
 	});
+
 	const views = [new View("/mod/view", drawMark), new View("/mod/range", drawRange), new View("/env/view", follow, envelopes)];
 	const shown = new Set(document.querySelectorAll(".page.shown"));
 	const watch = new MutationObserver((changes) => {
