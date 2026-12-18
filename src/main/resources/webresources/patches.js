@@ -218,19 +218,18 @@ class Patches {
 			this.edited = value === "1";
 			this._renderPatchButton();
 		});
-		// an edited sound a load, Init or Randomize replaced: a ring on the
-		// patch button, and Back in the browser's header brings it back (a
-		// swap, so nothing is lost)
+		// an edited sound a load, Init or Randomize replaced: Back in the
+		// browser's header brings it back (a swap, so nothing is lost). No
+		// mark on the patch button: beside the new patch's name it read as
+		// that patch being edited
 		const kept = document.getElementById("patch-kept");
 		if (kept) {
 			kept.addEventListener("click", () => socket.send("/command/restoreedited", 1));
 			socket.onCommand("/patch/kept", (path, value) => {
-				this.keptName = value;
 				kept.hidden = !value;
 				const t = value ? `Back to ${value}, as you left it` : "";
 				kept.title = t;
 				kept.setAttribute("aria-label", t);
-				this._renderPatchButton();
 			});
 		}
 		// a program change hit an empty slot: the sound stays, the button says
@@ -268,15 +267,12 @@ class Patches {
 		});
 	}
 
-	/** The patch button's dot (edited) or ring (an edited sound is kept). */
+	/** The patch button's dot: the sound has changes. */
 	_renderPatchButton() {
 		const btn = document.getElementById("patch-btn");
 		if (!btn) return;
 		btn.classList.toggle("modified", !!this.edited);
-		btn.classList.toggle("kept", !!this.keptName);
-		btn.title = this.edited ? "Load a patch. The current sound has changes."
-			: this.keptName ? `Load a patch. Your changes to ${this.keptName} are kept: Back in the list brings them back.`
-			: "Load a patch";
+		btn.title = this.edited ? "Load a patch. The current sound has changes." : "Load a patch";
 	}
 
 	/** A short note in place of the patch name, then the name again. */

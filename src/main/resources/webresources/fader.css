@@ -158,17 +158,6 @@ body.fui {
 #patch-next {
   border-radius: 0 6px 6px 0;
 }
-/* an edited sound is kept (a load replaced it): a ring where the modified
-   dot sits; the patch browser's Back button brings it back */
-#patch-btn.kept:not(.modified)::after {
-  content: "";
-  flex: none;
-  width: 8px;
-  height: 8px;
-  box-sizing: border-box;
-  border-radius: 50%;
-  border: 1.5px solid var(--ink);
-}
 /* patch browser header: back to the kept edited sound (an icon: the
    header has no room for its name; the top bar's ring says one is kept) */
 .fui .modal-header .keptbtn {
