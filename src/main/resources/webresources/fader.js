@@ -225,9 +225,11 @@ class TouchFader {
 		this._set(this.bipolar ? 0.5 : 0);
 
 		el.addEventListener("pointerdown", (e) => this._down(e));
-		el.addEventListener("pointermove", (e) => this._move(e));
-		el.addEventListener("pointerup", () => this._release());
-		el.addEventListener("pointercancel", () => this._release());
+		// A drag is followed on the window: the Pi's browser (WPE) stops sending
+		// a captured touch's moves to the fader once the finger leaves it, which
+		// is where fine control happens.
+		this._onMove = (e) => e.pointerId === this.pointerId && this._move(e);
+		this._onEnd = (e) => e.pointerId === this.pointerId && this._release();
 		el.addEventListener("lostpointercapture", () => this._release());
 		this.wheel = 0;
 		el.addEventListener("wheel", (e) => this._wheel(e), { passive: false });
@@ -309,6 +311,10 @@ class TouchFader {
 		this.downAt = now;
 		this.moved = 0;
 		this.el.setPointerCapture(e.pointerId);
+		this.pointerId = e.pointerId;
+		window.addEventListener("pointermove", this._onMove, true);
+		window.addEventListener("pointerup", this._onEnd, true);
+		window.addEventListener("pointercancel", this._onEnd, true);
 		this.active = true;
 		this.last = this._coord(e);
 		// in screen px: the finger moves in those (a zoomed desktop pane)
@@ -400,6 +406,9 @@ class TouchFader {
 	_release() {
 		if (!this.active) return;
 		this.active = false;
+		window.removeEventListener("pointermove", this._onMove, true);
+		window.removeEventListener("pointerup", this._onEnd, true);
+		window.removeEventListener("pointercancel", this._onEnd, true);
 		if (this.bubble) dragBubble.hide();
 		this.bubble = false;
 		const tap = this.moved < TAP_SLOP && performance.now() - this.downAt < TAP_GAP_MS;
