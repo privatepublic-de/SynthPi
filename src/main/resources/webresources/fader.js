@@ -82,10 +82,16 @@ let lastTouch = -Infinity;
 // list left the item under the finger lit. html.touch-input switches them off
 // (the CSS's :where(html:not(.touch-input)) rules) from the first touch until
 // a mouse moves again. Not a (hover: hover) query: what the Pi's kiosk browser
-// reports for its touchscreen is not to be relied on.
+// reports for its touchscreen is not to be relied on. And it sends a mouse
+// pointermove of its own after a touch (after a scroll: where the scroll
+// started, lighting the row now there), so a mouse move counts only
+// TOUCH_MOUSE_QUIET_MS after the last touch.
+const TOUCH_MOUSE_QUIET_MS = 1000;
 const touchSeen = (e) => {
 	if (e.pointerType === "mouse") {
-		if (e.type === "pointermove") document.documentElement.classList.remove("touch-input");
+		if (e.type === "pointermove" && performance.now() - lastTouch > TOUCH_MOUSE_QUIET_MS) {
+			document.documentElement.classList.remove("touch-input");
+		}
 		return;
 	}
 	if (e.pointerType !== "touch") return;
@@ -808,18 +814,40 @@ document.addEventListener("keydown", (e) => {
 
 // Instant press feedback: mark tappable things on pointerdown (CSS .pressed),
 // before the click (which only fires on release) runs any action.
+// In a list that scrolls, a touch may be the start of a scroll: there the mark
+// waits PRESS_DELAY_MS and is dropped once the finger moves PRESS_SLOP_PX (it
+// lit the row a scroll started on). A tap quicker than the wait still clicks.
 const PRESSABLE = "button, .toggle, .option, .patch-entry, .patch-delete";
+const PRESS_DELAY_MS = 120;
+const PRESS_SLOP_PX = 8;
+const inScroller = (el) => {
+	for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+		if (p.scrollHeight > p.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(p).overflowY)) return true;
+	}
+	return false;
+};
 document.addEventListener("pointerdown", (e) => {
 	const el = e.target.closest(PRESSABLE);
 	if (!el) return;
-	el.classList.add("pressed");
-	const up = () => {
+	const wait = e.pointerType === "touch" && inScroller(el);
+	const x0 = e.clientX, y0 = e.clientY;
+	let timer = 0;
+	const end = () => {
+		clearTimeout(timer);
 		el.classList.remove("pressed");
-		window.removeEventListener("pointerup", up, true);
-		window.removeEventListener("pointercancel", up, true);
+		window.removeEventListener("pointerup", end, true);
+		window.removeEventListener("pointercancel", end, true);
+		window.removeEventListener("pointermove", move, true);
 	};
-	window.addEventListener("pointerup", up, true);
-	window.addEventListener("pointercancel", up, true);
+	const move = (m) => {
+		if (m.pointerId === e.pointerId && Math.hypot(m.clientX - x0, m.clientY - y0) > PRESS_SLOP_PX) end();
+	};
+	if (wait) {
+		timer = setTimeout(() => el.classList.add("pressed"), PRESS_DELAY_MS);
+		window.addEventListener("pointermove", move, true);
+	} else el.classList.add("pressed");
+	window.addEventListener("pointerup", end, true);
+	window.addEventListener("pointercancel", end, true);
 }, { capture: true, passive: true });
 
 /** Out strip: output level meter, limiter gain reduction (the LIM display's
