@@ -31,7 +31,10 @@ RestartSec=2
 # time to write the AppCDS archive.
 TimeoutStopSec=30
 # The JVM exits with 128+SIGTERM after its shutdown hooks: a normal stop.
-SuccessExitStatus=143
+# 75: a restart the synth asked for (a new output device or buffer size in
+# Settings, SynthPi.EXIT_RESTART): not a failure, and restarted.
+SuccessExitStatus=143 75
+RestartForceExitStatus=75
 
 [Install]
 WantedBy=multi-user.target

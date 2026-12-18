@@ -3,7 +3,7 @@
 // status bar; uses /command/settings/load + /settings response. Like every
 // control of the synth, a change applies at once (/command/settings/save with
 // the full JSON object); there is no Save button and nothing to lose on ×.
-// Only a new output device asks first: the synth restarts for it.
+// Only a new output device or buffer size asks first: the synth restarts for it.
 //
 // The "transfer performance data" field still lives on the server but no longer
 // has UI. We preserve its current value on save (object spread of _lastSettings)
@@ -162,7 +162,7 @@ class Settings {
 					<label class="setting-row">${name("Polyphony")}<select name="polyphonyvoices">${polyOptions}</select></label>
 					<label class="setting-row">${name("Output Limiter", "Keeps loud chords from clipping")}${sw("limiterenabled", s.limiterenabled)}</label>
 					<label class="setting-row">${name("Output Device", "The synth restarts for it")}<select name="audiodevicename">${deviceOptions}</select></label>
-					<label class="setting-row">${name("Buffer Size", "Takes effect after a restart")}<select name="audiobuffersize">${bufferOptions}</select></label>
+					<label class="setting-row">${name("Buffer Size", "The synth restarts for it")}<select name="audiobuffersize">${bufferOptions}</select></label>
 				</div>
 				<div class="set-tab" data-tab="midi" role="tabpanel">
 					<label class="setting-row">${name("Pitch Bend Range")}<select name="pitchbendrange">${bendOptions}</select></label>
@@ -223,8 +223,8 @@ class Settings {
 		this.modalEl.scrollTop = 0;
 	}
 
-	/** A setting changed: apply it now. A new output device restarts the
-	 * synth, so that one asks first and goes back if not. */
+	/** A setting changed: apply it now. A new output device or buffer size
+	 * restarts the synth, so those ask first and go back if not. */
 	async _changed(e) {
 		const el = e.target;
 		if (!el.name) return; // the brightness slider: on release (change), not while dragged
@@ -241,13 +241,26 @@ class Settings {
 			}
 			return;
 		}
+		if (el.name === "audiobuffersize") {
+			const now = String(this._lastSettings.audiobuffersize);
+			if (el.value === now) return;
+			if (await modal.ask(`Use a buffer of ${el.value} samples?\nThe synth restarts for it.`, "Restart")) {
+				this._save(this._lastSettings.audiodevicename, parseInt(el.value));
+				modal.closeAll();
+			} else {
+				el.value = now;
+				el.dispatchEvent(new Event("change")); // not bubbling: only the select sheet's button follows
+			}
+			return;
+		}
 		this._save();
 	}
 
-	/** Sends the form. The output device only as confirmed (`device`):
-	 * a stored device that isn't connected shows as System Default, and
-	 * sending that along with another setting would restart the synth. */
-	_save(device = this._lastSettings.audiodevicename) {
+	/** Sends the form. The output device and buffer size only as confirmed
+	 * (`device`, `buffer`): a stored device that isn't connected shows as
+	 * System Default, a buffer size not in the list as another, and sending
+	 * that along with another setting would restart the synth. */
+	_save(device = this._lastSettings.audiodevicename, buffer = this._lastSettings.audiobuffersize) {
 		const form = this.modalEl.querySelector(".settings-content .settings-form");
 		const get = (name) => form.querySelector(`[name="${name}"]`);
 
@@ -266,7 +279,7 @@ class Settings {
 			polyphonyvoices: parseInt(get("polyphonyvoices").value),
 			pitchbendrange: parseInt(get("pitchbendrange").value),
 			pitchbendfix: get("pitchbendfix").checked,
-			audiobuffersize: parseInt(get("audiobuffersize").value),
+			audiobuffersize: buffer,
 			audiodevicename: device,
 			limiterenabled: get("limiterenabled").checked,
 			midiclock: get("midiclock").checked,

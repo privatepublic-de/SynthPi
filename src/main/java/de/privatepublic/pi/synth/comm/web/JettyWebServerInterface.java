@@ -41,9 +41,37 @@ public class JettyWebServerInterface {
 		}
 	}
 
+	/** How long a start waits for the port: after a restart from Settings
+	 * the old process still holds it for a moment (SynthPi.scheduleRestart
+	 * starts the new one before the old one exits). */
+	private static final int BIND_TRIES = 50, BIND_WAIT_MS = 100;
+
 	public JettyWebServerInterface() {
 		CachedResource.initCache();
-		try {
+		for (int tries = 1; ; tries++) {
+			try {
+				start();
+				return;
+			} catch (Exception e) {
+				if (tries < BIND_TRIES && isBindFailure(e)) {
+					try { Thread.sleep(BIND_WAIT_MS); } catch (InterruptedException ie) { return; }
+					continue;
+				}
+				log.error("Could not start jetty webserver", e);
+				return;
+			}
+		}
+	}
+
+	private static boolean isBindFailure(Throwable e) {
+		for (Throwable t = e; t != null; t = t.getCause()) {
+			if (t instanceof java.net.BindException) return true;
+		}
+		return false;
+	}
+
+	private void start() throws Exception {
+		{
 			Server server = new Server(P.PORT_HTTP);
 
 			WebSocketUpgradeHandler wsHandler = WebSocketUpgradeHandler.from(server, container -> {
@@ -62,17 +90,19 @@ public class JettyWebServerInterface {
 			wsHandler.setHandler(new WebResourceHandler());
 			server.setHandler(wsHandler);
 
-			server.start();
+			try {
+				server.start();
+			} catch (Exception e) {
+				try { server.stop(); } catch (Exception ignored) { /* a fresh one is tried */ }
+				throw e;
+			}
 			log.info("Started jetty web server on port {}", P.PORT_HTTP);
 			if (!DISABLE_BROWSER_START) {
 				AppWindow.openWebBrowser();
 			} else {
-				log.info("Conntect to SynthPi with: http://{}:{}",
+				log.info("Connect to SynthPi with: http://{}:{}",
 					de.privatepublic.pi.synth.util.IOUtils.localV4InetAddressDisplayString(), P.PORT_HTTP);
 			}
-		} catch (Exception e) {
-			e.printStackTrace();
-			log.error("Could not start jetty webserver", e);
 		}
 	}
 

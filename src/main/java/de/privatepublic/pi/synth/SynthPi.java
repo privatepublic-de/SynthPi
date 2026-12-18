@@ -223,10 +223,24 @@ public class SynthPi {
 		t.start();
 	}
 
+	/** The exit status that asks systemd for a restart (raspi/files/synthpi.service:
+	 * RestartForceExitStatus; any non-zero status restarts with Restart=on-failure). */
+	public static final int EXIT_RESTART = 75;
+
+	/**
+	 * Restart the synth (a new output device or buffer size). Under systemd
+	 * (the Pi) it exits with {@link #EXIT_RESTART} and the service brings it
+	 * back: a process started here would be killed with the service's cgroup,
+	 * and an exit 0 counts as a stop. Elsewhere it starts itself again.
+	 */
 	public static void scheduleRestart() {
 		Thread t = new Thread(() -> {
 			try {
 				Thread.sleep(300); // let the /restarting message reach clients
+				if (System.getenv("INVOCATION_ID") != null) {
+					logger.info("Restarting: exit {} for systemd", EXIT_RESTART);
+					System.exit(EXIT_RESTART);
+				}
 				List<String> command = buildRestartCommand();
 				logger.info("Restarting: {}", String.join(" ", command));
 				new ProcessBuilder(command).inheritIO().start();
@@ -264,7 +278,11 @@ public class SynthPi {
 			cmd.add(ManagementFactory.getRuntimeMXBean().getClassPath());
 			cmd.add(SynthPi.class.getName());
 		}
-		Collections.addAll(cmd, MAIN_ARGS);
+		// without -audiobuffersize: the saved setting (just changed) decides
+		for (int i = 0; i < MAIN_ARGS.length; i++) {
+			if (MAIN_ARGS[i].equals("-audiobuffersize")) { i++; continue; }
+			cmd.add(MAIN_ARGS[i]);
+		}
 		if (!cmd.contains("-disablebrowserstart")) {
 			cmd.add("-disablebrowserstart");
 		}

@@ -1897,6 +1897,18 @@ body:not([data-delay-type="digital"]) .digital-only .tf-why {
 .fui #patchlistwindow {
   width: 660px;
   height: 90vh;
+  /* hung from the top where it sat centred (90vh plus 2 × 16 px padding and
+     2 × 2 px border): the desktop's Banks view below is shorter, and its
+     header must not move when the view switches */
+  top: calc(5vh - 18px);
+  transform: translateX(-50%);
+}
+/* Banks on the desktop: as high as its grid (eight rows of at most 46 px),
+   not the list's 90vh, which left 40 % of the dialog empty. On the Pi the
+   rows shrink to fill the 90vh dialog instead (at 46 px they overflow it) */
+body.desk #patchlistwindow[data-view="banks"] {
+  height: auto;
+  max-height: 90vh;
 }
 /* only the list scrolls: the title and × stay in view */
 .fui #patchlistwindow.shown {
