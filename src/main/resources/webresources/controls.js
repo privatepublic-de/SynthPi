@@ -43,7 +43,7 @@ export class Toggle {
 
 // option glyphs of a select (layout.js strip, glyphs): two cycles of the wave
 const glyph = (d) => `<svg viewBox="0 0 28 14" aria-hidden="true"><path d="${d}"/></svg>`;
-const GLYPHS = {
+export const GLYPHS = {
 	Sine: glyph("M1 7 C3.3 1.7 5.2 1.7 7.5 7 S11.7 12.3 14 7 S18.2 1.7 20.5 7 S24.7 12.3 27 7"),
 	Tri: glyph("M1 7 L4.5 3 L11.5 11 L18.5 3 L25.5 11 L27 9.3"),
 	Saw: glyph("M1 11 L14 3 L14 11 L27 3 L27 11"),

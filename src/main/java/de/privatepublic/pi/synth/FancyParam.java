@@ -310,6 +310,11 @@ public class FancyParam {
 		case P.TURING_LENGTH:
 			result = TuringMachine.lengthOf(value) + " steps";
 			break;
+		case P.OSC_SUB_WAVE:
+		case P.OSC2_SUB_WAVE:
+			// as BlepOscillator.generateSubSample picks it (the fader's cap draws it)
+			result = value < .25f ? "Tri" : value < .75f ? "Saw" : "Square";
+			break;
 		case P.OSC_SUB_DIVIDE:
 		case P.OSC2_SUB_DIVIDE:
 			result = SUB_DIVIDERS[Math.max(0, Math.min(3, Math.round(value * 3)))];

@@ -8,7 +8,7 @@
 // graphs, scopes.
 
 import { socket, formatLabel } from "./socket.js";
-import { Toggle, Select } from "./controls.js";
+import { Toggle, Select, GLYPHS } from "./controls.js";
 import { initPatches } from "./patches.js";
 import { initSettings } from "./settings.js";
 import { initTempo } from "./tempo.js";
@@ -105,14 +105,18 @@ for (const t of ["pointerdown", "pointermove", "pointerup", "pointercancel"]) {
 }
 
 
-/** Shapes a glyph fader's cap draws for the synth's value names (layout.js
- * glyphs): Granular's grain windows, one grain each, its rise and fall. */
+/** Shapes a glyph fader's cap draws for the synth's value names, by the
+ * fader's set (layout.js glyphs): Granular's grain windows, one grain each,
+ * its rise and fall; the Sub's waves, two cycles as the option glyphs. */
 const capGlyph = (d) => `<svg viewBox="0 0 28 14" aria-hidden="true"><path d="${d}"/></svg>`;
 const CAP_GLYPHS = {
-	Hann: capGlyph("M2 12 C7.5 12 9.5 2 14 2 S20.5 12 26 12"),
-	Tri: capGlyph("M2 12 L14 2 L26 12"),
-	Trapez: capGlyph("M2 12 L8 2 L20 2 L26 12"),
-	Square: capGlyph("M2 12 L3 2 L25 2 L26 12"),
+	window: {
+		Hann: capGlyph("M2 12 C7.5 12 9.5 2 14 2 S20.5 12 26 12"),
+		Tri: capGlyph("M2 12 L14 2 L26 12"),
+		Trapez: capGlyph("M2 12 L8 2 L20 2 L26 12"),
+		Square: capGlyph("M2 12 L3 2 L25 2 L26 12"),
+	},
+	wave: GLYPHS,
 };
 
 /**
@@ -206,7 +210,7 @@ class TouchFader {
 		this.active = false;
 		this.lastTap = 0;
 		this.horiz = el.classList.contains("horiz");
-		this.capGlyphs = el.dataset.capGlyphs !== undefined;
+		this.capGlyphs = CAP_GLYPHS[el.dataset.capGlyphs] || null;
 		this.steps = this.bipolar ? 0 : parseInt(el.dataset.steps || "0", 10);
 		if (this.steps < 2) this.steps = 0;
 		this.rest = this.steps ? parseInt(el.dataset.rest || "0", 10) / (this.steps - 1) : 0;
@@ -274,10 +278,11 @@ class TouchFader {
 					this.serverLabel = true;
 					const t = formatLabel(value);
 					this.capText = t;
-					// a glyph fader (layout.js glyphs: Granular's Window) draws
-					// the value's shape; its name stays for the bubble and aria
-					if (this.capGlyphs && CAP_GLYPHS[t]) {
-						this.cap.innerHTML = CAP_GLYPHS[t];
+					// a glyph fader (layout.js glyphs: Granular's Window, the
+					// Sub's Wave) draws the value's shape; its name stays for
+					// the bubble and aria
+					if (this.capGlyphs?.[t]) {
+						this.cap.innerHTML = this.capGlyphs[t];
 						this.cap.title = t;
 					} else {
 						this.cap.textContent = t;

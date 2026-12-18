@@ -314,7 +314,7 @@ function granOsc(n) {
 			{ kind: "fader", path: p("density"), label: "Density", serverLabel: true, col: 3 },
 			{ kind: "fader", path: p("movement"), label: "Movement", bipolar: true, serverLabel: true, col: 1, row: 2 },
 			{ kind: "fader", path: p("spray"), label: "Spray", serverLabel: true, col: 2, row: 2 },
-			{ kind: "fader", path: p("window"), label: "Window", steps: 4, glyphs: true, col: 3, row: 2 },
+			{ kind: "fader", path: p("window"), label: "Window", steps: 4, glyphs: "window", col: 3, row: 2 },
 		],
 	};
 }
@@ -322,16 +322,17 @@ function granOsc(n) {
 // one for every engine, always the lower half, on both oscillators. Above it
 // sits the oscillator's Tune, whatever the engine.
 // VA: each oscillator's own sub, dividing its cycles (OSC 2's with Sync 2 on:
-// OSC 1's); the wave as a strip of glyphs over the level fader and its divider:
-// ÷3 and ÷5 are subharmonics, an octave and a fifth, two octaves and a major
-// third down. A stepped fader: a list of four gets too thin to touch there.
+// OSC 1's), under a headline as every extra: its level, its divider (÷3 and
+// ÷5 are subharmonics, an octave and a fifth, two octaves and a major third
+// down) and its wave, both stepped faders: lists get too thin to touch there.
+// Three columns in the extra's two (inner).
 const SUB_PATHS = { 1: "/osc/sub", 2: "/osc/2/sub" };
 const vaSub = (n) => ({
-	id: `sub${n}`, engine: "blep", title: "Sub", span: 2, side: true,
+	id: `sub${n}`, engine: "blep", title: "Sub", span: 2, side: true, inner: 3,
 	controls: [
 		{ kind: "fader", path: `${SUB_PATHS[n]}/volume`, label: "Level", col: 1 },
 		{ kind: "fader", path: `${SUB_PATHS[n]}/divide`, label: "Divide", steps: 4, col: 2 },
-		{ kind: "select", path: `${SUB_PATHS[n]}/wave`, label: "Wave", options: ["Tri", "Saw", "Square"], strip: true, hideLabel: true },
+		{ kind: "fader", path: `${SUB_PATHS[n]}/wave`, label: "Wave", steps: 3, glyphs: "wave", col: 3 },
 	],
 });
 // Table: every wave of the set, the one Wave stands at lit
@@ -346,14 +347,14 @@ const partials = (n) => ({
 		{ kind: "fader", path: "/osc/add/shimmer", label: "Shimmer", col: 2 },
 	],
 });
-// Granular: the oscillator's sample (a picker in the caption's line, as the
-// Sub's waves: samples.js), the key that plays it as it is (Root), Key (off:
+// Granular: the oscillator's sample (its name is the headline, a button that
+// opens the list: samples.js), the key that plays it as it is (Root), Key (off:
 // every key plays the sample at its own pitch) and Once (Movement plays it
 // once, no loop: a pluck or a strike that ends)
 const sample = (n) => ({
 	id: `sample${n}`, engine: "gran", title: null, header: false, span: 2, side: true,
 	controls: [
-		{ kind: "samplepick", osc: n, label: "Sample", strip: true },
+		{ kind: "samplepick", osc: n, label: "Sample", headline: true },
 		{ kind: "fader", path: `/osc/${n}/gran/root`, label: "Root", serverLabel: true, col: 1 },
 		{
 			kind: "stack", col: 2,

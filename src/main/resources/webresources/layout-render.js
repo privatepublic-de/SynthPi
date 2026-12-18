@@ -66,7 +66,7 @@ function fader(ctl, n, path = ctl.path, label = ctl.label, col = ctl.col) {
 		["data-server-label", !!ctl.serverLabel],
 		["data-mix", !!ctl.mix],
 		["data-steps", ctl.steps ? String(ctl.steps) : undefined],
-		["data-cap-glyphs", !!ctl.glyphs],
+		["data-cap-glyphs", typeof ctl.glyphs === "string" ? ctl.glyphs : undefined],
 		["data-rest", ctl.rest ? String(ctl.rest) : undefined],
 		["data-why", ctl.ghost ? GHOST_WHY[ctl.ghost] : undefined],
 		["data-idle-on", ctl.idleOn ? fill(ctl.idleOn, n) : undefined],
@@ -93,8 +93,9 @@ function control(ctl, n) {
 				["data-step-floor", !!ctl.stepFloor],
 			])}>${ctl.lead ? switches(ctl.lead, n, "lead") : ""}${ctl.foot ? switches(ctl.foot, n) : ""}</div>`;
 		case "samplepick":
-			// the Granular oscillator's sample: a button with its name (samples.js)
-			return `<div${attrs([...common(ctl, "samplepick strip", n), ["data-sample-osc", String(ctl.osc)]])}>` +
+			// the Granular oscillator's sample: a button with its name (samples.js),
+			// its module's headline (layout.js headline)
+			return `<div${attrs([...common(ctl, ctl.headline ? "samplepick headline" : "samplepick", n), ["data-sample-osc", String(ctl.osc)]])}>` +
 				`<button type="button" class="sp-btn" aria-label="${esc(`OSC ${ctl.osc} ${ctl.label}`)}"><span class="sp-name"></span><span class="caret">▾</span></button></div>`;
 		case "routing":
 			// the options in a row over the signal-flow drawing (routing.js)
@@ -267,6 +268,7 @@ function module(mod, role) {
 	if (mod.header === false) cls.push("headless");
 	if (mod.controls.some((c) => c.row === 2)) cls.push("two-rows");
 	if (mod.controls.some((c) => c.strip)) cls.push("has-strip");
+	if (mod.controls.some((c) => c.headline)) cls.push("has-headline");
 	if (mod.ghost) cls.push(GHOST_CLASS[mod.ghost]);
 	// envelopes: always the graph; on the Pi with its ADSR faders below
 	if (mod.controls.some((c) => c.kind === "envelope")) cls.push("graph-view", "has-env");

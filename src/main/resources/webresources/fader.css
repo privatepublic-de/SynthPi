@@ -1057,52 +1057,30 @@ body[data-osc-sel="1"] .oscblock[data-osc-n="2"] { grid-column: 6 / span 3; }
 body:not(.same-engine) .both {
   display: none;
 }
-/* the Sub: its name and its waves share the caption's line, so its faders
-   start where every other lower row does. The line is 3px higher than a
-   caption, up to where Tune's faders end. */
-.mod.oscblock > .side.has-strip {
-  --head: 30px;
-  grid-template-rows: var(--head) minmax(0, 1fr);
-  row-gap: 0;
-  margin-top: -3px;
+/* the Sub: three faders in the extra's two columns (layout.js inner), apart
+   like Additive's four; "−1 Oct" fits its ~39 px cap a size smaller */
+.mod.oscblock > .side.inner {
+  column-gap: 3px;
+  padding-left: 2px;
+  padding-right: 2px;
 }
-.mod.oscblock > .side.has-strip > header {
-  grid-column: 1;
-  justify-content: flex-start;
-  padding: 0 0 0 6px;
+.mod.oscblock > .side.inner .tf-cap {
+  font-size: 12px;
+  letter-spacing: -0.3px;
 }
-.mod.oscblock > .side.has-strip > .strip {
+/* Granular's sample (layout.js sample, samples.js): its name is the
+   module's headline, a button that opens the list */
+.mod.oscblock > .side.has-headline > .samplepick {
   grid-row: 1;
-  align-self: start;
-  gap: 0; /* every pixel to the options: they are narrow for a finger */
-  margin: 0 2px 0 36px; /* clear of the block's frame */
-  padding: 2px;
-}
-/* the line's full 30 px (26 + the well's 2 + 2), and a touch area that
-   reaches 10 px further down, over the plain Level / Divide names: the
-   options are the smallest targets on the Pi page (~27 px wide) */
-.mod.oscblock > .side.has-strip > .strip .option {
-  position: relative;
-  z-index: 1; /* over the faders below, which take touches on their names */
-  height: 26px;
-}
-.mod.oscblock > .side.has-strip > .strip .option::after {
-  content: "";
-  position: absolute;
-  inset: -2px 0 -12px;
-}
-.mod.oscblock > .side.has-strip > .strip svg {
-  width: 20px;
-}
-.mod.oscblock > .side.has-strip > :not(header):not(.strip) {
-  grid-row: 2;
-}
-/* Granular's sample (layout.js samplePick, samples.js): a button with its
-   name in the caption's line, as the Sub's waves; the list opens from it */
-.mod.oscblock > .side.has-strip > .samplepick {
-  margin: 0 2px 0 6px;
-  padding: 0;
+  grid-column: 1 / -1;
+  align-self: center;
+  justify-self: center;
+  max-width: calc(100% - 12px);
   min-width: 0;
+  padding: 0;
+}
+.mod.oscblock > .side.has-headline > :not(.samplepick) {
+  grid-row: 2;
 }
 .fui .samplepick .sp-btn {
   display: flex;
@@ -1129,6 +1107,16 @@ body:not(.same-engine) .both {
 }
 .fui .samplepick .caret {
   flex: none;
+}
+/* as a headline: the title's size and colour, no well */
+.fui .samplepick.headline .sp-btn {
+  height: var(--head);
+  padding: 0 4px;
+  background: none;
+  font-size: 14px;
+}
+.fui .samplepick.headline .sp-name {
+  flex: 0 1 auto;
 }
 /* its file is missing: the fallback plays (the title says which) */
 .fui .samplepick.missing .sp-btn {
@@ -1378,7 +1366,7 @@ body.notestrip-open .page[data-page="fx"] .mod {
   --head: 30px;
 }
 
-/* a strip select (layout.js strip: the Sub's Wave): its options as glyphs
+/* a strip select (layout.js strip): its options as glyphs
    in a row, in one dark well over every column of the module, where the
    OSC modules show their scope */
 .mod.has-strip {
@@ -1592,7 +1580,7 @@ body.notestrip-open .page[data-page="fx"] .mod {
   overflow: hidden;
   font-variant-numeric: tabular-nums;
 }
-/* a glyph fader's cap (Granular's Window): the value's shape */
+/* a glyph fader's cap (Granular's Window, the Sub's Wave): the value's shape */
 .tf-cap svg {
   width: 24px;
   height: 13px;
