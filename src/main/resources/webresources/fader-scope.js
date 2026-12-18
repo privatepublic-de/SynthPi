@@ -34,6 +34,9 @@
 //    only the Wave Set picture's live wave: a canvas 30 times a second is
 //    too much there.
 //
+//  - VA, Table and FM draw two cycles (FM: two of its repeats), so a saw's
+//    reset and a pulse's edges sit inside the display, not on its borders.
+//
 // Renders are rAF-debounced (dragging a fader floods updates). The synth
 // pushes the shape after a wave parameter or the engine changed; never ask
 // for it by sending the wave value back: it would edit a patch loaded since.
@@ -442,6 +445,14 @@ function vaSample(wave, pw, p) {
 	return p < pw ? 1 : -1;
 }
 
+/** cycles a VA, Table or FM display draws */
+const CYCLES = 2;
+
+/** `len` points of one cycle (yAt(0..len-1)), drawn CYCLES times and closed */
+function traceCycles(ctx, W, H, color, len, yAt, pad, width) {
+	trace(ctx, W, H, color, len * CYCLES, (i) => yAt(i % len), pad, width);
+}
+
 function trace(ctx, W, H, color, n, yAt, pad = 5, width = 2) {
 	const half = H / 2 - pad;
 	ctx.strokeStyle = color;
@@ -480,8 +491,8 @@ function draw(canvas, num) {
 	}
 	if (m === "blep") {
 		// pulse edges need enough points to look vertical
-		trace(ctx, W, H, color, 200, (i) => vaSample(s.wave, s.pw, i / 200));
-		if (s.lv.pw !== undefined) trace(ctx, W, H, LIVE, 200, (i) => vaSample(s.wave, s.lv.pw, i / 200), 5, 1.5);
+		traceCycles(ctx, W, H, color, 200, (i) => vaSample(s.wave, s.pw, i / 200));
+		if (s.lv.pw !== undefined) traceCycles(ctx, W, H, LIVE, 200, (i) => vaSample(s.wave, s.lv.pw, i / 200), 5, 1.5);
 	} else if ((m === "wt" || m === "add") && s.csv) {
 		const v = s.csv.split(",").map(Number);
 		if (!v.length) return;
@@ -504,18 +515,19 @@ function draw(canvas, num) {
 				if (x > max) max = x;
 			}
 			const mid = (min + max) / 2, range = Math.max((max - min) / 2, 1);
-			trace(ctx, W, H, color, v.length - 1, (i) => (v[i] - mid) / range);
+			traceCycles(ctx, W, H, color, v.length, (i) => (v[i] - mid) / range);
 			if (DESK && m === "wt" && s.lv.wave !== undefined) liveTable(ctx, W, H, s);
 		}
 	}
 	else if (m === "exc") renderExciter(num, ctx, W, H, color, ink(), !!canvas.closest(".oscblock.core"));
 	else if (m === "fm") {
 		const y = fmCycle(fm[num]);
-		trace(ctx, W, H, color, y.length - 1, (i) => Math.max(-1, Math.min(1, y[i])));
+		// y[last] closes the repeat (= y[0]): one repeat is y.length - 1 points
+		traceCycles(ctx, W, H, color, y.length - 1, (i) => Math.max(-1, Math.min(1, y[i])));
 		const lv = s.lv;
 		if (lv.amount !== undefined || lv.feedback !== undefined) {
 			const z = fmCycle({ ...fm[num], amount: lv.amount ?? fm[num].amount, feedback: lv.feedback ?? fm[num].feedback });
-			trace(ctx, W, H, LIVE, z.length - 1, (i) => Math.max(-1, Math.min(1, z[i])), 5, 1.5);
+			traceCycles(ctx, W, H, LIVE, z.length - 1, (i) => Math.max(-1, Math.min(1, z[i])), 5, 1.5);
 		}
 	}
 	else if (m === "gran") drawGrains(ctx, W, H, color, num);
@@ -566,7 +578,7 @@ function liveTable(ctx, W, H, s) {
 	const y = Array.from({ length: n }, (_, i) => a[i] * (1 - mix) + b[i] * mix);
 	const min = Math.min(...y), max = Math.max(...y);
 	const mid = (min + max) / 2, range = Math.max((max - min) / 2, 1e-6);
-	trace(ctx, W, H, LIVE, n, (i) => (y[i % n] - mid) / range, 5, 1.5);
+	traceCycles(ctx, W, H, LIVE, n, (i) => (y[i] - mid) / range, 5, 1.5);
 }
 
 const liveTodo = new Set();
