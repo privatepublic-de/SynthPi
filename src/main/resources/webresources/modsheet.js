@@ -189,7 +189,7 @@ function show(view, anchor, title, content, wide) {
 	sheet.view = view;
 	sheet.anchor = anchor;
 	sheet.head.textContent = title;
-	sheet.el.setAttribute("aria-label", view.kind === "source" ? `${title} routings` : `${title} modulation`);
+	sheet.el.setAttribute("aria-label", view.kind === "source" ? `${title} routings` : title);
 	sheet.el.classList.toggle("by-src", view.kind === "source");
 	sheet.el.classList.toggle("wide", !!wide);
 	sheet.body.replaceChildren(content);
@@ -210,7 +210,7 @@ function openTarget(c, anchor) {
 	if (additive) fillAdditive(c);
 	else sheet.pre.replaceChildren();
 	// additive: wide, its picks above the rows
-	show({ kind: "target", c }, anchor, additive ? `OSC ${ADD_MTX_COLUMNS[c][1]} Modulation` : colName(c), targetRows(c), additive);
+	show({ kind: "target", c }, anchor, additive ? `OSC ${ADD_MTX_COLUMNS[c][1]} Modulation` : `${colName(c)} Modulation`, targetRows(c), additive);
 }
 
 /** source view of matrix row r */
