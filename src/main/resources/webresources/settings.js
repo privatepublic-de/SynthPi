@@ -25,8 +25,25 @@ class Settings {
 
 		const btn = document.getElementById("btn-settings");
 		if (btn) btn.addEventListener("click", () => this.open());
+
+		// One tab per kind of setting, in the header beside the title, so each
+		// fits the Pi's screen without scrolling. The tab shown is kept here,
+		// since every /settings answer redraws the form.
+		this._tab = "system";
+		this.tabsEl = document.createElement("nav");
+		this.tabsEl.className = "set-tabs";
+		this.tabsEl.setAttribute("role", "tablist");
+		this.tabsEl.innerHTML = TABS.map(([key, label]) =>
+			`<button type="button" role="tab" data-tab="${key}">${label}</button>`).join("");
+		this.tabsEl.addEventListener("click", (e) => {
+			const b = e.target.closest("button[data-tab]");
+			if (b) this._showTab(b.dataset.tab);
+		});
+		const title = this.modalEl.querySelector(".modal-header > span");
+		title.after(this.tabsEl);
 		// the Wi-Fi view (wifi.js) lives in the dialog too, with its own fields
 		this.wifi = new Wifi(this.modalEl);
+		this.wifi.onRow = () => this._showTab(this._tab); // System may come or go with it
 		const ours = (e) => !e.target.closest(".wifi-view");
 		this.modalEl.addEventListener("input", (e) => ours(e) && (this._dirty = true));
 		this.modalEl.addEventListener("change", (e) => ours(e) && this._changed(e));
@@ -86,7 +103,7 @@ class Settings {
 					<label class="settings-checkbox" title="${escHtml(p.vendor || "")}">
 						<input type="checkbox" name="midiport" data-key="${escHtml(p.key)}" ${p.enabled ? "checked" : ""}>
 						<span class="port-name">${escHtml(p.name)}</span>
-						${!p.available ? `<small class="port-unavail-note">not connected</small>` : ""}
+						${!p.available ? `<small class="port-unavail-note">Not connected</small>` : ""}
 					</label>
 					<select name="midichan" data-key="${escHtml(p.key)}">${channelOptions}</select>
 				</div>`;
@@ -95,7 +112,7 @@ class Settings {
 		const portsSection = ports.length > 0
 			? `<div class="midi-port-list">${ports.map(portRow).join("")}</div>
 			   ${moreCount > 0 ? `<button type="button" class="ports-more">More Ports (${moreCount})</button>` : ""}`
-			: `<div class="midi-port-list-empty">No MIDI input devices detected.</div>`;
+			: `<div class="midi-port-list-empty">No MIDI inputs connected.</div>`;
 
 		const polyOptions = range(2, 9).map((n) =>
 			`<option value="${n}" ${s.polyphonyvoices === n ? "selected" : ""}>${n} voices</option>`).join("");
@@ -111,37 +128,51 @@ class Settings {
 				`<option value="${escHtml(d)}" ${s.audiodevicename === d ? "selected" : ""}>${escHtml(d)}</option>`),
 		].join("");
 
-		const content = this.modalEl.querySelector(".settings-content");
-		content.innerHTML = `
-			<div class="settings-form">
-				<!-- first: once the synth is set up, shutting down is why this opens -->
-				${s.systemcontrol ? `
-				<div class="settings-section-label">System</div>
+		const sw = (name, on) =>
+			`<input type="checkbox" class="sw-input" name="${name}" ${on ? "checked" : ""}><span class="sw-track" aria-hidden="true"></span>`;
+		const name = (title, hint) => `<span class="set-name">${title}${hint ? `<small>${hint}</small>` : ""}</span>`;
+
+		// Power and Brightness first: once the synth is set up, they are what
+		// this dialog is opened for on the Pi. Neither exists on the Mac.
+		const power = s.systemcontrol ? `
 				<div class="setting-row system-row">
-					<span>Power <small>shut down before unplugging, so the SD card stays intact</small></span>
+					${name("Power", "Shut down before unplugging, so the SD card stays intact")}
 					<span class="system-buttons">
 						<button type="button" class="system-reboot">Restart</button>
 						<button type="button" class="system-poweroff">Shut Down</button>
 					</span>
-				</div>` : ""}
-				<div class="wifi-section"></div>
-				<div class="settings-section-label">Synth</div>
-				<label class="setting-row"><span>Polyphony</span> <select name="polyphonyvoices">${polyOptions}</select></label>
-				<label class="setting-row"><span>Pitch Bend Range</span> <select name="pitchbendrange">${bendOptions}</select></label>
-				<label class="setting-row"><span>Pitch Bend: macOS Mode <small>on for macOS; switch it if bends jump or go the wrong way</small></span> <input type="checkbox" class="sw-input" name="pitchbendfix" ${s.pitchbendfix ? "checked" : ""}><span class="sw-track" aria-hidden="true"></span></label>
-				<div class="settings-section-label">Audio</div>
-				<label class="setting-row"><span>Buffer Size <small>needs restart</small></span> <select name="audiobuffersize">${bufferOptions}</select></label>
-				<label class="setting-row"><span>Output Device <small>needs restart</small></span> <select name="audiodevicename">${deviceOptions}</select></label>
-				<label class="setting-row"><span>Output Limiter</span> <input type="checkbox" class="sw-input" name="limiterenabled" ${s.limiterenabled ? "checked" : ""}><span class="sw-track" aria-hidden="true"></span></label>
-				${s.displaybacklight ? `
-				<div class="settings-section-label">Display</div>
-				<label class="setting-row"><span>Brightness <small>lower = less power draw</small></span>
-					<span class="range-wrap"><input type="range" name="displaybrightness" min="10" max="100" step="5" value="${s.displaybrightness}">
-					<span class="displaybrightness-value">${s.displaybrightness}%</span></span></label>` : ""}
-				<div class="settings-section-label">MIDI Inputs</div>
-				<label class="setting-row"><span>Follow MIDI Clock <small>synced LFOs, loops and delay follow an incoming clock; off: always the tempo under Out</small></span> <input type="checkbox" class="sw-input" name="midiclock" ${s.midiclock !== false ? "checked" : ""}><span class="sw-track" aria-hidden="true"></span></label>
-				<label class="setting-row"><span>Program Numbers From 0 <small>slots show the MIDI program number (0–127) instead of counting from 1</small></span> <input type="checkbox" class="sw-input" name="programfrom0" ${s.programfrom0 ? "checked" : ""}><span class="sw-track" aria-hidden="true"></span></label>
-				${portsSection}
+				</div>` : "";
+		const brightnessRow = s.displaybacklight ? `
+				<label class="setting-row brightness-row">
+					${name("Brightness", "Lower draws less power")}
+					<span class="range-wrap" style="--pct: ${pct(s.displaybrightness)}">
+						<input type="range" name="displaybrightness" min="10" max="100" step="5" value="${s.displaybrightness}">
+						<span class="displaybrightness-value">${s.displaybrightness} %</span>
+					</span>
+				</label>` : "";
+
+		const content = this.modalEl.querySelector(".settings-content");
+		content.innerHTML = `
+			<div class="settings-form">
+				<div class="set-tab" data-tab="system" role="tabpanel">
+					${power || brightnessRow ? `<section class="set-group set-system">${power}${brightnessRow}</section>` : ""}
+					<div class="wifi-section"></div>
+				</div>
+				<div class="set-tab" data-tab="sound" role="tabpanel">
+					<label class="setting-row">${name("Polyphony")}<select name="polyphonyvoices">${polyOptions}</select></label>
+					<label class="setting-row">${name("Output Limiter", "Keeps loud chords from clipping")}${sw("limiterenabled", s.limiterenabled)}</label>
+					<label class="setting-row">${name("Output Device", "The synth restarts for it")}<select name="audiodevicename">${deviceOptions}</select></label>
+					<label class="setting-row">${name("Buffer Size", "Takes effect after a restart")}<select name="audiobuffersize">${bufferOptions}</select></label>
+				</div>
+				<div class="set-tab" data-tab="midi" role="tabpanel">
+					<label class="setting-row">${name("Pitch Bend Range")}<select name="pitchbendrange">${bendOptions}</select></label>
+					<label class="setting-row">${name("Pitch Bend: macOS Mode", "On for macOS; switch it if bends jump or go the wrong way")}${sw("pitchbendfix", s.pitchbendfix)}</label>
+					<label class="setting-row">${name("Follow MIDI Clock", "Synced LFOs, loops and delay follow an incoming clock; off: the tempo under Out")}${sw("midiclock", s.midiclock !== false)}</label>
+					<label class="setting-row">${name("Program Numbers From 0", "Slots count 0–127, like MIDI program changes")}${sw("programfrom0", s.programfrom0)}</label>
+				</div>
+				<div class="set-tab" data-tab="inputs" role="tabpanel">
+					${portsSection}
+				</div>
 			</div>
 		`;
 		this.wifi.fillRow();
@@ -168,9 +199,28 @@ class Settings {
 		const brightness = content.querySelector('[name="displaybrightness"]');
 		if (brightness) {
 			brightness.addEventListener("input", () => {
-				content.querySelector(".displaybrightness-value").textContent = `${brightness.value}%`;
+				content.querySelector(".displaybrightness-value").textContent = `${brightness.value} %`;
+				brightness.parentElement.style.setProperty("--pct", pct(brightness.value));
 			});
 		}
+	}
+
+	/** Shows tab `key`, or the first one with something in it: System is
+	 * empty on the Mac (no power control, backlight or Wi-Fi). */
+	_showTab(key) {
+		const panels = Array.from(this.modalEl.querySelectorAll(".settings-content .set-tab"));
+		const has = (p) => p.dataset.tab !== "system" || p.querySelector(".setting-row");
+		const shown = panels.find((p) => p.dataset.tab === key && has(p)) || panels.find(has);
+		if (!shown) return;
+		this._tab = shown.dataset.tab;
+		for (const p of panels) p.hidden = p !== shown;
+		for (const b of this.tabsEl.querySelectorAll("button")) {
+			const on = b.dataset.tab === this._tab;
+			b.classList.toggle("on", on);
+			b.setAttribute("aria-selected", on ? "true" : "false");
+			b.hidden = !panels.some((p) => p.dataset.tab === b.dataset.tab && has(p));
+		}
+		this.modalEl.scrollTop = 0;
 	}
 
 	/** A setting changed: apply it now. A new output device restarts the
@@ -247,6 +297,13 @@ function showShutdownScreen(reboot) {
 		: "Unplug the power once the green light on the Pi has stopped flashing (about 15 seconds).";
 	document.body.classList.add("shuttingdown");
 }
+
+/** Brightness 10–100 as the slider's filled share, 0–1. */
+function pct(v) {
+	return ((v - 10) / 90).toFixed(3);
+}
+
+const TABS = [["system", "System"], ["sound", "Sound"], ["midi", "MIDI"], ["inputs", "Inputs"]];
 
 function range(start, endExclusive) {
 	const out = [];

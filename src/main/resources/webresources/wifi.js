@@ -97,18 +97,22 @@ export class Wifi {
 		const s = this.status;
 		if (!s || !s.available) {
 			sec.innerHTML = "";
+			this.onRow?.();
 			return;
 		}
 		const now = s.ssid
-			? `${esc(s.ssid)} <small>${s.signal} %${s.ip ? " · " + esc(s.ip) : ""}</small>`
-			: `Not connected`;
+			? `${esc(s.ssid)}<small>${s.signal} %${s.ip ? " · " + esc(s.ip) : ""}${s.local ? "" : " · Change it on the SynthPi's own screen"}</small>`
+			: `Not Connected${s.local ? "" : "<small>Change it on the SynthPi's own screen</small>"}`;
 		sec.innerHTML = `
-			<div class="settings-section-label">Wi-Fi</div>
-			<div class="setting-row system-row wifi-row">
-				<span>${now}${s.local ? "" : `<small>change it on the SynthPi's own screen</small>`}</span>
-				${s.local ? `<span class="system-buttons"><button type="button" class="wifi-open-btn">Change …</button></span>` : ""}
-			</div>`;
+			<section class="set-group">
+				<h3 class="settings-section-label">Wi-Fi</h3>
+				<div class="setting-row system-row wifi-row">
+					<span class="set-name">${now}</span>
+					${s.local ? `<span class="system-buttons"><button type="button" class="wifi-open-btn">Change …</button></span>` : ""}
+				</div>
+			</section>`;
 		sec.querySelector(".wifi-open-btn")?.addEventListener("click", () => this.open());
+		this.onRow?.();
 	}
 
 	open() {

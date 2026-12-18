@@ -2592,86 +2592,395 @@ body.osk-open #savepatchwindow .save-replace-open {
   color: var(--ink-dim);
 }
 
-/* settings dialog: touch-sized rows */
-.fui #settingswindow {
-  width: 560px;
+/* ---- Settings dialog (settings.js; wifi.js's view reuses the rows) -------
+   One grid for every row: the name (and its hint) on the left, every control
+   in one column of the same width on the right, so selects, switches, the
+   power buttons and the brightness slider share both edges. On / off is
+   green: Settings has no page colour. */
+#settingswindow {
+  --ctl: 240px; /* the control column */
+  --set-on: #4fb84f;
+  box-sizing: border-box;
+  width: 760px;
+  max-width: calc(100vw - 24px);
+  padding: 0 24px 20px;
+}
+body.desk #settingswindow {
+  width: 680px;
 }
 /* the dialog scrolls as a whole: title and × stay on top */
-.fui #settingswindow .modal-header {
+#settingswindow .modal-header {
   position: sticky;
-  top: -16px; /* .modal top padding */
+  top: 0;
   z-index: 2;
-  margin: -16px -20px 12px;
-  padding: 16px 20px 8px;
+  margin: 0 -24px 4px;
+  padding: 14px 24px 12px;
+  font-size: 22px;
   background: var(--color-body);
 }
-.fui .settings-form {
-  font-size: 14px;
+.settings-content {
+  padding: 0;
+}
+/* the tabs, beside the title; gone while the Wi-Fi view is shown */
+#settingswindow .modal-header {
+  gap: 16px;
+}
+#settingswindow .modal-header > span {
+  flex: none;
+}
+.set-tabs {
+  flex: 1;
+  display: flex;
   gap: 6px;
 }
-.fui .settings-form .setting-row,
-.fui .midi-port-row {
-  min-height: 40px;
+#settingswindow.wifi-open .set-tabs {
+  display: none;
 }
-.fui .settings-form select,
-.fui .settings-form .ports-more {
-  height: 34px;
-}
-/* on/off settings: the switches' lamp (.toggle.chip), no frame; the whole
-   row is the tap target (a label around the box) */
-.fui .settings-form input[type="checkbox"] {
-  -webkit-appearance: none;
-  appearance: none;
-  flex: none;
-  width: 8px;
-  height: 8px;
-  margin: 0 6px;
-  border: 0;
-  border-radius: 50%;
+.set-tabs button {
+  height: 40px;
+  min-width: 92px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 17px;
+  font-weight: normal;
+  color: var(--ink-dim);
   background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--ink-off);
+  border: 1px solid var(--line);
+  border-radius: 6px;
   cursor: pointer;
 }
-/* lit green, like the connection light: Settings has no page colour */
-.fui .settings-form input[type="checkbox"]:checked {
-  background: #4fb84f;
-  box-shadow: 0 0 0 2px rgba(79, 184, 79, 0.3);
+.set-tabs button.on {
+  color: #1a1715;
+  background: var(--ink);
+  border-color: var(--ink);
 }
-/* a setting's on/off is a slide switch like those in the columns (the box
-   itself hidden in the row's label, the whole row toggles it); green like
-   the lamps, Settings has no page colour */
-.fui .settings-form .setting-row input.sw-input {
+.set-tabs button[hidden] {
+  display: none;
+}
+.set-tabs button:focus-visible {
+  outline: 2px solid var(--hi);
+  outline-offset: 2px;
+}
+:where(html:not(.touch-input)) .set-tabs button:not(.on):hover {
+  color: var(--ink);
+  border-color: var(--ink-off);
+}
+/* one tab's rows; the dialog keeps its height from tab to tab */
+.set-tab {
+  display: flex;
+  flex-direction: column;
+}
+.set-tab[hidden] {
+  display: none;
+}
+#settingswindow .settings-content {
+  min-height: 330px;
+}
+#settingswindow .settings-form {
+  display: flex;
+  flex-direction: column;
+  font-size: 18px;
+  color: var(--ink);
+  accent-color: var(--hi);
+}
+.set-group {
+  display: flex;
+  flex-direction: column;
+  margin-top: 18px;
+}
+.settings-section-label {
+  margin: 0 0 2px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-off);
+}
+/* System (Power, Brightness): what the dialog is opened for on the Pi,
+   on a raised panel of its own */
+.set-system {
+  margin-top: 12px;
+  padding: 4px 16px;
+  margin-left: -16px;
+  margin-right: -16px;
+  background: var(--surface);
+  border-radius: 10px;
+}
+#settingswindow .set-system .setting-row {
+  border-top-color: var(--line);
+}
+
+#settingswindow .settings-form .setting-row,
+.midi-port-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--ctl);
+  align-items: center;
+  column-gap: 20px;
+  min-height: 60px;
+  padding: 8px 0;
+  box-sizing: border-box;
+  border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+}
+#settingswindow .set-tab > .setting-row:first-child,
+#settingswindow .set-group > .setting-row:first-child,
+#settingswindow .set-tab > .midi-port-list > .midi-port-row:first-child,
+#settingswindow .settings-section-label + .setting-row,
+#settingswindow .settings-section-label + .midi-port-list > .midi-port-row:first-child {
+  border-top: 0;
+}
+/* the name over its hint */
+#settingswindow .settings-form .setting-row > :first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  line-height: 1.2;
+}
+#settingswindow .settings-form small {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--ink-off);
+}
+/* a row with no control (Wi-Fi seen from another machine) */
+#settingswindow .settings-form .setting-row > :only-child {
+  grid-column: 1 / -1;
+}
+
+/* option lists: the select sheet's button fills the column */
+#settingswindow .settings-form .select-btn,
+#settingswindow .settings-form select {
+  width: 100%;
+  height: 44px;
+  min-width: 0;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 17px;
+  color: var(--ink);
+  background: var(--surface-hi);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+#settingswindow .settings-form .select-btn-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#settingswindow .settings-form input[type="text"],
+#settingswindow .settings-form input[type="password"] {
+  width: 100%;
+  height: 44px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 17px;
+  color: var(--ink);
+  background: var(--well);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+/* on / off: a slide switch like those in the columns, at the column's right
+   edge; the box itself is hidden in the row's label (the whole row toggles) */
+#settingswindow .settings-form .setting-row input.sw-input {
   position: absolute;
   width: 1px;
   height: 1px;
   margin: 0;
   opacity: 0;
-  box-shadow: none;
-  background: none;
 }
-.fui .settings-form .setting-row .sw-track {
-  --color: #4fb84f;
-  flex: 0 0 58px;
-  margin-left: auto;
+#settingswindow .settings-form .setting-row .sw-track {
+  --color: var(--set-on);
+  justify-self: end;
+  width: 72px;
+  height: 36px;
+  border-radius: 18px;
 }
-.fui .settings-form input.sw-input:checked + .sw-track {
+#settingswindow .settings-form .setting-row .sw-track::after {
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  border-radius: 14px;
+  font-size: 15px;
+  line-height: 27px;
+}
+#settingswindow .settings-form input.sw-input:checked + .sw-track {
   border-color: var(--color);
   background: color-mix(in srgb, var(--color) 32%, var(--well));
 }
-.fui .settings-form input.sw-input:checked + .sw-track::after {
+#settingswindow .settings-form input.sw-input:checked + .sw-track::after {
   content: "On";
   left: auto;
-  right: 2.5px;
+  right: 3px;
   background: var(--color);
   color: #1a1715;
 }
-.fui .settings-form input[type="checkbox"]:focus-visible,
-.fui .settings-form input.sw-input:focus-visible + .sw-track {
+
+/* buttons in the control column (Restart / Shut Down, Wi-Fi's Change, Forget) */
+#settingswindow .system-buttons {
+  display: flex;
+  gap: 8px;
+}
+#settingswindow .system-buttons button {
+  flex: 1 1 0;
+  height: 44px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 17px;
+  color: var(--ink);
+  background: var(--surface-hi);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  white-space: nowrap;
+}
+#settingswindow .system-buttons .system-poweroff {
+  border-color: #b5524a;
+  background: color-mix(in srgb, #b5524a 22%, var(--surface-hi));
+  color: #f6c9c4;
+}
+
+/* Brightness: a horizontal fader, its value beside it */
+.range-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.displaybrightness-value {
+  flex: 0 0 3.4em;
+  text-align: right;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+#settingswindow .settings-form input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+#settingswindow .settings-form input[type="range"]::-webkit-slider-runnable-track {
+  height: 14px;
+  border-radius: 7px;
+  background: linear-gradient(to right,
+    var(--ink-dim) calc(var(--pct, 0.5) * 100%), var(--well) 0);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+#settingswindow .settings-form input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 38px;
+  margin-top: -12px;
+  border-radius: 5px;
+  background: var(--ink);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+#settingswindow .settings-form input[type="range"]::-moz-range-track {
+  height: 14px;
+  border-radius: 7px;
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+#settingswindow .settings-form input[type="range"]::-moz-range-progress {
+  height: 14px;
+  border-radius: 7px;
+  background: var(--ink-dim);
+}
+#settingswindow .settings-form input[type="range"]::-moz-range-thumb {
+  width: 22px;
+  height: 38px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--ink);
+}
+
+/* MIDI inputs: a lamp and the port's name, its channel in the column */
+.midi-port-list {
+  display: flex;
+  flex-direction: column;
+}
+.midi-port-list:not(.show-all) .port-more {
+  display: none;
+}
+.midi-port-list-empty {
+  padding: 12px 0;
+  font-size: 16px;
+  color: var(--ink-off);
+}
+.midi-port-row label.settings-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  min-height: 44px;
+  cursor: pointer;
+}
+.midi-port-row .port-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.midi-port-row .port-unavail-note {
+  flex: none;
+}
+.midi-port-row.port-unavailable .port-name {
+  color: var(--ink-off);
+}
+#settingswindow .settings-form .midi-port-row input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0 3px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--ink-off);
+  cursor: pointer;
+}
+#settingswindow .settings-form .midi-port-row input[type="checkbox"]:checked {
+  background: var(--set-on);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--set-on) 30%, transparent);
+}
+/* the channel only matters for an enabled port */
+.midi-port-row:not(:has(input:checked)) select,
+.midi-port-row:not(:has(input:checked)) .select-btn {
+  visibility: hidden;
+}
+#settingswindow .settings-form .ports-more {
+  align-self: flex-start;
+  height: 44px;
+  margin-top: 6px;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink-dim);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+#settingswindow .settings-form input[type="checkbox"]:focus-visible,
+#settingswindow .settings-form input.sw-input:focus-visible + .sw-track,
+#settingswindow .settings-form input[type="range"]:focus-visible {
   outline: 2px solid var(--hi);
   outline-offset: 2px;
 }
-.fui .settings-form input[type="range"] {
-  width: 180px;
+
+/* the Pi's 800 × 480: the dialog takes the screen's width, the column a
+   little less */
+@media (max-width: 820px) {
+  #settingswindow {
+    --ctl: 220px;
+    width: auto;
+    top: 10px;
+    left: 12px;
+    right: 12px;
+    transform: none;
+    height: calc(100vh - 20px);
+    max-height: none;
+  }
 }
 
 /* ---- select sheets (selectsheet.js replaces native <select> pop-ups) ---- */
@@ -2744,25 +3053,6 @@ body.osk-open #savepatchwindow .save-replace-open {
   min-width: 110px;
 }
 
-/* settings: System row (Shut down / Restart) */
-.fui .system-buttons {
-  display: flex;
-  gap: 8px;
-}
-.fui .system-buttons button {
-  height: 40px;
-  padding: 0 16px;
-  color: var(--ink);
-  background: var(--surface-hi);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  white-space: nowrap;
-}
-.fui .system-buttons .system-poweroff {
-  border-color: #b5524a;
-  color: #f0b4ae;
-}
-
 /* ---- on-screen keyboard (osk.js, kiosk only) ------------------------------ */
 #osk {
   display: none;
@@ -2832,6 +3122,27 @@ body.osk-open #settingswindow {
   top: 6px;
   transform: translate(-50%, 0);
   max-height: calc(100vh - 252px);
+}
+/* the Wi-Fi join form over the keyboard: about 250 px for the network's
+   name, password, Show Password and Connect, so rows and header close up */
+body.osk-open #settingswindow .modal-header {
+  padding-top: 8px;
+  padding-bottom: 6px;
+  font-size: 18px;
+}
+body.osk-open #settingswindow .wifi-view {
+  gap: 4px;
+  padding-top: 2px;
+}
+body.osk-open #settingswindow .wifi-join .setting-row {
+  min-height: 46px;
+  padding: 1px 0;
+}
+@media (max-width: 820px) {
+  body.osk-open #settingswindow {
+    transform: none; /* it spans the screen there (left, right) */
+    height: auto;
+  }
 }
 /* the patch browser too, while its name search is typed: the header's
    buttons and the chips give their room to the matching patches (Done
@@ -4203,12 +4514,13 @@ body.connecting #idle-screen {
 }
 
 /* ---- Wi-Fi in Settings (wifi.js): a view in place of the settings form -- */
-.wifi-view,
+#settingswindow:not(.wifi-open) .wifi-view,
 #settingswindow.wifi-open .settings-content {
   display: none;
 }
-#settingswindow.wifi-open .wifi-view {
-  display: flex;
+#settingswindow .wifi-view {
+  gap: 8px;
+  padding-top: 8px;
 }
 .wifi-bar {
   display: flex;
