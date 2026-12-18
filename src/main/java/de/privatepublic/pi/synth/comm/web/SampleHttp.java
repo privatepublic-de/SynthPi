@@ -21,6 +21,7 @@ import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import de.privatepublic.pi.synth.PresetHandler;
 import de.privatepublic.pi.synth.comm.ControlMessageDispatcher;
 import de.privatepublic.pi.synth.sample.Sample;
 import de.privatepublic.pi.synth.sample.SampleLibrary;
@@ -39,7 +40,15 @@ import de.privatepublic.pi.synth.sample.SampleLibrary;
  * Answers {@code {ok, name, seconds, root}} or {@code {ok: false, reason}};
  * an existing name needs {@code replace=1}. All connected pages hear
  * {@code /samples/changed}.</li>
+ * <li>{@code GET /samples/uses?name=X.wav}: which sounds play it
+ * ({@code patches}: slot and name, {@code now}, {@code kept}), asked before
+ * a delete.</li>
+ * <li>{@code POST /samples/delete?name=X.wav}: deletes one of the folder's
+ * samples (never a built-in one); patches keep the name and play the
+ * fallback. Then {@code /samples/changed}.</li>
  * </ul>
+ * The list counts, per sample of the folder, the stored patches that play it
+ * ({@code uses}).
  */
 final class SampleHttp {
 
@@ -48,6 +57,8 @@ final class SampleHttp {
 	static final String LIST_PATH = "/samples.json";
 	static final String OUTLINE_PATH = "/sample-outline.json";
 	static final String UPLOAD_PATH = "/samples/upload";
+	static final String USES_PATH = "/samples/uses";
+	static final String DELETE_PATH = "/samples/delete";
 	/** Larger bodies are refused before they are read (60 s of 96 kHz stereo float is 46 MB). */
 	private static final long MAX_UPLOAD_BYTES = 64L << 20;
 
@@ -75,6 +86,27 @@ final class SampleHttp {
 				upload(request, response, callback);
 				return true;
 			}
+			if (target.equals(USES_PATH)) {
+				final PresetHandler.SampleUse u = PresetHandler.sampleUse(query(request).getOrDefault("name", ""));
+				json(response, callback, 200, new JSONObject().put("patches", new JSONArray(u.patches())).put("now", u.now()).put("kept", u.kept()));
+				return true;
+			}
+			if (target.equals(DELETE_PATH)) {
+				if (!"POST".equals(request.getMethod())) {
+					json(response, callback, 405, new JSONObject().put("ok", false).put("reason", "POST to delete"));
+					return true;
+				}
+				final String name = query(request).getOrDefault("name", "");
+				try {
+					SampleLibrary.delete(name);
+				} catch (IOException e) {
+					json(response, callback, 409, new JSONObject().put("ok", false).put("reason", e.getMessage()));
+					return true;
+				}
+				json(response, callback, 200, new JSONObject().put("ok", true).put("name", name));
+				ControlMessageDispatcher.INSTANCE.sendToAll("/samples/changed=" + name + "\n");
+				return true;
+			}
 		} catch (Exception e) {
 			log.warn("Sample request {} failed", target, e);
 			json(response, callback, 500, new JSONObject().put("ok", false).put("reason", String.valueOf(e.getMessage())));
@@ -85,8 +117,10 @@ final class SampleHttp {
 
 	private static JSONObject list() {
 		final JSONArray a = new JSONArray();
+		final Map<String, Integer> uses = PresetHandler.sampleUseCounts();
 		for (SampleLibrary.Entry e : SampleLibrary.list()) {
-			a.put(new JSONObject().put("name", e.name()).put("label", e.label()).put("bundled", e.bundled()));
+			a.put(new JSONObject().put("name", e.name()).put("label", e.label()).put("bundled", e.bundled())
+					.put("uses", uses.getOrDefault(e.name(), 0)));
 		}
 		return new JSONObject().put("samples", a).put("maxSeconds", (int) SampleLibrary.MAX_SECONDS);
 	}

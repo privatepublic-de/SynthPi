@@ -248,6 +248,30 @@ public final class SampleLibrary {
 		return s;
 	}
 
+	/**
+	 * Deletes a sample from the samples folder (never a built-in one). An
+	 * oscillator playing it goes on wanting the name and plays the fallback,
+	 * with a notice, as for a patch whose file is missing: a file uploaded
+	 * under that name later plays again. Not the audio thread.
+	 */
+	public static void delete(final String name) throws IOException {
+		if (!isValidName(name) || isBundled(name)) throw new IOException("not one of your samples");
+		final File f = new File(DIR, name);
+		if (!f.isFile()) throw new java.io.FileNotFoundException("“" + displayName(name) + "” is gone already");
+		java.nio.file.Files.delete(f.toPath());
+		synchronized (SampleLibrary.class) {
+			cache.remove(name);
+			for (int osc = 1; osc <= 2; osc++) {
+				// not found: the fallback and one notice (the load serves both oscillators)
+				if (name.equals(wanted[osc - 1])) {
+					select(osc, name);
+					break;
+				}
+			}
+		}
+		log.info("Deleted sample {}", name);
+	}
+
 	/** A sample's root key (MIDI note, −1: none, or no such file): from the
 	 * loaded sample, else from the file's header. Not the audio thread. */
 	public static int rootOf(final String name) {

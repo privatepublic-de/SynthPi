@@ -14,6 +14,12 @@
 // desktop the sheet ends in Upload WAV…: the file is posted to
 // /samples/upload (a name taken asks first) and then picked. The Pi kiosk
 // has no file dialog: its samples are copied into ~/synthpi/samples.
+// Each of your own samples shows how many stored patches play it (uses, from
+// the list). The head's Delete switches the sheet to deleting, on both UIs: a
+// tap on one of your samples asks first, naming the patches that play it
+// (/samples/uses) and whether the sound now does; they keep the name and play
+// the fallback. Built-in samples can't be deleted. No rename: patches name
+// their sample by file name.
 
 import { socket } from "./socket.js";
 import { ask } from "./modal.js";
@@ -74,6 +80,7 @@ async function loadList() {
 
 let sheet = null;
 let sheetOsc = 1; // the oscillator the sheet picks for
+let deleting = false; // the sheet deletes instead of picking
 function ensureSheet() {
 	if (sheet) return sheet;
 	sheet = document.createElement("div");
@@ -98,23 +105,42 @@ function ensureSheet() {
 
 function closeSheet() {
 	sheet?.classList.remove("shown");
+	deleting = false;
 }
 
 function pick(n, name) {
 	socket.send("/command/samplepick", `${n} ${name}`);
 }
 
+const usesText = (k) => (k === 1 ? "1 patch" : `${k} patches`);
+
 async function openPicker(n) {
 	const s = ensureSheet();
 	sheetOsc = n;
 	const box = s.querySelector(".select-sheet-list");
-	box.innerHTML = '<div class="sample-sheet-wait">…</div>';
+	if (!box.childElementCount) box.innerHTML = '<div class="sample-sheet-wait">…</div>';
 	s.classList.add("shown");
 	const items = (await loadList()) || [];
+	const own = items.some((it) => !it.bundled);
+	if (!own) deleting = false;
+	s.classList.toggle("deleting", deleting);
 	box.innerHTML = "";
 	const head = document.createElement("div");
 	head.className = "sample-sheet-head";
-	head.textContent = `OSC ${n} Sample`;
+	const title = document.createElement("span");
+	title.textContent = deleting ? "Tap a sample to delete it" : `OSC ${n} Sample`;
+	head.appendChild(title);
+	if (own) {
+		const del = document.createElement("button");
+		del.type = "button";
+		del.className = "sample-delete-mode";
+		del.textContent = deleting ? "Done" : "Delete";
+		del.addEventListener("click", () => {
+			deleting = !deleting;
+			openPicker(n);
+		});
+		head.appendChild(del);
+	}
 	box.appendChild(head);
 	let bundled = null;
 	for (const it of items) {
@@ -122,22 +148,37 @@ async function openPicker(n) {
 		bundled = it.bundled;
 		const b = document.createElement("button");
 		b.type = "button";
-		b.textContent = it.label;
-		b.title = it.bundled ? "Built in" : it.name;
+		const label = document.createElement("span");
+		label.className = "sp-label";
+		label.textContent = it.label;
+		b.appendChild(label);
+		if (!it.bundled) {
+			const k = it.uses || 0;
+			const c = document.createElement("span");
+			c.className = "sp-uses" + (k ? "" : " none");
+			c.textContent = k;
+			b.appendChild(c);
+		}
+		b.title = it.bundled ? "Built in" : `${it.name}: in ${usesText(it.uses || 0)}`;
 		if (it.name === state[n].wanted) b.classList.add("on");
+		if (deleting && it.bundled) b.disabled = true;
 		b.addEventListener("click", () => {
+			if (deleting) {
+				if (!it.bundled) remove(it);
+				return;
+			}
 			if (it.name !== state[n].wanted) pick(n, it.name);
 			closeSheet();
 		});
 		box.appendChild(b);
 	}
-	if (!items.some((it) => !it.bundled)) {
+	if (!own) {
 		const hint = document.createElement("div");
 		hint.className = "sample-sheet-hint";
 		hint.textContent = DESK ? "Your own samples: Upload WAV below, or copy them into ~/synthpi/samples." : "Your own samples: upload them on the desktop page, or copy them into ~/synthpi/samples.";
 		box.appendChild(hint);
 	}
-	if (DESK) {
+	if (DESK && !deleting) {
 		const up = document.createElement("button");
 		up.type = "button";
 		up.className = "sample-upload";
@@ -150,7 +191,36 @@ async function openPicker(n) {
 		box.appendChild(up);
 	}
 	const on = box.querySelector(".on");
-	if (on) on.scrollIntoView({ block: "center" });
+	if (on && !deleting) on.scrollIntoView({ block: "center" });
+}
+
+/** asks, naming what plays the sample, then deletes it; the sheet stays */
+async function remove(it) {
+	let u = { patches: [], now: false, kept: false };
+	try {
+		u = await (await fetch(`/samples/uses?name=${encodeURIComponent(it.name)}`, { cache: "no-store" })).json();
+	} catch (e) {
+		// asked without the list
+	}
+	const lines = [`Delete your sample “${it.label}”?`];
+	const p = u.patches;
+	if (p.length) {
+		const shown = p.slice(0, 4).join("\n");
+		lines.push(`Played by ${usesText(p.length)}:\n${shown}${p.length > 4 ? `\n…and ${p.length - 4} more` : ""}`);
+	} else {
+		lines.push("No stored patch plays it.");
+	}
+	if (u.now) lines.push("The sound playing now uses it.");
+	else if (u.kept) lines.push("Your kept edited sound uses it.");
+	if (p.length || u.now || u.kept) lines.push("They keep its name and play “Voice” instead, until a file of that name is uploaded again.");
+	if (!(await ask(lines.join("\n\n"), "Delete"))) return;
+	try {
+		const d = await (await fetch(`/samples/delete?name=${encodeURIComponent(it.name)}`, { method: "POST" })).json();
+		if (!d.ok) await ask(`“${it.label}” was not deleted: ${d.reason}.`, "OK");
+	} catch (e) {
+		await ask(`“${it.label}” was not deleted: the synth didn't answer.`, "OK");
+	}
+	// /samples/changed draws the sheet again
 }
 
 /** a file name the synth takes: letters, digits and a few signs, ending in .wav */
@@ -212,6 +282,6 @@ export function initSamples() {
 	}
 	socket.onCommand("/samples/changed", () => {
 		list = null;
-		if (sheet?.classList.contains("shown")) closeSheet();
+		if (sheet?.classList.contains("shown")) openPicker(sheetOsc);
 	});
 }

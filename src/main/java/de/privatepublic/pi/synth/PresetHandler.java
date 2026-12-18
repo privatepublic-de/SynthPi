@@ -915,6 +915,53 @@ public class PresetHandler {
 		return k == null ? "" : k.name;
 	}
 
+	/** Which sounds play a sample: the stored patches by slot and name ("U1·3
+	 * Dust Pad"), and whether the sound now or the kept edited one does. */
+	public record SampleUse(List<String> patches, boolean now, boolean kept) {}
+
+	/** How many stored patches play each sample, by file name (the sample
+	 * picker's counts). Patches name a sample only where the oscillator is
+	 * Granular. */
+	public static java.util.Map<String, Integer> sampleUseCounts() {
+		final java.util.Map<String, Integer> counts = new java.util.HashMap<>();
+		final PatchLists l = patchLists();
+		for (Patch[] list : new Patch[][] { l.factory, l.user }) {
+			for (Patch p : list) {
+				if (p == null) continue;
+				for (int i = 0; i < 2; i++) {
+					// a patch with the same sample on both oscillators counts once
+					if (!p.samples[i].isEmpty() && (i == 0 || !p.samples[1].equals(p.samples[0]))) counts.merge(p.samples[i], 1, Integer::sum);
+				}
+			}
+		}
+		return counts;
+	}
+
+	/** Every sound that plays the sample {@code name} (before it is deleted). */
+	public static SampleUse sampleUse(final String name) {
+		final List<String> names = new ArrayList<>();
+		final PatchLists l = patchLists();
+		for (Patch[] list : new Patch[][] { l.user, l.factory }) {
+			final boolean user = list == l.user;
+			for (Patch p : list) {
+				if (p == null || !(name.equals(p.samples[0]) || name.equals(p.samples[1]))) continue;
+				final int bank = midiBankOf(p, user);
+				names.add(bank >= 0 && p.slot >= 0 ? slotName(bank, p.slot) + " " + p.name : p.name);
+			}
+		}
+		boolean now = false;
+		for (int osc = 1; osc <= 2; osc++) now |= P.isGranular(osc) && SampleLibrary.selected(osc).equals(name);
+		boolean inKept = false;
+		final KeptSound k = kept;
+		if (k != null) {
+			for (int osc = 1; osc <= 2; osc++) {
+				inKept |= P.selectedOscillatorMode(k.values[osc == 1 ? P.OSC_MODE : P.OSC2_MODE]) == P.OscillatorMode.GRANULAR
+						&& name.equals(k.samples[osc - 1]);
+			}
+		}
+		return new SampleUse(names, now, inKept);
+	}
+
 	/**
 	 * Brings the kept edited sound back, still edited. A swap: the sound it
 	 * replaces is kept in its place if that is edited too. Returns whether
