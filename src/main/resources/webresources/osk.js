@@ -4,7 +4,9 @@
 // prevent the default, so the input keeps its focus and caret.
 //
 // Words start with a capital letter automatically ("Decent Piano"); ⇧
-// inverts that for the next letter.
+// inverts that for the next letter. An input with data-osk="raw" (the Wi-Fi
+// password) types exactly what is pressed: no automatic capitals, ⇧ is a
+// caps lock, and #+= switches to every other printable ASCII symbol.
 
 const ROWS = [
 	["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
@@ -13,7 +15,20 @@ const ROWS = [
 	["shift", "z", "x", "c", "v", "b", "n", "m", ".", "back"],
 	["clear", "'", "&", "space", "/", "done"],
 ];
-const LABELS = { shift: "⇧", back: "⌫", space: "", clear: "Clear", done: "Done" };
+const RAW_ROWS = [
+	ROWS[0], ROWS[1], ROWS[2], ROWS[3],
+	["sym", "clear", "@", "space", "_", "done"],
+];
+const SYM_ROWS = [
+	["!", "@", "#", "$", "%", "^", "&", "*", "(", ")"],
+	["-", "_", "=", "+", "[", "]", "{", "}", ";", ":"],
+	["'", '"', ",", ".", "/", "?", "\\", "|", "`", "~"],
+	["abc", "<", ">", "space", "back", "done"],
+];
+const LAYOUTS = { text: ROWS, raw: RAW_ROWS, sym: SYM_ROWS };
+const LABELS = { shift: "⇧", back: "⌫", space: "", clear: "Clear", done: "Done", sym: "#+=", abc: "abc" };
+
+let layout = "text";
 
 let el = null;
 let input = null;
@@ -26,14 +41,16 @@ function atWordStart() {
 	return pos === 0 || /\s/.test(input.value.charAt(pos - 1)) || input.selectionEnd - pos === input.value.length;
 }
 
+const isRaw = () => input?.dataset.osk === "raw";
+
 function upper() {
-	return atWordStart() !== shiftToggled;
+	return isRaw() ? shiftToggled : atWordStart() !== shiftToggled;
 }
 
 function refreshCase() {
 	const up = upper();
 	el.classList.toggle("upper", up);
-	el.querySelector('[data-key="shift"]').classList.toggle("on", shiftToggled);
+	el.querySelector('[data-key="shift"]')?.classList.toggle("on", shiftToggled);
 }
 
 function changed() {
@@ -43,7 +60,7 @@ function changed() {
 
 function insert(text) {
 	input.setRangeText(text, input.selectionStart, input.selectionEnd, "end");
-	shiftToggled = false;
+	if (!isRaw()) shiftToggled = false; // raw: ⇧ is a caps lock
 	changed();
 }
 
@@ -83,6 +100,11 @@ function press(key) {
 		case "space":
 			insert(" ");
 			break;
+		case "sym":
+		case "abc":
+			setLayout(key === "sym" ? "sym" : "raw");
+			refreshCase();
+			break;
 		case "done":
 			lastKeyAt = 0; // a deliberate blur: don't let the safety net refocus
 			input.blur();
@@ -92,14 +114,22 @@ function press(key) {
 	}
 }
 
+const attr = (k) => k.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+function setLayout(name) {
+	if (layout === name && el.childElementCount) return;
+	layout = name;
+	el.innerHTML = LAYOUTS[name].map((row) =>
+		`<div class="osk-row">${row.map((k) =>
+			`<button type="button" class="osk-key osk-${k.length > 1 ? k : "char"}" data-key="${attr(k)}">${attr(LABELS[k] ?? k)}</button>`,
+		).join("")}</div>`,
+	).join("");
+}
+
 function build() {
 	el = document.createElement("div");
 	el.id = "osk";
-	el.innerHTML = ROWS.map((row) =>
-		`<div class="osk-row">${row.map((k) =>
-			`<button type="button" class="osk-key osk-${k.length > 1 ? k : "char"}" data-key="${k}">${LABELS[k] ?? k}</button>`,
-		).join("")}</div>`,
-	).join("");
+	setLayout("text");
 	el.addEventListener("pointerdown", (e) => {
 		const key = e.target.closest(".osk-key");
 		e.preventDefault(); // keep focus and caret in the input
@@ -119,6 +149,7 @@ function show(target) {
 	if (!el) build();
 	if (input !== target) shiftToggled = false; // refocus keeps the ⇧ state
 	input = target;
+	if (isRaw() ? layout === "text" : layout !== "text") setLayout(isRaw() ? "raw" : "text");
 	document.body.classList.add("osk-open");
 	refreshCase();
 	// caret moves via taps in the input; keep the case hint in step
@@ -130,6 +161,16 @@ function hide() {
 	document.body.classList.remove("osk-open");
 	if (input) input.removeEventListener("click", refreshCase);
 	input = null;
+}
+
+/** Closes the keyboard, e.g. when its dialog closes: an input that is
+ * hidden with its dialog loses its focus without a blur event. */
+export function hideOnScreenKeyboard() {
+	if (!input) return;
+	lastKeyAt = 0;
+	const i = input;
+	hide();
+	i.blur();
 }
 
 /** Attach the keyboard to these text inputs. */

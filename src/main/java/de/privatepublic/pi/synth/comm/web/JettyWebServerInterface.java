@@ -117,6 +117,9 @@ public class JettyWebServerInterface {
 			if (SampleHttp.handle(target, request, response, callback)) {
 				return true; // the Granular engine's samples: list, outline, upload
 			}
+			if (WifiHttp.handle(target, request, response, callback)) {
+				return true; // the Pi's Wi-Fi (Settings), changed from its own screen only
+			}
 			String fileName = target.length() <= 1 ? "index.html" : target.substring(1);
 			CachedResource res = CachedResource.get(fileName);
 			if (res != null) {
@@ -176,6 +179,7 @@ public class JettyWebServerInterface {
 			"banks.js",
 			"initpicker.js",
 			"settings.js",
+			"wifi.js",
 			"tempo.js",
 			"turing.js",
 			"lfoview.js",

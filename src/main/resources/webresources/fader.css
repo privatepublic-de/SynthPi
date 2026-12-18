@@ -2779,6 +2779,8 @@ body.osk-open #osk {
   flex-grow: 4;
 }
 .osk-clear,
+.osk-sym,
+.osk-abc,
 .osk-done {
   flex-grow: 1.6;
   font-size: 15px;
@@ -2789,6 +2791,12 @@ body.osk-open #osk {
 }
 /* save dialog moves above the keyboard and shows only the form */
 body.osk-open #savepatchwindow {
+  top: 6px;
+  transform: translate(-50%, 0);
+  max-height: calc(100vh - 252px);
+}
+/* and Settings, while a Wi-Fi name or password is typed */
+body.osk-open #settingswindow {
   top: 6px;
   transform: translate(-50%, 0);
   max-height: calc(100vh - 252px);
@@ -4160,4 +4168,120 @@ body.connecting #idle-screen {
   margin: 2px 0 0;
   font-size: 13px;
   color: var(--ink-off);
+}
+
+/* ---- Wi-Fi in Settings (wifi.js): a view in place of the settings form -- */
+.wifi-view,
+#settingswindow.wifi-open .settings-content {
+  display: none;
+}
+#settingswindow.wifi-open .wifi-view {
+  display: flex;
+}
+.wifi-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.wifi-now {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-dim);
+}
+.wifi-view button {
+  height: 40px;
+  padding: 0 16px;
+  color: var(--ink);
+  background: var(--surface-hi);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  white-space: nowrap;
+  font: inherit;
+}
+.wifi-view.scanning .wifi-rescan {
+  opacity: 0.4;
+}
+.wifi-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wifi-list[hidden],
+.wifi-bar[hidden],
+.wifi-join[hidden],
+.wifi-view .setting-row[hidden] {
+  display: none;
+}
+.wifi-view .wifi-net {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  text-align: left;
+  background: var(--surface);
+}
+.wifi-view .wifi-net.inuse {
+  border-color: #4fb84f;
+}
+.wifi-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wifi-net small {
+  margin-left: 0;
+  flex: 1;
+  white-space: nowrap;
+}
+.wifi-signal {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-dim);
+}
+.wifi-empty {
+  padding: 10px 2px;
+  color: var(--ink-dim);
+}
+.wifi-join {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wifi-join-title {
+  font-weight: bold;
+  font-size: 16px;
+}
+.wifi-view input[type="text"],
+.wifi-view input[type="password"] {
+  width: 260px;
+  height: 34px;
+  padding: 4px 8px;
+  color: var(--ink);
+  background: var(--well);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+}
+.wifi-msg {
+  color: var(--ink-dim);
+}
+.wifi-msg:empty {
+  display: none;
+}
+.wifi-msg.error {
+  color: #f0b4ae;
+}
+.wifi-join-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.wifi-view .wifi-connect {
+  border-color: #4fb84f;
+}
+.wifi-view.busy button {
+  opacity: 0.4;
+  pointer-events: none;
 }

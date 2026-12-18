@@ -108,6 +108,8 @@ NetworkManager still ran `netplan generate` (plus a systemd reload) once per sta
 
 `nmcli device wifi connect …` stores new networks as netplan YAML again. Run `setup.sh` again afterwards to convert them.
 
+The simpler way to add a network is on the touchscreen: Settings → Wi-Fi → Change …. It lists the networks in reach and the saved ones (with Forget), and Other Network takes a hidden one by name. Passwords are typed on the on-screen keyboard; #+= gives every symbol, and ⇧ is a caps lock there. A root helper (`files/synthpi-wifi`, installed to `/usr/local/lib/synthpi/` with its own sudoers entry, `092_synthpi_wifi`) writes the keyfile itself, so no netplan YAML comes back. If the new network doesn't come up within ~40 s, the helper removes it again and the Pi goes back to the network it had. Only the Pi's own screen can change the network: other browsers see which network the Pi is on, nothing more. The synth logs each join and forget (`journalctl -u synthpi`), never the password.
+
 `legacy-backup/` (git-ignored) holds the files copied from the old Jessie install.
 
 Planned next features (network MIDI to the Mac, easy updates): see [ROADMAP.md](ROADMAP.md).

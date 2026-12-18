@@ -11,6 +11,7 @@
 
 import { socket } from "./socket.js";
 import * as modal from "./modal.js";
+import { Wifi } from "./wifi.js";
 
 class Settings {
 	constructor() {
@@ -24,8 +25,11 @@ class Settings {
 
 		const btn = document.getElementById("btn-settings");
 		if (btn) btn.addEventListener("click", () => this.open());
-		this.modalEl.addEventListener("input", () => (this._dirty = true));
-		this.modalEl.addEventListener("change", (e) => this._changed(e));
+		// the Wi-Fi view (wifi.js) lives in the dialog too, with its own fields
+		this.wifi = new Wifi(this.modalEl);
+		const ours = (e) => !e.target.closest(".wifi-view");
+		this.modalEl.addEventListener("input", (e) => ours(e) && (this._dirty = true));
+		this.modalEl.addEventListener("change", (e) => ours(e) && this._changed(e));
 
 		socket.onCommand("/settings", (path, value) => {
 			if (value === this._settingsJSON) return;
@@ -55,8 +59,10 @@ class Settings {
 			this.modalEl.querySelector(".settings-content").innerHTML = '<div class="loading">Loading settings …</div>';
 		}
 		this._dirty = false;
+		this.wifi.reset();
 		modal.open(this.modalEl);
 		socket.send("/command/settings/load", 1);
+		this.wifi.refresh();
 	}
 
 	_render(s) {
@@ -118,6 +124,7 @@ class Settings {
 						<button type="button" class="system-poweroff">Shut Down</button>
 					</span>
 				</div>` : ""}
+				<div class="wifi-section"></div>
 				<div class="settings-section-label">Synth</div>
 				<label class="setting-row"><span>Polyphony</span> <select name="polyphonyvoices">${polyOptions}</select></label>
 				<label class="setting-row"><span>Pitch Bend Range</span> <select name="pitchbendrange">${bendOptions}</select></label>
@@ -137,6 +144,7 @@ class Settings {
 				${portsSection}
 			</div>
 		`;
+		this.wifi.fillRow();
 		const poweroff = content.querySelector(".system-poweroff");
 		if (poweroff) {
 			poweroff.addEventListener("click", async () => {
@@ -190,7 +198,7 @@ class Settings {
 	 * a stored device that isn't connected shows as System Default, and
 	 * sending that along with another setting would restart the synth. */
 	_save(device = this._lastSettings.audiodevicename) {
-		const form = this.modalEl.querySelector(".settings-form");
+		const form = this.modalEl.querySelector(".settings-content .settings-form");
 		const get = (name) => form.querySelector(`[name="${name}"]`);
 
 		const midiports = Array.from(form.querySelectorAll('[name="midiport"]')).map((cb) => {

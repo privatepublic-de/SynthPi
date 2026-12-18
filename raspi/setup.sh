@@ -85,7 +85,8 @@ echo "== network: NetworkManager keyfiles instead of netplan"
 # Safety net for the first boot afterwards: synthpi-netplan-check puts the
 # YAML back and reboots if the network doesn't come up.
 # Note: "nmcli connection add" / "nmcli device wifi connect" store new
-# connections as netplan YAML again; re-run setup.sh after adding a network.
+# connections as netplan YAML again; re-run setup.sh after adding a network
+# that way. Settings' Wi-Fi (synthpi-wifi, below) writes keyfiles itself.
 install -m 755 "$F/synthpi-netplan-check" /usr/local/bin/synthpi-netplan-check
 install -m 644 "$F/synthpi-netplan-check.service" /etc/systemd/system/synthpi-netplan-check.service
 if ls /etc/netplan/90-NM-*.yaml >/dev/null 2>&1; then
@@ -125,6 +126,17 @@ install -d /usr/local/lib/synthpi/nm-bin
 install -m 755 "$F/synthpi-nm-netplan" /usr/local/lib/synthpi/nm-bin/netplan
 install -d /etc/systemd/system/NetworkManager.service.d
 install -m 644 "$F/synthpi-nm-netplan.conf" /etc/systemd/system/NetworkManager.service.d/synthpi-nm-netplan.conf
+
+echo "== Wi-Fi from Settings (the Pi's own screen; comm/web/WifiHttp.java)"
+# A root helper that scans, joins (writing a keyfile itself, not netplan
+# YAML) and forgets networks; the synth may run it and nothing else as root.
+install -d /usr/local/lib/synthpi
+install -m 755 -o root -g root "$F/synthpi-wifi" /usr/local/lib/synthpi/synthpi-wifi
+cat > /etc/sudoers.d/092_synthpi_wifi <<EOF
+$SYNTH_USER ALL=(root) NOPASSWD: /usr/local/lib/synthpi/synthpi-wifi
+EOF
+chmod 440 /etc/sudoers.d/092_synthpi_wifi
+visudo -cf /etc/sudoers.d/092_synthpi_wifi
 
 echo "== cloud-init: only needed for the Imager's first boot"
 [ -d /etc/cloud ] && touch /etc/cloud/cloud-init.disabled

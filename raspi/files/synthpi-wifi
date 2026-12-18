@@ -1,0 +1,221 @@
+#!/usr/bin/python3 -I
+"""Wi-Fi for the SynthPi's Settings (comm/web/WifiHttp.java), run as root via
+sudo (/etc/sudoers.d/092_synthpi_wifi, setup.sh). Answers JSON on stdout.
+
+  synthpi-wifi status         this network, the saved ones
+  synthpi-wifi scan           the networks in reach (rescans: ~3 s)
+  synthpi-wifi connect        JSON on stdin: {ssid, psk, hidden, security}
+  synthpi-wifi forget <uuid>  deletes a saved Wi-Fi connection
+
+connect writes a NetworkManager keyfile itself: "nmcli device wifi connect"
+would store the connection as netplan YAML (Raspberry Pi OS), which setup.sh
+moved away from (boot time). If the new network doesn't come up, the file
+goes again and the Pi goes back to the networks it had; on success, older
+connections to the same SSID go. The password comes on stdin, never as an
+argument (visible to every process).
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import uuid as uuidlib
+
+KEYDIR = "/etc/NetworkManager/system-connections"
+UP_WAIT = 40  # seconds for "connection up": association, DHCP
+
+
+def nmcli(*args, wait=None, check=False):
+    cmd = ["nmcli"]
+    if wait is not None:
+        cmd += ["--wait", str(wait)]
+    cmd += list(args)
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=(wait or 20) + 15)
+    if check and p.returncode != 0:
+        raise RuntimeError((p.stderr or p.stdout).strip() or "nmcli failed")
+    return p
+
+
+def split_terse(line):
+    """nmcli -t fields: ':' separates, '\\:' and '\\\\' are escaped."""
+    out, cur, i = [], [], 0
+    while i < len(line):
+        c = line[i]
+        if c == "\\" and i + 1 < len(line):
+            cur.append(line[i + 1])
+            i += 2
+            continue
+        if c == ":":
+            out.append("".join(cur))
+            cur = []
+        else:
+            cur.append(c)
+        i += 1
+    out.append("".join(cur))
+    return out
+
+
+def wifi_device():
+    for line in nmcli("-t", "-f", "DEVICE,TYPE", "device").stdout.splitlines():
+        f = split_terse(line)
+        if len(f) >= 2 and f[1] == "wifi":
+            return f[0]
+    return None
+
+
+def saved():
+    """Saved Wi-Fi connections: name, uuid, ssid, active."""
+    res = []
+    for line in nmcli("-t", "-f", "NAME,UUID,TYPE,ACTIVE", "connection", "show").stdout.splitlines():
+        f = split_terse(line)
+        if len(f) < 4 or f[2] != "802-11-wireless":
+            continue
+        out = nmcli("-t", "-g", "802-11-wireless.ssid", "connection", "show", "uuid", f[1]).stdout.rstrip("\n")
+        ssid = split_terse(out)[0]  # terse output escapes ':' and '\\' 
+        res.append({"name": f[0], "uuid": f[1], "ssid": ssid, "active": f[3] == "yes"})
+    return res
+
+
+def status():
+    dev = wifi_device()
+    if dev is None:
+        return {"ok": True, "device": None, "saved": []}
+    st = {"ok": True, "device": dev, "ssid": "", "signal": 0, "ip": ""}
+    for line in nmcli("-t", "-f", "IN-USE,SSID,SIGNAL", "device", "wifi", "list", "ifname", dev, "--rescan", "no").stdout.splitlines():
+        f = split_terse(line)
+        if len(f) >= 3 and f[0] == "*":
+            st["ssid"], st["signal"] = f[1], int(f[2] or 0)
+            break
+    for line in nmcli("-t", "-f", "IP4.ADDRESS", "device", "show", dev).stdout.splitlines():
+        f = split_terse(line)
+        if len(f) >= 2 and f[1]:
+            st["ip"] = f[1].split("/")[0]
+            break
+    st["saved"] = saved()
+    return st
+
+
+def scan():
+    dev = wifi_device()
+    if dev is None:
+        return {"ok": False, "reason": "no Wi-Fi device"}
+    best = {}
+    p = nmcli("-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "ifname", dev, "--rescan", "yes")
+    for line in p.stdout.splitlines():
+        f = split_terse(line)
+        if len(f) < 4 or not f[1]:
+            continue  # hidden networks have no name to show
+        n = {"ssid": f[1], "signal": int(f[2] or 0), "security": f[3], "inuse": f[0] == "*"}
+        o = best.get(n["ssid"])
+        if o is None or n["signal"] > o["signal"]:
+            n["inuse"] = n["inuse"] or (o is not None and o["inuse"])
+            best[n["ssid"]] = n
+        elif n["inuse"]:
+            o["inuse"] = True
+    nets = sorted(best.values(), key=lambda n: (not n["inuse"], -n["signal"], n["ssid"].lower()))
+    return {"ok": True, "networks": nets}
+
+
+def kf_escape(s):
+    """A GKeyFile string value: backslash, spaces and controls escaped."""
+    return (s.replace("\\", "\\\\").replace(" ", "\\s").replace("\n", "\\n")
+            .replace("\t", "\\t").replace("\r", "\\r"))
+
+
+def connect(req):
+    ssid = req.get("ssid", "")
+    psk = req.get("psk", "")
+    hidden = bool(req.get("hidden"))
+    security = req.get("security", "")
+    raw = ssid.encode("utf-8")
+    if not 1 <= len(raw) <= 32:
+        return {"ok": False, "reason": "the network name must be 1 to 32 bytes"}
+    if psk and not (8 <= len(psk) <= 63 and all(" " <= c <= "~" for c in psk)) \
+            and not re.fullmatch(r"[0-9A-Fa-f]{64}", psk):
+        return {"ok": False, "reason": "a WPA password has 8 to 63 characters (letters, digits, symbols)"}
+    if not psk and security and security != "--":
+        return {"ok": False, "reason": "this network needs a password"}
+    dev = wifi_device()
+    if dev is None:
+        return {"ok": False, "reason": "no Wi-Fi device"}
+    # WPA3-only networks need SAE; mixed WPA2/WPA3 ones take WPA-PSK
+    keymgmt = "sae" if ("WPA3" in security and "WPA2" not in security and "WPA1" not in security) else "wpa-psk"
+    old = [c for c in saved() if c["ssid"] == ssid]
+    u = str(uuidlib.uuid4())
+    name = "".join(c if c.isprintable() else "_" for c in ssid)
+    lines = [
+        "[connection]", "id=" + kf_escape(name), "uuid=" + u, "type=wifi", "",
+        "[wifi]", "mode=infrastructure",
+        # bytes, not text: no escaping, and a name like "123" stays a name
+        "ssid=" + "".join(f"{b};" for b in raw),
+    ]
+    if hidden:
+        lines.append("hidden=true")
+    lines.append("")
+    if psk:
+        lines += ["[wifi-security]", "key-mgmt=" + keymgmt, "psk=" + kf_escape(psk), ""]
+    lines += ["[ipv4]", "method=auto", "", "[ipv6]", "addr-gen-mode=default", "method=auto", ""]
+    path = os.path.join(KEYDIR, f"synthpi-{u}.nmconnection")
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w") as fh:
+        fh.write("\n".join(lines))
+    try:
+        nmcli("connection", "load", path, check=True)
+        p = nmcli("connection", "up", "uuid", u, "ifname", dev, wait=UP_WAIT)
+        if p.returncode != 0:
+            raise RuntimeError(reason_of((p.stderr or p.stdout).strip()))
+    except Exception as e:
+        # take it back; NetworkManager connects to a saved network again
+        for step in (lambda: nmcli("connection", "delete", "uuid", u),
+                     lambda: os.path.exists(path) and (os.remove(path), nmcli("connection", "reload")),
+                     lambda: nmcli("device", "connect", dev, wait=30)):
+            try:
+                step()
+            except Exception:
+                pass  # each step on its own: the reconnect must run
+        return {"ok": False, "reason": str(e)}
+    for c in old:
+        nmcli("connection", "delete", "uuid", c["uuid"])
+    return {"ok": True, "ssid": ssid}
+
+
+def reason_of(msg):
+    m = msg.lower()
+    if "secrets" in m or "supplicant" in m:
+        return "the password was not accepted"
+    if "no network with ssid" in m or "ssid-not-found" in m or "not found" in m:
+        return "the network is not in reach"
+    if "timeout" in m or "timed out" in m:
+        return "no answer from the network in time"
+    return msg.replace("Error: ", "", 1)
+
+
+def forget(u):
+    if not re.fullmatch(r"[0-9a-fA-F-]{36}", u or ""):
+        return {"ok": False, "reason": "not a connection id"}
+    if not any(c["uuid"] == u for c in saved()):
+        return {"ok": False, "reason": "no such Wi-Fi network"}
+    nmcli("connection", "delete", "uuid", u, check=True)
+    return {"ok": True}
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    try:
+        if cmd == "status":
+            res = status()
+        elif cmd == "scan":
+            res = scan()
+        elif cmd == "connect":
+            res = connect(json.loads(sys.stdin.read(4096)))
+        elif cmd == "forget":
+            res = forget(sys.argv[2] if len(sys.argv) > 2 else "")
+        else:
+            res = {"ok": False, "reason": "usage: status | scan | connect | forget <uuid>"}
+    except Exception as e:
+        res = {"ok": False, "reason": str(e)}
+    print(json.dumps(res))
+
+
+if __name__ == "__main__":
+    main()
