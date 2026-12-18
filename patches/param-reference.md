@@ -34,7 +34,7 @@ All `*/depth/*` matrix cells default to **0.5 (neutral)** except the two LFO 1 d
 | /osc/mode · /osc/2/mode | 0 · 0 | BLEP (VA) on both |
 | /osc/1/wave · /osc/2/wave | .3333 · .5 | tri · saw (BLEP) |
 | /osc/2/tuning · /tuning/fine | .5 · .6667 | 0 st · +1.23 ct |
-| /osc/mix · /osc/gain | .5 · .8 | equal · 0.307 per-osc scale |
+| /osc/mix · /osc/gain | .5 · .8 | equal (gains sin / cos of π/2·mix, `P.mixGain`) · 0.307 per-osc scale |
 | /osc/1/pw · /osc/2/pw | .5 · .5 | the plain wave: square pulse; sine / tri / saw unbent. The fader is "Shape" (bipolar, centre .5) and shapes every VA wave (clamped .05–.95): pulse width, sine phase distortion (peak at pw; steepness limited to 4 samples per half), triangle skew (peak at pw; near the ends a ramp), double saw (plus a copy |pw−.5| of a cycle later, RMS-levelled; ends ≈ octave saw) |
 | /osc/2/keytrack | 1 | on |
 | /amp/volume | .79 | ×0.623 (−4.1 dB) |
@@ -165,7 +165,7 @@ LFO 2 works the same way with `/mod/2/amount` and the `*/lfo2amt` cells.
   - **Parallel:** sum → F1·mixHigh + F2·mixLow. **With one filter off, the other osc leaks through dry**: F1 only = F1(a+b)·mixHigh + **b dry**; F2 only = **a dry** + F2(a+b)·mixLow.
   - **Per Osc:** osc1 → F1·mixHigh, osc2 → F2·mixLow. An osc whose filter is off passes dry at unity.
   - **All off:** L = a + b·width, R = a·width + b.
-- **Parallel mix** `/filter/parallelmix`: equal power, linear in position. F1 gain = √(.5(1−c)), F2 gain = √(.5(1+c)). 0 = F1 only, .5 = .707/.707, 1 = F2 only (P.java:1312-1320).
+- **Parallel mix** `/filter/parallelmix`: equal power, sine / cosine (`P.mixGain`, format 19; √ before). F1 gain = cos(π/2·v), F2 gain = sin(π/2·v). 0 = F1 only, .5 = .707/.707, 1 = F2 only; at .01 / .99 the far side is −34 dB.
 
 ## 4. Amp, oscillator levels, ring, sync, glide
 

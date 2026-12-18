@@ -6,7 +6,7 @@
   "hint": "slow chords; the vowel drifts by itself, the wheel closes ah to oo",
   "showcases": "",
   "origin": "FM probes 2026-12-12 (Pi user patch): Rust Choir",
-  "version": 18,
+  "version": 19,
   "date": 1797076798314,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -26,7 +26,7 @@
     {"index": 15, "val": 0.594604, "path": "/amp/env/2"},
     {"index": 16, "val": 1.0, "path": "/amp/env/3"},
     {"index": 17, "val": 0.628717, "path": "/amp/env/4"},
-    {"index": 18, "val": 0.45, "path": "/osc/mix"},
+    {"index": 18, "val": 0.468116, "path": "/osc/mix"},
     {"index": 20, "val": 0.5, "path": "/mod/1/depth/filter/1"},
     {"index": 22, "val": 0.532268, "path": "/mod/1/rate"},
     {"index": 23, "val": 0.700059, "path": "/amp/volume"},
@@ -58,7 +58,7 @@
     {"index": 49, "val": 0.0, "path": "/osc/2/waveset"},
     {"index": 50, "val": 1.0, "path": "/filter/1/enable"},
     {"index": 51, "val": 0.5, "path": "/filter/parallel"},
-    {"index": 52, "val": 0.42, "path": "/filter/parallelmix"},
+    {"index": 52, "val": 0.448851, "path": "/filter/parallelmix"},
     {"index": 53, "val": 0.487002, "path": "/mod/env/1"},
     {"index": 54, "val": 0.440056, "path": "/mod/env/2"},
     {"index": 55, "val": 1.0, "path": "/mod/env/3"},
@@ -361,6 +361,8 @@
     {"index": 356, "val": 0.375, "path": "/osc/1/gran/root"},
     {"index": 357, "val": 0.375, "path": "/osc/2/gran/root"},
     {"index": 358, "val": 1.0, "path": "/osc/1/gran/key"},
-    {"index": 359, "val": 1.0, "path": "/osc/2/gran/key"}
+    {"index": 359, "val": 1.0, "path": "/osc/2/gran/key"},
+    {"index": 360, "val": 0.0, "path": "/osc/1/gran/once"},
+    {"index": 361, "val": 0.0, "path": "/osc/2/gran/once"}
   ]
 }

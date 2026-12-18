@@ -6,7 +6,7 @@
   "hint": "fast runs, two mallets; velocity is the mallet's hardness, the wheel turns wood into metal",
   "showcases": "",
   "origin": "FM probes 2026-12-12 (Pi user patch): Wood Marimba",
-  "version": 18,
+  "version": 19,
   "date": 1797076798314,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -26,7 +26,7 @@
     {"index": 15, "val": 0.402515, "path": "/amp/env/2"},
     {"index": 16, "val": 0.0, "path": "/amp/env/3"},
     {"index": 17, "val": 0.353553, "path": "/amp/env/4"},
-    {"index": 18, "val": 0.4, "path": "/osc/mix"},
+    {"index": 18, "val": 0.435906, "path": "/osc/mix"},
     {"index": 20, "val": 0.5, "path": "/mod/1/depth/filter/1"},
     {"index": 22, "val": 0.666667, "path": "/mod/1/rate"},
     {"index": 23, "val": 0.79, "path": "/amp/volume"},
@@ -361,6 +361,8 @@
     {"index": 356, "val": 0.375, "path": "/osc/1/gran/root"},
     {"index": 357, "val": 0.375, "path": "/osc/2/gran/root"},
     {"index": 358, "val": 1.0, "path": "/osc/1/gran/key"},
-    {"index": 359, "val": 1.0, "path": "/osc/2/gran/key"}
+    {"index": 359, "val": 1.0, "path": "/osc/2/gran/key"},
+    {"index": 360, "val": 0.0, "path": "/osc/1/gran/once"},
+    {"index": 361, "val": 0.0, "path": "/osc/2/gran/once"}
   ]
 }

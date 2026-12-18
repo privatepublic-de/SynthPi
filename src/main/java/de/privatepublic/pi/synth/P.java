@@ -228,8 +228,9 @@ public class P {
 	 * _____________________________
 	 * lowmix   1   1     1  0.25  0
 	 * highmix  0   0.25  1  1     1</pre>
-	 * Exception: OSC_1_2_MIX and FILTER_PARALLEL_MIX use the plain centered
-	 * value (equal power, linear in position).
+	 * Exception: OSC_1_2_MIX and FILTER_PARALLEL_MIX are a sine / cosine
+	 * equal-power pair: sin(π/2 · val) here, cos in {@link #VALMIXHIGH}
+	 * (see {@link #mixGain}).
 	 * @see VALMIXHIGH, VALXC
 	 */
 	public static final float[] VALMIXLOW = new float[PARAM_STORE_SIZE];
@@ -244,6 +245,13 @@ public class P {
 	 * @see VALMIXLOW, VALXC
 	 */
 	public static final float[] VALMIXHIGH = new float[PARAM_STORE_SIZE];
+	/** The mix faders' law (OSC 1·2, Filter 1·2, patch format 19): the gain
+	 * of the second source at position {@code pos} 0..1, of the first at
+	 * {@code 1 − pos}. Equal power, sin(π/2 · pos); until format 18 √pos,
+	 * which left the far source at −19 dB at 1 %. */
+	public static float mixGain(final float pos) {
+		return (float) Math.sin(Math.PI * 0.5 * Math.max(0f, Math.min(1f, pos)));
+	}
 	/** Parameter value is >0 */
 	public static final boolean[] IS = new boolean[PARAM_STORE_SIZE];
 	/** 7-Bit MIDI value of parameter (0 - 127) */
@@ -1885,19 +1893,19 @@ public class P {
 		IS[index] = (val>0);
 		VAL_RAW_MIDI[index] = (int)Math.round(val*127);
 		// Equal-power crossfade pair. The two mix faders (OSC 1·2, Filter 1·2)
-		// move linearly in power across their travel (-3 dB each at the
-		// centre); the dry/wet blends (filter drive, overdrive) keep their
-		// steep-at-the-centre curve.
-		final float cv;
+		// are a sine / cosine pair (-3 dB each at the centre, the far side
+		// fading out gently towards either end: -34 dB at 1 %); the dry/wet
+		// blends (filter drive, overdrive) keep their steep-at-the-centre curve.
 		if (index==OSC_1_2_MIX || index==FILTER_PARALLEL_MIX) {
-			cv = VALC[index];
+			VALMIXLOW[index] = mixGain(val);
+			VALMIXHIGH[index] = mixGain(1-val);
 		}
 		else {
 			final float x2 = Math.abs(VALC[index])-1;
-			cv = Math.signum(VALC[index])*(-(x2*x2*x2*x2) + 1);
+			final float cv = Math.signum(VALC[index])*(-(x2*x2*x2*x2) + 1);
+			VALMIXLOW[index] = (float) Math.sqrt(0.5*(1+cv));
+			VALMIXHIGH[index]  = (float) Math.sqrt(0.5*(1-cv));
 		}
-		VALMIXLOW[index] = (float) Math.sqrt(0.5*(1+cv));
-		VALMIXHIGH[index]  = (float) Math.sqrt(0.5*(1-cv));
 		
 		switch (index) {
 		case FILTER1_TYPE:

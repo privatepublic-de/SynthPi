@@ -539,8 +539,8 @@ public class FancyParam {
 			break;
 		case P.OSC_1_2_MIX:
 		case P.FILTER_PARALLEL_MIX:
-			// power share of source 1 / source 2: the equal-power law of P.setDirectly
-			// is linear in position, so the shares are the position itself
+			// the fader's position, source 1 / source 2 (the gains follow
+			// P.mixGain: the far side is -34 dB at 99/1)
 			result = FORMAT_INT.format((1-value)*100)+"/"+FORMAT_INT.format(value*100);
 			break;
 		case P.REVERB_SIZE: {

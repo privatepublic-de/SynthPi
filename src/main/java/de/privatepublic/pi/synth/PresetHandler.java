@@ -207,9 +207,12 @@ public class PresetHandler {
 	 *       {@code OSC2_MODE} step in fifths (n/5, were n/4). Older loads
 	 *       keep their engines ({@link #modeFrom17}); the steps before read
 	 *       the five-engine value ({@link #modeBefore18}).</li>
+	 *   <li>19 — the mix faders (OSC 1·2, Filter 1·2) follow a sine / cosine
+	 *       law, {@link P#mixGain}, instead of √pos: stored positions move
+	 *       so the gains stay ({@link #mixFrom18}).</li>
 	 * </ul>
 	 */
-	public static final int CURRENT_PATCH_VERSION = 18;
+	public static final int CURRENT_PATCH_VERSION = 19;
 
 	/** Brings a patch's assembled parameter values (defaults + its own) from
 	 * {@code version} up to {@link #CURRENT_PATCH_VERSION}. */
@@ -302,6 +305,17 @@ public class PresetHandler {
 			v[P.OSC_MODE] = modeFrom17(v[P.OSC_MODE]);
 			v[P.OSC2_MODE] = modeFrom17(v[P.OSC2_MODE]);
 		}
+		if (version < 19) {
+			v[P.OSC_1_2_MIX] = mixFrom18(v[P.OSC_1_2_MIX]);
+			v[P.FILTER_PARALLEL_MIX] = mixFrom18(v[P.FILTER_PARALLEL_MIX]);
+		}
+	}
+
+	/** Version 18 → 19 mix position: sin(π/2 · p') = √p, so both sources keep
+	 * their gains; 0, ½ and 1 stay where they are. */
+	static float mixFrom18(final float v) {
+		final double p = Math.max(0, Math.min(1, v));
+		return (float) (Math.asin(Math.sqrt(p)) * 2 / Math.PI);
 	}
 
 	private static void neutralIfExciter(final float[] v, final int mode, final int[] cells) {

@@ -6,7 +6,7 @@
   "hint": "hold chords and the voices signal; the wheel makes them chatter faster and brighter",
   "showcases": "a shimmering additive source through two fixed formant band-passes (an 'ah'); S&H per voice pushes F1 and F2 apart and together, so the vowel jumps (no S&H on the level: unsmoothed steps click); the S&H rate drifts",
   "origin": "Bank batch 4: Morse Choir A",
-  "version": 18,
+  "version": 19,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -58,7 +58,7 @@
     {"index": 49, "val": 0.0, "path": "/osc/2/waveset"},
     {"index": 50, "val": 1.0, "path": "/filter/1/enable"},
     {"index": 51, "val": 0.5, "path": "/filter/parallel"},
-    {"index": 52, "val": 0.45, "path": "/filter/parallelmix"},
+    {"index": 52, "val": 0.468116, "path": "/filter/parallelmix"},
     {"index": 53, "val": 0.0, "path": "/mod/env/1"},
     {"index": 54, "val": 0.0, "path": "/mod/env/2"},
     {"index": 55, "val": 0.0, "path": "/mod/env/3"},
@@ -361,6 +361,8 @@
     {"index": 356, "val": 0.375, "path": "/osc/1/gran/root"},
     {"index": 357, "val": 0.375, "path": "/osc/2/gran/root"},
     {"index": 358, "val": 1.0, "path": "/osc/1/gran/key"},
-    {"index": 359, "val": 1.0, "path": "/osc/2/gran/key"}
+    {"index": 359, "val": 1.0, "path": "/osc/2/gran/key"},
+    {"index": 360, "val": 0.0, "path": "/osc/1/gran/once"},
+    {"index": 361, "val": 0.0, "path": "/osc/2/gran/once"}
   ]
 }

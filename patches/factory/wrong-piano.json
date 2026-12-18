@@ -6,7 +6,7 @@
   "hint": "play it like a piano; every note comes out different; the wheel brings in the clang",
   "showcases": "two exciter strings a detuned tritone apart, ring mod, S&H excitation per note",
   "origin": "AI wild: Wrong Piano",
-  "version": 18,
+  "version": 19,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -26,7 +26,7 @@
     {"index": 15, "val": 0.840896, "path": "/amp/env/2"},
     {"index": 16, "val": 0.0, "path": "/amp/env/3"},
     {"index": 17, "val": 0.487002, "path": "/amp/env/4"},
-    {"index": 18, "val": 0.3, "path": "/osc/mix"},
+    {"index": 18, "val": 0.36901, "path": "/osc/mix"},
     {"index": 20, "val": 0.5, "path": "/mod/1/depth/filter/1"},
     {"index": 22, "val": 0.473726, "path": "/mod/1/rate"},
     {"index": 23, "val": 0.707107, "path": "/amp/volume"},
@@ -361,6 +361,8 @@
     {"index": 356, "val": 0.375, "path": "/osc/1/gran/root"},
     {"index": 357, "val": 0.375, "path": "/osc/2/gran/root"},
     {"index": 358, "val": 1.0, "path": "/osc/1/gran/key"},
-    {"index": 359, "val": 1.0, "path": "/osc/2/gran/key"}
+    {"index": 359, "val": 1.0, "path": "/osc/2/gran/key"},
+    {"index": 360, "val": 0.0, "path": "/osc/1/gran/once"},
+    {"index": 361, "val": 0.0, "path": "/osc/2/gran/once"}
   ]
 }

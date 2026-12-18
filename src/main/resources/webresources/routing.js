@@ -75,10 +75,11 @@ function draw() {
 		// two lanes: Parallel, Per OSC, or every routing with both filters off
 		const yf = 140;
 		const parallel = routing === 1 && !allOff;
-		const c = (state.mix - 0.5) * 2;
-		// a filtered side carries its Filter 1·2 share, a dry one all of it
-		const w1 = on1 && !allOff ? 0.5 * (1 - c) : 1;
-		const w2 = on2 && !allOff ? 0.5 * (1 + c) : 1;
+		// a filtered side carries its Filter 1·2 power share (P.mixGain,
+		// sine / cosine), a dry one all of it
+		const s2 = Math.sin(Math.PI * 0.5 * Math.max(0, Math.min(1, state.mix))) ** 2;
+		const w1 = on1 && !allOff ? 1 - s2 : 1;
+		const w2 = on2 && !allOff ? s2 : 1;
 		// how far each side sits from the middle, 0..1
 		const pan = state.spread / (2 - state.spread);
 		const out1 = XM - pan * (XM - BAR_L);

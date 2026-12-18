@@ -633,8 +633,7 @@ public class AnalogSynthVoice {
 				+ lfo2Val0 * mod2Amount * P.VALXC[P.MOD_LFO2_OSC2VOL_AMOUNT]
 				+ tm * P.VALXC[P.MOD_TURING_OSC2VOL_AMOUNT];
 		final float mixPos = Math.max(0f, Math.min(1f, P.VAL[P.OSC_1_2_MIX] + mixMod));
-		// Equal-power crossfade, linear in position — as P.setDirectly for the mix faders
-		final float mixCv = (mixPos - 0.5f) * 2f;
+		// Equal-power crossfade, P.mixGain — as P.setDirectly for the mix faders
 		final float gain = P.VALX[P.OSC_GAIN] * .75f;
 		// A string is 12 dB quieter than the other engines' oscillators. Two of
 		// them are trimmed at the master (AnalogSynth: the filters' Drive and
@@ -643,8 +642,8 @@ public class AnalogSynthVoice {
 		final boolean string1 = mode1 == P.OscillatorMode.EXITER;
 		final boolean string2 = mode2 == P.OscillatorMode.EXITER;
 		final float carrierTrim = string1 && !string2 ? P.EXCITER_OUTPUT_TRIM : 1f;
-		final float osc2Vol = (float) Math.sqrt(0.5 * (1.0 + mixCv)) * gain * (string2 && !string1 ? P.EXCITER_OUTPUT_TRIM : 1f) * on2;
-		final float osc1Vol = (float) Math.sqrt(0.5 * (1.0 - mixCv)) * gain * carrierTrim * on1;
+		final float osc2Vol = P.mixGain(mixPos) * gain * (string2 && !string1 ? P.EXCITER_OUTPUT_TRIM : 1f) * on2;
+		final float osc1Vol = P.mixGain(1f - mixPos) * gain * carrierTrim * on1;
 		// the VA subs join after the mix, at their oscillator's full level
 		osc1_blep.subGain = gain * on1;
 		osc2_blep.subGain = gain * on2;
