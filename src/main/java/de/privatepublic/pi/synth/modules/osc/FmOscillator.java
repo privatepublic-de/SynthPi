@@ -17,9 +17,13 @@ import de.privatepublic.pi.synth.util.FastCalc;
  * Ringmod, OSC 2 Tune and Sync work between them as in the other engines.
  *
  * The index follows Amount plus its matrix column (Wave n), times Key
- * scaling and the Decay envelope, and is capped by a Carson-style bound so the
- * sidebands stay below {@link #NYQUIST_SHARE} of the sample rate; pointy
- * carrier waves turn into a sine where their own harmonics wouldn't fit.
+ * scaling and the Decay envelope, and is capped by Carson's rule so the main
+ * sidebands stay below {@link #NYQUIST_SHARE} of the sample rate, but never
+ * below {@link #INDEX_FLOOR}: some aliasing is taken, high ratios and high
+ * notes keep their FM character instead of turning into a sine. A pointy
+ * modulator wave and feedback widen the spectrum by what their (falling)
+ * harmonics add, not as if each were at full strength. Pointy carrier waves
+ * turn into a sine where their own harmonics wouldn't fit.
  * Matrix sources that only change once per buffer (Env 2, LFO 2, Turing,
  * key, velocity, wheel, pressure) and the parameter values are ramped
  * across the buffer, so a fast envelope on the index doesn't step.
@@ -39,10 +43,16 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 	public static final float FEEDBACK_MAX = 2.6f;
 	/** Sidebands stay below this share of the sample rate. */
 	private static final float NYQUIST_SHARE = .45f;
-	/** Index bound: the sidebands that matter reach SIDEBANDS·index + SIDEBAND_TAIL
-	 * modulator frequencies out (Carson's rule is 1·index + 1; the rest is the
-	 * tail that would still fold back audibly). */
-	private static final float SIDEBANDS = 1.1f, SIDEBAND_TAIL = 3f;
+	/** Index bound, Carson's rule: the main sidebands reach (index + 1)·hm
+	 * modulator frequencies out, hm the modulator's spread: 1 for a sine, plus
+	 * MOD_HARMONIC_WEIGHT per extra harmonic of a pointy wave and
+	 * FEEDBACK_SPREAD per radian of feedback (their harmonics fall off, so
+	 * counting them at full strength, as before 2026-12-18, left high ratios
+	 * nearly no index). */
+	private static final float MOD_HARMONIC_WEIGHT = .35f, FEEDBACK_SPREAD = .5f;
+	/** The index the cap never goes below, in radians: the ratio stays audible
+	 * on every note, at the price of aliasing high up. */
+	public static final float INDEX_FLOOR = 2f;
 	/** Decay: the index halves in 20 ms just above 0, in 10 s at 1. */
 	private static final float DECAY_SHORTEST = .02f, DECAY_SPAN = 500f;
 	private static final float INV_2PI = (float) (1 / (2 * Math.PI));
@@ -265,18 +275,17 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 
 		// per buffer, from the pitch at its start: how much of a pointy carrier
 		// wave fits, the jumps' width and the index cap. The carrier's harmonic
-		// h carries h × the index, the modulator's harmonics (more with
-		// feedback) widen every sideband: the top one sits at
-		// hc·fc + (hc·SIDEBANDS·index + SIDEBAND_TAIL)·hm·fm
+		// h carries h × the index; the top main sideband sits at
+		// hc·fc + (hc·index + 1)·hm·fm (Carson), the cap no lower than INDEX_FLOOR
 		final float f0 = Math.min(Math.max(effFreq * pitchBend, 1f), limitHz);
 		final float fm0 = f0 * ratio;
 		final float fit = limitHz / (f0 * carHarmonics) - 1;
 		final float carShape = fit > 0 ? (fit < 1 ? fit : 1) : 0; // 1 = the wave, 0 = a sine
 		final float fbNow = clamp01(feedbackCtl);
 		final float hc = 1 + (carHarmonics - 1) * carShape;
-		final float hm = FmWaves.HARMONICS[modWave] + 2 * feedbackRadians(fbNow);
-		final float capRad = ((limitHz - hc * f0) / (hm * fm0) - SIDEBAND_TAIL) / (hc * SIDEBANDS);
-		final float cap = (capRad > 0 ? capRad : 0) * INV_2PI; // cycles
+		final float hm = 1 + MOD_HARMONIC_WEIGHT * (FmWaves.HARMONICS[modWave] - 1) + FEEDBACK_SPREAD * feedbackRadians(fbNow);
+		final float capRad = ((limitHz - hc * f0) / (hm * fm0) - 1) / hc;
+		final float cap = (capRad > INDEX_FLOOR ? capRad : INDEX_FLOOR) * INV_2PI; // cycles
 		// a jump in the modulator is a jump in the carrier's phase: spread it so
 		// the carrier's frequency swing over it (hc · index · fm / edge) fits too
 		final float room = limitHz - hc * f0;

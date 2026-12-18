@@ -394,7 +394,7 @@ Two modulator → carrier pairs: OSC 1 and OSC 2 each one pair; Mix, Ring, OSC 2
 | `/osc/fm/decay` | index half-life 0.02 s · 500^v (20 ms … 10 s), 0 = off; restarts at note-on, legato keeps it running | 0 |
 | `/osc/fm/key` | index × 2^(−2·VALC·k), k = octaves from A4 / 4 clamped ±1: +1 = ×¼ four octaves up and ×4 four down; 0.5 = off | .5 |
 
-- **Bounds:** the index is capped per buffer so sidebands stay under 0.45·fs (Carson with a tail, carrier and modulator wave harmonics and feedback counted); pointy carriers blend to a sine where their own harmonics don't fit, and wave jumps are spread over their actual phase step. So high notes with big Amount get duller, not harsh.
+- **Bounds:** the index is capped per buffer by Carson's rule, the main sidebands under 0.45·fs: `cap = ((MAXF − hc·f0)/(hm·fm) − 1)/hc`, hm = 1 + .35·(mod wave harmonics − 1) + .5·feedback rad, never below **2 rad** (`INDEX_FLOOR`; since 2026-12-18, was a stricter bound with a tail and feedback at full weight, which left high ratios with nearly no index). So high notes and high ratios keep some FM and alias a little; pointy carriers blend to a sine where their own harmonics don't fit, and wave jumps are spread over their actual phase step.
 - **Levels:** carrier waves are DC-free and scaled to the sine's RMS. At defaults about −15.5 dB RMS (VA −14).
 - **Scope:** drawn in the browser from the parameters (`fm-wave.js`), not from audio.
 
