@@ -2951,8 +2951,8 @@ body.desk #limiter > i {
    as in a score's tempo mark (♩ = 120); the number in tabular figures so it
    doesn't jitter. The note tells where the tempo comes from, as the lamps
    do (lit = on, a ring = held): plain for the internal tempo, lit in the
-   FX colour while a MIDI clock is followed, its head a ring in that colour
-   while the lost clock's last tempo is held */
+   FX colour while a MIDI clock is followed, in that colour greyed while the
+   lost clock's last tempo is held (a hollow head would read as a half note) */
 #outstrip .tempobtn {
   position: relative;
   margin: 0 6px;
@@ -2978,14 +2978,11 @@ body.desk #limiter > i {
   fill: currentColor;
   overflow: visible;
 }
-#outstrip .tempobtn.ext svg.note,
-#outstrip .tempobtn.held svg.note {
+#outstrip .tempobtn.ext svg.note {
   color: var(--tint-fx);
 }
-#outstrip .tempobtn.held svg.note ellipse {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.3;
+#outstrip .tempobtn.held svg.note {
+  color: #8c99a6; /* --tint-fx, desaturated */
 }
 
 /* ---- waveform / harmonics display in the OSC modules (fader-scope.js) ---- */
