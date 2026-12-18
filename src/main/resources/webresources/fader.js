@@ -1210,7 +1210,8 @@ function wireOscBlocks() {
 			body.style.setProperty(`--engine${n}`, `var(--eng-${engine})`);
 			el.dataset.engine = engine;
 			el.classList.toggle("core", on);
-			name.ariaExpanded = String(on);
+			name.ariaPressed = String(on);
+			el.querySelector(".enginepick > button").ariaHasPopup = on ? "true" : "false";
 			const shown = (p) => (p.dataset.engine ?? engine) === engine && (on || !p.classList.contains("side"));
 			parts.forEach((p) => p.classList.toggle("hidden", !shown(p)));
 			chips.forEach((c) => c.classList.toggle("hidden", !on || c.dataset.forEngine !== engine));
@@ -1227,6 +1228,14 @@ function wireOscBlocks() {
 		el.addEventListener("click", (e) => {
 			if (e.target.closest("header, .scope") && !e.target.closest(".pick, .chip")) select(n);
 		});
+		// two steps: the engine's name on the other block selects it, and
+		// opens the drop-down only once the block is selected
+		el.querySelector(".enginepick").addEventListener("click", (e) => {
+			if (n === selected || !e.target.closest(".enginepick > button")) return;
+			e.stopPropagation(); // before PickChip's own listener on the button
+			PickChip.open?._close();
+			select(n);
+		}, { capture: true });
 	}
 	const soon = socket.batched(show); // both change in one patch load: once
 	for (const [n, path] of Object.entries(ENGINE_PATHS)) {

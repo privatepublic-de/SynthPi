@@ -932,20 +932,52 @@ body[data-osc-sel="1"] .oscblock[data-osc-n="2"] { grid-column: 6 / span 3; }
   --frame: color-mix(in srgb, var(--color) 85%, transparent);
   box-shadow: inset 2px 0 var(--frame), inset -2px 0 var(--frame), inset 0 2px var(--frame);
 }
+/* the header: the oscillator's number as a square badge in its engine's
+   colour (square: the count badges, .mc, are round), then the engine's name
+   as the block's title. A tap on the other block's name selects it; only on
+   the selected one does it open the list, so only there is the caret shown. */
 .fui .oscblock .oscname {
-  align-self: stretch;
-  padding: 0 4px 0 0;
-  background: none;
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  margin: 0 2px 0 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #1a1715;
+  background: var(--color);
   border: 0;
+  border-radius: 4px;
   font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
   cursor: pointer;
 }
-.page.has-core .mod.oscblock:not(.core) > header .oscname {
-  color: var(--color);
+.fui .oscblock .oscname::after { /* touch area: the header's height */
+  content: "";
+  position: absolute;
+  inset: -8px -4px;
 }
-.fui .enginepick > button {
+.fui .mod.oscblock > header .enginepick > button {
+  height: 30px;
+  min-width: 0;
+  padding: 0 4px;
   color: var(--color);
-  background: var(--well);
+  background: none;
+  border: 0;
+  font-size: 16px;
+}
+.fui .mod.oscblock.core > header .enginepick > button {
+  color: var(--ink);
+  font-weight: 600;
+}
+.oscblock:not(.core) .enginepick .caret {
+  display: none;
 }
 .fui .enginepick .pick-menu {
   left: 0;
