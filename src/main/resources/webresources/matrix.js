@@ -126,11 +126,61 @@ export function depthPercent(path, v) {
 	return (PLAIN.has(path) ? c : Math.sign(c) * c * c * c * c) * 100;
 }
 
-/** depthPercent as text: one decimal below 10, a sign but none on 0 */
-export function depthText(path, v, minus = "-") {
-	const p = depthPercent(path, v);
-	const a = Math.abs(p);
+/** OSC 2's Pitch 2 column: exponential, 2^(PITCH2_OCTAVES · Σ source ·
+ * depth) on the quartic depth (P.PITCH2_OCTAVES), so it reads in semitones */
+const PITCH2 = new Set(PATHS.map((row) => row[1]).filter(Boolean));
+const PITCH2_SEMITONES = 4 * 12;
+
+/** a signed number: one decimal below 10, no sign on 0 */
+function signed(x, minus) {
+	const a = Math.abs(x);
 	const t = a < 9.95 ? a.toFixed(1) : String(Math.round(a));
 	if (t === "0.0") return "0";
-	return `${p > 0 ? "+" : minus}${t}`;
+	return `${x > 0 ? "+" : minus}${t}`;
+}
+
+/** Pitch 2: semitones at the source's full swing, cents below one (vibrato) */
+function pitch2Text(v, minus) {
+	const c = (v - 0.5) * 2;
+	const st = Math.sign(c) * c * c * c * c * PITCH2_SEMITONES;
+	if (Math.abs(st) < 0.995) {
+		const ct = Math.round(st * 100);
+		return ct === 0 ? "0" : `${ct > 0 ? "+" : minus}${Math.abs(ct)} ¢`;
+	}
+	return `${signed(st, minus)} st`;
+}
+
+/**
+ * A depth as a fader's cap shows it: Pitch 2 in st (or ¢), every other
+ * depth in per cent of full depth without the sign (the caps are narrow:
+ * the desktop matrix's about 23 px), one decimal below 10.
+ */
+export function depthText(path, v, minus = "-") {
+	if (PITCH2.has(path)) return pitch2Text(v, minus);
+	return signed(depthPercent(path, v), minus);
+}
+
+/** A depth as words: titles, the drag bubble, aria ("+50 %", "+12 st") */
+export function depthLabel(path, v, minus = "−") {
+	const t = depthText(path, v, minus);
+	return PITCH2.has(path) || t === "0" ? t : `${t} %`;
+}
+
+/**
+ * Bipolar faders outside the matrix that the engine reads on a curve: their
+ * cap shows what is applied, in per cent of the most it can be.
+ * Env Amount: quartic, as a depth (VALXC, added to the cutoff's share of
+ * the top frequency). Stretch: cubed (AdditiveOscillator.stretchOf).
+ */
+const CURVED = {
+	"/filter/1/env/amount": (c) => Math.sign(c) * c * c * c * c,
+	"/filter/2/env/amount": (c) => Math.sign(c) * c * c * c * c,
+	"/osc/1/add/stretch": (c) => c * c * c,
+	"/osc/2/add/stretch": (c) => c * c * c,
+};
+
+/** the cap text of a curved bipolar fader, null for a linear one */
+export function curvedText(path, v) {
+	const f = CURVED[path];
+	return f ? signed(f((v - 0.5) * 2) * 100, "-") : null;
 }

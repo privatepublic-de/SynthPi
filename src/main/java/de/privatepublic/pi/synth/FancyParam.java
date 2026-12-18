@@ -247,8 +247,25 @@ public class FancyParam {
 	private static final String[] SUB_DIVIDERS = { "\u22121 Oct", "\u00f73", "\u22122 Oct", "\u00f75" };
 
 	/** a phase deviation: one decimal below 10 */
-	private static String radians(final float r) {
-		return (r < 9.95f ? FORMAT_FLOAT.format(r) : FORMAT_INT.format(Math.round(r))) + " rad";
+	/** an FM index (peak phase deviation in radians), written bare as FM
+	 * synths do; one decimal below 10 (the UI keeps a server label's decimals) */
+	private static String index(final float r) {
+		return r < 9.95f ? FORMAT_FLOAT.format(r) : FORMAT_INT.format(Math.round(r));
+	}
+
+	/** a signed per cent of full depth, as the UI's matrix.js signed():
+	 * one decimal below 10, no sign on 0 */
+	private static String signedPercent(final float p) {
+		final float a = Math.abs(p);
+		final String t = a < 9.95f ? FORMAT_FLOAT.format(a) : FORMAT_INT.format(Math.round(a));
+		if (a < 0.05f) return "0";
+		return (p > 0 ? "+" : "-") + t;
+	}
+
+	/** a quartic depth (VALXC) in per cent of full depth */
+	private static String quarticPercent(final float value) {
+		final float c = (value - .5f) * 2;
+		return signedPercent(Math.signum(c) * c * c * c * c * 100);
 	}
 
 	/** a time: one decimal below 10 ms, seconds from 1 s */
@@ -354,11 +371,11 @@ public class FancyParam {
 		case P.ADD1_FORMANT:
 		case P.ADD2_FORMANT:
 			// the partial number the peak sits on, like the pad's bars
-			result = "#" + FORMAT_FLOAT.format(1 + value * (AdditiveOscillator.FORMANT_TOP - 1));
+			result = FORMAT_FLOAT.format(1 + value * (AdditiveOscillator.FORMANT_TOP - 1));
 			break;
 		case P.ADD1_FOCUS:
 		case P.ADD2_FOCUS:
-			result = value > 0 ? Math.round(value * 100) + " %" : "Off";
+			result = value > 0 ? String.valueOf(Math.round(value * 100)) : "Off"; // an amount: bare, no %
 			break;
 		case P.ADD_DECAY: {
 			// time for a partial an octave above the fundamental to halve
@@ -418,7 +435,7 @@ public class FancyParam {
 			result = P.VAL_OSC2_MODE.toString();
 			break;
 		case P.OSC2_AM:
-			result = FORMAT_FLOAT.format(value*100); // the target: VAL still ramps (SET_INTERPOLATED)
+			result = String.valueOf(Math.round(value*100)); // the target: VAL still ramps (SET_INTERPOLATED)
 			break;
 		case P.FILTER1_TYPE:
 		case P.FILTER2_TYPE:
@@ -432,13 +449,12 @@ public class FancyParam {
 		}
 		case P.FM1_AMOUNT:
 		case P.FM2_AMOUNT:
-			// the modulation index (peak phase deviation), before Key and Decay;
-			// with a unit, so the UI keeps its decimal (a bare number is rounded)
-			result = radians(FmOscillator.indexRadians(value));
+			// the modulation index (peak phase deviation), before Key and Decay
+			result = index(FmOscillator.indexRadians(value));
 			break;
 		case P.FM1_FEEDBACK:
 		case P.FM2_FEEDBACK:
-			result = radians(FmOscillator.feedbackRadians(value));
+			result = index(FmOscillator.feedbackRadians(value));
 			break;
 		case P.FM1_MODWAVE:
 		case P.FM2_MODWAVE:
@@ -511,9 +527,6 @@ public class FancyParam {
 			if (Math.abs(cents) < 0.05f) cents = 0; // not "-0.0 ¢"
 			result = (Math.abs(cents) < 9.95f ? FORMAT_FLOAT.format(cents) : FORMAT_INT.format(Math.round(cents)))+" ¢";
 			break;
-		case P.FILTER1_ENV_DEPTH:
-		case P.FILTER2_ENV_DEPTH:
-		case P.MOD_ENV1_NOISE_AMOUNT:
 		case P.MOD_PITCH2_AMOUNT:
 		case P.MOD_LFO2_PITCH2_AMOUNT:
 		case P.MOD_TURING_PITCH2_AMOUNT:
@@ -522,20 +535,28 @@ public class FancyParam {
 		case P.MOD_PRESS_PITCH2_AMOUNT:
 		case P.MOD_KEY_PITCH2_AMOUNT:
 		case P.MOD_WHEEL_PITCH2_AMOUNT: {
-			// Pitch 2 reads as semitones at source 1 (P.PITCH2_OCTAVES)
+			// Pitch 2 reads as semitones at source 1 (P.PITCH2_OCTAVES), cents
+			// below one (vibrato); as the UI's matrix.js pitch2Text
 			final float pc = (value-.5f)*2;
-			float st = Math.signum(pc)*pc*pc*pc*pc*P.PITCH2_OCTAVES*12;
-			if (Math.abs(st) < 0.05f) st = 0;
-			result = (st > 0 ? "+" : "") + (Math.abs(st) < 9.95f ? FORMAT_FLOAT.format(st) : FORMAT_INT.format(Math.round(st))) + " st";
+			final float st = Math.signum(pc)*pc*pc*pc*pc*P.PITCH2_OCTAVES*12;
+			if (Math.abs(st) < 0.995f) {
+				final int ct = Math.round(st * 100);
+				result = ct == 0 ? "0" : (ct > 0 ? "+" : "-") + Math.abs(ct) + " ¢";
+			}
+			else result = signedPercent(st) + " st";
 			break;
 		}
+		case P.FILTER1_ENV_DEPTH:
+		case P.FILTER2_ENV_DEPTH:
+		case P.MOD_ENV1_NOISE_AMOUNT:
 		case P.MOD_ENV1_PITCH_AMOUNT:
 		case P.MOD_ENV1_WAVE_AMOUNT:
 		case P.MOD_FILTER1_AMOUNT:
 		case P.MOD_FILTER2_AMOUNT:
 		case P.MOD_WAVE1_AMOUNT:
 		case P.MOD_PITCH_AMOUNT:
-			result = FORMAT_FLOAT.format(((value-.5)*2)*100);
+			// quartic (VALXC) depths, in per cent of full depth as the UI shows them
+			result = quarticPercent(value);
 			break;
 		case P.OSC_1_2_MIX:
 		case P.FILTER_PARALLEL_MIX:
@@ -589,7 +610,7 @@ public class FancyParam {
 			break;
 		}
 		default:
-			result = FORMAT_FLOAT.format(value*100);
+			result = String.valueOf(Math.round(value*100)); // a level or amount, 0..100
 			break;
 		}
 		return result;

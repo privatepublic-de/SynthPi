@@ -282,12 +282,12 @@ class Socket {
 }
 
 /**
- * Server labels are locale-formatted ("50,0", "0,34s"): use a decimal point,
- * and show unitless decimal values as whole numbers ("50").
+ * Server labels are locale-formatted ("0,34 s"): use a decimal point. The
+ * server rounds what should read whole (levels 0..100), so a decimal it
+ * sends is meant: Formant 5.7, an FM index 1.5, a depth +0.9.
  */
 export function formatLabel(text) {
-	const t = String(text).trim().replace(/(\d),(\d)/g, "$1.$2");
-	return /^-?\d+\.\d+$/.test(t) ? String(Math.round(parseFloat(t))) : t;
+	return String(text).trim().replace(/(\d),(\d)/g, "$1.$2");
 }
 
 export const socket = new Socket();

@@ -223,6 +223,18 @@ body.fui.desk {
 .desk .mtx .na > span {
   display: none;
 }
+/* a cap wider than its ~23 px column ("+12 st", "+0.9") grows to its text,
+   centred on the track and over its neighbours', instead of being cut */
+.desk .mtx .tf.narrow .tf-cap {
+  left: 50%;
+  right: auto;
+  min-width: calc(100% + 2 * var(--tf-cap));
+  width: max-content;
+  padding: 0 3px;
+  box-sizing: border-box;
+  translate: -50% 0;
+  z-index: 2;
+}
 /* whose faders: in the left margin beside them */
 .mtx-who {
   position: absolute;
