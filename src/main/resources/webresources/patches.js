@@ -492,6 +492,10 @@ class Patches {
 			this.loadPatch(item);
 		});
 		wrap.appendChild(link);
+		if (item.source === "user") {
+			wrap.appendChild(this._deleteButton(item, Number.isInteger(item.midibank) && Number.isInteger(item.slot)
+				? slotLabel(item.midibank, item.slot) : "your patches", "row-del"));
+		}
 		return wrap;
 	}
 
@@ -701,6 +705,7 @@ class Patches {
 				this.loadPatch(p);
 				this.browseGrid.mark({ bank: at.bank, slot: at.slot });
 			});
+			if (isUserBank(at.bank)) b.appendChild(this._deleteButton(p, slotLabel(at.bank, at.slot), "cell-del"));
 		} else if (isUserBank(at.bank)) {
 			b.title = `${slotLabel(at.bank, at.slot)} is empty: save the current sound here`;
 			b.querySelector(".pname").textContent = "Save here";
@@ -987,19 +992,35 @@ class Patches {
 		const loadedId = this.saveLoaded && this.saveLoaded.source === "user" ? this.saveLoaded.id : null;
 		b.title = `Replace ${label} “${p.name}” with the current sound`;
 		b.addEventListener("click", () => this._submitSave(p.id, p.name, p.id === loadedId));
+		// the server answers with a fresh /saveinfo (stays in this view)
+		b.appendChild(this._deleteButton(p, label, "cell-del"));
+	}
+
+	/** ✕ that deletes user patch `p` (shown as `label`) after asking. It
+	 * sits inside a row or slot button, so its tap goes no further. The
+	 * name goes along: ids are positions, and a stale list must not delete
+	 * another patch. Both lists are asked for again. */
+	_deleteButton(p, label, cls) {
 		const del = document.createElement("span");
-		del.className = "cell-del";
+		del.className = cls;
 		del.setAttribute("role", "button");
+		del.tabIndex = 0;
 		del.textContent = "✕";
 		del.title = `Delete ${label} “${p.name}”`;
-		del.addEventListener("click", async (ev) => {
+		del.setAttribute("aria-label", del.title);
+		const go = async (ev) => {
+			ev.preventDefault();
 			ev.stopPropagation();
-			if (await modal.ask(`Delete your patch “${p.name}” in ${label}? This can't be undone.`, "Delete")) {
-				// the server answers with a fresh list (stays in this view)
-				socket.send("/command/savepatch", JSON.stringify({ action: "delete", overwrite: p.id }));
-			}
+			if (!(await modal.ask(`Delete your patch “${p.name}” in ${label}? This can't be undone.`, "Delete"))) return;
+			socket.send("/command/savepatch", JSON.stringify({ action: "delete", overwrite: p.id, overwritename: p.name }));
+			this.currentId = null; // ids move up: find the loaded one by name
+			socket.send("/command/listpatches", 1);
+		};
+		del.addEventListener("click", go);
+		del.addEventListener("keydown", (ev) => {
+			if (ev.key === "Enter" || ev.key === " ") go(ev);
 		});
-		b.appendChild(del);
+		return del;
 	}
 
 	/** The picked Type tags in pick order (the first is the primary). */

@@ -1942,6 +1942,23 @@ body.desk #patchlistwindow[data-view="banks"] {
   min-width: 0; /* a long name is cut, the two columns stay equal */
   min-height: 46px;
 }
+/* a user patch's delete (patches.js _deleteButton): a square beside the row */
+.fui .modal .patch-row .row-del {
+  flex: none;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  font-size: 15px;
+  color: var(--ink-off);
+  background: var(--card);
+  cursor: pointer;
+}
+:where(html:not(.touch-input)) .fui .modal .patch-row .row-del:hover {
+  background: var(--surface-hi);
+  color: var(--ink);
+}
 .fui .modal .patch-entry {
   align-self: stretch;
   min-width: 0;

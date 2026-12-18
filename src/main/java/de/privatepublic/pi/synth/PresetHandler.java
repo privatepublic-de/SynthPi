@@ -1091,7 +1091,7 @@ public class PresetHandler {
 	public static boolean saveCurrentOrDeletePatch(String json) {
 		JSONObject meta = new JSONObject(json);
 		if (meta.getString(K.UI_ACTION.key()).equals(K.UI_ACTION_DELETE.key())) {
-			return deletePatch(meta.getString(K.UI_OVERWRITE_ID.key()));
+			return deletePatch(meta.getString(K.UI_OVERWRITE_ID.key()), meta.optString(K.UI_OVERWRITE_NAME.key(), null));
 		}
 		try {
 			return saveCurrentPatch(meta.getString(K.PATCH_NAME.key()), PatchTags.of(meta),
@@ -1103,7 +1103,9 @@ public class PresetHandler {
 		}
 	}
 	
-	private static boolean deletePatch(String id) {
+	/** Deletes user patch `id`; with `name`, only while it is still called
+	 * that (ids are positions: a stale list must not hit another patch). */
+	private static boolean deletePatch(String id, String name) {
 		JSONArray userData;
 		try {
 			userData = readUserPatches();
@@ -1120,6 +1122,11 @@ public class PresetHandler {
 		if (!id.startsWith("u") || deleteIndex < 0 || deleteIndex >= userData.length()) {
 			return false;
 		}
+		if (name != null && !name.equals(userData.getJSONObject(deleteIndex).optString(K.PATCH_NAME.key(), ""))) {
+			log.warn("Not deleted: patch {} is no longer \"{}\"", id, name);
+			ControlMessageDispatcher.INSTANCE.sendToAll("/patch/notice=Not deleted: the list was out of date");
+			return false;
+		}
 		log.info("Deleting patch #{}", deleteIndex);
 		JSONObject removed = (JSONObject)userData.remove(deleteIndex);
 		
@@ -1133,6 +1140,7 @@ public class PresetHandler {
 				final int li = userIndex(loaded);
 				if (li == deleteIndex) {
 					P.LAST_LOADED_PATCH_ID = null; // the sound stays, unsaved
+					ControlMessageDispatcher.INSTANCE.sendToAll("/patch/slot=-");
 				} else if (li > deleteIndex) {
 					P.LAST_LOADED_PATCH_ID = "u" + (li - 1);
 				}
