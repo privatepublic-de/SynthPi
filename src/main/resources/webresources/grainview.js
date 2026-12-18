@@ -30,7 +30,7 @@ export function initGrainView() {
 	initWidthStops();
 }
 
-/** Width stops where grains are as long as Density lets them be (8 at once):
+/** Past this Width a grain is cut by the next grain in its slot (8 at once):
  * the travel above it is hatched, "/osc/n/gran/widthstop=v" (v ≥ 1: none),
  * sent with Density (GranularOscillator.widthStop). Static, set on the fader. */
 function initWidthStops() {

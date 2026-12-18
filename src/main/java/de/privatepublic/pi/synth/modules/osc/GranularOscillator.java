@@ -52,14 +52,16 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 		return WIDTH_MIN_MS * (float) Math.pow(WIDTH_MAX_MS / WIDTH_MIN_MS, clamp01(v));
 	}
 
-	/** The longest grain at Density v, in ms: GRAINS of them sound at once
-	 * (render's lenMax, a sample short of it), so Width stops there. */
+	/** The longest grain that plays whole at Density v, in ms: GRAINS of them
+	 * sound at once (render's lenMax, a sample short of it); a longer one is
+	 * cut by the grain that takes its slot. */
 	public static float longestMs(final float densityV) {
 		return GRAINS * 1000f / densityHz(densityV);
 	}
 
-	/** The Width fader value from which grains are as long as Density lets
-	 * them be (Width above it changes nothing); 1 or more: never. The UI marks it. */
+	/** The Width fader value from which grains are cut before their window
+	 * ends (above it Width stretches the window, the cut stays: choppier);
+	 * 1 or more: never. The UI marks it. */
 	public static float widthStop(final float densityV) {
 		return (float) (Math.log(longestMs(densityV) / WIDTH_MIN_MS) / Math.log(WIDTH_MAX_MS / WIDTH_MIN_MS));
 	}
@@ -125,6 +127,9 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 	private static final int WIN_SIZE = 1024;
 	/** [shape][WIN_SIZE + 2]: one guard point for the linear read at the end. */
 	private static final float[][] WINDOWS = new float[WINDOW_NAMES.length][];
+	/** [shape][i]: the window's mean square over its first i of WIN_SIZE points
+	 * (a grain cut there by the one that takes its slot) */
+	private static final float[][] PREFIX_MS = new float[WINDOW_NAMES.length][];
 	static {
 		for (int a = 0; a < WINDOWS.length; a++) {
 			final float[] w = new float[WIN_SIZE + 2];
@@ -139,6 +144,14 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 			for (int i = 0; i <= WIN_SIZE; i++) w[i] *= g;
 			w[WIN_SIZE + 1] = 0;
 			WINDOWS[a] = w;
+			final float[] pm = new float[WIN_SIZE + 1];
+			double acc = 0;
+			for (int i = 1; i <= WIN_SIZE; i++) {
+				acc += w[i - 1] * w[i - 1];
+				pm[i] = (float) (acc / i);
+			}
+			pm[0] = pm[1];
+			PREFIX_MS[a] = pm;
 		}
 	}
 
@@ -164,6 +177,13 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 	private static final float LEVEL_STEP_MAX = 1.19f;
 	/** A grain's step is capped: wraps at the end take one subtraction, and nothing reads far apart. */
 	private static final float INC_MAX = 4f;
+	/** A grain longer than GRAINS grains' spacing is cut by the grain that takes
+	 * its slot: it fades out over this many samples (3 ms) before that. */
+	private static final float STEAL_FADE = 144f, INV_STEAL_FADE = 1f / STEAL_FADE;
+	/** The most make-up gain for grains cut early in their window (+30 dB). The
+	 * faders' ranges cut a window at 8 % at the earliest (40 ms of 500), where
+	 * a Hann needs ×22: the sound is then the window's rising edge, cut. */
+	private static final float STEAL_MAKEUP_MAX = 32f;
 
 	private final LFO lfo;
 	private final LFO lfo2;
@@ -184,6 +204,8 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 	private final float[] gScale = new float[GRAINS];
 	private final float[] gPh = new float[GRAINS];
 	private final float[] gPhInc = new float[GRAINS];
+	/** samples until the grain that takes this slot starts: the grain fades out before it */
+	private final float[] gLeft = new float[GRAINS];
 	/** Where OSC 2's sync sends a grain's read back to: its start, at the phase of a cycle's start. */
 	private final float[] gRestart = new float[GRAINS];
 	// a grain to start in this buffer, per slot (gStartAt: its sample, -1 none)
@@ -195,6 +217,7 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 	private final float[] nFrac = new float[GRAINS];
 	private final float[] nScale = new float[GRAINS];
 	private final float[] nPhInc = new float[GRAINS];
+	private final float[] nLeft = new float[GRAINS];
 	private final float[] nRestart = new float[GRAINS];
 	// per buffer: each sample's read step, the grain sum, the sum after a sync
 	private final float[] rateBuf = new float[P.SAMPLE_BUFFER_SIZE];
@@ -373,17 +396,24 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 
 		// grains per second, the longest grain that keeps GRAINS enough, the level
 		final float interval = sr / densityHz(P.VAL[densityIx]);
+		// a grain lives until its slot comes round again: longer ones are cut
+		// there (Width past the UI's stop), louder by what their cut window lost
 		final float lenMax = GRAINS * interval - 1;
-		final float lenPlain = Math.min(widthMs(clamp01(widCtl)) * sr * .001f, lenMax);
+		final float lenFull = widthMs(clamp01(widCtl)) * sr * .001f;
+		final float lenPlain = Math.min(lenFull, lenMax);
 		final float overlap = lenPlain / interval;
-		final float gain = GAIN / (float) Math.pow(overlap > 1 ? overlap : 1, OVERLAP_LAW);
+		final int winIx = windowIndex(P.VAL[windowIx]);
+		final float[] prefix = PREFIX_MS[winIx];
+		final float makeup = lenFull > lenMax
+				? Math.min((float) Math.sqrt(prefix[WIN_SIZE] / prefix[(int) (WIN_SIZE * lenMax / lenFull)]), STEAL_MAKEUP_MAX) : 1;
+		final float gain = GAIN * makeup / (float) Math.pow(overlap > 1 ? overlap : 1, OVERLAP_LAW);
 		if (fresh) {
 			gainPrev = gain;
 			fresh = false;
 		}
 		float gainRamp = gainPrev;
 		final float gainStep = (gain - gainPrev) / n;
-		final float[] win = WINDOWS[windowIndex(P.VAL[windowIx])];
+		final float[] win = WINDOWS[winIx];
 		final float sprayShare = s != null ? sprayMs(P.VAL[sprayIx]) * .002f / s.seconds : 0; // ± → ×2, of the sample
 		final boolean keyTrack = P.IS[keyIx];
 		// Once: the playhead stops at the sample's end (backwards: its start), no grain reads past it
@@ -484,7 +514,7 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 				final float pos = at * lk;
 				int pi = (int) pos;
 				if (pi >= lk) pi = lk - 1;
-				final float glen = Math.min(widthMs(clamp01(widCtl + lfoVal * widLfo + modEnvVal * widEnv1)) * sr * .001f, lenMax);
+				final float glen = widthMs(clamp01(widCtl + lfoVal * widLfo + modEnvVal * widEnv1)) * sr * .001f;
 				startAt[g] = i;
 				nData[g] = s.level[k];
 				nWin[g] = win;
@@ -493,6 +523,7 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 				nFrac[g] = pos - pi;
 				nScale[g] = sc;
 				nPhInc[g] = WIN_SIZE / (glen > 16 ? glen : 16);
+				nLeft[g] = lenMax; // until its slot's next grain (at this Density)
 				// sync: back to the start, less the cycle gone by (Key on aligned it to cyc)
 				float rp = keyTrack ? pos - cyc * rootPeriod * sc : pos;
 				rp -= (float) Math.floor(rp / lk) * lk;
@@ -521,6 +552,7 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 				scale[g] = nScale[g];
 				ph[g] = 0;
 				phInc[g] = nPhInc[g];
+				gLeft[g] = nLeft[g];
 				restart[g] = nRestart[g];
 				nData[g] = null; // no hold on a sample swapped out
 				playGrain(g, at, to, rates, sync, syncHere, once, acc, aft);
@@ -613,8 +645,11 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 		final int len = gLen[g];
 		final float sc = gScale[g], phInc = gPhInc[g], rp = gRestart[g];
 		int j = gIdx[g];
-		float t = gFrac[g], p = gPh[g];
+		float t = gFrac[g], p = gPh[g], left = gLeft[g];
 		for (int i = a; i < b; i++) {
+			// fading out before the grain that takes the slot (1 until then)
+			final float fade = Math.min(1f, left * INV_STEAL_FADE);
+			left -= 1;
 			// 4-point Catmull-Rom around frame j (padded: frame j at j + 1)
 			final float xm1 = d[j], x0 = d[j + 1], x1 = d[j + 2], x2 = d[j + 3];
 			final float c1 = .5f * (x1 - xm1);
@@ -622,7 +657,7 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 			final float c3 = .5f * (x2 - xm1) + 1.5f * (x0 - x1);
 			final float y = ((c3 * t + c2) * t + c1) * t + x0;
 			final int wi = (int) p;
-			acc[i] += y * (w[wi] + (w[wi + 1] - w[wi]) * (p - wi));
+			acc[i] += y * fade * (w[wi] + (w[wi + 1] - w[wi]) * (p - wi));
 			// on
 			float inc = rates[i] * sc;
 			if (inc > INC_MAX) inc = INC_MAX;
@@ -639,7 +674,7 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 			}
 			t = f - adv;
 			p += phInc;
-			if (p >= WIN_SIZE) {
+			if (p >= WIN_SIZE || left <= 0) {
 				gOn[g] = false;
 				gData[g] = null;
 				return;
@@ -651,11 +686,12 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 				final float after = ((((.5f * (y2 - ya) + 1.5f * (y0 - y1)) * t + (ya - 2.5f * y0 + 2 * y1 - .5f * y2)) * t
 						+ .5f * (y1 - ya)) * t) + y0;
 				final int wa = (int) p;
-				aft[i] += after * (w[wa] + (w[wa + 1] - w[wa]) * (p - wa));
+				aft[i] += after * fade * (w[wa] + (w[wa + 1] - w[wa]) * (p - wa));
 			}
 		}
 		gIdx[g] = j;
 		gFrac[g] = t;
 		gPh[g] = p;
+		gLeft[g] = left;
 	}
 }

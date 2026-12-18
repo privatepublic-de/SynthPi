@@ -236,8 +236,6 @@ public class FancyParam {
 		case P.DELAY_SYNC: return new int[] { P.DELAY_RATE, P.DELAY_RATE_RIGHT };
 		case P.CHORUS_ENSEMBLE: return new int[] { P.CHORUS_RATE, P.CHORUS_MOD_DEPTH };
 		case P.REVERB_TYPE: return new int[] { P.REVERB_SIZE };
-		case P.GRAN1_DENSITY: return new int[] { P.GRAN1_WIDTH }; // Width stops at the longest grain
-		case P.GRAN2_DENSITY: return new int[] { P.GRAN2_WIDTH };
 		default:
 			for (final EnvADSR.EnvelopeParamConfig c : ENV_CONFS) {
 				if (c.indexSync == paramindex || c.indexLoop == paramindex) return new int[] { c.indexD };
@@ -491,9 +489,7 @@ public class FancyParam {
 			break;
 		case P.GRAN1_WIDTH:
 		case P.GRAN2_WIDTH:
-			// what plays: no longer than Density lets grains be
-			result = ms(Math.min(GranularOscillator.widthMs(value),
-					GranularOscillator.longestMs(P.TARGET_VAL[P.GRAN1_DENSITY + paramindex - P.GRAN1_WIDTH])));
+			result = ms(GranularOscillator.widthMs(value));
 			break;
 		case P.GRAN1_WINDOW:
 		case P.GRAN2_WINDOW:

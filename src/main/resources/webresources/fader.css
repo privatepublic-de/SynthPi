@@ -3882,8 +3882,9 @@ body:not(.desk) .tm-steps {
 }
 
 /* ---- Granular Width's stop (grainview.js) --------------------------------- */
-/* Width beyond the longest grain Density allows changes nothing: that part
-   of the track is hatched, its lower edge a line (static: set with Density).
+/* Width beyond the longest grain Density lets play whole: grains are cut
+   by the next in their slot (with a 3 ms fade), so that part of the track is
+   hatched, its lower edge a line (static: set with Density).
    --stop: the position as --v along the whole track. */
 .tf-stop {
   display: none;

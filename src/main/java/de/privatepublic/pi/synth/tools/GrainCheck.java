@@ -11,6 +11,7 @@ import java.util.Locale;
 import javax.sound.midi.ShortMessage;
 
 import de.privatepublic.pi.synth.P;
+import de.privatepublic.pi.synth.modules.osc.GranularOscillator;
 import de.privatepublic.pi.synth.modules.AnalogSynth;
 import de.privatepublic.pi.synth.modules.mod.LFO;
 import de.privatepublic.pi.synth.modules.osc.WaveTables;
@@ -133,6 +134,53 @@ public final class GrainCheck {
 				final double after = rmsDb(java.util.Arrays.copyOfRange(y, (int) (3.2 * sr), (int) (5.9 * sr)), 0) - first;
 				final boolean ok = once > 0 ? after < -60 : after > -40;
 				System.out.printf(Locale.ROOT, "  %-9s Once %s: %6.1f dB %s%n", dir, once > 0 ? "on " : "off", after, ok ? "" : "PROBLEM");
+				if (!ok) problems++;
+			}
+		}
+
+		System.out.println("\n== Width past the stop: a grain longer than 8 grains' spacing is cut by the next in its slot (Voice, C3, held)");
+		{
+			final String[] winNames = GranularOscillator.WINDOW_NAMES;
+			for (float dens : new float[] { .65f, .9f, 1f }) {
+				final float stop = GranularOscillator.widthStop(dens);
+				final float[] widths = { stop - .3f, stop - .02f, stop + .02f, stop + .15f, 1f };
+				for (int wi = 0; wi < winNames.length; wi++) {
+					final double[] db = new double[widths.length];
+					for (int k = 0; k < widths.length; k++) {
+						final float[] v = granular(SampleLibrary.BUNDLED[0], SampleLibrary.BUNDLED[0]);
+						v[P.GRAN1_DENSITY] = dens;
+						v[P.GRAN1_WIDTH] = Math.max(0, Math.min(1, widths[k]));
+						v[P.GRAN1_WINDOW] = wi / (float) (winNames.length - 1);
+						db[k] = rmsDb(render(v, new int[] { 48 }, 1.5, 0), (int) (.5 * sr));
+					}
+					final StringBuilder line = new StringBuilder();
+					boolean ok = true;
+					for (int k = 0; k < widths.length; k++) {
+						final double d = db[k] - db[1]; // against just below the stop
+						if (k > 1 && Math.abs(d) > 6) ok = false;
+						line.append(String.format(Locale.ROOT, "  %.2f %s", Math.max(0, Math.min(1, widths[k])),
+								k == 1 ? " ref " : String.format(Locale.ROOT, "%+5.1f", d)));
+					}
+					System.out.printf(Locale.ROOT, "  density %.2f (stop %.2f) %-7s%s dB %s%n", dens, stop, winNames[wi], line, ok ? "" : "PROBLEM");
+					if (!ok) problems++;
+				}
+			}
+			// clicks: a sine sample, the flattest window, just below and above the stop
+			for (float dens : new float[] { .8f, 1f }) {
+				final float stop = GranularOscillator.widthStop(dens);
+				final double[] steps = new double[3];
+				final float[] ws = { stop - .03f, stop + .03f, 1f };
+				for (int k = 0; k < 3; k++) {
+					final float[] v = granular(sine, sine);
+					v[P.GRAN1_DENSITY] = dens;
+					v[P.GRAN1_WIDTH] = ws[k];
+					v[P.GRAN1_WINDOW] = 1;
+					final float[] y = render(v, new int[] { 48 }, 1.2, 0);
+					steps[k] = maxStep(y, (int) (.3 * sr), (int) (1.1 * sr)) / Math.sqrt(Math.pow(10, rmsDb(y, (int) (.3 * sr)) / 10));
+				}
+				final boolean ok = steps[1] < 1.5 * steps[0] && steps[2] < 1.5 * steps[0];
+				System.out.printf(Locale.ROOT, "  clicks, Square, density %.2f: largest step per RMS %.3f below, %.3f above, %.3f at Width 1 %s%n",
+						dens, steps[0], steps[1], steps[2], ok ? "" : "PROBLEM");
 				if (!ok) problems++;
 			}
 		}
