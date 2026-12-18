@@ -1468,6 +1468,15 @@ body.notestrip-open .page[data-page="fx"] .mod {
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
+/* fine control's speed, while the finger is beside the fader */
+.drag-bubble .db-fine {
+  font-size: 13px;
+  line-height: 15px;
+  color: var(--color, var(--ink-dim));
+}
+.drag-bubble .db-fine[hidden] {
+  display: none;
+}
 /* stepped faders (data-steps): a tick where the cap's centre sits at each
    step, across the track and over the fill, under the cap */
 .tf-tick {

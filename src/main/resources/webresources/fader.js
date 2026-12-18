@@ -53,6 +53,24 @@ const MID_DETENT = 5;
 // Double-tap: each touch shorter than this, with less than TAP_SLOP px of travel.
 const TAP_GAP_MS = 300;
 const TAP_SLOP = 6;
+// Lift-off settle: a finger leaving the glass moves a little, often quickly,
+// after it has come to rest on the value. If the last LIFT_MS before the
+// release travelled less than FLICK_PX and much faster than the finger
+// moved over the SETTLE_MS before it, the fader goes back to its value from
+// LIFT_MS before the release. A fast deliberate move travels further.
+const LIFT_MS = 90;
+const SETTLE_MS = 250;
+const FLICK_PX = 24;
+const FLICK_SPEEDUP = 3;
+// Fine control: the farther the finger is beside the fader (beside its
+// track, across the direction it moves), the slower the value follows.
+// Up to FINE_NEAR px beside the track: full speed; then ×¼; beyond FINE_FAR: ×⅛.
+const FINE_NEAR = 24;
+const FINE_FAR = 96;
+const FINE = [
+	[FINE_FAR, 1 / 8, "×⅛"],
+	[FINE_NEAR, 1 / 4, "×¼"],
+];
 // WebKit (cog on the Pi) turns a touch drag that runs off the fader into
 // wheel events, which moved the fader against the drag (down past the bottom
 // raised it). Wheel input is ignored while a touch is down and for
@@ -97,21 +115,28 @@ const dragBubble = {
 			this.el = document.createElement("div");
 			this.el.className = "drag-bubble";
 			this.el.setAttribute("aria-hidden", "true");
-			this.el.innerHTML = '<span class="db-name"></span><span class="db-value"></span>';
-			this.name = this.el.firstChild;
-			this.value = this.el.lastChild;
+			this.el.innerHTML = '<span class="db-name"></span><span class="db-value"></span><span class="db-fine" hidden></span>';
+			[this.name, this.value, this.fineEl] = this.el.children;
 			document.body.appendChild(this.el);
 		}
 		// the page's colour (--color is set on the page, the bubble is on the body)
 		this.el.style.setProperty("--color", getComputedStyle(fader.el).getPropertyValue("--color"));
 		this.name.textContent = fader.labelEl.textContent;
 		this.text(fader.capValue());
+		this.fine("");
 		this.el.hidden = false;
 		this.move(e);
 		return true;
 	},
 	text(t) {
 		this.value.textContent = t;
+	},
+	/** the fine control's speed ("×¼"), "" at full speed */
+	fine(t) {
+		if (this.fineText === t) return;
+		this.fineText = t;
+		this.fineEl.textContent = t;
+		this.fineEl.hidden = !t;
 	},
 	/** above the finger, kept on screen; beside it where there's no room above */
 	move(e) {
@@ -135,7 +160,9 @@ const dragBubble = {
 /**
  * Touch fader, vertical; .horiz: horizontal (left = 0). Drag is relative (moves from the current value, the
  * first touch never jumps; past an end it holds until the finger comes back);
- * double-tap resets to centre (bipolar) or 0; the
+ * double-tap resets to centre (bipolar) or 0; the finger beside the fader
+ * moves it slower (fine control, FINE), and the small twitch of a lifting
+ * finger is taken back (lift-off settle, LIFT_MS); the
  * mouse wheel (desktop) moves it in 0..127 steps, with Shift one at a time.
  * data-push-return (the pitch wheels: the keyboard row, the note strip): springs back
  * to its rest (centre / 0) on release, and takes no mouse wheel.
@@ -293,6 +320,47 @@ class TouchFader {
 		this.span = this.travel + (this.steps ? 0 : 2 * END_DETENT) + this.mid; // finger range, detents included
 		this.pos = this._posOf(this.value);
 		this.bubble = dragBubble.show(this, e);
+		// fine control and settle: not for the springing pitch wheels, nor a desktop mouse
+		this.fineOn = !this.pushReturn && !(e.pointerType === "mouse" && document.body.classList.contains("desk"));
+		const r = this.track.getBoundingClientRect(); // screen px, zoom included
+		this.side = this.horiz ? [r.top, r.bottom] : [r.left, r.right];
+		this.scale = 1;
+		// recent moves for the settle: time, raw finger travel so far, value after it
+		this.hist = [[now, 0, this.value]];
+		this.travelled = 0;
+	}
+
+	/** finger speed factor from its distance beside the track */
+	_fineScale(e) {
+		if (!this.fineOn) return 1;
+		const c = this.horiz ? e.clientY : e.clientX;
+		const d = Math.max(this.side[0] - c, c - this.side[1], 0);
+		for (const [at, scale, text] of FINE) {
+			if (d > at) {
+				if (this.bubble) dragBubble.fine(text);
+				return scale;
+			}
+		}
+		if (this.bubble) dragBubble.fine("");
+		return 1;
+	}
+
+	/** the value to keep on release: the one before a lift-off twitch */
+	_settled() {
+		const h = this.hist;
+		const end = performance.now();
+		const travelAt = (t) => {
+			// raw travel at time t (the last move at or before it)
+			let i = h.length - 1;
+			while (i > 0 && h[i][0] > t) i--;
+			return h[i];
+		};
+		const atLift = travelAt(end - LIFT_MS);
+		const lift = this.travelled - atLift[1];
+		if (lift < 1 || lift >= FLICK_PX) return this.value;
+		const before = atLift[1] - travelAt(end - LIFT_MS - SETTLE_MS)[1];
+		if (lift / LIFT_MS < FLICK_SPEEDUP * (before / SETTLE_MS)) return this.value;
+		return atLift[2];
 	}
 
 	_move(e) {
@@ -300,14 +368,22 @@ class TouchFader {
 		const dir = this.mix ? -1 : 1; // mix: up = towards the first source (0)
 		const c = this._coord(e);
 		if (this.bubble) dragBubble.move(e);
-		this.moved += Math.abs(c - this.last);
+		const step = Math.abs(c - this.last);
+		this.moved += step;
+		this.travelled += step;
 		// pos is not clamped: dragging past an end keeps counting, and the
 		// value only leaves the end once the finger is back where it got
 		// there. A clamped pos turned any jitter beyond the end (the panel
 		// edge, a finger rolling) straight into movement off the end.
-		this.pos += dir * (c - this.last);
+		this.pos += dir * (c - this.last) * this._fineScale(e);
 		this.last = c;
 		const v = this._valueOf(this.pos);
+		if (this.fineOn) {
+			const h = this.hist;
+			h.push([performance.now(), this.travelled, v]);
+			// keep what the settle looks back on, and a little more
+			while (h.length > 2 && h[1][0] < h[h.length - 1][0] - LIFT_MS - SETTLE_MS - 50) h.shift();
+		}
 		if (v === this.value) return;
 		// arriving at an end (or the centre) snaps into its detent: leaving it
 		// takes the whole detent's travel, however briefly the finger got there
@@ -329,6 +405,11 @@ class TouchFader {
 		const tap = this.moved < TAP_SLOP && performance.now() - this.downAt < TAP_GAP_MS;
 		this.lastTap = tap ? performance.now() : 0;
 		if (this.pushReturn) this._user(this.bipolar ? 0.5 : 0);
+		else if (this.fineOn && !tap) {
+			const v = this._settled();
+			if (v !== this.value) this._user(v);
+		}
+		this.hist = null;
 	}
 
 	_wheel(e) {
