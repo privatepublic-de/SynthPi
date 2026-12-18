@@ -158,6 +158,14 @@ body.fui.desk {
   color: var(--ink);
   overflow-wrap: normal;
 }
+/* a name wider than its column (fader.js fitLabels) */
+.mtx-map > .mtx-col.fit-1 {
+  font-size: 10px;
+}
+.mtx-map > .mtx-col.fit-2 {
+  font-size: 9px;
+  letter-spacing: -0.02em;
+}
 .mtx-map > .mtx-col.hint {
   color: var(--color);
 }

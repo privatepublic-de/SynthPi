@@ -18,7 +18,7 @@
 //             name, its engine as a drop-down) around modules of its own:
 //             a module per engine, and beside it (side: true) what only the
 //             selected oscillator shows: OSC 2's Tune, its engine's extra
-//             (Sub, Wave Set, Partials, Ring, FM Depth; fader.js wireOscBlocks)
+//             (Sub, Wave Set, Partials, Fade, FM Depth; fader.js wireOscBlocks)
 //   shared    the module's parameters act on both oscillators: its title
 //             says "1+2" while both have its engine
 //   instances [1, 2]: one module per filter; "{n}" in paths and titles is
@@ -183,7 +183,7 @@ function addOsc(n) {
 				x: `/osc/${n}/add/formant`, y: `/osc/${n}/add/focus`, xlabel: "Formant", ylabel: "Focus",
 				faders: [
 					{ path: `/osc/${n}/wave`, label: "Bright" },
-					{ path: `/osc/${n}/pw`, label: "Odd/Ev", bipolar: true }, // short: four equal columns
+					{ path: `/osc/${n}/pw`, label: "Odd/Even", bipolar: true }, // fitLabels steps it down in the four equal columns
 					{ path: `/osc/${n}/add/comb`, label: "Comb" },
 					{ path: `/osc/${n}/add/stretch`, label: "Stretch", bipolar: true },
 				],
@@ -271,7 +271,7 @@ function excOsc(n) {
 		id: `exc${n}`, engine: "exc", title: null, header: false, span: 2, scope: n,
 		controls: [
 			{ kind: "fader", path: EXC_PATHS[n].excite, label: "Excite", col: 1, mod: n === 1 ? 4 : 5 },
-			{ kind: "fader", path: EXC_PATHS[n].damping, label: "Damping", col: 2 },
+			{ kind: "fader", path: EXC_PATHS[n].damping, label: "Damp", col: 2 },
 			{ kind: "fader", path: EXC_PATHS[n].decay, label: "Decay", col: 1, row: 2 },
 			{ kind: "fader", path: EXC_PATHS[n].position, label: "Position", col: 2, row: 2, mod: n === 1 ? 2 : 3 },
 		],
@@ -335,7 +335,7 @@ const vaSub = (n) => ({
 // Table: every wave of the set, the one Wave stands at lit
 const waveSet = (n) => ({ id: `waveset${n}`, engine: "wt", title: "Wave Set", span: 2, side: true, scope: n, picture: "set", controls: [] });
 // Exciter: how long a note rings (Damping, Decay)
-const ring = (n) => ({ id: `ring${n}`, engine: "exc", title: "Ring", span: 2, side: true, scope: n, picture: "ring", controls: [] });
+const ring = (n) => ({ id: `ring${n}`, engine: "exc", title: "Fade", span: 2, side: true, scope: n, picture: "ring", controls: [] });
 // Additive: the partials' decay and shimmer, of both oscillators
 const partials = (n) => ({
 	id: `partials${n}`, engine: "add", title: "Partials", span: 2, side: true, shared: true,

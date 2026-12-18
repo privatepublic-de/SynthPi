@@ -14,9 +14,9 @@
 //  - Exciter (plucked string): calculated here like the engine does it
 //    (ExciterOscillator), in two panels side by side. Pluck: one cycle of
 //    the burst Excite puts into the string on each note, notched by
-//    Position. Ring: that burst played round the string for 2 s of a 220 Hz
+//    Position. Fade: that burst played round the string for 2 s of a 220 Hz
 //    note (OSC 2 at its interval), Damping's lowpass and Decay's loss on
-//    every trip, drawn as its level in dB over time. Selected, the Ring is
+//    every trip, drawn as its level in dB over time. Selected, the Fade is
 //    a picture of its own (canvas[data-picture="ring"]). The noise part is random on
 //    every note: the drawing shows a typical one.
 //  - Granular: the oscillator's sample (samples.js), its outline from start
@@ -151,10 +151,10 @@ const exc = {
 
 const EXC_LEN = 120; // samples of the drawn pluck (one cycle)
 const RING_RATE = 48000; // the ring is played through at the engine's rate…
-const RING_SECONDS = 2; // …for this long: the Ring panel's time axis
+const RING_SECONDS = 2; // …for this long: the Fade panel's time axis
 const RING_BASE_HZ = 220; // string 1's note (A3); string 2 at its interval
 const MAX_DAMPING = 0.97; // ExciterOscillator.MAX_DAMPING
-const SPLIT_GAP = 4; // px between the Pluck and Ring panels (fader.css)
+const SPLIT_GAP = 4; // px between the Pluck and Fade panels (fader.css)
 
 /** Burst the engine writes into the string on a note (ExciterOscillator
  * .trigger): sine + 2nd harmonic <- saw -> lowpassed noise, linear fade,
@@ -243,7 +243,7 @@ function exciterRing(s, freq, cols) {
 	return { lo, hi };
 }
 
-/** The Ring: a note's level over RING_SECONDS in dB, RING_DB at the bottom, in
+/** The Fade: a note's level over RING_SECONDS in dB, RING_DB at the bottom, in
  * the box x, y, w, h. Damping takes the highs, so the level drops at the start,
  * Decay sets the slope; string 2 at its own pitch, so a higher string loses
  * its highs sooner. */
@@ -292,7 +292,7 @@ function names(ctx, ink, ...items) {
 }
 
 /** The Exciter's display over its faders: Pluck (one cycle of the burst a note
- * puts into the string: Excite, Position) and the Ring beside it; on the
+ * puts into the string: Excite, Position) and the Fade beside it; on the
  * selected oscillator the Pluck alone, the Ring has a picture of its own
  * there. The wells behind them are drawn in CSS (fader.css). */
 function renderExciter(num, ctx, W, H, color, ink, alone) {
@@ -319,7 +319,7 @@ function renderExciter(num, ctx, W, H, color, ink, alone) {
 	ctx.restore();
 	const ringX = leftW + SPLIT_GAP;
 	drawRing(num, ctx, ringX, LABEL_H - 2, W - ringX, H - LABEL_H + 2, color);
-	names(ctx, ink, ["Pluck", 5], ["Ring", ringX + 5], [`${RING_SECONDS} s`, W - 5, "right"]);
+	names(ctx, ink, ["Pluck", 5], ["Fade", ringX + 5], [`${RING_SECONDS} s`, W - 5, "right"]);
 }
 
 // ---- Table: the Wave Set picture --------------------------------------------

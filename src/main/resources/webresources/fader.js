@@ -662,7 +662,9 @@ function fitLabels() {
 	fitQueued = true;
 	requestAnimationFrame(() => {
 		fitQueued = false;
-		document.querySelectorAll(".page.shown:not(.mtx) .tf > label").forEach((l) => {
+		// the desktop matrix's column heads too: a word wider than its
+		// ~23 px column in a narrow pane ("Amount", "Stretch") steps down
+		document.querySelectorAll(".page.shown:not(.mtx) .tf > label, .page.shown .mtx-map > .mtx-col").forEach((l) => {
 			if (!l.clientWidth) return;
 			l.classList.remove("fit-1", "fit-2");
 			if (!tooWide(l)) return;
@@ -850,7 +852,7 @@ document.addEventListener("pointerdown", (e) => {
 	window.addEventListener("pointercancel", end, true);
 }, { capture: true, passive: true });
 
-/** Out strip: output level meter, limiter gain reduction (the LIM display's
+/** Out strip: output level meter, limiter gain reduction (the Limit display's
  * number and a bar filling it from the right), and the header light
  * (connection, fader.css) flashing on MIDI notes. */
 function initOutStrip() {
@@ -880,7 +882,7 @@ function initOutStrip() {
 		const env = (parseFloat(value) - 1) / 0.2 + 1;
 		const db = env > 1 ? 20 * Math.log10(env) : 0;
 		lim.classList.toggle("active", db >= 0.1);
-		limText.textContent = db >= 0.1 ? `−${db.toFixed(1)}` : "LIM";
+		limText.textContent = db >= 0.1 ? `−${db.toFixed(1)}` : "Limit";
 		gr.style.width = `${Math.min(100, (db / GR_RANGE_DB) * 100)}%`;
 	});
 	const led = document.getElementById("midi-led");
@@ -1022,7 +1024,12 @@ function matrixHalves(page) {
 
 /** column names too wide for a narrow pane's 21 columns, with a soft hyphen
  * where they may break ("Ring-" "mod") */
-const HEAD_BREAKS = { Feedback: "Feed\u00adback", Ringmod: "Ring\u00admod", Volume: "Vol\u00adume" };
+// soft hyphens for the words too wide for a narrow pane's ~23 px column
+const HEAD_BREAKS = {
+	Feedback: "Feed\u00adback", Ringmod: "Ring\u00admod", Volume: "Vol\u00adume",
+	Formant: "For\u00admant", Position: "Posi\u00adtion", Amount: "A\u00admount",
+};
+const headText = (name) => name.replace(/[A-Za-z]+/g, (w) => HEAD_BREAKS[w] ?? w);
 
 /**
  * Desktop MTX page: every source × target at once, read as a table. The
@@ -1053,7 +1060,7 @@ function matrixMap(page, seg) {
 			h.className = "mtx-col";
 			h.dataset.c = String(c);
 			h.dataset.label = label;
-			h.textContent = HEAD_BREAKS[label] ?? label;
+			h.textContent = headText(label);
 			h.style.gridArea = `2 / ${k0 + i}`;
 			map.appendChild(h);
 			heads[c] = h;
@@ -1164,12 +1171,13 @@ function wireMatrixTargets(faders) {
 				f.el.classList.toggle("dead", dead);
 			}
 			document.querySelectorAll(`.mtx-col[data-c="${col}"]`).forEach((h) => {
-				h.textContent = name.replace("Feedback", HEAD_BREAKS.Feedback);
+				h.textContent = headText(name);
 				h.classList.toggle("dead", dead);
 			});
 			document.querySelectorAll(`.mtx-cell[data-c="${col}"]`).forEach((c) => c.classList.toggle("dead", dead));
 		}
 		layoutMatrix();
+		fitLabels(); // the heads' names changed
 	};
 	const soon = socket.batched(relabel);
 	// a depth left in a column the engine doesn't read keeps its fader

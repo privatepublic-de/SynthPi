@@ -358,7 +358,7 @@ public class FancyParam {
 			break;
 		case P.ADD1_FOCUS:
 		case P.ADD2_FOCUS:
-			result = value > 0 ? Math.round(value * 100) + "%" : "Off";
+			result = value > 0 ? Math.round(value * 100) + " %" : "Off";
 			break;
 		case P.ADD_DECAY: {
 			// time for a partial an octave above the fundamental to halve
@@ -380,7 +380,7 @@ public class FancyParam {
 		case P.EXC1_POSITION:
 		case P.EXC2_POSITION:
 			// share of the string length from its end; ½ = the middle
-			result = value > 0 ? FORMAT_INT.format(ExciterOscillator.positionFraction(value) * 100) + "%" : "Off";
+			result = value > 0 ? FORMAT_INT.format(ExciterOscillator.positionFraction(value) * 100) + " %" : "Off";
 			break;
 		case P.OSC2_SYNC:
 		case P.FILTER1_ENV_VELOCITY_SENS:

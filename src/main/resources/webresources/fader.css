@@ -257,13 +257,12 @@ body.fui {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-/* Panic: a crossed-out note in a stop sign (no triangle or "!": that read
-   as a warning) */
-#topbar .panicbtn svg {
-  stroke-width: 1.8;
-}
+/* Panic: a red stop sign with a note cut out of it, "sounding notes
+   stop" (no triangle or "!": that read as a warning; no slash: an outlined
+   octagon with a slash read as a "not allowed" circle at 20 px, and a grey
+   solid one as a badge: the red makes it a stop sign). The MIDI LED's red. */
 #topbar .panicbtn svg .fill {
-  fill: currentColor;
+  fill: #d9483b;
   stroke: none;
 }
 /* page tabs on the left, the patch group (and settings) on the right */
