@@ -322,17 +322,17 @@ function granOsc(n) {
 // one for every engine, always the lower half, on both oscillators. Above it
 // sits the oscillator's Tune, whatever the engine.
 // VA: each oscillator's own sub, dividing its cycles (OSC 2's with Sync 2 on:
-// OSC 1's), under a headline as every extra: its level, its divider (÷3 and
+// OSC 1's), under a headline as every extra: its wave, its divider (÷3 and
 // ÷5 are subharmonics, an octave and a fifth, two octaves and a major third
-// down) and its wave, both stepped faders: lists get too thin to touch there.
+// down), both stepped faders (lists get too thin to touch there), its level.
 // Three columns in the extra's two (inner).
 const SUB_PATHS = { 1: "/osc/sub", 2: "/osc/2/sub" };
 const vaSub = (n) => ({
 	id: `sub${n}`, engine: "blep", title: "Sub", span: 2, side: true, inner: 3,
 	controls: [
-		{ kind: "fader", path: `${SUB_PATHS[n]}/volume`, label: "Level", col: 1 },
+		{ kind: "fader", path: `${SUB_PATHS[n]}/wave`, label: "Wave", steps: 3, glyphs: "wave", col: 1 },
 		{ kind: "fader", path: `${SUB_PATHS[n]}/divide`, label: "Divide", steps: 4, col: 2 },
-		{ kind: "fader", path: `${SUB_PATHS[n]}/wave`, label: "Wave", steps: 3, glyphs: "wave", col: 3 },
+		{ kind: "fader", path: `${SUB_PATHS[n]}/volume`, label: "Level", col: 3 },
 	],
 });
 // Table: every wave of the set, the one Wave stands at lit
