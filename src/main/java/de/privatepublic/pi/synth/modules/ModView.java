@@ -242,6 +242,10 @@ public final class ModView {
 			plain(out, s, wave, n == 0 ? P.FM1_AMOUNT : P.FM2_AMOUNT);
 			plain(out, s, pw, n == 0 ? P.FM1_FEEDBACK : P.FM2_FEEDBACK);
 			return;
+		case GRANULAR: // GranularOscillator: Wave n moves Position, PW n Width (the playhead's run is not shown)
+			plain(out, s, wave, n == 0 ? P.GRAN1_POSITION : P.GRAN2_POSITION);
+			plain(out, s, pw, n == 0 ? P.GRAN1_WIDTH : P.GRAN2_WIDTH);
+			return;
 		case ADDITIVE: {
 			final int last = ADD[n].length - 1;
 			final int waveDest = Math.round(P.VAL[n == 0 ? P.ADD1_WAVE_DEST : P.ADD2_WAVE_DEST] * last);
