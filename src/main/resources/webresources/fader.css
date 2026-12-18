@@ -2949,9 +2949,10 @@ body.desk #limiter > i {
 /* tempo (tempo.js), under the limiter: a button (outlined, unlike the
    recessed LIM display) opening the Tempo dialog. A quarter note for "BPM",
    as in a score's tempo mark (♩ = 120); the number in tabular figures so it
-   doesn't jitter; a small lamp in the top right corner, off the text's line
-   (the strip is narrow): lit while a MIDI clock is followed, a ring while
-   its last tempo is held, none for the internal tempo */
+   doesn't jitter. The note tells where the tempo comes from, as the lamps
+   do (lit = on, a ring = held): plain for the internal tempo, lit in the
+   FX colour while a MIDI clock is followed, its head a ring in that colour
+   while the lost clock's last tempo is held */
 #outstrip .tempobtn {
   position: relative;
   margin: 0 6px;
@@ -2975,20 +2976,16 @@ body.desk #limiter > i {
   width: 7px;
   height: 14px;
   fill: currentColor;
+  overflow: visible;
 }
-#outstrip .tempobtn.ext::before,
-#outstrip .tempobtn.held::before {
-  content: "";
-  position: absolute;
-  top: 3px;
-  right: 3px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px var(--tint-fx);
+#outstrip .tempobtn.ext svg.note,
+#outstrip .tempobtn.held svg.note {
+  color: var(--tint-fx);
 }
-#outstrip .tempobtn.ext::before {
-  background: var(--tint-fx);
+#outstrip .tempobtn.held svg.note ellipse {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
 }
 
 /* ---- waveform / harmonics display in the OSC modules (fader-scope.js) ---- */
