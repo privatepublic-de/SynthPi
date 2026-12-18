@@ -388,10 +388,7 @@ class Patches {
 		if (!this.noMatch) return; // no list yet
 		const types = (this.vocab && this.vocab.type) || [];
 		const picked = this.filter.type || [];
-		const rank = (t) => {
-			const i = types.indexOf(t);
-			return i < 0 ? types.length : i;
-		};
+		const byName = (a, b) => typeOrder(types, a, b);
 		const groupType = (item) => {
 			if (picked.length === 0 || picked.includes(item.type)) return item.type;
 			return picked.find((t) => item.tags.includes(t)) ?? item.type;
@@ -401,7 +398,7 @@ class Patches {
 		const frag = document.createDocumentFragment();
 		this.heads = [];
 		const rows = this.items.map((item) => ({ item, type: groupType(item) }));
-		rows.sort((a, b) => rank(a.type) - rank(b.type) || a.item.base - b.item.base);
+		rows.sort((a, b) => byName(a.type, b.type) || a.item.base - b.item.base);
 		// a header for each type; the group key hides it with its rows
 		let lastType = null;
 		for (const { item, type } of rows) {
@@ -425,6 +422,27 @@ class Patches {
 		list.textContent = "";
 		list.appendChild(frag);
 		list.scrollTop = scroll;
+	}
+
+	/** The list is a grid of two columns filled row by row; each type's
+	 * shown patches should read down the left column, then down the right.
+	 * So the rows of each group are put in the order that fills it that way
+	 * (left of row r: the r-th, right: the r-th of the second half), the
+	 * hidden ones after them. this.items and this.order keep name order,
+	 * for previous / next. */
+	_columnOrder() {
+		for (const h of this.heads || []) {
+			const mine = this.items.filter((item) => item.group === h.group);
+			const shown = mine.filter((item) => !item.el.hidden);
+			const rows = Math.ceil(shown.length / 2);
+			const els = [];
+			for (let r = 0; r < rows; r++) {
+				els.push(shown[r].el);
+				if (r + rows < shown.length) els.push(shown[r + rows].el);
+			}
+			for (const item of mine) if (item.el.hidden) els.push(item.el);
+			h.el.after(...els);
+		}
 	}
 
 	/** Centre the loaded patch in the open patch list (the list scrolls,
@@ -626,6 +644,7 @@ class Patches {
 		// User alone picked and none there: say how to make one
 		const userEmpty = !hasUser && f.source.length === 1 && f.source[0] === SOURCE_TAGS.user;
 		for (const h of this.heads || []) h.el.hidden = !shownGroups.has(h.group);
+		this._columnOrder();
 		if (this.userEmpty) this.userEmpty.hidden = !userEmpty;
 		// nothing passes the filter (unless the User note says why)
 		if (this.noMatch) this.noMatch.hidden = this.order.length > 0 || userEmpty;
@@ -1052,9 +1071,18 @@ const PAIR_ORDER = {
 	auto: [...OSC_ENGINES.map((e) => e.name), "Mono", "Glide"],
 };
 
+/** Types by name, the same in the list's headers and the chips; Template
+ * (only listed while picked) last, then Untagged or a type the vocabulary
+ * lost. */
+function typeOrder(types, a, b) {
+	const rank = (t) => (!types.includes(t) ? 2 : t === TEMPLATE_TAG ? 1 : 0);
+	return rank(a) - rank(b) || a.localeCompare(b, "en", { sensitivity: "base" });
+}
+
 /** The vocabulary of a facet in display order (unknown tags at the end). */
 function displayOrder(vocab, facet) {
 	const tags = vocab[facet] || [];
+	if (facet === "type") return [...tags].sort((a, b) => typeOrder(tags, a, b));
 	const pref = PAIR_ORDER[facet];
 	if (!pref) return tags;
 	return [...pref.filter((t) => tags.includes(t)), ...tags.filter((t) => !pref.includes(t))];
