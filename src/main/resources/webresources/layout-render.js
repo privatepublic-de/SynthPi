@@ -242,14 +242,14 @@ function gridPlace(mod) {
 
 /** an oscillator's block: its number as a badge and its engine's name as
  * the title (a tap on either selects the block; on the selected one the
- * engine opens its drop-down, fader.js wireOscBlocks), OSC 2's tuning while
+ * engine opens its drop-down, fader.js wireOscBlocks), its tuning while
  * its Tune faders are away, then its modules */
 function block(mod) {
 	const n = mod.osc;
 	return `<div${attrs([["class", "mod oscblock"], ["data-mod", mod.id], ["data-osc-n", n]])}>` +
 		`<header><button type="button" class="oscname" title="Select ${esc(mod.title)}: shows what belongs to it" aria-label="${esc(mod.title)}">${n}</button>` +
 		`<div${attrs([["class", "pick enginepick"], ["data-osc", ENGINE_PATHS[n]], ["data-list", OSC_ENGINES.map((e) => e.name).join(",")], ["data-stay", true], ["data-name", `${mod.title} engine`]])}></div>` +
-		(n === 2 ? '<span class="tuneval" title="OSC 2 tuning"></span>' : "") +
+		`<span class="tuneval" title="${esc(mod.title)} tuning"></span>` +
 		`<span class="sp"></span>${headerItems(mod.header, mod)}</header>` +
 		mod.parts.map((m) => module(m, m.side ? "part side" : "part")).join("") +
 		"</div>";

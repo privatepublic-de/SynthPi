@@ -17,7 +17,7 @@
 //   parts     an oscillator's block (osc: 1, 2): one frame and header (its
 //             name, its engine as a drop-down) around modules of its own:
 //             a module per engine, and beside it (side: true) what only the
-//             selected oscillator shows: OSC 2's Tune, its engine's extra
+//             selected oscillator shows: its Tune, its engine's extra
 //             (Sub, Wave Set, Partials, Fade, FM Depth; fader.js wireOscBlocks)
 //   shared    the module's parameters act on both oscillators: its title
 //             says "1+2" while both have its engine
@@ -198,13 +198,15 @@ function addOsc(n) {
 	};
 }
 
-const OSC2_TUNE = {
-	id: "osc2tune", title: "Tune", span: 2, side: true,
+/** an oscillator's tuning against the played key; OSC 2's Semi is the
+ * matrix's Pitch 2 column (OSC 1 has none: Pitch moves both) */
+const tune = (n) => ({
+	id: `osc${n}tune`, title: "Tune", span: 2, side: true,
 	controls: [
-		{ kind: "fader", path: "/osc/2/tuning", label: "Semi", bipolar: true, serverLabel: true, col: 1, mod: 1 },
-		{ kind: "fader", path: "/osc/2/tuning/fine", label: "Fine", bipolar: true, serverLabel: true, col: 2 },
+		{ kind: "fader", path: `/osc/${n}/tuning`, label: "Semi", bipolar: true, serverLabel: true, col: 1, ...(n === 2 ? { mod: 1 } : {}) },
+		{ kind: "fader", path: `/osc/${n}/tuning/fine`, label: "Fine", bipolar: true, serverLabel: true, col: 2 },
 	],
-};
+});
 // how the voice plays: Mono, OSC 2's hard sync to OSC 1, and Glide in the
 // second row, level with Mix's lower faders beside it
 const GLIDE = {
@@ -318,7 +320,7 @@ function granOsc(n) {
 }
 // The engines' extras, beside their oscillator's controls while it is selected:
 // one for every engine, always the lower half, on both oscillators. Above it
-// sits OSC 2's Tune; on OSC 1 that quarter stays empty, whatever the engine.
+// sits the oscillator's Tune, whatever the engine.
 // VA: each oscillator's own sub, dividing its cycles (OSC 2's with Sync 2 on:
 // OSC 1's); the wave as a strip of glyphs over the level fader and its divider:
 // ÷3 and ÷5 are subharmonics, an octave and a fifth, two octaves and a major
@@ -395,7 +397,7 @@ const oscBlock = (n) => ({
 	header: [{ kind: "view", engine: "add", view: addOsc(n).view }, { kind: "modbtn", engine: "add", osc: n }],
 	parts: [
 		...[vaOsc(n), tableOsc(n), addOsc(n), excOsc(n), fmOsc(n), granOsc(n)].map((m) => ({ ...m, inner: m.span < 3 ? m.span : undefined })),
-		...(n === 2 ? [OSC2_TUNE] : []),
+		tune(n),
 		vaSub(n), waveSet(n), partials(n), ring(n), fmDepth(n), sample(n),
 	],
 });

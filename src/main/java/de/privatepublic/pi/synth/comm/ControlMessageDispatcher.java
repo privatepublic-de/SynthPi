@@ -351,7 +351,7 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 					if (pi != null) {
 						int i = pi;
 						P.set(i, Float.valueOf(parts[1]));
-						if (i==P.OSC2_TUNING || i==P.OSC2_TUNING_FINE) {
+						if (i==P.OSC2_TUNING || i==P.OSC2_TUNING_FINE || i==P.OSC1_TUNING || i==P.OSC1_TUNING_FINE) {
 							MidiHandler.sendPitchBendNotification();
 						}
 						update(session, i);

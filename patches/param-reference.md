@@ -34,6 +34,7 @@ All `*/depth/*` matrix cells default to **0.5 (neutral)** except the two LFO 1 d
 | /osc/mode · /osc/2/mode | 0 · 0 | BLEP (VA) on both |
 | /osc/1/wave · /osc/2/wave | .3333 · .5 | tri · saw (BLEP) |
 | /osc/2/tuning · /tuning/fine | .5 · .6667 | 0 st · +1.23 ct |
+| /osc/1/tuning · /tuning/fine | .5 · .5 | 0 st · 0 ct (params 362 · 363, from 2026-12-18; older patches have none: untuned) |
 | /osc/mix · /osc/gain | .5 · .8 | equal (gains sin / cos of π/2·mix, `P.mixGain`) · 0.307 per-osc scale |
 | /osc/1/pw · /osc/2/pw | .5 · .5 | the plain wave: square pulse; sine / tri / saw unbent. The fader is "Shape" (bipolar, centre .5) and shapes every VA wave (clamped .05–.95): pulse width, sine phase distortion (peak at pw; steepness limited to 4 samples per half), triangle skew (peak at pw; near the ends a ramp), double saw (plus a copy |pw−.5| of a cycle later, RMS-levelled; ends ≈ octave saw) |
 | /osc/2/keytrack | 1 | on |
@@ -227,10 +228,10 @@ Applies to every engine's OSC2 / string 2 (BlepOscillator, WaveTableOscillator, 
 
 - **Sync** `/osc/2/sync` > 0: OSC2 phase is reset at OSC1's cycle start, with an 8-sample anti-click fade. It also works with ring (since v7). To hear it, tune OSC2 above OSC1 or sweep pitch 2. Exciter: tap jump (string keeps ringing).
 - **`/osc/2/keytrack`** = 0: OSC2 is fixed at C4 = 261.6 Hz (plus tuning). **BLEP only** (BlepOscillator.java:109-117).
-- **`/osc/2/tuning`** `round(c·24)` st, plus fine VALXC·100 ct. Applies to OSC2 / string 2 in all modes (P.java:1384-1386; OscillatorBase.java:68-79).
+- **`/osc/2/tuning`** `round(c·24)` st, plus fine VALXC·100 ct. Applies to OSC2 / string 2 in all modes (`P.detuneCents`; `OscillatorBase.setTargetFrequency`). **`/osc/1/tuning`** (and `/fine`) the same for OSC1 / string 1, each against the played key, at note-on and on a change (no per-sample cost, no matrix column: Pitch moves both). OSC2 synced follows OSC1's tuned cycles; OSC1's sub divides them.
 - **Glide** `/osc/gliderate` > 0: linear in Hz, from the last triggered note (global, also in poly) (OscillatorBase.java:57-79).
-  - **OSC1** takes **v⁴ seconds** whatever the interval: .5 = 62 ms, .6 = 130 ms, .7 = 240 ms, .8 = 410 ms, .9 = 656 ms.
-  - **OSC2** starts at the previous note's *undetuned* frequency and uses the step size of the undetuned interval, but travels to its *detuned* target. With coarse `/osc/2/tuning` it slides much longer (e.g. ~19× for a 1-semitone step with OSC2 +12 st).
+  - **OSC1** untuned takes **v⁴ seconds** whatever the interval: .5 = 62 ms, .6 = 130 ms, .7 = 240 ms, .8 = 410 ms, .9 = 656 ms.
+  - A tuned oscillator (OSC2, or OSC1 with `/osc/1/tuning`) starts at the previous note's *undetuned* frequency and uses the step size of the undetuned interval, but travels to its *detuned* target. With a coarse tuning it slides much longer (e.g. ~19× for a 1-semitone step with OSC2 +12 st).
   - A repeated note has step 0 and jumps.
 - **Mono** `/osc/mono` > 0: one voice. While other keys are held, a new key is legato (no envelope retrigger). Releasing a key returns to the last held key, legato (AnalogSynth.java:251-305).
 
@@ -331,7 +332,7 @@ Starting points (unmeasured; check with PatchReport):
 | Decay | `/osc/n/exc/decay` | T60 = 0.05·600^v s; **1 = no extra loss** (:200-202,278). .25 = .25 s, .5 = 1.2 s, .6 = 2.3 s, .7 = 4.4 s, .8 = 8.4 s, .9 = 15.8 s |
 | Position | `/osc/n/exc/position` | pluck point β = v/2 (0 off, 1 = middle, notches even harmonics). A notch on the string's output, y = s − s(β·period ago), that fades in over v 0–.04; the level is fixed per note at the fader's value. Modulated by the PW n column: `v + Σ src·d` (Env 1/2 on VALC), followed in 2 ms |
 
-- String 2 is tuned by `/osc/2/tuning` and `/osc/2/tuning/fine`. Pitch-2 mods apply.
+- String 2 is tuned by `/osc/2/tuning` and `/osc/2/tuning/fine`, string 1 by `/osc/1/tuning` and `/osc/1/tuning/fine`. Pitch-2 mods apply to string 2.
 - The two strings are mixed by `/osc/mix`.
 - LFO → Wave n shifts Excite **once at note-on**, from the global LFO value: a per-note timbre variation, no re-excitation (:116-119). The depth adds to VALC (±1), so a depth d moves Excite by d/2 of the fader travel.
 - Velocity has no effect inside the string. Use amp/filter velocity or vel → filter.
@@ -752,3 +753,5 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 341 | `/osc/2/sub/volume` | OSC2_SUB_VOLUME | 0 |
 | 342 | `/osc/2/sub/divide` | OSC2_SUB_DIVIDE | 0 |
 | 343 | `/osc/2/sub/wave` | OSC2_SUB_WAVE | 0 |
+| 362 | `/osc/1/tuning` | OSC1_TUNING | 0.5 |
+| 363 | `/osc/1/tuning/fine` | OSC1_TUNING_FINE | 0.5 |

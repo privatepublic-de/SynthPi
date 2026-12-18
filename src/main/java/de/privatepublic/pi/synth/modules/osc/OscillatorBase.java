@@ -83,8 +83,8 @@ public abstract class OscillatorBase implements IOscillator {
 	}
 	
 	protected void setTargetFrequency(final float frequency) {
-		final float detunecents = P.detuneCents();
-		if (isSecond && detunecents!=0) {
+		final float detunecents = P.detuneCents(isSecond);
+		if (detunecents!=0) {
 			targetFrequency =  (float) (Math.pow(2d, detunecents)*frequency);
 		}
 		else {

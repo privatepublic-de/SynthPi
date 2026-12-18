@@ -180,6 +180,10 @@ public class SynthPiAudioClient implements AudioClient {
 			P.setDirectly(i, snapshot[i]);
 			P.set(i, snapshot[i]); // target = value: nothing left to interpolate
 		}
+		// setDirectly wrote every raw MIDI value from the 0–1 value, the bend's
+		// too: back to its centre, as setAll does (the UI's Bend strip reads it
+		// on every tune change and showed −100)
+		P.VAL_RAW_MIDI[P.PITCH_BEND] = 8192;
 		P.LAST_LOADED_PATCH_NAME = patchName;
 		P.LAST_LOADED_PATCH_TAGS = patchTags;
 		P.LAST_LOADED_PATCH_ID = patchId;

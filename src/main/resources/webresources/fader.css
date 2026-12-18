@@ -65,7 +65,7 @@ body {
 /* the OSC page: what both oscillators share (its tab, Voice, Mix) is a
    neutral warm white, so an engine's colour always means one oscillator: a
    module that belongs to an engine (an oscillator's, an extra: layout.js
-   `engine`) takes that engine's, OSC 2's Tune OSC 2's */
+   `engine`) takes that engine's, each oscillator's Tune its engine's */
 .catosc {
   --color: #e2dbd2;
   color: var(--color);
@@ -78,6 +78,10 @@ body {
 [data-engine="gran"] { --eng: var(--eng-gran); }
 .mod[data-engine] {
   --color: var(--eng);
+  color: var(--color);
+}
+.mod[data-mod="osc1tune"] {
+  --color: var(--engine1);
   color: var(--color);
 }
 .mod[data-mod="osc2tune"] {
@@ -1019,8 +1023,8 @@ body[data-osc-sel="1"] .oscblock[data-osc-n="2"] { grid-column: 6 / span 3; }
   grid-template-columns: repeat(var(--inner), minmax(0, 1fr));
 }
 /* beside them: the engine's extra in the lower half, its faders starting
-   where the engine's lower row does, OSC 2's Tune in the upper, so both stay
-   put whatever the engine and the oscillator */
+   where the engine's lower row does, the oscillator's Tune in the upper, so
+   both stay put whatever the engine and the oscillator */
 .mod.oscblock > .side {
   --head: 23px;
   grid-column: 4 / span 2;
@@ -1029,13 +1033,12 @@ body[data-osc-sel="1"] .oscblock[data-osc-n="2"] { grid-column: 6 / span 3; }
   border-radius: 0;
   border-left: 1px solid transparent;
 }
-.mod.oscblock > .side[data-mod="osc2tune"] {
+.mod.oscblock > .side[data-mod$="tune"] {
   --head: 26px;
   grid-row: 2;
   padding-bottom: 3px; /* its faders end where Mix's upper ones do */
 }
-/* the line beside them over the full height, also where OSC 1's upper
-   quarter is empty */
+/* the line beside them over the full height */
 .oscblock.core::before {
   content: "";
   grid-row: 2 / span 2;

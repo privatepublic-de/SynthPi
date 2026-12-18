@@ -54,6 +54,8 @@ public class FancyParam {
 		NAME[P.OSC1_WAVE_SET] = "Osc 1 Waveset";
 		NAME[P.OSC2_WAVE] = "Osc 2 Waveform";
 		NAME[P.OSC2_WAVE_SET] = "Osc 2 Waveset";
+		NAME[P.OSC1_TUNING] = "Osc 1 Tune";
+		NAME[P.OSC1_TUNING_FINE] = "Osc 1 Fine Tune";
 		NAME[P.OSC2_TUNING] = "Osc 2 Tune";
 		NAME[P.OSC2_TUNING_FINE] = "Osc 2 Fine Tune";
 		NAME[P.OSC2_SYNC] = "Sync Osc 2";
@@ -279,8 +281,9 @@ public class FancyParam {
 		float calculatedVal;
 		String result;
 		switch (paramindex) {
+		case P.OSC1_TUNING:
 		case P.OSC2_TUNING:
-			result = Math.round(P.VALC[P.OSC2_TUNING]*24)+" st";
+			result = Math.round(P.VALC[paramindex]*24)+" st";
 			break;
 		case P.MOD_RATE:
 		case P.LFO2_RATE:
@@ -515,13 +518,14 @@ public class FancyParam {
 		case P.GRAN2_ONCE:
 			result = value > 0 ? "On" : "Off";
 			break;
+		case P.OSC1_TUNING_FINE:
 		case P.OSC2_TUNING_FINE:
 		case P.FM1_FINE:
 		case P.FM2_FINE:
 			// Fine tune reads as cents (±100) — give it a unit so the value
 			// isn't ambiguous next to the unitless modulation amounts below.
 			// Same curve as P.detuneCents() (the VALXC quartic), so the label
-			// shows what OSC 2 plays: finer steps near 0, a decimal below 10 ¢.
+			// shows what the oscillator plays: finer steps near 0, a decimal below 10 ¢.
 			final float fc = (value-.5f)*2;
 			float cents = Math.signum(fc)*fc*fc*fc*fc*100;
 			if (Math.abs(cents) < 0.05f) cents = 0; // not "-0.0 ¢"

@@ -1297,19 +1297,23 @@ function wireOscBlocks() {
 			soon();
 		});
 	}
-	// OSC 2's tuning in its header, for when its faders are away: the
-	// semitones, else the cents, nothing at 0
-	const tuneval = document.querySelector(".tuneval");
+	// each oscillator's tuning in its header, for when its faders are away:
+	// the semitones, else the cents, nothing at 0
 	const tune = {};
 	const tuned = socket.batched(() => {
-		const t = ["/osc/2/tuning", "/osc/2/tuning/fine"].map((p) => tune[p]).find((x) => x && parseFloat(x));
-		tuneval.textContent = t ? (parseFloat(t) > 0 && !t.startsWith("+") ? `+${t}` : t) : "";
+		for (const n of [1, 2]) {
+			const t = [`/osc/${n}/tuning`, `/osc/${n}/tuning/fine`].map((p) => tune[p]).find((x) => x && parseFloat(x));
+			const text = t ? (parseFloat(t) > 0 && !t.startsWith("+") ? `+${t}` : t) : "";
+			for (const el of document.querySelectorAll(`.oscblock[data-osc-n="${n}"] .tuneval`)) el.textContent = text;
+		}
 	});
-	for (const p of ["/osc/2/tuning", "/osc/2/tuning/fine"]) {
-		socket.onLabel(p, (t) => {
-			tune[p] = t;
-			tuned();
-		});
+	for (const n of [1, 2]) {
+		for (const p of [`/osc/${n}/tuning`, `/osc/${n}/tuning/fine`]) {
+			socket.onLabel(p, (t) => {
+				tune[p] = t;
+				tuned();
+			});
+		}
 	}
 	show();
 }

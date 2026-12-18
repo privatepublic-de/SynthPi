@@ -142,7 +142,8 @@ function drawSpectrumPad(ctx, W, H, color, mags, s, grid, ink) {
 	const lv = s.lv;
 	if (lv.formant !== undefined || lv.focus !== undefined) window(lv.formant ?? s.formant, lv.focus ?? s.focus);
 }
-const tuning = { semi: 0.5, fine: 0.5 };
+/** each oscillator's Semi and Fine */
+const tuning = { 1: { semi: 0.5, fine: 0.5 }, 2: { semi: 0.5, fine: 0.5 } };
 /** Exciter: each string's settings (paths: layout.js EXC_PATHS) */
 const exc = {
 	1: { excite: 0.33, damping: 0.5, decay: 1, position: 0 },
@@ -193,10 +194,10 @@ function exciterBurst(excite, position, len = EXC_LEN) {
 	return buf;
 }
 
-/** OSC 2 pitch relative to OSC 1 (P.detuneCents): ±24 semitones + ±100 cents */
-function osc2Ratio() {
-	const c = (tuning.semi - 0.5) * 2;
-	const f = (tuning.fine - 0.5) * 2;
+/** An oscillator's pitch against the played key (P.detuneCents): ±24 semitones + ±100 cents */
+function tuneRatio(num) {
+	const c = (tuning[num].semi - 0.5) * 2;
+	const f = (tuning[num].fine - 0.5) * 2;
 	const cents = Math.round(c * 24) * 100 + Math.sign(f) * f ** 4 * 100;
 	return 2 ** (cents / 1200);
 }
@@ -251,7 +252,7 @@ const RING_DB = 48;
 function drawRing(num, ctx, x, y, w, h, color) {
 	const pad = 4, bottom = y + h - pad;
 	const cols = Math.max(8, Math.round(w - 4));
-	const freq = RING_BASE_HZ * (num === 1 ? 1 : osc2Ratio());
+	const freq = RING_BASE_HZ * tuneRatio(num);
 	const { lo, hi } = exciterRing(exc[num], freq, cols);
 	// the loudest sample per pixel column, as a filled level
 	const xOf = (c) => x + 2 + (c / (cols - 1)) * (w - 4);
@@ -667,14 +668,16 @@ export function initFaderScopes() {
 	onSample((num) => {
 		if (engineOf(num) === "gran") scheduleRender();
 	});
-	socket.onParam("/osc/2/tuning", (v) => {
-		tuning.semi = v;
-		if (engineOf(2) === "exc") scheduleRender();
-	});
-	socket.onParam("/osc/2/tuning/fine", (v) => {
-		tuning.fine = v;
-		if (engineOf(2) === "exc") scheduleRender();
-	});
+	for (const num of [1, 2]) {
+		socket.onParam(`/osc/${num}/tuning`, (v) => {
+			tuning[num].semi = v;
+			if (engineOf(num) === "exc") scheduleRender();
+		});
+		socket.onParam(`/osc/${num}/tuning/fine`, (v) => {
+			tuning[num].fine = v;
+			if (engineOf(num) === "exc") scheduleRender();
+		});
+	}
 	for (const num of [1, 2]) {
 		let last = engineOf(num);
 		socket.onParam(ENGINE_PATHS[num], (v) => {

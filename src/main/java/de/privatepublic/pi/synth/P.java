@@ -210,7 +210,7 @@ public class P {
 	}
 
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 362;
+	public static final int PARAM_STORE_SIZE = 364;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -896,6 +896,11 @@ public class P {
 	 * backwards at its start; no grain reads past it). Off (0) in older patches: they loop. */
 	public static final int GRAN1_ONCE = 360;
 	public static final int GRAN2_ONCE = 361;
+	/** OSC 1's tuning against the played key, as OSC 2's (OSC2_TUNING,
+	 * OSC2_TUNING_FINE): ±24 semitones, fine ±100 cents. 0.5 in older
+	 * patches: untuned. */
+	public static final int OSC1_TUNING = 362;
+	public static final int OSC1_TUNING_FINE = 363;
 
 	/**
 	 * One of these targets' modulation: every source times its depth (the
@@ -1036,6 +1041,8 @@ public class P {
 		OSC_PATH[OSC2_WAVE_SET] = "/osc/2/waveset";
 		OSC_PATH[OSC2_TUNING] = "/osc/2/tuning";
 		OSC_PATH[OSC2_TUNING_FINE] = "/osc/2/tuning/fine";
+		OSC_PATH[OSC1_TUNING] = "/osc/1/tuning";
+		OSC_PATH[OSC1_TUNING_FINE] = "/osc/1/tuning/fine";
 		OSC_PATH[OSC2_SYNC] = "/osc/2/sync";
 		OSC_PATH[OSC2_AM] = "/osc/2/am";
 		OSC_PATH[OSC_GLIDE_RATE] = "/osc/gliderate";
@@ -1509,6 +1516,8 @@ public class P {
 			d[MOD_PITCH2_AMOUNT] = .5f;
 			d[FILTER1_ENV_VELOCITY_SENS] = 0;
 			d[OSC2_TUNING] = .5f;
+			d[OSC1_TUNING] = .5f;
+			d[OSC1_TUNING_FINE] = .5f;
 			d[FILTER1_TRACK_KEYBOARD] = .5f;
 			d[FILTER2_TRACK_KEYBOARD] = .5f;
 			d[FILTER1_ON] = 0;
@@ -1990,8 +1999,12 @@ public class P {
 		setDirectly(OSC2_MODE, modeValue(osc2));
 	}
 
-	public static float detuneCents() {
-		return (Math.round(VALC[P.OSC2_TUNING]*24)*100+VALXC[P.OSC2_TUNING_FINE]*100)/OCTAVE_CENTS;
+	/** An oscillator's tuning in octaves: Semi in whole semitones plus Fine
+	 * (quartic, ±100 cents). */
+	public static float detuneCents(final boolean second) {
+		final int semi = second ? OSC2_TUNING : OSC1_TUNING;
+		final int fine = second ? OSC2_TUNING_FINE : OSC1_TUNING_FINE;
+		return (Math.round(VALC[semi]*24)*100+VALXC[fine]*100)/OCTAVE_CENTS;
 	}
 	
 }
