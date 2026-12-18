@@ -1086,8 +1086,18 @@ body:not(.same-engine) .both {
   margin: 0 2px 0 36px; /* clear of the block's frame */
   padding: 2px;
 }
+/* the line's full 30 px (26 + the well's 2 + 2), and a touch area that
+   reaches 10 px further down, over the plain Level / Divide names: the
+   options are the smallest targets on the Pi page (~27 px wide) */
 .mod.oscblock > .side.has-strip > .strip .option {
-  height: 24px;
+  position: relative;
+  z-index: 1; /* over the faders below, which take touches on their names */
+  height: 26px;
+}
+.mod.oscblock > .side.has-strip > .strip .option::after {
+  content: "";
+  position: absolute;
+  inset: -2px 0 -12px;
 }
 .mod.oscblock > .side.has-strip > .strip svg {
   width: 20px;
