@@ -78,8 +78,18 @@ const FINE = [
 const TOUCH_WHEEL_QUIET_MS = 1000;
 const touchesDown = new Set();
 let lastTouch = -Infinity;
+// Hover styles are for the mouse alone: a touch that starts a scroll in a
+// list left the item under the finger lit. html.touch-input switches them off
+// (the CSS's :where(html:not(.touch-input)) rules) from the first touch until
+// a mouse moves again. Not a (hover: hover) query: what the Pi's kiosk browser
+// reports for its touchscreen is not to be relied on.
 const touchSeen = (e) => {
+	if (e.pointerType === "mouse") {
+		if (e.type === "pointermove") document.documentElement.classList.remove("touch-input");
+		return;
+	}
 	if (e.pointerType !== "touch") return;
+	if (e.type === "pointerdown") document.documentElement.classList.add("touch-input");
 	lastTouch = performance.now();
 	if (e.type === "pointerdown") touchesDown.add(e.pointerId);
 	else if (e.type !== "pointermove") touchesDown.delete(e.pointerId);

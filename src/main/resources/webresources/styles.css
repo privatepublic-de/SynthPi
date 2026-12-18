@@ -107,7 +107,7 @@ body.restarting.connecting .row {
   padding: 0 8px;
   line-height: 1;
 }
-.modal-close:hover {
+:where(html:not(.touch-input)) .modal-close:hover {
   color: var(--tint-1);
 }
 .modal-section {
@@ -142,7 +142,7 @@ body.restarting.connecting .row {
   border-radius: var(--border-radius);
   font-size: 13px;
 }
-.patch-entry:hover {
+:where(html:not(.touch-input)) .patch-entry:hover {
   background-color: var(--color-dark);
 }
 .patch-entry .category {
@@ -158,7 +158,7 @@ body.restarting.connecting .row {
   text-decoration: none;
   border-radius: var(--border-radius);
 }
-.patch-delete:hover {
+:where(html:not(.touch-input)) .patch-delete:hover {
   background-color: var(--tint-1);
   color: #fff;
 }
@@ -314,7 +314,7 @@ body.restarting.connecting .row {
 body.learnmode {
   cursor: crosshair;
 }
-body.learnmode [data-osc]:hover {
+:where(html:not(.touch-input)) body.learnmode [data-osc]:hover {
   outline: 2px solid var(--tint-1);
   outline-offset: 2px;
 }

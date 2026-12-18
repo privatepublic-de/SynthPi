@@ -1928,7 +1928,7 @@ body:not([data-delay-type="digital"]) .digital-only .tf-why {
   padding: 4px 10px 4px 14px;
   background: var(--card);
 }
-.fui .modal .patch-entry:hover {
+:where(html:not(.touch-input)) .fui .modal .patch-entry:hover {
   background: var(--surface-hi);
 }
 .fui .modal .patch-entry .meta {
@@ -4089,7 +4089,7 @@ body.connecting #idle-screen {
   text-align: left;
   cursor: pointer;
 }
-.fui .slot-cell:hover {
+:where(html:not(.touch-input)) .fui .slot-cell:hover {
   background: var(--surface-hi);
 }
 .fui .slot-cell .sn {
@@ -4118,7 +4118,7 @@ body.connecting #idle-screen {
 .fui .slot-cell.empty:disabled {
   cursor: default;
 }
-.fui .slot-cell.empty:disabled:hover {
+:where(html:not(.touch-input)) .fui .slot-cell.empty:disabled:hover {
   background: none;
 }
 .fui .slot-cell.current,
