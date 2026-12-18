@@ -166,8 +166,8 @@ class Settings {
 				</div>
 				<div class="set-tab" data-tab="midi" role="tabpanel">
 					<label class="setting-row">${name("Pitch Bend Range")}<select name="pitchbendrange">${bendOptions}</select></label>
-					<label class="setting-row">${name("Pitch Bend: macOS Mode", "On for macOS; switch it if bends jump or go the wrong way")}${sw("pitchbendfix", s.pitchbendfix)}</label>
-					<label class="setting-row">${name("Follow MIDI Clock", "Synced LFOs, loops and delay follow an incoming clock; off: the tempo under Out")}${sw("midiclock", s.midiclock !== false)}</label>
+					<label class="setting-row">${name("Standard Pitch Bend", "On for macOS, off for some Linux drivers. Switch it if bends jump or go the wrong way")}${sw("pitchbendfix", s.pitchbendfix)}</label>
+					<label class="setting-row">${name("Follow MIDI Clock", "Synced LFOs, loops and delay follow an incoming clock. When off, the tempo button sets it")}${sw("midiclock", s.midiclock !== false)}</label>
 					<label class="setting-row">${name("Program Numbers From 0", "Slots count 0–127, like MIDI program changes")}${sw("programfrom0", s.programfrom0)}</label>
 				</div>
 				<div class="set-tab" data-tab="inputs" role="tabpanel">

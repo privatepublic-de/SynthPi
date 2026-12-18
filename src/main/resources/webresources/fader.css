@@ -2185,6 +2185,10 @@ body:not([data-delay-type="digital"]) .digital-only .tf-why {
   border-left: 1px solid var(--line);
   color: var(--engine1);
 }
+.fui #btn-random-engine .within {
+  margin-right: 5px;
+  color: var(--ink);
+}
 .fui #btn-random-engine .osc2 {
   color: var(--engine2);
 }
@@ -4475,7 +4479,7 @@ body.connecting #idle-screen {
   display: grid;
   gap: 8px;
 }
-.fui .init-engines { grid-template-columns: repeat(5, 1fr); }
+.fui .init-engines { grid-template-columns: repeat(3, 1fr); } /* six engines: two rows of three */
 .fui .init-styles { grid-template-columns: repeat(3, 1fr); }
 .fui .init-engine,
 .fui .init-style {

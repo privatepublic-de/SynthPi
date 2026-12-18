@@ -182,7 +182,7 @@ class Patches {
 				const [a, b] = [1, 2].map((n) => engineNameOf(socket.value(ENGINE_PATHS[n]) ?? 0));
 				engineName = a === b ? a : `${a} + ${b}`;
 				el.innerHTML = a === b ? a : `${a}<span class="plus">+</span><span class="osc2">${b}</span>`;
-				engineBtn.title = `A random ${engineName} patch`;
+				engineBtn.title = `A random patch with the same engines: ${engineName}`;
 			});
 			for (const path of Object.values(ENGINE_PATHS)) socket.onParam(path, name);
 		}
@@ -274,8 +274,8 @@ class Patches {
 		if (!btn) return;
 		btn.classList.toggle("modified", !!this.edited);
 		btn.classList.toggle("kept", !!this.keptName);
-		btn.title = this.edited ? "Load a patch (the current sound is edited)"
-			: this.keptName ? `Load a patch (${this.keptName}, edited, is kept: Back in the list)`
+		btn.title = this.edited ? "Load a patch. The current sound has changes."
+			: this.keptName ? `Load a patch. Your changes to ${this.keptName} are kept: Back in the list brings them back.`
 			: "Load a patch";
 	}
 
