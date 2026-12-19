@@ -82,6 +82,28 @@ public class P {
 			return shortName;
 		}
 	}
+
+	/** The Chorus's Type ({@link #CHORUS_TYPE}), stored as ordinal / 2 since patch format 21. */
+	public static enum ChorusType {
+		SWEEP("Sweep"), ENSEMBLE("Ensemble"), FLANGER("Flanger");
+		private final String label;
+		ChorusType(String label) {
+			this.label = label;
+		}
+		@Override
+		public String toString() {
+			return label;
+		}
+		/** the type a stored value selects */
+		public static ChorusType of(final float val) {
+			final ChorusType[] all = values();
+			return all[Math.max(0, Math.min(all.length - 1, Math.round(val * (all.length - 1))))];
+		}
+		/** the stored value of this type */
+		public float value() {
+			return ordinal() / (float) (values().length - 1);
+		}
+	}
 	
 	
 	public static String AUDIO_SYSTEM_NAME = "JavaSound";
@@ -210,7 +232,7 @@ public class P {
 	}
 
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 370;
+	public static final int PARAM_STORE_SIZE = 371;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -293,6 +315,8 @@ public class P {
 	
 	public static FilterType[] VAL_FILTER_TYPE_FOR = new FilterType[] {FilterType.LOWPASS, FilterType.ALLPASS};
 	public static FilterRouting VAL_FILTER_ROUTING = FilterRouting.SERIAL;
+	/** The Chorus's Type, decoded from {@link #CHORUS_TYPE}. */
+	public static ChorusType VAL_CHORUS_TYPE = ChorusType.SWEEP;
 	/** Each oscillator's engine (OSC_MODE, OSC2_MODE). */
 	public static OscillatorMode VAL_OSC1_MODE = OscillatorMode.WAVETABLE;
 	public static OscillatorMode VAL_OSC2_MODE = OscillatorMode.WAVETABLE;
@@ -775,8 +799,10 @@ public class P {
 	/** First of the 16 step values (0..1 = -1..1); not a control. */
 	public static final int TURING_STEP_FIRST = 265;
 	public static final int TURING_STEP_COUNT = 16;
-	/** Chorus mode: 0 the classic slow sweep, on = three-tap ensemble (Chorus.java); 0 keeps older patches unchanged */
-	public static final int CHORUS_ENSEMBLE = 281;
+	/** Chorus Type ({@link ChorusType}): Sweep, Ensemble, Flanger at 0, ½, 1
+	 * (Chorus.java). Until patch format 20 a switch: > 0 was Ensemble. The path
+	 * keeps its old name, stored patches carry it. */
+	public static final int CHORUS_TYPE = 281;
 	// Reverb (Freeverb): REVERB_ONE_KNOB is its Amount (wet/dry) since patch
 	// format 8; the room it also set is in Size / Damp now (PresetHandler.migrate
 	// derives them from the old knob). Width and Pre-delay are new (1 and 0 =
@@ -919,6 +945,9 @@ public class P {
 	public static final int FM2_CONTOUR = 367;
 	public static final int ADD2_SHIMMER = 368;
 	public static final int FM2_KEY = 369;
+	/** The Flanger's feedback (Chorus Type Flanger only): bipolar, .5 = none,
+	 * the ends ±{@link de.privatepublic.pi.synth.modules.fx.Chorus#FLANGER_MAX_FEEDBACK}. */
+	public static final int CHORUS_FEEDBACK = 370;
 
 	/**
 	 * One of these targets' modulation: every source times its depth (the
@@ -973,6 +1002,7 @@ public class P {
 		REVERB_DAMP,
 		REVERB_WIDTH,
 		CHORUS_MOD_DEPTH,
+		CHORUS_FEEDBACK,
 		FILTER_PARALLEL_MIX,
 		OSC_NOISE_LEVEL,
 		OSC_GAIN,
@@ -1370,13 +1400,14 @@ public class P {
 		for (int i = 0; i < TURING_STEP_COUNT; i++) {
 			OSC_PATH[TURING_STEP_FIRST + i] = "/turing/step/" + (i + 1);
 		}
-		OSC_PATH[CHORUS_ENSEMBLE] = "/fx/chorus/ensemble";
+		OSC_PATH[CHORUS_TYPE] = "/fx/chorus/ensemble";
 		OSC_PATH[REVERB_SIZE] = "/fx/reverb/size";
 		OSC_PATH[REVERB_DAMP] = "/fx/reverb/damp";
 		OSC_PATH[REVERB_WIDTH] = "/fx/reverb/width";
 		OSC_PATH[REVERB_PREDELAY] = "/fx/reverb/predelay";
 		OSC_PATH[CHORUS_RATE] = "/fx/chorus/rate";
 		OSC_PATH[CHORUS_MOD_DEPTH] = "/fx/chorus/depth";
+		OSC_PATH[CHORUS_FEEDBACK] = "/fx/chorus/feedback";
 		OSC_PATH[MOD_LFO_RES1_AMOUNT] = "/mod/1/depth/res/1";
 		OSC_PATH[MOD_LFO2_RES1_AMOUNT] = "/mod/2/depth/res/1";
 		OSC_PATH[MOD_ENV1_RES1_AMOUNT] = "/mod/env/depth/res/1";
@@ -1558,6 +1589,7 @@ public class P {
 			d[REVERB_WIDTH] = 1f;
 			d[CHORUS_RATE] = .5f;
 			d[CHORUS_MOD_DEPTH] = .5f;
+			d[CHORUS_FEEDBACK] = .5f;
 			d[DELAY_RATE_RIGHT] = .66f;
 			d[MIDI_VELOCITY_CURVE] = 0.0f;
 
@@ -1954,6 +1986,9 @@ public class P {
 			break;
 		case FILTER_PARALLEL:
 			VAL_FILTER_ROUTING = FilterRouting.values()[(int)Math.round(val * (FilterRouting.values().length-1))];
+			break;
+		case CHORUS_TYPE:
+			VAL_CHORUS_TYPE = ChorusType.of(val);
 			break;
 		case OSC_MODE:
 			VAL_OSC1_MODE = selectedOscillatorMode(val);

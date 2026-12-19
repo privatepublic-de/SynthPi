@@ -87,7 +87,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 	private final float[] outputL = outputs[0];
 	private final float[] outputR = outputs[1];
 	
-	private final IProcessor chorus = new Chorus(25);
+	private final Chorus chorus = new Chorus(25);
 	private final IProcessor distort = new DistortionExp();
 	private final IProcessor bassBooster = new BassBooster();
 	private final Freeverb reverb = new Freeverb(P.SAMPLE_RATE_HZ, P.SAMPLE_BUFFER_SIZE);
@@ -144,8 +144,8 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 
 	/** All Sound Off: set from any thread, handled at the start of the next {@link #process}. */
 	private volatile boolean soundOffRequested = false;
-	/** Length of the All Sound Off output fade. 40 ms: voices are killed in 15 ms and
-	 * the chorus line (25 ms) holds only killed audio by the time the gain returns. */
+	/** Length of the All Sound Off output fade. 40 ms: voices are killed in 15 ms;
+	 * then the chorus (the Flanger's feedback rings on), delay and reverb lines are emptied. */
 	private final int soundOffFrames = Math.max(1, (int) (P.SAMPLE_RATE_HZ * 0.04f));
 	/** Frames left in the All Sound Off fade (audio thread only). */
 	private int soundOffLeft = 0;
@@ -166,7 +166,8 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 	 * {@link Clearable}); an effect in here is not processed. The first is
 	 * the one being cleared, at line {@link #clearLine}, sample {@link #clearPos}.
 	 */
-	private final Clearable[] clearQueue = new Clearable[4];
+	// a switch's chorus, delay and reverb, plus the other delay and reverb picked meanwhile
+	private final Clearable[] clearQueue = new Clearable[5];
 	private int clearCount = 0, clearLine = 0, clearPos = 0;
 	/** Samples zeroed per buffer: ~0.15 ms on the Pi 3B; a delay (2 × 120000)
 	 * takes 4 buffers, a reverb 1. */
@@ -253,7 +254,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		stagePeak(1, outputL, outputR, nframes);
 		bassBooster.process(nframes, outputs);
 		stagePeak(2, outputL, outputR, nframes);
-		chorus.process(nframes, outputs);
+		if (!isClearing(chorus)) chorus.process(nframes, outputs);
 		stagePeak(3, outputL, outputR, nframes);
 		// Select between tape and digital delay based on P.DELAY_TYPE.
 		// On a swap, the newly-selected delay is emptied (a slice per buffer,
@@ -308,6 +309,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 			}
 			if (soundOffLeft == 0) {
 				// the other reverb and delay are emptied when picked
+				queueClear(chorus);
 				queueClear(activeDelay);
 				queueClear(activeReverb);
 			}
@@ -329,6 +331,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 			}
 			if (switchLeft == 0) {
 				// the other reverb and delay are emptied when picked
+				queueClear(chorus);
 				queueClear(activeDelay);
 				queueClear(activeReverb);
 				switchHold = true;

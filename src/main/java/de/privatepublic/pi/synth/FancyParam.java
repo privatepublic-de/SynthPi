@@ -26,7 +26,8 @@ public class FancyParam {
 		NAME[P.VOLUME] = "Volume";
 		NAME[P.OVERDRIVE] = "Overdrive";
 		NAME[P.CHORUS_DEPTH] = "Chorus";
-		NAME[P.CHORUS_ENSEMBLE] = "Chorus Ensemble";
+		NAME[P.CHORUS_TYPE] = "Chorus Type";
+		NAME[P.CHORUS_FEEDBACK] = "Flanger Feedback";
 		NAME[P.CHORUS_RATE] = "Chorus Rate";
 		NAME[P.CHORUS_MOD_DEPTH] = "Chorus Depth";
 		NAME[P.REVERB_ONE_KNOB] = "Reverb";
@@ -239,7 +240,7 @@ public class FancyParam {
 		case P.LFO2_SYNC: return new int[] { P.LFO2_RATE };
 		case P.TURING_SYNC: return new int[] { P.TURING_RATE };
 		case P.DELAY_SYNC: return new int[] { P.DELAY_RATE, P.DELAY_RATE_RIGHT };
-		case P.CHORUS_ENSEMBLE: return new int[] { P.CHORUS_RATE, P.CHORUS_MOD_DEPTH };
+		case P.CHORUS_TYPE: return new int[] { P.CHORUS_RATE, P.CHORUS_MOD_DEPTH };
 		case P.REVERB_TYPE: return new int[] { P.REVERB_SIZE };
 		default:
 			for (final EnvADSR.EnvelopeParamConfig c : ENV_CONFS) {
@@ -431,10 +432,12 @@ public class FancyParam {
 		case P.FILTER2_ENV_SYNC:
 		case P.AMP_ENV_SYNC:
 		case P.DELAY_SYNC:
-		case P.CHORUS_ENSEMBLE:
 		case P.TURING_SYNC:
 		case P.TURING_KEY:
 			result = value>0?"On":"Off";
+			break;
+		case P.CHORUS_TYPE:
+			result = P.ChorusType.of(value).toString();
 			break;
 		case P.FILTER_PARALLEL:
 //			result = value>0?"parallel":"serial";
@@ -583,14 +586,19 @@ public class FancyParam {
 		}
 		case P.CHORUS_RATE: {
 			// the slow LFO of the current mode
-			final float hz = Chorus.rateHz(P.IS[P.CHORUS_ENSEMBLE], value);
+			final float hz = Chorus.rateHz(P.VAL_CHORUS_TYPE, value);
 			result = hz < 1 ? FORMAT_FLOAT2.format(hz) + " Hz" : FORMAT_FLOAT.format(hz) + " Hz";
 			break;
 		}
 		case P.CHORUS_MOD_DEPTH: {
-			// the slow delay swing (±) of the current mode
-			final float ms = Chorus.depthMs(P.IS[P.CHORUS_ENSEMBLE], value);
+			// the slow delay swing (±) of the current type; the Flanger's longest delay
+			final float ms = Chorus.depthMs(P.VAL_CHORUS_TYPE, value);
 			result = (ms < 9.95f ? FORMAT_FLOAT : FORMAT_INT).format(ms) + " ms";
+			break;
+		}
+		case P.CHORUS_FEEDBACK: {
+			final int pc = Math.round(Chorus.flangerFeedback(value) * 100);
+			result = pc == 0 ? "0" : (pc > 0 ? "+" : "-") + Math.abs(pc) + " %";
 			break;
 		}
 		case P.REVERB_PREDELAY:

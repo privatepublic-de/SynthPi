@@ -26,9 +26,10 @@
 //             is /mod/env, Env 2 /mod/env/2). A UI may show them side by
 //             side or switch between them (`switch` names that group: the
 //             tabs switch the modules of that group only).
-//   ghost     "split" | "digital": shown but inactive unless
+//   ghost     "split" | "digital" | "flanger": shown but inactive unless
 //             filter routing is Parallel or Per OSC (serial
-//             routing is mono: no filter mix, no spread) / the delay is digital;
+//             routing is mono: no filter mix, no spread) / the delay is digital
+//             / the Chorus Type is Flanger;
 //             an inactive fader says why in its track (layout-render GHOST_WHY)
 //   scope     oscillator number: waveform display for that oscillator
 //   picture   "set" | "ring", with scope: the module is that picture alone,
@@ -463,8 +464,8 @@ export const PAGES = [
 		// two rows, two stacks: Color over Chorus, Delay over Reverb; the
 		// reverb's Type makes it one column wider than the delay above it,
 		// whose columns line up with the reverb's (Type over Type, Amount
-		// over Amount)
-		id: "fx", tab: "FX", tint: "catfx", cols: 10,
+		// over Amount); the Chorus's Feedback leaves a column free beside Color
+		id: "fx", tab: "FX", tint: "catfx", cols: 11,
 		piRows: "repeat(2, minmax(0, 1fr))",
 		modules: [
 			{
@@ -478,17 +479,18 @@ export const PAGES = [
 			},
 			{
 				// its type first, like the delay's
-				id: "chorus", title: "Chorus", span: 4, piRow: 2, piCol: "1 / span 4",
+				id: "chorus", title: "Chorus", span: 5, piRow: 2, piCol: "1 / span 5",
 				controls: [
-					{ kind: "select", path: "/fx/chorus/ensemble", label: "Type", options: ["Sweep", "Ensemble"], col: 1 },
+					{ kind: "select", path: "/fx/chorus/ensemble", label: "Type", options: ["Sweep", "Ensemble", "Flanger"], col: 1 },
 					{ kind: "fader", path: "/fx/chorus/drywet", label: "Amount", col: 2 },
 					{ kind: "fader", path: "/fx/chorus/rate", label: "Rate", bipolar: true, serverLabel: true, col: 3 },
 					{ kind: "fader", path: "/fx/chorus/depth", label: "Depth", bipolar: true, serverLabel: true, col: 4 },
+					{ kind: "fader", path: "/fx/chorus/feedback", label: "Feedback", bipolar: true, serverLabel: true, ghost: "flanger", col: 5 },
 				],
 			},
 			{
 				// its type and Sync in a column of their own, like the LFO's Shape
-				id: "delay", title: "Delay", span: 5, piRow: 1, piCol: "5 / span 5",
+				id: "delay", title: "Delay", span: 5, piRow: 1, piCol: "6 / span 5",
 				controls: [
 					{
 						kind: "select", path: "/fx/delay/type", label: "Type", options: ["Tape", "Digital"], col: 1,
@@ -502,7 +504,7 @@ export const PAGES = [
 			},
 			{
 				// its type first, like the chorus's and the delay's
-				id: "reverb", title: "Reverb", span: 6, piRow: 2, piCol: "5 / span 6",
+				id: "reverb", title: "Reverb", span: 6, piRow: 2, piCol: "6 / span 6",
 				controls: [
 					{ kind: "select", path: "/fx/reverb/type", label: "Type", options: ["Room", "Plate"], col: 1 },
 					{ kind: "fader", path: "/fx/reverb/oneknob", label: "Amount", col: 2 },

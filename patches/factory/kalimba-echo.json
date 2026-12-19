@@ -6,7 +6,7 @@
   "hint": "melodies and arpeggios; with the wheel up the tines ring on into a shimmer",
   "showcases": "the kalimba played once at its own speed with ping-pong echoes; the wheel brings in its frozen ring and lengthens the notes",
   "origin": "Granular pilot 1 (2026-12-17/18)",
-  "version": 20,
+  "version": 21,
   "date": 1797548999906,
   "samples": ["Kalimba.wav", "Kalimba.wav"],
   "params": [
@@ -370,6 +370,7 @@
     {"index": 366, "val": 0.5, "path": "/osc/1/fm/contour"},
     {"index": 367, "val": 0.5, "path": "/osc/2/fm/contour"},
     {"index": 368, "val": 0.0, "path": "/osc/2/add/shimmer"},
-    {"index": 369, "val": 0.5, "path": "/osc/2/fm/key"}
+    {"index": 369, "val": 0.5, "path": "/osc/2/fm/key"},
+    {"index": 370, "val": 0.5, "path": "/fx/chorus/feedback"}
   ]
 }

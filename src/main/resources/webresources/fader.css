@@ -1613,11 +1613,13 @@ body.notestrip-open .page[data-page="fx"] .mod {
 /* a name too wide for its column with the Pi's wider font, or in a
    target's pill, steps down a size (fitLabels in fader.js) instead
    of an ellipsis; it stays in its column, so neighbours keep their gap */
-.tf > label.fit-1 {
+.tf > label.fit-1,
+.select > .option.fit-1 {
   font-size: 12px;
   letter-spacing: -0.3px;
 }
-.tf > label.fit-2 {
+.tf > label.fit-2,
+.select > .option.fit-2 {
   font-size: 11px;
   letter-spacing: -0.4px;
 }
@@ -1727,26 +1729,32 @@ body.notestrip-open .page[data-page="fx"] .mod {
 
 /* ---- conditional controls (body data-* set by fader.js) ------------- */
 /* keep the column, show the control as an inactive ghost */
-/* serial routing is mono: filter 1·2 mix and stereo spread need Parallel or Per OSC */
+/* serial routing is mono: filter 1·2 mix and stereo spread need Parallel or Per OSC;
+   Time R is the digital delay's, Feedback the Flanger's */
 body[data-filter-routing="serial"] .split-only,
-body:not([data-delay-type="digital"]) .digital-only {
+body:not([data-delay-type="digital"]) .digital-only,
+body:not([data-chorus-type="flanger"]) .flanger-only {
   pointer-events: none;
 }
 body[data-filter-routing="serial"] .split-only:not(.tf),
 body:not([data-delay-type="digital"]) .digital-only:not(.tf),
+body:not([data-chorus-type="flanger"]) .flanger-only:not(.tf),
 body[data-filter-routing="serial"] .tf.split-only > label,
-body:not([data-delay-type="digital"]) .tf.digital-only > label {
+body:not([data-delay-type="digital"]) .tf.digital-only > label,
+body:not([data-chorus-type="flanger"]) .tf.flanger-only > label {
   opacity: 0.4; /* still legible on the Pi's panel, but clearly off */
 }
 /* a ghost fader: no track, no value, only an outline of where it goes and
    a short note at its top saying why (layout-render GHOST_WHY): an empty
    place, not a second control that looks stuck */
 body[data-filter-routing="serial"] .split-only .tf-track > :not(.tf-why),
-body:not([data-delay-type="digital"]) .digital-only .tf-track > :not(.tf-why) {
+body:not([data-delay-type="digital"]) .digital-only .tf-track > :not(.tf-why),
+body:not([data-chorus-type="flanger"]) .flanger-only .tf-track > :not(.tf-why) {
   display: none;
 }
 body[data-filter-routing="serial"] .split-only .tf-track,
-body:not([data-delay-type="digital"]) .digital-only .tf-track {
+body:not([data-delay-type="digital"]) .digital-only .tf-track,
+body:not([data-chorus-type="flanger"]) .flanger-only .tf-track {
   background: transparent;
   box-shadow: none;
   outline: 1px dashed var(--line);
@@ -1766,7 +1774,8 @@ body:not([data-delay-type="digital"]) .digital-only .tf-track {
   color: var(--ink-off);
 }
 body[data-filter-routing="serial"] .split-only .tf-why,
-body:not([data-delay-type="digital"]) .digital-only .tf-why {
+body:not([data-delay-type="digital"]) .digital-only .tf-why,
+body:not([data-chorus-type="flanger"]) .flanger-only .tf-why {
   display: flex;
 }
 

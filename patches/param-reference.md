@@ -245,9 +245,10 @@ Chain: overdrive → bass boost → chorus → delay → reverb → ×volume →
 | `/amp/bassboost` | + 80 Hz resonant BP × VAL, then × 1/(1+VAL): +10 dB @80 Hz at .5, +14.6 at 1 (BassBooster.java:35-46) | .2–.4 |
 | `/fx/spread` | width = 1−VAL: splits OSC1 → L, OSC2 → R (Parallel with both filters on: F1 → L, F2 → R). Mono in serial routing (AnalogSynthVoice.java:131-353,631) | .3–.7 |
 | `/fx/chorus/drywet` | wet = v², dry = 1−wet/2 (format 9 and older: wet = v, migrated as √v). Mono sum HP 100 Hz, 0..25 ms delay swept by a fixed **0.067 Hz** sine. R gets −wet, so wet partly cancels in mono (Chorus.java:37-72) | .45–.63 (wet .2–.4) |
-| `/fx/chorus/rate` | factor 8^(2v−1) on the mode's LFO rates (×⅛ … ×8, .5 = ×1 = as before): Sweep .067 Hz (bottom clamps at the LFO's .03 Hz), Ensemble .63 / 5.9 Hz. Label: the slow rate in Hz | .35–.65 |
-| `/fx/chorus/depth` | factor 2v on the delay swings (.5 = ×1): Sweep ±12.5 ms (0..50 ms at ×2, centred at half its travel), Ensemble ±1.3 / ±0.12 ms; 0 = a static delay. Label: the slow swing in ms | .3–.7 |
-| `/fx/chorus/ensemble` | > 0: **Ensemble** instead of the sweep: three taps around 7 ms, each moved ±1.3 ms at 0.63 Hz and ±0.12 ms at 5.9 Hz, taps 120° apart; L = (t1 + ½t2)·.75·wet, R = (t3 + ½t2)·.75·wet, no inversion (mono-safe). Same level as the sweep within 0.5 dB, same Pi load. Default 0 (older patches unchanged) | on for string machines and choirs |
+| `/fx/chorus/rate` | factor 8^(2v−1) on the type's LFO rates (×⅛ … ×8, .5 = ×1 = as before): Sweep .067 Hz (bottom clamps at the LFO's .03 Hz), Ensemble .63 / 5.9 Hz, Flanger .2 Hz. Label: the slow rate in Hz | .35–.65 |
+| `/fx/chorus/depth` | factor k = 2v on the delay swings (.5 = ×1): Sweep ±12.5 ms (0..50 ms at ×2, centred at half its travel), Ensemble ±1.3 / ±0.12 ms, Flanger from 0.2 ms up to 0.2·10^k ms (2 ms at .5, 20 ms at 1); 0 = a static delay. Label: the slow swing in ms, the Flanger's longest delay | .3–.7 |
+| `/fx/chorus/ensemble` (Type) | 0 **Sweep**, .5 **Ensemble**, 1 **Flanger** (`P.ChorusType`; until format 20 a switch, > 0 Ensemble, migrated to .5). Ensemble: three taps around 7 ms, each moved ±1.3 ms at 0.63 Hz and ±0.12 ms at 5.9 Hz, taps 120° apart; L = (t1 + ½t2)·.75·wet, R = (t3 + ½t2)·.75·wet, no inversion (mono-safe). Same level as the sweep within 0.5 dB, same Pi load. Flanger: one tap a side, swept by a triangle exponentially (notches move evenly in pitch) between 0.2 ms and the Depth's top, R 90° behind L; each side feeds its tap back (`/fx/chorus/feedback`); wet × (1 − ½·abs(fb)). Same level as the sweep within ~1.5 dB while it sweeps; static (Depth 0) at full feedback a comb peak can be +15 dB. Same cost as the others. Default 0 | Ensemble for string machines and choirs; Flanger for jets on pads, drums, guitars-ish plucks |
+| `/fx/chorus/feedback` | Flanger only (greyed otherwise): fb = (2v−1)·0.9, bipolar, .5 = none. + rings (jet, peaks at multiples of 1/delay), − hollow (peaks at odd multiples of 1/(2·delay)). Label: fb in %. Default .5 | ±.3–.7 |
 | `/fx/reverb/oneknob` (Amount) | wet = v², dry = 1−wet/2 (Freeverb.updateSettings; format 8 and older had wet = v^0.7, migrated as v^0.35). Before format 8 it also set the room: v7 patches load with Size = v, Damp = 1−.9v (`PresetHandler.migrate`; a knob at 0 keeps the default room) | .45–.62 (wet .2–.38) |
 | `/fx/reverb/size` | comb feedback = .7+.28·(.15+.9v): .742–.994; RT60 ≈ 0.7 s at 0, 1.4 s at .5, 4.1 s at .84, 33 s at 1, from the comb loop only (damping shortens the highs) (label: `Freeverb.decaySeconds`). Default .5 | .3–.7 |
 | `/fx/reverb/damp` | comb damping .4·v: 0 bright, 1 dark. Default .55 | .3–.7 |
@@ -690,7 +691,7 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 263 | `/turing/depth/lfo2amt` | MOD_TURING_LFO2AMT_AMOUNT | 0.5 |
 | 264 | `/turing/depth/lfo2rate` | MOD_TURING_LFO2RATE_AMOUNT | 0.5 |
 | 265–280 | `/turing/step/1..16` | TURING_STEP_FIRST + i | fixed random line |
-| 281 | `/fx/chorus/ensemble` | CHORUS_ENSEMBLE | 0 |
+| 281 | `/fx/chorus/ensemble` | CHORUS_TYPE | 0 |
 | 282 | `/fx/reverb/size` | REVERB_SIZE | 0.5 |
 | 283 | `/fx/reverb/damp` | REVERB_DAMP | 0.55 |
 | 284 | `/fx/reverb/width` | REVERB_WIDTH | 1 |
@@ -761,3 +762,4 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 367 | `/osc/2/fm/contour` | FM2_CONTOUR | 0.5 |
 | 368 | `/osc/2/add/shimmer` | ADD2_SHIMMER | 0 |
 | 369 | `/osc/2/fm/key` | FM2_KEY | 0.5 |
+| 370 | `/fx/chorus/feedback` | CHORUS_FEEDBACK | 0.5 |

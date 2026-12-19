@@ -6,7 +6,7 @@
   "hint": "chords, held; every voice drifts on its own; the wheel bends the overtones",
   "showcases": "free-running per-voice LFO 2 on pitch, LFO 1 warping the partial stretch, tape wow",
   "origin": "AI wild: Seasick",
-  "version": 20,
+  "version": 21,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -369,6 +369,7 @@
     {"index": 366, "val": 0.5, "path": "/osc/1/fm/contour"},
     {"index": 367, "val": 0.5, "path": "/osc/2/fm/contour"},
     {"index": 368, "val": 0.0, "path": "/osc/2/add/shimmer"},
-    {"index": 369, "val": 0.5, "path": "/osc/2/fm/key"}
+    {"index": 369, "val": 0.5, "path": "/osc/2/fm/key"},
+    {"index": 370, "val": 0.5, "path": "/fx/chorus/feedback"}
   ]
 }

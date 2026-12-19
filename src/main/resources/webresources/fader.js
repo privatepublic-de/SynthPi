@@ -673,8 +673,9 @@ function fitLabels() {
 	requestAnimationFrame(() => {
 		fitQueued = false;
 		// the desktop matrix's column heads too: a word wider than its
-		// ~23 px column in a narrow pane ("Amount", "Stretch") steps down
-		document.querySelectorAll(".page.shown:not(.mtx) .tf > label, .page.shown .mtx-map > .mtx-col").forEach((l) => {
+		// ~23 px column in a narrow pane ("Amount", "Stretch") steps down;
+		// and an option list's words ("Ensemble" in a two-column desktop pane)
+		document.querySelectorAll(".page.shown:not(.mtx) .tf > label, .page.shown .mtx-map > .mtx-col, .page.shown .select > .option:not(:has(svg))").forEach((l) => {
 			if (!l.clientWidth) return;
 			l.classList.remove("fit-1", "fit-2");
 			if (!tooWide(l)) return;
@@ -1327,6 +1328,9 @@ function wireOscBlocks() {
 function wireGhosts() {
 	socket.onParam("/fx/delay/type", (v) => {
 		document.body.dataset.delayType = v > 0 ? "digital" : "tape";
+	});
+	socket.onParam("/fx/chorus/ensemble", (v) => {
+		document.body.dataset.chorusType = ["sweep", "ensemble", "flanger"][Math.round(v * 2)] || "sweep";
 	});
 	socket.onParam("/filter/parallel", (v) => {
 		document.body.dataset.filterRouting = ["serial", "parallel", "perosc"][Math.round(v * 2)] || "serial";

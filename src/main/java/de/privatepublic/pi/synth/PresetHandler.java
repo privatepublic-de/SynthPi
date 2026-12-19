@@ -215,9 +215,12 @@ public class PresetHandler {
 	 *       Contour (decay … static … swell, {@code Contour}): both get the
 	 *       old Decay at the same time ({@code Contour.fromDecay}), off =
 	 *       static. Shimmer and FM Key split per oscillator the same way.</li>
+	 *   <li>21 — the Chorus's Ensemble switch became its Type: Sweep,
+	 *       Ensemble, Flanger at 0, ½, 1 ({@link P#CHORUS_TYPE}). A switch
+	 *       that was on is ½, Ensemble.</li>
 	 * </ul>
 	 */
-	public static final int CURRENT_PATCH_VERSION = 20;
+	public static final int CURRENT_PATCH_VERSION = 21;
 
 	/** Brings a patch's assembled parameter values (defaults + its own) from
 	 * {@code version} up to {@link #CURRENT_PATCH_VERSION}. */
@@ -319,6 +322,9 @@ public class PresetHandler {
 			v[P.FM1_CONTOUR] = v[P.FM2_CONTOUR] = Contour.fromDecay(v[P.FM_DECAY_V19]);
 			v[P.ADD2_SHIMMER] = v[P.ADD1_SHIMMER];
 			v[P.FM2_KEY] = v[P.FM1_KEY];
+		}
+		if (version < 21) {
+			v[P.CHORUS_TYPE] = v[P.CHORUS_TYPE] > 0 ? P.ChorusType.ENSEMBLE.value() : P.ChorusType.SWEEP.value();
 		}
 	}
 

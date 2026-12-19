@@ -675,7 +675,11 @@ public class Randomizer {
 		final boolean wild = a == Archetype.WILD;
 		if (enable(spacious ? .5f : .3f)) {
 			P.setDirectly(P.CHORUS_DEPTH, PresetHandler.wetFrom9(spacious ? range(.2f, .8f) : fullRange())); // ranges picked on the old law
-			if (enable(spacious ? .5f : .3f)) P.setDirectly(P.CHORUS_ENSEMBLE, 1f);
+			if (enable(spacious ? .5f : .3f)) P.setDirectly(P.CHORUS_TYPE, P.ChorusType.ENSEMBLE.value());
+			else if (enable(wild ? .4f : .15f)) {
+				P.setDirectly(P.CHORUS_TYPE, P.ChorusType.FLANGER.value());
+				P.setDirectly(P.CHORUS_FEEDBACK, range(.1f, .9f));
+			}
 			if (enable(.4f)) {
 				P.setDirectly(P.CHORUS_RATE, range(.3f, .75f));
 				P.setDirectly(P.CHORUS_MOD_DEPTH, range(.3f, .8f));

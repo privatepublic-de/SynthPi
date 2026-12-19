@@ -6,7 +6,7 @@
   "hint": "hold chords and let them breathe; the wheel shatters the glass into sparkles",
   "showcases": "a wine glass a fifth apart, the two playheads drifting in opposite directions, a slow LFO on Position",
   "origin": "Granular pilot 1 (2026-12-17/18)",
-  "version": 20,
+  "version": 21,
   "date": 1797548999906,
   "samples": ["Wine Glass.wav", "Wine Glass.wav"],
   "params": [
@@ -283,7 +283,7 @@
     {"index": 278, "val": 0.843304},
     {"index": 279, "val": 0.607419},
     {"index": 280, "val": 0.89254},
-    {"index": 281, "val": 1.0, "path": "/fx/chorus/ensemble"},
+    {"index": 281, "val": 0.5, "path": "/fx/chorus/ensemble"},
     {"index": 282, "val": 0.85, "path": "/fx/reverb/size"},
     {"index": 283, "val": 0.3, "path": "/fx/reverb/damp"},
     {"index": 284, "val": 1.0, "path": "/fx/reverb/width"},
@@ -370,6 +370,7 @@
     {"index": 366, "val": 0.5, "path": "/osc/1/fm/contour"},
     {"index": 367, "val": 0.5, "path": "/osc/2/fm/contour"},
     {"index": 368, "val": 0.0, "path": "/osc/2/add/shimmer"},
-    {"index": 369, "val": 0.5, "path": "/osc/2/fm/key"}
+    {"index": 369, "val": 0.5, "path": "/osc/2/fm/key"},
+    {"index": 370, "val": 0.5, "path": "/fx/chorus/feedback"}
   ]
 }

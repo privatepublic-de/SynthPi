@@ -323,7 +323,10 @@ public class SynthPiAudioClient implements AudioClient {
 				P.setDirectly(P.DELAY_WET, .3f);
 				P.setDirectly(P.REVERB_ONE_KNOB, .5f);
 				P.setDirectly(P.REVERB_TYPE, fx);
-				P.setDirectly(P.CHORUS_ENSEMBLE, fx);
+				// the three chorus types in turn, not per fx pass: a third pass
+				// would make the tours half as long again
+				P.setDirectly(P.CHORUS_TYPE, P.ChorusType.values()[segment % P.ChorusType.values().length].value());
+				P.setDirectly(P.CHORUS_FEEDBACK, .8f);
 				P.setDirectly(P.DELAY_TYPE, fx);
 				noteAll(warm, chord, ShortMessage.NOTE_ON);
 				renderBuffers(warm, buffers, wL, wR, SETTLE_HELD_BUFFERS);
@@ -834,7 +837,8 @@ public class SynthPiAudioClient implements AudioClient {
 				P.AMP_ENV_LOOP, 1f, P.AMP_ENV_SYNC, 1f, P.AMP_ENV_D, .2f, P.MOD_ENV1_D, .1f},
 			{P.DELAY_SYNC, 1f, P.DELAY_WET, .4f, P.DELAY_RATE, .9f, P.DELAY_RATE_RIGHT, .4f},
 			{P.DELAY_TYPE, 1f},
-			{P.CHORUS_ENSEMBLE, 1f, P.CHORUS_DEPTH, .5f, P.REVERB_ONE_KNOB, .5f, P.REVERB_PREDELAY, .5f},
+			{P.CHORUS_TYPE, P.ChorusType.ENSEMBLE.value(), P.CHORUS_DEPTH, .5f, P.REVERB_ONE_KNOB, .5f, P.REVERB_PREDELAY, .5f},
+			{P.CHORUS_TYPE, P.ChorusType.FLANGER.value(), P.CHORUS_DEPTH, .5f, P.CHORUS_FEEDBACK, .2f},
 			{P.REVERB_TYPE, 1f, P.REVERB_ONE_KNOB, .5f, P.REVERB_PREDELAY, .5f},
 		};
 		final float[] d = P.defaultValues();

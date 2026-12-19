@@ -6,7 +6,7 @@
   "hint": "hold chords: zither glides rain down around them; the wheel brings more drops",
   "showcases": "Dan Tranh glissandi sprayed wide with plucks scattered around them; the wheel brings more plucks",
   "origin": "Granular pilot 1 (2026-12-17/18)",
-  "version": 20,
+  "version": 21,
   "date": 1797548999906,
   "samples": ["Dan Tranh Glide.wav", "Dan Tranh.wav"],
   "params": [
@@ -370,6 +370,7 @@
     {"index": 366, "val": 0.5, "path": "/osc/1/fm/contour"},
     {"index": 367, "val": 0.5, "path": "/osc/2/fm/contour"},
     {"index": 368, "val": 0.0, "path": "/osc/2/add/shimmer"},
-    {"index": 369, "val": 0.5, "path": "/osc/2/fm/key"}
+    {"index": 369, "val": 0.5, "path": "/osc/2/fm/key"},
+    {"index": 370, "val": 0.5, "path": "/fx/chorus/feedback"}
   ]
 }
