@@ -335,7 +335,8 @@ public class Randomizer {
 			if (targetRoll == 0 && filter1on) {
 				P.setDirectly(P.MOD_FILTER1_AMOUNT, range(0.6f, 0.85f));
 			} else if (targetRoll == 1) {
-				if (va1) P.setDirectly(P.MOD_PW1_AMOUNT, range(0.65f, 0.85f));
+				// the Exciter reads Excite (Wave) at note-on only: move its Position (PW)
+				if (va1 || exc1) P.setDirectly(P.MOD_PW1_AMOUNT, range(0.65f, 0.85f));
 				else P.setDirectly(P.MOD_WAVE1_AMOUNT, range(0.6f, 0.8f));
 			} else {
 				P.setDirectly(P.MOD_PITCH_AMOUNT, wild ? range(.6f, .9f) : range(0.55f, 0.68f));
@@ -359,7 +360,7 @@ public class Randomizer {
 				} else {
 					P.setDirectly(P.MOD_LFO2_LFORATE_AMOUNT, plusHz(range(.3f, 2.5f)));
 				}
-			} else if (va2) {
+			} else if (va2 || exc2) {
 				P.setDirectly(P.MOD_LFO2_PW2_AMOUNT, range(0.65f, 0.85f));
 			} else {
 				P.setDirectly(P.MOD_LFO2_WAVE2_AMOUNT, range(0.6f, 0.8f));
@@ -380,7 +381,7 @@ public class Randomizer {
 			// .75-.88 is about ±6-40 % of the cutoff, .7-.85 a clear step in the shape
 			if (filter1on && enable(.6f)) {
 				P.setDirectly(P.MOD_TURING_FILTER1_AMOUNT, range(0.75f, 0.88f));
-			} else if (va1) {
+			} else if (va1 || exc1) {
 				P.setDirectly(P.MOD_TURING_PW1_AMOUNT, range(0.7f, 0.85f));
 			} else {
 				P.setDirectly(P.MOD_TURING_WAVE1_AMOUNT, range(0.7f, 0.85f));
