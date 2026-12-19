@@ -2218,9 +2218,13 @@ body.desk #patchlistwindow[data-view="banks"] {
   padding: 0;
   border-left: 1px solid var(--line);
 }
+/* the height spelled out: the Pi's WebKit doesn't stretch a flex item
+   inside a button */
 .fui #btn-random-engine .tile {
   display: flex;
   align-items: center;
+  height: 100%;
+  box-sizing: border-box;
   padding: 0 9px;
   color: var(--eng);
   background: color-mix(in srgb, var(--eng) 20%, transparent);
