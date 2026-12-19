@@ -15,7 +15,7 @@ import { socket } from "./socket.js";
 import * as modal from "./modal.js";
 import { isKiosk } from "./kiosk.js";
 import { initOnScreenKeyboard } from "./osk.js";
-import { OSC_ENGINES, ENGINE_PATHS, engineNameOf } from "./layout.js";
+import { OSC_ENGINES, ENGINE_PATHS, modeKeyOf } from "./layout.js";
 import { InitPicker } from "./initpicker.js";
 import { BankGrid, FACTORY_BANKS, USER_BANKS, isUserBank, onNumbering, parsePlace, setFromZero, slotLabel } from "./banks.js";
 
@@ -161,8 +161,8 @@ class Patches {
 		onClick("btn-init", () => this.initPicker.open());
 		onClick("patch-prev", () => this.step(-1));
 		onClick("patch-next", () => this.step(1));
-		// Randomize rolls any engines; its second part, named after the
-		// loaded sound's engines in their colours, keeps them
+		// Randomize rolls any engines; its second part keeps them: a tile
+		// per engine in its colour, one when both oscillators share it
 		let engineName = OSC_ENGINES[0].name;
 		const roll = async (engineOnly) => {
 			if (this.warnRandomize) {
@@ -178,15 +178,13 @@ class Patches {
 		onClick("btn-random-engine", () => roll(true));
 		const engineBtn = document.getElementById("btn-random-engine");
 		if (engineBtn) {
-			const el = engineBtn.querySelector(".enginename");
 			const name = socket.batched(() => {
-				const [a, b] = [1, 2].map((n) => engineNameOf(socket.value(ENGINE_PATHS[n]) ?? 0));
-				engineName = a === b ? a : `${a} + ${b}`;
-				// two engines: their names stacked, so the button stays narrow
-				// enough for the Pi's header beside Back
-				el.classList.toggle("two", a !== b);
-				el.innerHTML = a === b ? a : `<span>${a}</span><span class="osc2">${b}</span>`;
+				const keys = [1, 2].map((n) => modeKeyOf(socket.value(ENGINE_PATHS[n]) ?? 0));
+				const engines = [...new Set(keys)].map((k) => OSC_ENGINES.find((e) => e.key === k));
+				engineName = engines.map((e) => e.name).join(" + ");
+				engineBtn.innerHTML = engines.map((e) => `<span class="tile" data-engine="${e.key}">${e.name}</span>`).join("");
 				engineBtn.title = `A random patch with the same engines: ${engineName}`;
+				engineBtn.setAttribute("aria-label", `Randomize within ${engineName}`);
 			});
 			for (const path of Object.values(ENGINE_PATHS)) socket.onParam(path, name);
 		}
