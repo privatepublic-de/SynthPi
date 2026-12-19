@@ -32,8 +32,8 @@ import de.privatepublic.pi.synth.modules.mod.LFO;
  *
  * Each string has its own Excite and Damping: string 1 {@code OSC1_WAVE} /
  * {@code EXC1_DAMPING}, string 2 {@code EXC2_EXCITE} / {@code EXC2_DAMPING}.
- * The matrix Wave n column (LFO, the global one) shifts string n's Excite at
- * note start, the PW n column moves its Position, all sources, all the time.
+ * The matrix Wave n column (the global LFOs, the Turing machine, Wheel,
+ * Velocity and Key) shifts string n's Excite at note start, the PW n column moves its Position, all sources, all the time.
  *
  * Decay ({@code EXCn_DECAY}): an even loss per trip round the loop, set from
  * the pitch so the string falls 60 dB in {@link #decaySeconds} on every key
@@ -109,6 +109,7 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 	private final LFO lfo;
 	private final LFO lfo2;
 	private final int exciteIndex, dampingIndex, exciteLfoIndex, exciteLfo2Index, exciteTuringIndex, decayIndex, positionIndex;
+	private final int exciteWheelIndex, exciteVelIndex, exciteKeyIndex;
 	// Position's matrix column (PW n)
 	private final int posLfoIx, posEnv1Ix, posEnv2Ix, posPressIx, posKeyIx, posVelIx, posWheelIx, posLfo2Ix, posTuringIx;
 	/** per-sample fallback scratch (AnalogSynthVoice.USE_BUFFER_PATH = false) */
@@ -124,6 +125,9 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		exciteLfoIndex = isBase ? P.MOD_WAVE1_AMOUNT : P.MOD_WAVE2_AMOUNT;
 		exciteLfo2Index = isBase ? P.MOD_LFO2_WAVE1_AMOUNT : P.MOD_LFO2_WAVE2_AMOUNT;
 		exciteTuringIndex = isBase ? P.MOD_TURING_WAVE1_AMOUNT : P.MOD_TURING_WAVE2_AMOUNT;
+		exciteWheelIndex = isBase ? P.MOD_WHEEL_WAVE1_AMOUNT : P.MOD_WHEEL_WAVE2_AMOUNT;
+		exciteVelIndex = isBase ? P.MOD_VEL_WAVE1_AMOUNT : P.MOD_VEL_WAVE2_AMOUNT;
+		exciteKeyIndex = isBase ? P.MOD_KEY_WAVE1_AMOUNT : P.MOD_KEY_WAVE2_AMOUNT;
 		decayIndex = isBase ? P.EXC1_DECAY : P.EXC2_DECAY;
 		positionIndex = isBase ? P.EXC1_POSITION : P.EXC2_POSITION;
 		posLfoIx = isBase ? P.MOD_PW1_AMOUNT : P.MOD_PW2_AMOUNT;
@@ -157,6 +161,9 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		float waveval = P.VALC[exciteIndex] + LFO.GLOBAL.bufferedValueAt(0) * P.MOD_AMOUNT_COMBINED * P.VALXC[exciteLfoIndex]
 				+ LFO.GLOBAL2.bufferedValueAt(0) * P.MOD2_AMOUNT_COMBINED * P.VALXC[exciteLfo2Index]
 				+ P.TURING_GLOBAL * P.VALXC[exciteTuringIndex]; // with Key: this note's step
+		// the wheel as it is, this note's velocity and key (set by super.trigger)
+		waveval += P.VAL[P.MOD_WHEEL] * P.VALXC[exciteWheelIndex] + noteVelocity * P.VALXC[exciteVelIndex]
+				+ keyNorm * P.VALXC[exciteKeyIndex];
 		waveval = waveval < -1 ? -1 : (waveval > 1 ? 1 : waveval);
 		final float sinevol = Math.max(-waveval, 0);
 		final float sawvol = 1 - Math.abs(waveval);

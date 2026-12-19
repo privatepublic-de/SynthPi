@@ -160,9 +160,10 @@ export function shapeColumnName(c, pick) {
 	return name && `${name} ${osc}`;
 }
 /** …and, where an engine reads a Shape column from some sources only, those
- * (matrix rows): the Exciter's Excite is read at note start from the
- * synth-wide LFOs and the Turing machine (ExciterOscillator.trigger) */
-const SHAPE_SOURCES = { exc: { wave: [0, 1, 8] } };
+ * (matrix rows): the Exciter's Excite is read at note start, from the
+ * synth-wide LFOs, Wheel, Velocity, Key and the Turing machine, not the
+ * envelopes or pressure (ExciterOscillator.trigger, ModView.excite) */
+const SHAPE_SOURCES = { exc: { wave: [0, 1, 4, 6, 7, 8] } };
 /** whether source r (matrix row) moves anything through matrix column c now;
  * false for a Shape column its engine doesn't read at all, too */
 export function cellRead(c, r) {

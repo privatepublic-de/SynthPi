@@ -222,15 +222,24 @@ public final class ModView {
 	}
 
 	/** ExciterOscillator.trigger: Excite is read at note-on, so it has a range
-	 * but no live mark. Only the global LFOs and the Turing machine move it, on
-	 * the centred scale (VALC): half their sum in fader travel. */
+	 * but no live mark. The global LFOs, the Turing machine, Wheel, Velocity
+	 * and Key move it (not the envelopes or pressure), on the centred scale
+	 * (VALC): half their sum in fader travel. */
 	private static void excite(final Out out, final Sources s, final int column, final int param) {
-		if (!routed(LFO1, column) && !routed(LFO2, column) && !routed(TURING, column)) return;
-		final float[] lfos = new float[2], tm = new float[2];
-		s.sum(column, LFO1, LFO2, lfos);
-		s.sum(column, TURING, TURING, tm);
-		out.put(param, P.VAL[param] + .5f * (lfos[0] + tm[0]), P.VAL[param] + .5f * (lfos[1] + tm[1]));
+		float lo = 0, hi = 0;
+		boolean any = false;
+		for (final int src : EXCITE_SOURCES) {
+			if (!routed(src, column)) continue;
+			any = true;
+			final float d = depth(src, column), a = s.lo[src] * d, b = s.hi[src] * d;
+			lo += Math.min(a, b);
+			hi += Math.max(a, b);
+		}
+		if (any) out.put(param, P.VAL[param] + .5f * lo, P.VAL[param] + .5f * hi);
 	}
+
+	/** the sources Excite reads (layout.js SHAPE_SOURCES) */
+	private static final int[] EXCITE_SOURCES = { LFO1, LFO2, WHEEL, VEL, KEY, TURING };
 
 	private static void oscillator(final Out out, final Sources s, final int n, final P.OscillatorMode mode) {
 		final int pw = PW1 + n, wave = WAVE1 + n;

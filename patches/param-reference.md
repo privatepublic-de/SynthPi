@@ -123,7 +123,7 @@ LFO 2 works the same way with `/mod/2/amount` and the `*/lfo2amt` cells.
 |---|---|---|---|---|---|
 | Pitch All via env2/press/key/wheel | **OSC1 only**: OSC2 drops them, so they detune (BlepOscillator.java:510-515) | both | both | both | both |
 | PW columns | Width (pulse width, sine bend, triangle skew, double-saw offset) | — | `pwdest` control | Position n, all sources, while the string rings (format 17) | Feedback n (Env 1/2 on VALC, the rest VALXC, added to the fader) |
-| Wave columns | **—** (BLEP reads `VAL` raw) | frame position | `wavedest` control | LFO1/LFO2 rows only, Excite sampled **at note-on** from the global LFO (ExciterOscillator.java:117-119) | Amount n (VALXC, added to the fader before squaring) |
+| Wave columns | **—** (BLEP reads `VAL` raw) | frame position | `wavedest` control | Excite sampled **at note-on** from the global LFOs, Turing, Wheel, Velocity and Key; Env 1 / 2 and Pressure ignored (ExciterOscillator.trigger) | Amount n (VALXC, added to the fader before squaring) |
 | Ring via matrix | yes | yes | yes | **no**: `/osc/2/am` base only | yes |
 | sub, `/osc/2/keytrack` | yes | — | — | — | — |
 
@@ -335,7 +335,7 @@ Starting points (unmeasured; check with PatchReport):
 
 - String 2 is tuned by `/osc/2/tuning` and `/osc/2/tuning/fine`, string 1 by `/osc/1/tuning` and `/osc/1/tuning/fine`. Pitch-2 mods apply to string 2.
 - The two strings are mixed by `/osc/mix`.
-- LFO → Wave n shifts Excite **once at note-on**, from the global LFO value: a per-note timbre variation, no re-excitation (:116-119). The depth adds to VALC (±1), so a depth d moves Excite by d/2 of the fader travel.
+- LFO, Turing, Wheel, Velocity, Key → Wave n shift Excite **once at note-on** (the LFOs and Turing as their global values): a per-note timbre variation, no re-excitation (`ExciterOscillator.trigger`). Env 1 / 2 and Pressure don't reach it. The depth adds to VALC (±1), so a depth d moves Excite by d/2 of the fader travel.
 - Velocity has no effect inside the string. Use amp/filter velocity or vel → filter.
 - **Damping 0 + Decay 1 = a lossless loop that rings until the amp release.**
 - For plucks: amp S = 1, decay < 1 or damping > 0, R ~.3–.45.
