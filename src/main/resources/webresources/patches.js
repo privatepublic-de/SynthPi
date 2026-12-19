@@ -460,8 +460,8 @@ class Patches {
 		}
 	}
 
-	/** A row of `item` under the heading of `type`: its colour bar is that
-	 * type's, the lower half the other type's if it has two. */
+	/** A row of `item` under the heading of `type`: its upper type dot is
+	 * that type's, the lower one the other type's if it has two. */
 	_patchRow(item, type) {
 		const wrap = document.createElement("div");
 		wrap.className = "patch-row";
@@ -1246,10 +1246,12 @@ function typesOf(vocabTypes, tags) {
 	return tags.filter((t) => vocabTypes.includes(t)).sort((a, b) => typeOrder(vocabTypes, a, b));
 }
 
-/** Colours a row or slot's bar: the first type's, its lower half the
- * second's (--cat2; fader.css, styles.css). */
+/** Colours a row or slot's type dots on its left: one dot in the type's
+ * colour, two stacked (class types2, --cat2) for a second type (fader.css,
+ * styles.css). */
 function paintTypes(el, types) {
 	el.style.setProperty("--cat", typeColor(types[0] ?? ""));
+	el.classList.toggle("types2", types.length > 1);
 	if (types.length > 1) el.style.setProperty("--cat2", typeColor(types[1]));
 	el.title = types.filter(Boolean).join(" and ");
 }

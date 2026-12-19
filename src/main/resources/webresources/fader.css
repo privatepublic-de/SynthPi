@@ -1968,7 +1968,7 @@ body.desk #patchlistwindow[data-view="banks"] {
   align-self: stretch;
   min-width: 0;
   font-size: 16px;
-  padding: 4px 10px 4px 14px;
+  padding: 4px 10px 4px 26px;
   background: var(--card);
 }
 :where(html:not(.touch-input)) .fui .modal .patch-entry:hover {
@@ -4543,10 +4543,9 @@ body.connecting #idle-screen {
   gap: 6px;
   min-width: 0;
   min-height: 30px;
-  padding: 0 6px 0 7px;
+  padding: 0 6px 0 18px;
   background: var(--card);
   border: 0;
-  border-left: 4px solid var(--cat, var(--line));
   border-radius: 4px;
   position: relative;
   font-family: inherit;
@@ -4555,16 +4554,21 @@ body.connecting #idle-screen {
   text-align: left;
   cursor: pointer;
 }
-/* a second type: the lower half of the bar in its colour (patches.js paintTypes) */
+/* its type as a dot on the left, two stacked for two types (patches.js paintTypes) */
 .fui .slot-cell::before {
   content: "";
   position: absolute;
-  left: -4px;
+  left: 6px;
   top: 50%;
-  bottom: 0;
-  width: 4px;
-  border-bottom-left-radius: 4px;
-  background: var(--cat2, transparent);
+  width: 7px;
+  height: 7px;
+  margin-top: -3.5px;
+  border-radius: 50%;
+  background: var(--cat, var(--line));
+}
+.fui .slot-cell.types2::before {
+  margin-top: -8px;
+  box-shadow: 0 9px 0 var(--cat2);
 }
 .fui .slot-cell.empty::before {
   content: none;
