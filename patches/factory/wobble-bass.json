@@ -1,7 +1,7 @@
 {
   "slot": 6,
   "name": "Wobble Bass",
-  "tags": ["Bass", "Dirty", "Punchy"],
+  "tags": ["Bass", "Dirty", "Punchy", "Rhythmic"],
   "status": "approved",
   "hint": "mono bass notes held long; the wheel sets the wobble speed and depth",
   "showcases": "saw and square on a driven ladder, an LFO wobbling the cutoff that restarts with each note, its rate drifting a little",

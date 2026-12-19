@@ -1,7 +1,7 @@
 {
   "slot": 88,
   "name": "Stutter Mbira",
-  "tags": ["Perc", "FX"],
+  "tags": ["Perc", "FX", "Rhythmic"],
   "status": "approved",
   "hint": "hold a note or two: a steady mbira with a stutter under it; the wheel closes a ringing filter over both",
   "showcases": "OSC 2 a steady mbira, OSC 1 the Turing machine jumping its Position; the wheel closes a ringing filter",

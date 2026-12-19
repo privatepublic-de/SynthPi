@@ -120,6 +120,7 @@ class Patches {
 			this.loadWindow.querySelector(".listcontent").innerHTML = '<div class="loading">Loading patches …</div>';
 		}
 		modal.open(this.loadWindow);
+		this._fitShownBand(); // measured hidden before: now it has its width
 		this._scrollToCurrent();
 		socket.send("/command/listpatches", 1);
 	}
@@ -614,6 +615,11 @@ class Patches {
 		});
 	}
 
+	_fitShownBand() {
+		const band = this.bands && this.bands[this.filter.tab];
+		if (band && !band.hidden) requestAnimationFrame(() => fitTags(band));
+	}
+
 	_toggleFilter(facet, tag) {
 		const sel = this.filter[facet];
 		const i = sel.indexOf(tag);
@@ -680,6 +686,7 @@ class Patches {
 			t.el.querySelector(".n").textContent = picked || "";
 			this.bands[t.key].hidden = !on;
 		}
+		this._fitShownBand();
 		if (this.clearBtn) this.clearBtn.classList.toggle("zero", !this.search && !FACETS.some((k) => f[k].length > 0));
 		this.loadWindow.querySelectorAll(".patch-view button").forEach((b) => {
 			const on = b.dataset.view === f.view;
@@ -934,6 +941,8 @@ class Patches {
 				l.textContent = text;
 				const end = i + 1 < items.length ? items[i + 1][1] : GRID_COLUMNS + 1;
 				l.style.gridColumn = `${col} / ${end}`;
+				// over a group set off from the one before it (tagBand's group-start)
+				if (i > 0 && col === Math.ceil((this.vocab.character || []).length / 2) + 1) l.classList.add("group-start");
 				r.appendChild(l);
 			});
 			box.appendChild(r);
@@ -943,6 +952,7 @@ class Patches {
 		const plays = (this.vocab.behaviour || []).length;
 		labels([["Sound", 1], ["Plays", GRID_COLUMNS - Math.ceil(plays / 2) + 1]]);
 		box.appendChild(tagBand(this.vocab, "sound", make));
+		requestAnimationFrame(() => fitTags(box));
 		const foot = document.createElement("div");
 		foot.className = "save-foot";
 		const hint = document.createElement("span");
@@ -1087,7 +1097,7 @@ const FILTER_TABS = [
 const GRID_COLUMNS = 7;
 const PAIR_ORDER = {
 	character: ["Bright", "Dark", "Clean", "Dirty", "Warm", "Metallic", "Airy", "Hollow"],
-	behaviour: ["Punchy", "Slow", "Evolving", "Expressive"],
+	behaviour: ["Punchy", "Slow", "Rhythmic", "Evolving", "Expressive"],
 	auto: [...OSC_ENGINES.map((e) => e.name), "Mono", "Glide"],
 };
 
@@ -1122,8 +1132,17 @@ function tagBand(vocab, key, make) {
 		el.style.gridRow = String(row);
 		band.appendChild(el);
 	};
+	let lastCol = 0; // the last column taken so far
 	const pairs = (facet, tags, firstCol) => {
-		tags.forEach((tag, i) => chip(facet, tag, firstCol + Math.floor(i / 2), 1 + (i % 2)));
+		// a group that starts right after the one before it (Plays after
+		// Sound once Plays needs three columns) is set off by a gap and a rule
+		const abuts = lastCol > 0 && firstCol === lastCol + 1;
+		tags.forEach((tag, i) => {
+			const col = firstCol + Math.floor(i / 2);
+			chip(facet, tag, col, 1 + (i % 2));
+			if (abuts && col === firstCol) band.lastElementChild.classList.add("group-start");
+			lastCol = Math.max(lastCol, col);
+		});
 	};
 	const right = (n) => GRID_COLUMNS - Math.ceil(n / 2) + 1; // first column of a right-hand group
 	if (key === "type") {
@@ -1141,6 +1160,21 @@ function tagBand(vocab, key, make) {
 		pairs("auto", voice, right(voice.length));
 	}
 	return band;
+}
+
+/** Steps a chip's name down a font size, twice at most, where it is wider
+ * than its chip (the Pi's font runs wide: "Expressive" in a seventh of the
+ * dialog). Measured on the shown band only; counts change its room, so it
+ * runs after each count update. */
+function fitTags(root) {
+	root.querySelectorAll(".tag .t").forEach((t) => {
+		if (!t.clientWidth) return;
+		const chip = t.parentElement;
+		chip.classList.remove("fit-1", "fit-2");
+		if (t.scrollWidth <= t.clientWidth) return;
+		chip.classList.add("fit-1");
+		if (t.scrollWidth > t.clientWidth) chip.classList.replace("fit-1", "fit-2");
+	});
 }
 
 /** a name for the search: lower case, no accents */

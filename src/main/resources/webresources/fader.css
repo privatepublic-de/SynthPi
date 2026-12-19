@@ -2162,6 +2162,23 @@ body.desk #patchlistwindow[data-view="banks"] {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* a name wider than its chip steps down (fitTags in patches.js) */
+.fui .tag.fit-1 .t { font-size: 13px; }
+.fui .tag.fit-2 .t { font-size: 12px; letter-spacing: -0.2px; }
+/* a group right after another one (Plays after Sound): a gap and a rule */
+.fui .tag.group-start,
+.fui .tag-band-labels .group-start {
+  position: relative;
+  margin-left: 8px;
+}
+.fui .tag.group-start::before {
+  content: "";
+  position: absolute;
+  left: -7px;
+  top: 6px;
+  bottom: 6px;
+  border-left: 1px solid var(--line);
+}
 .fui .tag .n {
   font-size: 11px;
   color: var(--ink-off);
