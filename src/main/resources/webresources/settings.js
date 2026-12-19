@@ -201,8 +201,19 @@ class Settings {
 			brightness.addEventListener("input", () => {
 				content.querySelector(".displaybrightness-value").textContent = `${brightness.value} %`;
 				brightness.parentElement.style.setProperty("--pct", pct(brightness.value));
+				// The kiosk's WPE WebKit fires no "change" when a touch drag on a
+				// range input ends, so the value is also sent a moment after the
+				// last move (once: _changed skips a value already sent).
+				clearTimeout(this._brightnessTimer);
+				this._brightnessTimer = setTimeout(() => this._sendBrightness(), 250);
 			});
 		}
+	}
+
+	/** Sends the brightness slider's value unless it was already sent. */
+	_sendBrightness() {
+		const el = this.modalEl.querySelector('.settings-content [name="displaybrightness"]');
+		if (el && parseInt(el.value) !== this._lastSettings.displaybrightness) this._save();
 	}
 
 	/** Shows tab `key`, or the first one with something in it: System is
@@ -227,7 +238,12 @@ class Settings {
 	 * restarts the synth, so those ask first and go back if not. */
 	async _changed(e) {
 		const el = e.target;
-		if (!el.name) return; // the brightness slider: on release (change), not while dragged
+		if (!el.name) return;
+		if (el.name === "displaybrightness") {
+			clearTimeout(this._brightnessTimer);
+			this._sendBrightness();
+			return;
+		}
 		if (el.name === "audiodevicename") {
 			const now = this._lastSettings.audiodevicename || "";
 			if (el.value === now) return;
