@@ -35,7 +35,7 @@
 //   picture   "set" | "ring", with scope: the module is that picture alone,
 //             under its title (fader-scope.js), and has no controls
 //   samplePick with scope: the display is the Granular sample's button, its
-//             name in a chip in the corner (samples.js)
+//             name in a chip in the top right corner (samples.js)
 //   core      the page's main module(s), set apart so they read first: the
 //             two oscillators / strings, the filter, the amp envelope, the LFO
 //             (one per page at most, or one pair; FX and MTX have none)

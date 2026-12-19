@@ -1070,8 +1070,8 @@ body:not(.same-engine) .both {
   letter-spacing: -0.3px;
 }
 /* Granular's sample (layout.js granOsc, samples.js): the display is its
-   button, the name a chip in its top left corner, over the outline's quiet
-   edge. On the selected block a tap opens the list; on the other it selects
+   button, the name a chip in its top right corner, over the sample's end,
+   usually its quiet tail (the left one hid a pluck's attack). On the selected block a tap opens the list; on the other it selects
    that block first (fader.js wireOscBlocks), like the engine's name. */
 .oscblock.core .mod[data-engine="gran"] > .scope {
   cursor: pointer;
@@ -1079,7 +1079,7 @@ body:not(.same-engine) .both {
 .fui .samplepick {
   position: absolute;
   top: 3px;
-  left: 3px;
+  right: 3px;
   z-index: 1; /* over the live marks (grainview.js) */
   display: flex;
   align-items: center;
