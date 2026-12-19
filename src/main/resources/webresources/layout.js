@@ -159,6 +159,18 @@ export function shapeColumnName(c, pick) {
 	const name = key === "add" ? ADD_DESTS[pick ?? ADD_MTX_COLUMNS[c][2]] : SHAPE_NAMES[key][which];
 	return name && `${name} ${osc}`;
 }
+/** …and, where an engine reads a Shape column from some sources only, those
+ * (matrix rows): the Exciter's Excite is read at note start from the
+ * synth-wide LFOs and the Turing machine (ExciterOscillator.trigger) */
+const SHAPE_SOURCES = { exc: { wave: [0, 1, 8] } };
+/** whether source r (matrix row) moves anything through matrix column c now;
+ * false for a Shape column its engine doesn't read at all, too */
+export function cellRead(c, r) {
+	if (!(c in SHAPE_COLUMNS)) return true;
+	if (shapeColumnName(c) === null) return false;
+	const [osc, which] = SHAPE_COLUMNS[c];
+	return SHAPE_SOURCES[engineOf(osc)]?.[which]?.includes(Number(r)) ?? true;
+}
 /** matrix column (matrix.js TARGETS index) → [its destination pick, oscillator, default] */
 export const ADD_MTX_COLUMNS = {
 	2: ["/osc/1/add/pwdest", 1, 1],

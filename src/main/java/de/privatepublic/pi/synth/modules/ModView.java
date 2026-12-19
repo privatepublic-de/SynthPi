@@ -221,6 +221,17 @@ public final class ModView {
 		out.put(param, P.VAL[param] + sum[0], P.VAL[param] + sum[1]);
 	}
 
+	/** ExciterOscillator.trigger: Excite is read at note-on, so it has a range
+	 * but no live mark. Only the global LFOs and the Turing machine move it, on
+	 * the centred scale (VALC): half their sum in fader travel. */
+	private static void excite(final Out out, final Sources s, final int column, final int param) {
+		if (!routed(LFO1, column) && !routed(LFO2, column) && !routed(TURING, column)) return;
+		final float[] lfos = new float[2], tm = new float[2];
+		s.sum(column, LFO1, LFO2, lfos);
+		s.sum(column, TURING, TURING, tm);
+		out.put(param, P.VAL[param] + .5f * (lfos[0] + tm[0]), P.VAL[param] + .5f * (lfos[1] + tm[1]));
+	}
+
 	private static void oscillator(final Out out, final Sources s, final int n, final P.OscillatorMode mode) {
 		final int pw = PW1 + n, wave = WAVE1 + n;
 		switch (mode) {
@@ -235,8 +246,9 @@ public final class ModView {
 		case WAVETABLE:
 			plain(out, s, wave, n == 0 ? P.OSC1_WAVE : P.OSC2_WAVE);
 			return;
-		case EXITER: // Excite is read at note-on: nothing moves
+		case EXITER:
 			plain(out, s, pw, n == 0 ? P.EXC1_POSITION : P.EXC2_POSITION);
+			if (out.range) excite(out, s, wave, n == 0 ? P.OSC1_WAVE : P.EXC2_EXCITE);
 			return;
 		case FM:
 			plain(out, s, wave, n == 0 ? P.FM1_AMOUNT : P.FM2_AMOUNT);
@@ -416,8 +428,44 @@ public final class ModView {
 			s.sum(DEPTH2, LFO1, TURING, sum);
 			out.put(P.LFO2_AMOUNT_BASE, P.VAL[P.LFO2_AMOUNT_BASE] + sum[0], P.VAL[P.LFO2_AMOUNT_BASE] + sum[1]);
 		}
+		ampEnv(out, s);
 		delay(out, s);
 		return out.toString();
+	}
+
+	/** AnalogSynthVoice.scaleAmpEnv / EnvADSR.time: the Amp Env's Attack and
+	 * Time (Decay, Release) columns, read at note-on / off, scale the time by
+	 * 2^(±6 octaves); time = fader⁴, so the fader by 2^(1.5 · sum). With Loop
+	 * and Sync, Decay is a note value and isn't scaled. */
+	private static void ampEnv(final Out out, final Sources s) {
+		final float[] sum = new float[2];
+		if (matrixRange(P.MOD_LFO_ATTACK_AMOUNT, s, sum)) envTime(out, P.AMP_ENV_A, sum);
+		if (matrixRange(P.MOD_LFO_TIME_AMOUNT, s, sum)) {
+			if (!(P.IS[P.AMP_ENV_LOOP] && P.IS[P.AMP_ENV_SYNC])) envTime(out, P.AMP_ENV_D, sum);
+			envTime(out, P.AMP_ENV_R, sum);
+		}
+	}
+
+	/** lowest / highest P.matrixSum of the nine depths from first (all on the quartic curve) */
+	private static boolean matrixRange(final int first, final Sources s, final float[] out) {
+		float l = 0, h = 0;
+		boolean routed = false;
+		for (int src = 0; src < SOURCES; src++) {
+			final int ix = first + src;
+			if (Math.abs(P.VAL[ix] - 0.5f) <= NEUTRAL) continue;
+			routed = true;
+			final float a = s.lo[src] * P.VALXC[ix], b = s.hi[src] * P.VALXC[ix];
+			l += Math.min(a, b);
+			h += Math.max(a, b);
+		}
+		out[0] = Math.max(-1f, Math.min(1f, l));
+		out[1] = Math.max(-1f, Math.min(1f, h));
+		return routed;
+	}
+
+	private static void envTime(final Out out, final int param, final float[] sum) {
+		final float v = P.VAL[param];
+		out.put(param, v * (float) Math.pow(2, 1.5 * sum[0]), v * (float) Math.pow(2, 1.5 * sum[1]));
 	}
 
 	/** each envelope by its Attack parameter, as AnalogSynthVoice.envPosition counts them */

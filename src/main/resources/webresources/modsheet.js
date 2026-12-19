@@ -22,7 +22,7 @@
 
 import { socket } from "./socket.js";
 import { PATHS } from "./matrix.js";
-import { MATRIX, ADD_DESTS, ADD_MTX_COLUMNS, SHAPE_COLUMNS, ENGINE_PATHS, engineOf, shapeColumnName } from "./layout.js";
+import { MATRIX, ADD_DESTS, ADD_MTX_COLUMNS, ENGINE_PATHS, engineOf, cellRead } from "./layout.js";
 import { watchSource, showInMatrix, routedTo } from "./modsources.js";
 import { DEST_PATHS } from "./addmods.js";
 
@@ -43,9 +43,6 @@ function colName(c) {
 	const group = MATRIX.groups.find(([, targets]) => targets.some(([col]) => col === c))?.[0];
 	return PREFIXED.has(group) ? `${group} ${name}` : name;
 }
-
-/** a column its oscillator's engine doesn't read (named "—" on the MTX page) */
-const deadCol = (c) => c in SHAPE_COLUMNS && shapeColumnName(c) === null;
 
 function build() {
 	const el = document.createElement("div");
@@ -209,8 +206,11 @@ function openTarget(c, anchor) {
 	const additive = isAdditive(c);
 	if (additive) fillAdditive(c);
 	else sheet.pre.replaceChildren();
+	// the sources its engine doesn't read here (Excite: the LFOs and the Turing machine only)
+	const box = targetRows(c);
+	box.querySelectorAll(".modsheet-row").forEach((el) => (el.hidden = !cellRead(c, el.dataset.r)));
 	// additive: wide, its picks above the rows
-	show({ kind: "target", c }, anchor, additive ? `OSC ${ADD_MTX_COLUMNS[c][1]} Modulation` : `${colName(c)} Modulation`, targetRows(c), additive);
+	show({ kind: "target", c }, anchor, additive ? `OSC ${ADD_MTX_COLUMNS[c][1]} Modulation` : `${colName(c)} Modulation`, box, additive);
 }
 
 /** source view of matrix row r */
@@ -220,7 +220,7 @@ export function openSource(r, anchor) {
 	const box = sourceRows(r);
 	box.querySelectorAll(".modsheet-row").forEach((el) => {
 		const c = Number(el.dataset.c);
-		el.hidden = deadCol(c);
+		el.hidden = !cellRead(c, r); // also a column its engine doesn't read at all
 		el.firstChild.textContent = colName(c);
 	});
 	show({ kind: "source", r }, anchor, MATRIX.sources[r], box, true);

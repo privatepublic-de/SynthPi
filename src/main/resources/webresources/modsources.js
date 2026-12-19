@@ -20,7 +20,7 @@
 
 import { socket } from "./socket.js";
 import { PATHS, depthLabel } from "./matrix.js";
-import { MATRIX } from "./layout.js";
+import { MATRIX, ENGINE_PATHS, cellRead } from "./layout.js";
 
 const NEUTRAL = 0.004; // matrix depths are bipolar around 0.5
 // LFO n: its Depth (MOD page) and the matrix column modulating that Depth
@@ -77,11 +77,13 @@ function collectTargets() {
 }
 
 /** the sources routed to matrix column c, with their depths; live = one of
- * them moves something (not an LFO at Depth 0) */
+ * them moves something (not an LFO at Depth 0). A source the engine doesn't
+ * read there (layout.js cellRead: Excite) isn't one. */
 function column(c) {
 	const from = [];
 	let live = false;
 	for (const s of sources) {
+		if (!cellRead(c, s.r)) continue;
 		const path = PATHS[s.r][c];
 		const v = path ? s.depths.get(path) ?? 0.5 : 0.5;
 		if (Math.abs(v - 0.5) <= NEUTRAL) continue;
@@ -166,5 +168,7 @@ export function initModSources(tabs) {
 			});
 		});
 	});
+	// what the engines read: the Shape columns' marks
+	for (const path of Object.values(ENGINE_PATHS)) socket.onParam(path, () => redraw());
 	sources.forEach(update);
 }

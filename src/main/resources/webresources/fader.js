@@ -13,7 +13,7 @@ import { initPatches } from "./patches.js";
 import { initSettings } from "./settings.js";
 import { initTempo } from "./tempo.js";
 import { PATHS, isDepth, depthText, depthLabel, curvedText } from "./matrix.js";
-import { MATRIX, ADD_DESTS, ADD_MTX_COLUMNS, SHAPE_COLUMNS, ENGINE_PATHS, engineOf, modeKeyOf, shapeColumnName } from "./layout.js";
+import { MATRIX, ADD_DESTS, ADD_MTX_COLUMNS, SHAPE_COLUMNS, ENGINE_PATHS, engineOf, modeKeyOf, shapeColumnName, cellRead } from "./layout.js";
 import { buildFaderPages, buildDeskPanes } from "./layout-render.js";
 import { initLearn } from "./learn.js";
 import { initKeyboard } from "./keyboard.js";
@@ -1161,7 +1161,8 @@ function matrixMap(page, seg) {
  * Names the matrix Shape columns after what they move in each oscillator's
  * engine ("Shape 1", "Amount 2"; additive: its picks, "Formant 1";
  * layout.js shapeColumnName). A column the engine doesn't read is named "—"
- * and drawn dimmed (.dead), its overview cells too.
+ * and drawn dimmed (.dead), its overview cells too; so is a source the
+ * engine doesn't read in a column it reads (layout.js cellRead: Excite).
  */
 function wireMatrixTargets(faders) {
 	const dest = {};
@@ -1179,13 +1180,14 @@ function wireMatrixTargets(faders) {
 			for (const f of faders) {
 				if (f.el.dataset.mtxCol !== col) continue;
 				f.setLabel(name);
-				f.el.classList.toggle("dead", dead);
+				// a source this engine doesn't read in the column (Excite) too
+				f.el.classList.toggle("dead", dead || !cellRead(col, f.el.dataset.sub));
 			}
 			document.querySelectorAll(`.mtx-col[data-c="${col}"]`).forEach((h) => {
 				h.textContent = headText(name);
 				h.classList.toggle("dead", dead);
 			});
-			document.querySelectorAll(`.mtx-cell[data-c="${col}"]`).forEach((c) => c.classList.toggle("dead", dead));
+			document.querySelectorAll(`.mtx-cell[data-c="${col}"]`).forEach((c) => c.classList.toggle("dead", dead || !cellRead(col, c.dataset.r)));
 		}
 		layoutMatrix();
 		fitLabels(); // the heads' names changed
