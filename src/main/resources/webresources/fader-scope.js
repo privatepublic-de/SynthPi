@@ -444,7 +444,7 @@ function drawWaveSet(canvas, ctx, W, H, color, s) {
 		ctx.stroke();
 	};
 	ctx.strokeStyle = ctx.fillStyle = color;
-	ctx.lineWidth = 2.5;
+	ctx.lineWidth = 1.8;
 	waveAt(s.wave, true);
 	if (s.lv.wave === undefined) return;
 	// where modulation has it now, white as every live mark
