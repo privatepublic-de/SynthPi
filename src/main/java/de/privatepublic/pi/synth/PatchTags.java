@@ -13,8 +13,9 @@ import org.json.JSONObject;
  * facets plus tags derived from the parameters.
  *
  * <ul>
- *   <li><b>Type</b>: one or two per patch. The first is the primary type,
- *       which sets the list colour and sort order.</li>
+ *   <li><b>Type</b>: one or two per patch, equal: the patch browser lists
+ *       a patch under each. Stored first; the first only breaks ties in
+ *       the server's sort (patches without a slot).</li>
  *   <li><b>Character</b> and <b>Behaviour</b>: any number.</li>
  *   <li><b>Automatic</b> (engine, Mono, Glide): computed from the patch's
  *       values and never stored, so they can't go stale.</li>

@@ -1,7 +1,7 @@
 // Patch load / save / init / randomize.
 //
-// Patches carry tags (PatchTags.java): Type (1-2, the first is the primary
-// type: colour and grouping), Character and Behaviour (any number), plus
+// Patches carry tags (PatchTags.java): Type (1-2, equal: a patch with two is
+// listed under both, its colour bar split), Character and Behaviour (any number), plus
 // automatic ones (engine, Mono, Glide) the server derives from the values.
 // The list filters by tags and source (User / Factory, a facet like the
 // others) or shows the Banks grid; the save dialog sets the hand-set tags.
@@ -47,7 +47,8 @@ class Patches {
 		// Tag filter of the patch list (PLAN.md §2a in patches/triage-2026-12-04.zip): one set per
 		// facet, the source (User / Factory) one of them. OR inside a facet, AND across facets. Previous/next
 		// steps through what the filter shows.
-		this.items = []; // every listed patch, display order, with its row
+		this.items = []; // every listed patch, once, in display order (its first row)
+		this.rows = []; // a row per patch and Type tag, display order
 		onNumbering(() => this.items.forEach((item) => this._labelRow(item)));
 		this.vocab = null;
 		this.filter = loadFilter();
@@ -363,8 +364,10 @@ class Patches {
 			item.tags = item.tags || [];
 			item.auto = item.auto || [];
 			item.base = i; // position by name, kept within the type
-			item.type = types.includes(item.tags[0]) ? item.tags[0] : "";
-			item.el = this._patchRow(item);
+			// its Type tags, equal: a row under each (none: under Untagged)
+			item.types = typesOf(types, item.tags);
+			item.slotEls = [];
+			item.rows = (item.types.length ? item.types : [""]).map((type) => ({ item, type, el: this._patchRow(item, type) }));
 			this.items.push(item);
 		});
 		// shown while User is picked and there are none
@@ -382,45 +385,36 @@ class Patches {
 		this._scrollToCurrent(); // list arrived or changed while open
 	}
 
-	/** Puts the rows in order under one header per type. A patch is
-	 * listed once, under its primary type; while Type tags are
-	 * picked, under a picked type it carries (its primary if picked), so a
-	 * Keys filter shows every match under Keys. Sets item.group, this.heads
-	 * and this.items in display order. */
+	/** Puts the rows in order under one header per type: a patch with two
+	 * Type tags has a row under each (_applyFilter shows only the rows under
+	 * picked types while some are picked). Sets this.rows, this.heads and
+	 * this.items (each patch once, where its first row is) in display order. */
 	_layout() {
 		if (!this.noMatch) return; // no list yet
 		const types = (this.vocab && this.vocab.type) || [];
-		const picked = this.filter.type || [];
 		const byName = (a, b) => typeOrder(types, a, b);
-		const groupType = (item) => {
-			if (picked.length === 0 || picked.includes(item.type)) return item.type;
-			return picked.find((t) => item.tags.includes(t)) ?? item.type;
-		};
 		const list = this.loadWindow.querySelector(".listcontent");
 		const scroll = list.scrollTop;
 		const frag = document.createDocumentFragment();
 		this.heads = [];
-		const rows = this.items.map((item) => ({ item, type: groupType(item) }));
+		const rows = this.items.flatMap((item) => item.rows);
 		rows.sort((a, b) => byName(a.type, b.type) || a.item.base - b.item.base);
 		// a header for each type; the group key hides it with its rows
 		let lastType = null;
-		for (const { item, type } of rows) {
+		for (const { el, type } of rows) {
 			if (type !== lastType) {
 				const head = document.createElement("div");
 				head.className = "cat-head";
 				head.style.setProperty("--cat", typeColor(type));
-				// no count: the Type chips count every patch with that tag (also as
-				// second type), the heading only those it leads; two numbers that
-				// disagree read as an error
 				head.textContent = type || "Untagged";
 				frag.appendChild(head);
 				this.heads.push({ el: head, group: type });
 				lastType = type;
 			}
-			item.group = type;
-			frag.appendChild(item.el);
+			frag.appendChild(el);
 		}
-		this.items = rows.map((r) => r.item);
+		this.rows = rows;
+		this.items = [...new Set(rows.map((r) => r.item))];
 		frag.append(this.userEmpty, this.noMatch);
 		list.textContent = "";
 		list.appendChild(frag);
@@ -435,15 +429,15 @@ class Patches {
 	 * for previous / next. */
 	_columnOrder() {
 		for (const h of this.heads || []) {
-			const mine = this.items.filter((item) => item.group === h.group);
-			const shown = mine.filter((item) => !item.el.hidden);
+			const mine = this.rows.filter((row) => row.type === h.group);
+			const shown = mine.filter((row) => !row.el.hidden);
 			const rows = Math.ceil(shown.length / 2);
 			const els = [];
 			for (let r = 0; r < rows; r++) {
 				els.push(shown[r].el);
 				if (r + rows < shown.length) els.push(shown[r + rows].el);
 			}
-			for (const item of mine) if (item.el.hidden) els.push(item.el);
+			for (const row of mine) if (row.el.hidden) els.push(row.el);
 			h.el.after(...els);
 		}
 	}
@@ -467,10 +461,12 @@ class Patches {
 		}
 	}
 
-	_patchRow(item) {
+	/** A row of `item` under the heading of `type`: its colour bar is that
+	 * type's, the lower half the other type's if it has two. */
+	_patchRow(item, type) {
 		const wrap = document.createElement("div");
 		wrap.className = "patch-row";
-		wrap.style.setProperty("--cat", typeColor(item.type));
+		paintTypes(wrap, [type, ...item.types.filter((t) => t !== type)]);
 		const link = document.createElement("a");
 		link.href = "#";
 		link.className = "patch-entry";
@@ -485,7 +481,7 @@ class Patches {
 		const slot = document.createElement("span");
 		slot.className = `slot ${item.source}`;
 		slot.title = item.source === "user" ? "User patch" : "Factory patch";
-		item.slotEl = slot;
+		item.slotEls.push(slot);
 		this._labelRow(item);
 		link.append(name, meta, slot);
 		// the list stays open: browse and audition patches one tap each
@@ -504,9 +500,10 @@ class Patches {
 
 	/** A row's slot mark, again when the slot numbering changes. */
 	_labelRow(item) {
-		item.slotEl.textContent = Number.isInteger(item.midibank) && Number.isInteger(item.slot)
+		const text = Number.isInteger(item.midibank) && Number.isInteger(item.slot)
 			? slotLabel(item.midibank, item.slot)
 			: SOURCE_TAGS[item.source];
+		for (const el of item.slotEls) el.textContent = text;
 	}
 
 	// ---- tag filter -------------------------------------------------------
@@ -636,12 +633,19 @@ class Patches {
 		this._layout();
 		const shownGroups = new Set();
 		this.order = [];
-		for (const item of this.items) {
-			const show = this._matches(item, null);
-			item.el.hidden = !show;
-			if (show) {
-				shownGroups.add(item.group);
-				if (!banks) this.order.push(item);
+		// while types are picked, a patch shows under the picked ones alone;
+		// previous / next visit it once, where it shows first
+		const picked = f.type;
+		const matching = new Set(this.items.filter((item) => this._matches(item, null)));
+		const stepped = new Set();
+		for (const row of this.rows) {
+			const show = matching.has(row.item) && (picked.length === 0 || picked.includes(row.type));
+			row.el.hidden = !show;
+			if (!show) continue;
+			shownGroups.add(row.type);
+			if (!banks && !stepped.has(row.item)) {
+				stepped.add(row.item);
+				this.order.push(row.item);
 			}
 		}
 		// the Banks view steps through the shown bank in slot order, the tag
@@ -702,7 +706,7 @@ class Patches {
 	 * to save the current sound there. */
 	_browseCell(b, p, at) {
 		if (p) {
-			b.style.setProperty("--cat", typeColor(p.type));
+			paintTypes(b, p.types);
 			b.title = `${slotLabel(at.bank, at.slot)} ${p.name}`;
 			b.addEventListener("click", () => {
 				this.loadPatch(p);
@@ -861,8 +865,8 @@ class Patches {
 		note.textContent = text;
 	}
 
-	/** The Tags row of the main view: the picked tags as chips (types first,
-	 * the leading one marked), then the automatic ones as text. */
+	/** The Tags row of the main view: the picked tags as chips (types
+	 * first), then the automatic ones as text. */
 	_renderSaveSummary() {
 		const box = this.saveWindow.querySelector(".save-tagsummary");
 		if (!box) return;
@@ -880,7 +884,6 @@ class Patches {
 			const s = document.createElement("span");
 			s.className = "tag on";
 			if (types.includes(tag)) s.style.setProperty("--cat", typeColor(tag));
-			if (types.length > 1 && tag === types[0]) s.classList.add("lead");
 			s.textContent = tag;
 			box.appendChild(s);
 		}
@@ -902,28 +905,24 @@ class Patches {
 		box.textContent = "";
 		const maxTypes = this.vocab.maxtypes || 2;
 		const types = this._saveTypes();
+		// two types picked: the others are off until one of the two is
+		// dropped (nothing is swapped behind your back)
+		const full = types.length >= maxTypes;
 		const make = (facet, tag) => {
 			const b = document.createElement("button");
 			b.type = "button";
 			b.textContent = tag;
 			const on = this.saveTags.includes(tag);
 			b.classList.toggle("on", on);
-			if (facet === "type" && on && types.length > 1 && types[0] === tag) b.classList.add("lead");
+			if (facet === "type" && !on && full) {
+				b.disabled = true;
+				b.classList.add("zero");
+			}
 			b.addEventListener("click", () => {
 				this._tagsTouched = true;
 				const i = this.saveTags.indexOf(tag);
-				if (i >= 0) {
-					this.saveTags.splice(i, 1);
-				} else if (facet === "type") {
-					const typesNow = this._saveTypes();
-					if (typesNow.length >= maxTypes) {
-						// full: the new one replaces the second, the leading type stays
-						this.saveTags.splice(this.saveTags.indexOf(typesNow[typesNow.length - 1]), 1);
-					}
-					this.saveTags.push(tag);
-				} else {
-					this.saveTags.push(tag);
-				}
+				if (i >= 0) this.saveTags.splice(i, 1);
+				else this.saveTags.push(tag);
 				this._renderSaveTags();
 			});
 			return b;
@@ -941,7 +940,7 @@ class Patches {
 			});
 			box.appendChild(r);
 		};
-		labels([[`Type: up to ${maxTypes}, the first one picked leads`, 1]]);
+		labels([[`Type: one or ${maxTypes === 2 ? "two" : `up to ${maxTypes}`}`, 1]]);
 		box.appendChild(tagBand(this.vocab, "type", make));
 		const plays = (this.vocab.behaviour || []).length;
 		labels([["Sound", 1], ["Plays", GRID_COLUMNS - Math.ceil(plays / 2) + 1]]);
@@ -952,8 +951,8 @@ class Patches {
 		hint.className = "save-note" + (types.length === 0 ? " need" : "");
 		hint.textContent = types.length === 0
 			? "Pick a type to save."
-			: types.length > 1
-				? `${types[0]} leads: its colour and group in the patch list.`
+			: full
+				? `Listed under ${types[0]} and ${types[1]}. Drop one to pick another.`
 				: "";
 		const done = document.createElement("button");
 		done.type = "button";
@@ -990,8 +989,7 @@ class Patches {
 			b.addEventListener("click", () => this._submitSave(null, null, false, at));
 			return;
 		}
-		const types = (this.vocab && this.vocab.type) || [];
-		b.style.setProperty("--cat", typeColor(types.includes((p.tags || [])[0]) ? p.tags[0] : ""));
+		paintTypes(b, typesOf((this.vocab && this.vocab.type) || [], p.tags || []));
 		const loadedId = this.saveLoaded && this.saveLoaded.source === "user" ? this.saveLoaded.id : null;
 		b.title = `Replace ${label} “${p.name}” with the current sound`;
 		b.addEventListener("click", () => this._submitSave(p.id, p.name, p.id === loadedId));
@@ -1026,7 +1024,7 @@ class Patches {
 		return del;
 	}
 
-	/** The picked Type tags in pick order (the first is the primary). */
+	/** The picked Type tags. */
 	_saveTypes() {
 		const types = (this.vocab && this.vocab.type) || [];
 		return this.saveTags.filter((t) => types.includes(t));
@@ -1043,7 +1041,7 @@ class Patches {
 			this._showSaveView("tags");
 			return;
 		}
-		// types first, primary leading; the server normalises the rest
+		// types first, as the server stores them
 		const tags = [...types, ...this.saveTags.filter((t) => !types.includes(t))];
 		if (overwriteId) {
 			const message = isLoaded
@@ -1209,6 +1207,19 @@ const TYPE_COLORS = {
 };
 function typeColor(type) {
 	return TYPE_COLORS[type] || "#77706a";
+}
+
+/** A patch's Type tags (at most two, equal) in display order. */
+function typesOf(vocabTypes, tags) {
+	return tags.filter((t) => vocabTypes.includes(t)).sort((a, b) => typeOrder(vocabTypes, a, b));
+}
+
+/** Colours a row or slot's bar: the first type's, its lower half the
+ * second's (--cat2; fader.css, styles.css). */
+function paintTypes(el, types) {
+	el.style.setProperty("--cat", typeColor(types[0] ?? ""));
+	if (types.length > 1) el.style.setProperty("--cat2", typeColor(types[1]));
+	el.title = types.filter(Boolean).join(" and ");
 }
 
 // Tiny HTML-escape; patch names are user-supplied so we can't trust them in

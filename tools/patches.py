@@ -347,14 +347,14 @@ def static_problems(bank, release):
         else:
             slots[s] = n
         tags = p.get("tags", [])
-        if isinstance(s, int) and (s in TEMPLATE_SLOTS) != (tags[:1] == ["Template"]):
+        if isinstance(s, int) and (s in TEMPLATE_SLOTS) != ("Template" in tags):
             errors.append(f"{where}: slots {TEMPLATE_SLOTS.start}-{TEMPLATE_SLOTS.stop - 1} hold the templates, and only templates"
-                          " (primary tag Template)")
+                          " (Type tag Template)")
         types = [t for t in tags if t in vocab["type"]]
         if not types:
             errors.append(f"{where}: no Type tag")
         elif tags[0] not in vocab["type"]:
-            errors.append(f"{where}: the first tag must be the primary Type")
+            errors.append(f"{where}: the Type tags come first")
         if len(types) > vocab["maxtypes"]:
             errors.append(f"{where}: more than {vocab['maxtypes']} Type tags")
         for t in tags:
@@ -514,8 +514,7 @@ def cmd_check(a):
                 warnings.append(f"{n}: release tail {r['tailS']:.1f} s" + (" or more" if r["tailCapped"] else ""))
             if not r["wheel"]:
                 warnings.append(f"{n}: the mod wheel does nothing")
-            primary = r["tags"][0] if r["tags"] else ""
-            if not r["velocity"] and primary not in ("Pad", "Template"):
+            if not r["velocity"] and not {"Pad", "Template"} & set(r["tags"]):
                 warnings.append(f"{n}: no velocity response")
             if a.pi and r["loadPct"] > LOAD_MAX_PCT:
                 warnings.append(f"{n}: Pi render load {r['loadPct']:.0f} % (budget {LOAD_MAX_PCT:.0f} %)")

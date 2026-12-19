@@ -51,7 +51,6 @@ main { display: grid; grid-template-columns: minmax(360px, 1fr) minmax(380px, 1.
 .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
 .chip { background: var(--chip); border: 0; border-radius: 4px; padding: 1px 7px; font-size: 12px; }
 .chip.on { background: var(--chipon); color: #fff; }
-.chip.primary { outline: 2px solid var(--ok); }
 .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .note { color: var(--mute); font-size: 12px; margin-top: 6px; }
 .urow { display: grid; grid-template-columns: 1fr 70px auto auto; gap: 6px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); }
@@ -140,8 +139,8 @@ function renderBank() {
 
 function tagChips(tags) {
 	const v = state.vocab, types = tags.filter(t => v.type.includes(t));
-	const chip = t => `<button class="chip${tags.includes(t) ? ' on' : ''}${types[0] === t ? ' primary' : ''}" data-tag="${esc(t)}">${esc(t)}</button>`;
-	return `<div class="note">Type (1–${v.maxtypes}, the first, outlined, is the primary one)</div><div class="chips">${v.type.map(chip).join('')}</div>
+	const chip = t => `<button class="chip${tags.includes(t) ? ' on' : ''}" data-tag="${esc(t)}">${esc(t)}</button>`;
+	return `<div class="note">Type (1–${v.maxtypes}, equal: listed under each)</div><div class="chips">${v.type.map(chip).join('')}</div>
 		<div class="note">Character</div><div class="chips">${v.character.map(chip).join('')}</div>
 		<div class="note">Behaviour</div><div class="chips">${v.behaviour.map(chip).join('')}</div>`;
 }

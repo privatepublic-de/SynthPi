@@ -162,11 +162,22 @@ body.restarting.connecting .row {
   background-color: var(--tint-1);
   color: #fff;
 }
-/* category colour (patches.js categoryColor): a stripe on each row, a header
-   above each category in the load list */
+/* type colour (patches.js paintTypes): a stripe on each row, its lower half
+   the second type's (--cat2), a header above each type in the load list */
 .patch-row .patch-entry {
+  position: relative;
   box-shadow: inset 4px 0 0 var(--cat, transparent);
   padding-left: 12px;
+}
+.patch-row .patch-entry::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  bottom: 0;
+  width: 4px;
+  border-bottom-left-radius: inherit;
+  background: var(--cat2, transparent);
 }
 .patch-row .patch-entry .category {
   color: var(--cat, var(--color-darkened));

@@ -2182,19 +2182,6 @@ body.desk #patchlistwindow[data-view="banks"] {
 .fui .tag.zero {
   opacity: 0.38;
 }
-/* the leading type of two */
-.fui .tag.lead::after {
-  content: "1";
-  flex: none;
-  width: 16px;
-  height: 16px;
-  border-radius: 8px;
-  background: #1a1715;
-  color: var(--cat, var(--ink));
-  font-size: 10px;
-  line-height: 16px;
-  text-align: center;
-}
 .fui .tag-band-labels {
   margin: 14px 0 0;
   font-size: 13px;
@@ -4520,11 +4507,26 @@ body.connecting #idle-screen {
   border: 0;
   border-left: 4px solid var(--cat, var(--line));
   border-radius: 4px;
+  position: relative;
   font-family: inherit;
   font-size: 14px;
   color: var(--ink);
   text-align: left;
   cursor: pointer;
+}
+/* a second type: the lower half of the bar in its colour (patches.js paintTypes) */
+.fui .slot-cell::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 50%;
+  bottom: 0;
+  width: 4px;
+  border-bottom-left-radius: 4px;
+  background: var(--cat2, transparent);
+}
+.fui .slot-cell.empty::before {
+  content: none;
 }
 :where(html:not(.touch-input)) .fui .slot-cell:hover {
   background: var(--surface-hi);
