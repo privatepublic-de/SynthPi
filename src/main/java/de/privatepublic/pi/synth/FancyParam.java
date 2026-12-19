@@ -147,6 +147,7 @@ public class FancyParam {
 		NAME[P.TURING_RATE] = "Turing Rate";
 		NAME[P.TURING_SYNC] = "Turing Sync";
 		NAME[P.TURING_KEY] = "Turing Step on Key";
+		NAME[P.TURING_LAG] = "Turing Lag";
 		NAME[P.MOD_ENV1_SYNC] = "Env 1 Sync";
 		NAME[P.MOD_ENV2_SYNC] = "Env 2 Sync";
 		NAME[P.FILTER1_ENV_SYNC] = "Filter 1 Env. Sync";
@@ -316,6 +317,13 @@ public class FancyParam {
 		case P.TURING_LENGTH:
 			result = TuringMachine.lengthOf(value) + " steps";
 			break;
+		case P.TURING_LAG: {
+			final float ms = TuringMachine.lagMs(value);
+			if (ms <= 0) result = "Off";
+			else if (ms < 999.5f) result = Math.round(ms) + " ms";
+			else result = FORMAT_FLOAT2.format(ms / 1000) + " s";
+			break;
+		}
 		case P.OSC_SUB_WAVE:
 		case P.OSC2_SUB_WAVE:
 			// as BlepOscillator.generateSubSample picks it (the fader's cap draws it)

@@ -70,7 +70,7 @@ Sources (AnalogSynthVoice.java:99-100,116-117; OscillatorBase.java:54-56):
 | Pressure | 0..1 | smoothed |
 | Velocity | 0..1 | linear vel/127 (global curve setting) |
 | Key | `keyNorm` = log2(f/440)/4, clamped ±1 | 0 at A4, ±1 at ±4 octaves |
-| Turing | −1..1 (the step's value) | one line for all voices, one value per 16-sample block, no amount (§7a); targets and signs as LFO 2's |
+| Turing | −1..1 (the step's value, slewed by Lag) | one line for all voices, one value per 16-sample block, no amount (§7a); targets and signs as LFO 2's |
 
 **LFO amount** ("Depth" in the UI; AnalogSynthVoice.java:533-552):
 
@@ -289,7 +289,8 @@ A looping line of step values; its matrix row has LFO 2's targets (plus LFO 2 am
 - **Chance** `/turing/chance`: probability that a step changes as the line comes round to it. 0 = the loop repeats exactly.
 - **Jitter** `/turing/jitter`: how far a change moves the step towards a fresh random value (uniform −1..1); 1 = a new value. Default .5.
 - **Steps** `/turing/step/1..16`: the line itself, 0..1 = −1..1. The engine writes them as it plays (Chance), the patch stores them; they are not an edit (no patch-modified dot). Defaults: a fixed random line (seed 0x7E57).
-- The output glides to a new step over ~1.5 ms (de-click); with Key a note starts on its step.
+- **Lag** `/turing/lag` (since 2026-12-19, no format change: 0 = off, older patches play as before): slews the output from step to step, one pole, time constant (to 63 %) 5·1000^v ms for v > 0, so 5 ms … 5 s (.2 = 20 ms, .4 = 79 ms, .6 = 0.32 s, .8 = 1.26 s); a step then takes about 3× that to arrive. Label: "Off", ms, s. At 0 the output only de-clicks (moves ¼ of the way per 16-sample block, ~1.5 ms), bit-identical to before. Against the Rate it rounds the stairs off (lag ≈ step length) and, longer, smooths the line towards its mean, so it swings less: at 2.76 steps/s, .6 swings about ±.55 of ±.9, .8 about ±.2. With **Key** each voice slews its own held value to its note's step, like a glide: a sounding voice (legato, mono, a retrigger) goes on from where it is, one from rest starts where the shared value is; the shared value (delay time) slews too. What is read at note-on takes the note's step at once: the Exciter's Excite (`P.TURING_KEY_STEP`) and the Amp Env's Attack / Time. The header's bars show the stored steps, not the lagged output.
+- Without Lag the output glides to a new step over ~1.5 ms (de-click); with Key a note starts on its step.
 
 ## 7. Mod envelopes
 
@@ -763,3 +764,4 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 368 | `/osc/2/add/shimmer` | ADD2_SHIMMER | 0 |
 | 369 | `/osc/2/fm/key` | FM2_KEY | 0.5 |
 | 370 | `/fx/chorus/feedback` | CHORUS_FEEDBACK | 0.5 |
+| 371 | `/turing/lag` | TURING_LAG | 0 |

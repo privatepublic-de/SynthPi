@@ -44,6 +44,7 @@ function common(ctl, base, n) {
 	const cls = [base];
 	if (ctl.ghost) cls.push(GHOST_CLASS[ctl.ghost]);
 	if (ctl.row === 2) cls.push("r2"); // second row of controls in its module
+	if (ctl.under) cls.push("under"); // a short fader under the column's switches
 	if (n !== undefined) cls.push("sub");
 	return [
 		["class", cls.join(" ")],
@@ -262,6 +263,7 @@ function module(mod, role) {
 	if (mod.span === 1) cls.push("one-col"); // title centred over its one column
 	if (mod.header === false) cls.push("headless");
 	if (mod.controls.some((c) => c.row === 2)) cls.push("two-rows");
+	if (mod.controls.some((c) => c.under)) cls.push("has-under");
 	if (mod.controls.some((c) => c.strip)) cls.push("has-strip");
 	if (mod.ghost) cls.push(GHOST_CLASS[mod.ghost]);
 	// envelopes: always the graph; on the Pi with its ADSR faders below

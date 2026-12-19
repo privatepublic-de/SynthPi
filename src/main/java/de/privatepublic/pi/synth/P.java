@@ -232,7 +232,7 @@ public class P {
 	}
 
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 371;
+	public static final int PARAM_STORE_SIZE = 372;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -310,6 +310,9 @@ public class P {
 	/** The Turing machine's shared output (-1..1): delay time, the exciter's
 	 * excite at note start. */
 	public static float TURING_GLOBAL = 0f;
+	/** With Key: the last note's step itself, not lagged: what is read at
+	 * note-on (the exciter's excite). */
+	public static float TURING_KEY_STEP = 0f;
 	
 	public static final String[] OSC_PATH = new String[PARAM_STORE_SIZE];
 	
@@ -948,6 +951,10 @@ public class P {
 	/** The Flanger's feedback (Chorus Type Flanger only): bipolar, .5 = none,
 	 * the ends ±{@link de.privatepublic.pi.synth.modules.fx.Chorus#FLANGER_MAX_FEEDBACK}. */
 	public static final int CHORUS_FEEDBACK = 370;
+	/** The Turing machine's Lag: slews its output from step to step
+	 * ({@link de.privatepublic.pi.synth.modules.mod.TuringMachine#lagMs}); 0 =
+	 * off, so older patches play as before. */
+	public static final int TURING_LAG = 371;
 
 	/**
 	 * One of these targets' modulation: every source times its depth (the
@@ -1380,6 +1387,7 @@ public class P {
 		OSC_PATH[TURING_RATE] = "/turing/rate";
 		OSC_PATH[TURING_SYNC] = "/turing/sync";
 		OSC_PATH[TURING_KEY] = "/turing/key";
+		OSC_PATH[TURING_LAG] = "/turing/lag";
 		OSC_PATH[MOD_TURING_PITCH_AMOUNT] = "/turing/depth/pitch";
 		OSC_PATH[MOD_TURING_PITCH2_AMOUNT] = "/turing/depth/pitch/2";
 		OSC_PATH[MOD_TURING_PW1_AMOUNT] = "/turing/depth/pw/1";

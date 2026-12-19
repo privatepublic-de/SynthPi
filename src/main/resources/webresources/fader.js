@@ -721,6 +721,30 @@ function wirePaneZoom() {
 	document.querySelectorAll(".pane-body").forEach((b) => ro.observe(b));
 }
 
+/** A short fader under a column's switches (layout.js `under`: the Turing
+ * Lag) starts level with the envelope faders beside it: its module's
+ * second row takes the height of its page's envelope graph (fader.css
+ * .has-under), which follows the graph's own width. Measured in layout px,
+ * so a pane's zoom changes nothing; only on a resize (page shown, note strip,
+ * window), never while notes play. */
+function wireUnderFaders() {
+	const pairs = [...document.querySelectorAll(".mod.has-under")].map((mod) => ({
+		mod,
+		graphs: [...mod.closest(".page").querySelectorAll(".mod.has-env > .envgraph")],
+	}));
+	if (!pairs.length) return;
+	const sync = () => {
+		for (const { mod, graphs } of pairs) {
+			// the pane's zoom moves in steps of 0.05 (wirePaneZoom); zoomOf's
+			// ratio of a rounded width is a hair off
+			const h = Math.max(0, ...graphs.map((g) => g.getBoundingClientRect().height / (Math.round(zoomOf(g) * 20) / 20 || 1)));
+			if (h > 0) mod.style.setProperty("--under-top", `${h.toFixed(2)}px`);
+		}
+	};
+	const ro = new ResizeObserver(sync);
+	pairs.forEach(({ graphs }) => graphs.forEach((g) => ro.observe(g)));
+}
+
 /** How much larger than its layout size an element is drawn (CSS zoom on
  * a desktop pane): screen px per layout px, 1 on the Pi. */
 function zoomOf(el) {
@@ -1378,6 +1402,7 @@ document.addEventListener("DOMContentLoaded", () => {
 	initSamples();
 	initGrainView();
 	initEnvGraphs();
+	wireUnderFaders();
 	initAddMods();
 	initModSources(tabs);
 	initModSheet((el) => new TouchFader(el));

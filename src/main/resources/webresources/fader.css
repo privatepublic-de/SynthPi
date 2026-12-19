@@ -3495,6 +3495,33 @@ body.desk #limiter > i {
 .mod.has-env .env-values {
   display: none;
 }
+/* a short fader under a column's switches (layout.js under: the Turing
+   Lag): the switches in a row as high as the envelope graph on the same
+   page (--under-top, fader.js wireUnderFaders), the fader under them level
+   with the envelope's faders; the module's other controls take both rows */
+.mod.has-under {
+  grid-template-rows: var(--head) var(--under-top, auto) minmax(0, 1fr);
+}
+.mod.has-under > :not(header) {
+  grid-row: 2 / span 2;
+}
+.mod.has-under > .stack {
+  grid-row: 2;
+}
+.mod.has-under > .under {
+  grid-row: 3;
+}
+/* the note strip open: the graph is ~90 px high, so its switches sit
+   closer and their pills are a little lower */
+body.notestrip-open .mod.has-under > .stack .switches {
+  gap: 2px;
+}
+body.notestrip-open .mod.has-under > .stack .sw {
+  gap: 1px;
+}
+body.notestrip-open .mod.has-under > .stack .sw-track {
+  height: 24px;
+}
 /* a filter and its envelope: the pad and the graph in one row, equally high,
    over one row of half-height faders; Type beside both. The faders' caps
    show cutoff and resonance, so the pad's value row goes like the graph's. */

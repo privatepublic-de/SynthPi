@@ -778,7 +778,7 @@ public class SynthPiAudioClient implements AudioClient {
 
 	/**
 	 * The Turing machine in every oscillator mode: all its matrix targets,
-	 * ring mod, Chance and Jitter, the synced clock and Key, on and off again
+	 * ring mod, Chance and Jitter, the synced clock and Key, Lag, on and off again
 	 * (as {@link #warmupLfo2}: no patch uses it yet).
 	 */
 	private static void warmupTuring(AnalogSynth warm, List<FloatBuffer> buffers, FloatBuffer wL, FloatBuffer wR, int[] chord) {
@@ -787,10 +787,11 @@ public class SynthPiAudioClient implements AudioClient {
 				P.MOD_TURING_FILTER1_AMOUNT, .8f, P.MOD_TURING_FILTER2_AMOUNT, .3f, P.MOD_TURING_NOISE_AMOUNT, .7f,
 				P.MOD_TURING_OSC2VOL_AMOUNT, .7f, P.MOD_TURING_VOL_AMOUNT, .7f, P.MOD_TURING_DELAY_AMOUNT, .7f},
 			{P.MOD_TURING_WAVE1_AMOUNT, .9f, P.MOD_TURING_WAVE2_AMOUNT, .1f, P.MOD_TURING_PW1_AMOUNT, .8f, P.MOD_TURING_PW2_AMOUNT, .2f},
-			{P.MOD_TURING_RING_AMOUNT, .8f, P.TURING_SYNC, 1f},
+			{P.MOD_TURING_RING_AMOUNT, .8f, P.TURING_SYNC, 1f, P.TURING_LAG, .6f},
 			{P.MOD_AMOUNT_BASE, .5f, P.LFO2_AMOUNT_BASE, .5f, P.MOD_TURING_LFOAMT_AMOUNT, .9f, P.MOD_TURING_LFORATE_AMOUNT, .8f,
 				P.MOD_TURING_LFO2AMT_AMOUNT, .2f, P.MOD_TURING_LFO2RATE_AMOUNT, .7f},
 			{P.TURING_KEY, 1f, P.TURING_JITTER, 1f},
+			{P.TURING_LAG, 0f}, // Key with and without Lag
 			// Res 1 / 2 and the Amp Env's Attack / Time (any source: one sum each)
 			{P.MOD_TURING_RES1_AMOUNT, .95f, P.MOD_TURING_RES2_AMOUNT, .05f, P.MOD_TURING_ATTACK_AMOUNT, .9f,
 				P.MOD_TURING_TIME_AMOUNT, .1f, P.MOD_LFO_RES1_AMOUNT, .8f},

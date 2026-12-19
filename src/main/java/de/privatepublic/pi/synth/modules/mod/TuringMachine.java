@@ -22,7 +22,17 @@ import de.privatepublic.pi.synth.util.Seeds;
  * <p>The step values live in P ({@link P#TURING_STEP_FIRST}, 0..1 = -1..1),
  * so they are saved and loaded with the patch; the engine writes them
  * directly (no messages, nothing allocated). The current step and the
- * output are state of this class. Audio thread, except {@link #keyStep},
+ * output are state of this class.
+ *
+ * <p>Lag ({@link P#TURING_LAG}) slews the output from one step to the next
+ * (one pole, a time constant from {@value #LAG_MIN_MS} ms to
+ * {@value #LAG_MAX_MS} ms, exponential); at 0 a step only de-clicks. With
+ * Key each voice slews its own value ({@link #lagCoef}): a voice that sounds
+ * goes on from where it is, one from rest starts where the shared output is
+ * ({@link #output}), which slews too; what is read at note-on takes the
+ * note's step itself ({@link P#TURING_KEY_STEP}: the Exciter's Excite).
+ *
+ * <p>Audio thread, except {@link #keyStep},
  * which the voices call at note-on from the MIDI thread too: a step taken
  * there at the same moment as one on the audio thread may be lost, nothing
  * worse.
@@ -37,6 +47,18 @@ public final class TuringMachine {
 	/** De-click: per control chunk, the output moves this share of the way
 	 * to a new step (~1.5 ms at 48 kHz and 16-sample chunks). */
 	private static final float GLIDE = 0.25f;
+	/** Lag fader range: the time constant (to 63 %) at the first step above 0
+	 * and at the top, exponential in between. 0 = off (just the de-click). */
+	public static final float LAG_MIN_MS = 5f;
+	public static final float LAG_MAX_MS = 5000f;
+
+	/** Share of the way to the step the output moves in this control chunk:
+	 * {@link #GLIDE} without Lag. Set by {@link #process}, the voices read it
+	 * for their own values under Key. */
+	public static float lagCoef = GLIDE;
+	/** The lag setting and chunk length {@link #lagCoef} was worked out for. */
+	private static float lagFor = 0f;
+	private static int lagFrames = -1;
 
 	/** The step last played (0-based), for the UI's step display. */
 	public static volatile int viewStep = 0;
@@ -73,6 +95,30 @@ public final class TuringMachine {
 		return LOW_RATE * (float) Math.pow(HI_RATE / LOW_RATE, v);
 	}
 
+	/** Lag time constant in milliseconds; 0 at 0 (off). */
+	public static float lagMs(final float v) {
+		return v <= 0 ? 0f : LAG_MIN_MS * (float) Math.pow(LAG_MAX_MS / LAG_MIN_MS, v);
+	}
+
+	/** The share of the way a lagged value moves in a chunk of {@code nframes}:
+	 * a one-pole slew, never faster than the de-click. Cached: the exp runs
+	 * only when Lag or the chunk length changes. */
+	private static float lagCoefFor(final float v, final int nframes) {
+		if (v != lagFor || nframes != lagFrames) {
+			lagFor = v;
+			lagFrames = nframes;
+			final double tauFrames = lagMs(v) * .001 * P.SAMPLE_RATE_HZ;
+			lagCoef = v <= 0 ? GLIDE : (float) Math.min(GLIDE, 1 - Math.exp(-nframes / tauFrames));
+		}
+		return lagCoef;
+	}
+
+	/** The shared output now (-1..1): where a voice from rest starts its lag
+	 * under Key. */
+	public float output() {
+		return out;
+	}
+
 	private static float stepValue(final int i) {
 		return P.VALC[P.TURING_STEP_FIRST + i];
 	}
@@ -94,7 +140,7 @@ public final class TuringMachine {
 				}
 			}
 		}
-		out += (target - out) * GLIDE;
+		out += (target - out) * lagCoefFor(P.VAL[P.TURING_LAG], nframes);
 		P.TURING_GLOBAL = out;
 	}
 
@@ -110,13 +156,18 @@ public final class TuringMachine {
 	}
 
 	/**
-	 * Key: the next step for a note-on; the voice holds the value. Also
-	 * moves the shared output there (delay time, the exciter's excite).
+	 * Key: the next step for a note-on; the voice holds the value. Without
+	 * Lag the shared output (delay time) moves there at once, with Lag it
+	 * slews there in {@link #process}. {@link P#TURING_KEY_STEP} is the step
+	 * itself (the exciter's excite, read at note-on).
 	 */
 	public float keyStep() {
 		advance();
-		out = target; // no glide: the note starts on its step
-		P.TURING_GLOBAL = out;
+		P.TURING_KEY_STEP = target;
+		if (P.VAL[P.TURING_LAG] <= 0) {
+			out = target; // no glide: the note starts on its step
+			P.TURING_GLOBAL = out;
+		}
 		return target;
 	}
 

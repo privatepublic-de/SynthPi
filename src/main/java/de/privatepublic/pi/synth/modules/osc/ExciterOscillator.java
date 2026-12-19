@@ -160,7 +160,7 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		// the global LFOs: a voice's own ones aren't rendered while it rests
 		float waveval = P.VALC[exciteIndex] + LFO.GLOBAL.bufferedValueAt(0) * P.MOD_AMOUNT_COMBINED * P.VALXC[exciteLfoIndex]
 				+ LFO.GLOBAL2.bufferedValueAt(0) * P.MOD2_AMOUNT_COMBINED * P.VALXC[exciteLfo2Index]
-				+ P.TURING_GLOBAL * P.VALXC[exciteTuringIndex]; // with Key: this note's step
+				+ (P.IS[P.TURING_KEY] ? P.TURING_KEY_STEP : P.TURING_GLOBAL) * P.VALXC[exciteTuringIndex]; // with Key: this note's step
 		// the wheel as it is, this note's velocity and key (set by super.trigger)
 		waveval += P.VAL[P.MOD_WHEEL] * P.VALXC[exciteWheelIndex] + noteVelocity * P.VALXC[exciteVelIndex]
 				+ keyNorm * P.VALXC[exciteKeyIndex];

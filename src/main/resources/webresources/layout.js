@@ -60,6 +60,8 @@
 //             idleWhenOn: dimmed while it is on instead (the Turing Rate
 //             with Key)
 //   row       2: a second row of controls under the first
+//   under     fader: a short one under the column's switches (a stack),
+//             level with the envelope faders beside it (the Turing Lag)
 //   col       fader-UI column inside the module (1-based), or "2 / span 3"
 //   foot      select only: [{ path, label, tip, idleOn }] switches
 //             (on/off, like Mono) under its options: the module's switches,
@@ -567,6 +569,8 @@ export const PAGES = [
 							{ path: "/turing/key", label: "Key", tip: "A step per note instead of the clock: each note holds its step" },
 						],
 					},
+					// under the switches, level with the Env faders beside it (fader.css)
+					{ kind: "fader", path: "/turing/lag", label: "Lag", serverLabel: true, col: 1, under: true },
 					{ kind: "fader", path: "/turing/rate", label: "Rate", serverLabel: true, idleOn: "/turing/key", idleWhenOn: true, col: 2 },
 					{ kind: "fader", path: "/turing/length", label: "Length", serverLabel: true, col: 3 },
 					{ kind: "fader", path: "/turing/chance", label: "Chance", col: 4 },

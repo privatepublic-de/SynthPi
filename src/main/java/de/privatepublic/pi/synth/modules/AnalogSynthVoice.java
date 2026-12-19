@@ -53,6 +53,10 @@ public class AnalogSynthVoice {
 	 * note-on and holds it ({@link #turingHeld}). */
 	private final TuringMachine turing;
 	private float turingHeld = 0f;
+	/** {@link #turingHeld} as the matrix reads it, slewed by the Lag: a note
+	 * of a sounding voice goes on from where it is, one from rest starts
+	 * where the shared output is. */
+	private float turingOut = 0f;
 
 	// All oscillator types receive the per-voice LFOs (declared above in source
 	// order so it is already initialized when these field initializers run).
@@ -161,7 +165,7 @@ public class AnalogSynthVoice {
 			final OscillatorBase osc1 = osc1(P.VAL_OSC1_MODE);
 			final OscillatorBase osc2 = osc2(P.VAL_OSC2_MODE);
 			noteVelocity = pendingVelocity;
-			if (P.IS[P.TURING_KEY]) turingHeld = turing.keyStep();
+			if (P.IS[P.TURING_KEY]) keyStep(false); // the voice was sounding
 			final float octs = (float)(Math.log(pendingFreq / 440.0) / Math.log(2.0)) / 4f;
 			keyNorm = octs < -1f ? -1f : (octs > 1f ? 1f : octs);
 			osc1.trigger(pendingFreq, pendingVelocity);
@@ -405,6 +409,15 @@ public class AnalogSynthVoice {
 	};
 	
 	
+	/** Key: the next step for this note, held. Without Lag the voice's value
+	 * is on the step at once; with Lag a voice from rest starts where the
+	 * shared output is, a sounding one goes on from its own value. */
+	private void keyStep(final boolean fromRest) {
+		turingHeld = turing.keyStep();
+		if (P.VAL[P.TURING_LAG] <= 0) turingOut = turingHeld;
+		else if (fromRest) turingOut = turing.output();
+	}
+
 	public AnalogSynthVoice(final TuringMachine turing) {
 		this.turing = turing;
 		envelope = new EnvADSR(P.ENV_CONF_AMP);
@@ -440,7 +453,7 @@ public class AnalogSynthVoice {
 	}
 	float keyNorm() { return keyNorm; }
 	float noteVelocity() { return noteVelocity; }
-	float turingValue() { return P.IS[P.TURING_KEY] ? turingHeld : P.TURING_GLOBAL; }
+	float turingValue() { return P.IS[P.TURING_KEY] ? turingOut : P.TURING_GLOBAL; }
 	LFO lfo(final int n) { return n == 1 ? lfo : lfo2; }
 	MultiModeFilter filter(final int n) { return n == 1 ? filter1 : filter2; }
 
@@ -477,7 +490,7 @@ public class AnalogSynthVoice {
 		final float octaves = (float)(Math.log(frequency / 440.0) / Math.log(2.0)) / 4f;
 		keyNorm = octaves < -1f ? -1f : (octaves > 1f ? 1f : octaves);
 		if (envelope.state==State.REST) {
-			if (P.IS[P.TURING_KEY]) turingHeld = turing.keyStep();
+			if (P.IS[P.TURING_KEY]) keyStep(true);
 			final OscillatorBase osc1 = osc1(P.VAL_OSC1_MODE);
 			final OscillatorBase osc2 = osc2(P.VAL_OSC2_MODE);
 			osc1.trigger(frequency, velocity);
@@ -504,7 +517,7 @@ public class AnalogSynthVoice {
 	public void triggerFreq(final int midiNote, final float frequency, final float velocity, final long timestamp) {
 		lastMidiNote = midiNote;
 		lastTriggered = timestamp;
-		if (P.IS[P.TURING_KEY]) turingHeld = turing.keyStep(); // legato: a new note, a new step
+		if (P.IS[P.TURING_KEY]) keyStep(false); // legato: a new note, a new step
 		final OscillatorBase osc1 = osc1(P.VAL_OSC1_MODE);
 		final OscillatorBase osc2 = osc2(P.VAL_OSC2_MODE);
 		legato(osc1, playing1, osc1_fm, osc1_gran, frequency, velocity);
@@ -588,7 +601,8 @@ public class AnalogSynthVoice {
 		final float lfoVal0 = lfo.bufferedValueAt(0);
 		final float lfo2Val0 = lfo2.bufferedValueAt(0);
 		// the Turing machine as this voice sees it (oscillators, filters, LFO rates read it from P)
-		final float tm = P.IS[P.TURING_KEY] ? turingHeld : P.TURING_GLOBAL;
+		turingOut += (turingHeld - turingOut) * TuringMachine.lagCoef;
+		final float tm = P.IS[P.TURING_KEY] ? turingOut : P.TURING_GLOBAL;
 		P.TURING_VOICE = tm;
 		// Per-voice effective LFO amounts: base knob + additive modulations (each
 		// LFO's amount also by the other LFO, from the amounts without that cross
