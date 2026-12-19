@@ -40,9 +40,108 @@ public abstract class OscillatorBase implements IOscillator {
 		return 0;
 	}
 
+	/** OSC 1's cycle starts to the sample's fraction, beside the sync marks:
+	 * where OSC 1 marks sample n, its cycle started this much of a sample
+	 * before sample n + 1 (0..1). Written by every OSC 1 engine, read by the
+	 * VA and Table OSC 2, which reset there with a band-limited step instead
+	 * of at a whole sample (that jitter was heard as static on high notes).
+	 * One per voice, shared by its oscillators ({@link #shareSyncFrac}). */
+	protected float[] syncFrac = new float[P.SAMPLE_BUFFER_SIZE];
+
+	/** The voice's oscillators write and read one {@link #syncFrac} buffer. */
+	public static void shareSyncFrac(final float[] buf, final OscillatorBase... oscs) {
+		for (final OscillatorBase o : oscs) o.syncFrac = buf;
+	}
+
+	// Band-limited sync (VA, Table OSC 2). A reset between samples n and n+1
+	// needs its step's residual on n−1 and n as well, so under sync OSC 2
+	// plays one sample late: sample n−1 is held back until n is known.
+	/** the held-back sample, before ring and level */
+	protected float syncHeld = 0;
+	/** residuals still due on the next two samples */
+	protected float syncPendA = 0, syncPendB = 0;
+	/** the last buffer ran under sync (one sample late) */
+	protected boolean syncLagging = false;
+	/** the raw value of the last sample played, for the held sample when sync comes on */
+	protected float syncLastRaw = 0;
+	/** a reset's corrections for samples n−1, n, n+1 and n+2 */
+	protected float syncC0, syncC1, syncC2, syncC3;
+
+	/** Starts afresh under sync: nothing held, nothing due (a note on). */
+	protected final void clearSyncLag() {
+		syncHeld = 0;
+		syncPendA = 0;
+		syncPendB = 0;
+		syncLastRaw = 0;
+	}
+
+	/** Sync came on or went off since the last buffer: on, the last sample
+	 * is held once more (OSC 2 moves one sample late); off, the held one is
+	 * dropped. Either way, residuals due are dropped. */
+	protected final void followSyncLag(final boolean sync) {
+		if (sync != syncLagging) {
+			syncHeld = syncLastRaw;
+			syncPendA = 0;
+			syncPendB = 0;
+			syncLagging = sync;
+		}
+	}
+
+	/**
+	 * Band-limited unit step at {@code y} samples from its edge (integrated
+	 * cubic B-spline, as the VA's {@code polyBlep}): add {@code jump ×} this
+	 * before the edge, subtract it after. 1/2 at the edge, 0 from two samples.
+	 */
+	protected static float stepTail(float y) {
+		y = Math.min(2f, Math.max(0f, y));
+		if (y < 1f) {
+			final float y2 = y * y;
+			return 0.5f - y * (2f / 3f) + y2 * y * (1f / 3f) - y2 * y2 * 0.125f;
+		}
+		final float u = 2f - y;
+		final float u2 = u * u;
+		return u2 * u2 * (1f / 24f);
+	}
+
+	/**
+	 * Band-limited corner, {@code y} samples from it on either side, where the
+	 * slope rises by one per sample (the integral of {@link #stepTail}, as the
+	 * VA's {@code polyBlamp}); 0 from two samples.
+	 */
+	protected static float rampTail(float y) {
+		y = Math.min(2f, Math.max(0f, y));
+		if (y >= 1f) {
+			final float u = 2f - y;
+			final float u2 = u * u;
+			return u2 * u2 * u * (1f / 120f);
+		}
+		final float d2 = y * y;
+		return 7f / 30f - 0.5f * y + d2 * (1f / 3f) - d2 * d2 * (1f / 12f) + d2 * d2 * y * (1f / 40f);
+	}
+
+	/**
+	 * Adds to {@link #syncC0}..{@link #syncC3} the residuals of a reset
+	 * {@code e} of a sample after sample n (0..1): a step of {@code jump} and
+	 * a slope change of {@code bend} per sample.
+	 */
+	protected final void addSyncReset(final float jump, final float bend, final float e) {
+		syncC0 += jump * stepTail(1f + e) + bend * rampTail(1f + e);
+		syncC1 += jump * stepTail(e) + bend * rampTail(e);
+		syncC2 += bend * rampTail(1f - e) - jump * stepTail(1f - e);
+		syncC3 += bend * rampTail(2f - e) - jump * stepTail(2f - e);
+	}
+
+	/** Where OSC 1 marked sample {@code i}: how far after sample {@code i}
+	 * its cycle started, 0..1 of a sample. */
+	protected final float syncEdgeAfter(final int i) {
+		final float d = syncFrac[i];
+		// clamped (NaN: on the sample, as before)
+		return d > 0f ? (d < 1f ? 1f - d : 0f) : 1f;
+	}
+
 	protected final boolean isBase;
 	protected final boolean isSecond;
-	
+
 	public OscillatorBase (boolean primaryOrSecondary) {
 		this.isBase = primaryOrSecondary;
 		this.isSecond = !primaryOrSecondary;

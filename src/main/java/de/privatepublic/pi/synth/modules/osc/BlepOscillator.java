@@ -140,6 +140,7 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 	public void trigger(final float frequency, final float velocity) {
 		super.trigger(frequency, velocity);
 		phase = 0f;
+		clearSyncLag();
 		subCount = 0;
 		syncPos = 0f;
 		syncStep = 0f;
@@ -437,6 +438,126 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		}
 	}
 
+	// --- Band-limited hard sync (OSC 2) ---
+
+	/** 1 if {@code a > b}, else 0, without a branch */
+	private static float above(final float a, final float b) {
+		return Float.floatToRawIntBits(b - a) >>> 31;
+	}
+
+	/** the wave without its own PolyBLEP / PolyBLAMP: the steps and corners as drawn */
+	private static float naiveSample(final float waveSel, final float p, final float dt, final float pw) {
+		// the sine has none; its bends depend on dt
+		return waveSel < 0.25f ? distortedSine(p, dt, pw) : generateSample(waveSel, p, 0f, pw);
+	}
+
+	/** phase step for a slope, one-sided (sine and triangle are continuous) */
+	private static final float SLOPE_H = 1f / 1024f;
+
+	/**
+	 * A reset of OSC 2's phase {@code p} (at sample n) to 0, {@code e} of a
+	 * sample after sample n: the residuals for samples n−1..n+2 in
+	 * {@link #syncC0}..{@link #syncC3}. The step and slope change of the
+	 * naive wave, band-limited, minus what {@link #generateSample} does by
+	 * itself near its own edges and corners, which the reset moves: before
+	 * the reset it smooths an edge still to come that now never comes, after
+	 * it one at phase 0 (where the reset is) and any just before it.
+	 */
+	private void syncReset(final float waveSel, final float p, final float dt, final float pw, final float e) {
+		syncC0 = 0f;
+		syncC1 = 0f;
+		syncC2 = 0f;
+		syncC3 = 0f;
+		final float dts = Math.max(dt, 1e-6f);
+		// OSC 2's phase at the reset, past its own wrap if that comes first
+		float pe = p + e * dt;
+		pe -= (int) pe;
+		final float jump = naiveSample(waveSel, 0f, dt, pw) - naiveSample(waveSel, pe, dt, pw);
+		if (waveSel < 0.5f) {
+			// sine, triangle: the slope changes too
+			float pb = pe - SLOPE_H;
+			pb += 1f - (int) (pb + 1f);
+			final float slopeAfter = naiveSample(waveSel, SLOPE_H, dt, pw) - naiveSample(waveSel, 0f, dt, pw);
+			final float slopeBefore = naiveSample(waveSel, pe, dt, pw) - naiveSample(waveSel, pb, dt, pw);
+			addSyncReset(jump, (slopeAfter - slopeBefore) * (dt / SLOPE_H), e);
+			if (waveSel >= 0.25f && dt > 0f && dt < 0.5f) {
+				// the triangle's corners (bandlimitedTriangle)
+				final float bend = 2f * dt / (pw * (1f - pw));
+				ownCorner(0f, bend, p, dts, e);
+				ownCorner(pw, -bend, p, dts, e);
+			}
+		}
+		else {
+			addSyncReset(jump, 0f, e);
+			if (waveSel < 0.75f) {
+				// (double) saw: its edges (doubleSaw)
+				final float d = pw - 0.5f;
+				if (d == 0f) {
+					ownEdge(0f, -2f, p, dts, e);
+				}
+				else {
+					final float ad = d < 0f ? -d : d;
+					final float corr = 1f - 6f * ad * (1f - ad);
+					final float g = -1f / (float) Math.sqrt(0.5f * (1f + corr));
+					ownEdge(0f, g, p, dts, e);
+					ownEdge(d > 0f ? 1f - d : -d, g, p, dts, e);
+				}
+			}
+			else {
+				// pulse (bandlimitedPulse)
+				ownEdge(0f, 2f, p, dts, e);
+				ownEdge(pw, -2f, p, dts, e);
+			}
+		}
+	}
+
+	/**
+	 * Puts right what the PolyBLEP of one of the wave's own edges, at phase
+	 * {@code phi}, step {@code jump}, does near a reset. Times in samples
+	 * after sample n; edges more than two samples off add nothing.
+	 */
+	private void ownEdge(final float phi, final float jump, final float p, final float dt, final float e) {
+		// on the running phase: the edge's next time
+		float df = phi - p;
+		df += 1f - (int) (df + 1f);
+		final float t = df / dt;
+		final float never = above(t, e); // after the reset: it never comes
+		syncC0 -= never * jump * stepTail(t + 1f);
+		syncC1 -= never * jump * stepTail(t);
+		// before the reset it did come: its tail goes on after it
+		syncC2 -= (1f - never) * jump * stepTail(1f - t);
+		syncC3 -= (1f - never) * jump * stepTail(2f - t);
+		// on the phase from 0 at the reset: phase 0 is the reset itself
+		final float later = above(phi, 0f);
+		final float tr = e + phi / dt;
+		syncC0 += later * jump * stepTail(tr + 1f);
+		syncC1 += later * jump * stepTail(tr);
+		// and its time before the reset never was
+		final float tp = e - later * (1f - phi) / dt;
+		syncC2 += jump * stepTail(1f - tp);
+		syncC3 += jump * stepTail(2f - tp);
+	}
+
+	/** {@link #ownEdge} for a corner of the triangle: the slope changes by
+	 * {@code bend} per sample at {@code phi}. */
+	private void ownCorner(final float phi, final float bend, final float p, final float dt, final float e) {
+		float df = phi - p;
+		df += 1f - (int) (df + 1f);
+		final float t = df / dt;
+		final float never = above(t, e);
+		syncC0 -= never * bend * rampTail(t + 1f);
+		syncC1 -= never * bend * rampTail(t);
+		syncC2 += (1f - never) * bend * rampTail(1f - t);
+		syncC3 += (1f - never) * bend * rampTail(2f - t);
+		final float later = above(phi, 0f);
+		final float tr = e + phi / dt;
+		syncC0 += later * bend * rampTail(tr + 1f);
+		syncC1 += later * bend * rampTail(tr);
+		final float tp = e - later * (1f - phi) / dt;
+		syncC2 -= bend * rampTail(1f - tp);
+		syncC3 -= bend * rampTail(2f - tp);
+	}
+
 	/** the sub's divisor from {@link P#OSC_SUB_DIVIDE} / {@link P#OSC2_SUB_DIVIDE}: 2, 3, 4 or 5
 	 * (−1 oct, ÷3, −2 oct, ÷5) */
 	private int subDivisor() {
@@ -489,6 +610,7 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		if (phase >= 1f) {
 			phase -= 1f;
 			syncOnFrameBuffer[sampleNo] = true;
+			syncFrac[sampleNo] = phase / dt;
 			// the sub's divider counts OSC 1's cycles
 			if (++subCount >= subN) subCount = 0;
 		} else {
@@ -541,20 +663,33 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 				subS = generateSubSample((subCount + phase + subShift) % subN / subN, dt / subN, P.VAL[paramSubWave]);
 			}
 		}
-		if (P.IS[P.OSC2_SYNC] && syncOnFrameBuffer[sampleNo]) {
-			final float afterVal = generateSample(waveSel, 0f, dt, pw);
-			syncCorrection += val - afterVal;
-			syncFadeRemaining = SYNC_FADE_SAMPLES;
-			syncCorrectionStep = syncCorrection / SYNC_FADE_SAMPLES;
-			phase = 0f;
-			val = afterVal;
+		final boolean sync = P.IS[P.OSC2_SYNC];
+		followSyncLag(sync);
+		if (sync) {
+			// as in processBuffer2nd
+			val += syncPendA;
+			syncPendA = syncPendB;
+			syncPendB = 0f;
+			if (syncOnFrameBuffer[sampleNo]) {
+				final float e = syncEdgeAfter(sampleNo);
+				syncReset(waveSel, phase, dt, pw, e);
+				syncHeld += syncC0;
+				val += syncC1;
+				syncPendA += syncC2;
+				syncPendB += syncC3;
+				phase = (1f - e) * dt - dt;
+			}
+			final float late = syncHeld;
+			syncHeld = val;
+			val = late;
 		}
+		syncLastRaw = val;
 		phase += dt;
 		if (phase >= 1f) {
 			phase -= 1f;
 			if (++subCount >= subN) subCount = 0;
 		}
-		return (val + applySyncCorrection()) * (1 + ring*(am_buffer[sampleNo] - 1)) * volume
+		return val * (1 + ring*(am_buffer[sampleNo] - 1)) * volume
 				+ subS * P.VAL[paramSubVolume] * subGain;
 	}
 
@@ -641,6 +776,7 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 			if (p >= 1f) {
 				p -= 1f;
 				syncOnFrameBuffer[sampleNo] = true;
+				syncFrac[sampleNo] = p / dt;
 				// the sub's divider counts OSC 1's cycles
 				if (++sc >= subN) sc = 0;
 			} else {
@@ -723,6 +859,8 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		final float targetFreq = targetFrequency;
 		final float glide = glideStepSize;
 		final float invSampleRate = 1f / P.SAMPLE_RATE_HZ;
+		followSyncLag(osc2SyncIs);
+		float held = syncHeld, pendA = syncPendA, pendB = syncPendB, raw = syncLastRaw;
 
 		for (int sampleNo=0; sampleNo<nframes; sampleNo++) {
 			final float modEnvVal = modEnvBuf[sampleNo];
@@ -764,16 +902,28 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 			else if (subSynced) {
 				subS = nextSyncedSub(syncOnFrameBuffer[sampleNo], subN, subWave) * subVol;
 			}
-			if (osc2SyncIs && syncOnFrameBuffer[sampleNo]) {
-				final float afterVal = generateSample(waveSel, 0f, dt, pw);
-				syncCorrection += val - afterVal;
-				syncFadeRemaining = SYNC_FADE_SAMPLES;
-				syncCorrectionStep = syncCorrection / SYNC_FADE_SAMPLES;
-				p = 0f;
-				val = afterVal;
+			if (osc2SyncIs) {
+				// one sample late: the reset's step is smoothed on both sides
+				val += pendA;
+				pendA = pendB;
+				pendB = 0f;
+				if (syncOnFrameBuffer[sampleNo]) {
+					final float e = syncEdgeAfter(sampleNo);
+					syncReset(waveSel, p, dt, pw, e);
+					held += syncC0;
+					val += syncC1;
+					pendA += syncC2;
+					pendB += syncC3;
+					// from 0 at the reset, 1 − e of a sample before the next one
+					p = (1f - e) * dt - dt;
+				}
+				final float late = held;
+				held = val;
+				val = late;
 			}
+			raw = val;
 			// the sub joins after the ring and the OSC 1·2 mix: a steady low end
-			outBuf[sampleNo] = (val + applySyncCorrection()) * (1 + ring*(am_buffer[sampleNo] - 1)) * vol + subS * sg;
+			outBuf[sampleNo] = val * (1 + ring*(am_buffer[sampleNo] - 1)) * vol + subS * sg;
 			p += dt;
 			if (p >= 1f) {
 				p -= 1f;
@@ -784,5 +934,9 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		effectiveFrequency = effFreq;
 		phase = p;
 		subCount = sc;
+		syncHeld = held;
+		syncPendA = pendA;
+		syncPendB = pendB;
+		syncLastRaw = raw;
 	}
 }

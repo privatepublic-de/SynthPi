@@ -159,10 +159,12 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 			v2 += (t2[ib+1] - v2) * fr;
 			final float val = (v1 + (v2 - v1) * wf) * (1 + comp[wb] * wf * (1 - wf));
 			am_buffer[sampleNo] = val;
-			ph += f * invSr;
+			final float inc = f * invSr;
+			ph += inc;
 			if (ph >= 1) {
 				ph -= 1;
 				syncOnFrameBuffer[sampleNo] = true;
+				syncFrac[sampleNo] = ph / inc;
 			}
 			else {
 				syncOnFrameBuffer[sampleNo] = false;
@@ -243,6 +245,8 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 		float wfBlock = fresh ? wfTarget : waveBlock;
 		final float wfStep = (wfTarget - wfBlock) / (to - from);
 		waveBlock = wfTarget;
+		followSyncLag(osc2SyncIs);
+		float held = syncHeld, pendA = syncPendA, pendB = syncPendB, raw = syncLastRaw;
 
 		for (int sampleNo=from; sampleNo<to; sampleNo++) {
 			final float modEnvVal = modEnvBuf[sampleNo];
@@ -290,25 +294,69 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 			float v2 = t2[ib];
 			v2 += (t2[ib+1] - v2) * fr;
 			float val = (v1 + (v2 - v1) * wf) * gain;
-			// Sync: val is the "before" value. Take the value at phase 0, set up
-			// a correction so the output stays continuous, then reset the phase.
-			if (osc2SyncIs && syncOnFrameBuffer[sampleNo]) {
-				final float afterVal = (t1[0] + (t2[0] - t1[0]) * wf) * gain;
-				syncCorrection += val - afterVal;
-				syncFadeRemaining = SYNC_FADE_SAMPLES;
-				syncCorrectionStep = syncCorrection / SYNC_FADE_SAMPLES;
-				ph = 0;
-				val = afterVal;
+			final float inc = f * invSr;
+			if (osc2SyncIs) {
+				// Sync, one sample late: the reset between this sample and the
+				// next is smoothed on both sides (a band-limited step and corner)
+				val += pendA;
+				pendA = pendB;
+				pendB = 0;
+				if (syncOnFrameBuffer[sampleNo]) {
+					final float e = syncEdgeAfter(sampleNo);
+					syncReset(t1, t2, wf, gain, ph, inc, e);
+					held += syncC0;
+					val += syncC1;
+					pendA += syncC2;
+					pendB += syncC3;
+					// from 0 at the reset, 1 − e of a sample before the next one
+					ph = (1 - e) * inc - inc;
+				}
+				final float late = held;
+				held = val;
+				val = late;
 			}
-			ph += f * invSr;
+			raw = val;
+			ph += inc;
 			if (ph >= 1) {
 				ph -= 1;
 			}
-			outBuf[sampleNo] = (val + applySyncCorrection()) * (1 + ring*(am_buffer[sampleNo] - 1)) * vol;
+			outBuf[sampleNo] = val * (1 + ring*(am_buffer[sampleNo] - 1)) * vol;
 		}
 
 		effectiveFrequency = effFreq;
 		phase = ph;
+		syncHeld = held;
+		syncPendA = pendA;
+		syncPendB = pendB;
+		syncLastRaw = raw;
+	}
+
+	/**
+	 * A reset from phase {@code ph} (at sample n) to 0, {@code e} of a sample
+	 * after sample n: the residuals for samples n−1..n+2 in
+	 * {@link #syncC0}..{@link #syncC3}. The tables are band-limited and
+	 * smooth, so it is the step and the slope change between the wave going
+	 * on and the wave from 0, at the reset.
+	 */
+	private void syncReset(final float[] t1, final float[] t2, final float wf, final float gain,
+			final float ph, final float inc, final float e) {
+		syncC0 = 0;
+		syncC1 = 0;
+		syncC2 = 0;
+		syncC3 = 0;
+		final int last = t1.length - 1;
+		float pe = ph + e * inc;
+		pe -= (int) pe;
+		final float x = pe * last;
+		final int ib = Math.min((int) x, last - 1);
+		final float fr = x - ib;
+		final float a1 = t1[ib], b1 = t1[ib + 1], a2 = t2[ib], b2 = t2[ib + 1];
+		final float sa = a1 + (a2 - a1) * wf, sb = b1 + (b2 - b1) * wf;
+		final float before = sa + (sb - sa) * fr;
+		final float after = t1[0] + (t2[0] - t1[0]) * wf;
+		final float slopeAfter = (t1[1] + (t2[1] - t1[1]) * wf) - after;
+		// per table step; × last per cycle, × inc per sample
+		addSyncReset((after - before) * gain, (slopeAfter - (sb - sa)) * gain * last * inc, e);
 	}
 
 	@SuppressWarnings("unused")
@@ -317,6 +365,7 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 	@Override
 	public void trigger(final float frequency, final float velocity) {
 		waveBlock = Float.NaN;
+		clearSyncLag();
 		super.trigger(frequency, velocity);
 	}
 

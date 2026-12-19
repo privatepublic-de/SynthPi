@@ -425,6 +425,7 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 				final boolean flag = pos >= period;
 				if (flag) pos -= period;
 				syncOnFrameBuffer[i] = flag;
+				syncFrac[i] = pos; // samples since the cycle start (read at marks only)
 				final float out = notched(d, newest, shift, notch) * og;
 				am_buffer[i] = out;
 				outBuf[i] = out * volume;

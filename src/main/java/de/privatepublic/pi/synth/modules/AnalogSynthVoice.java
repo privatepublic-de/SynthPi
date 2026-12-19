@@ -422,6 +422,10 @@ public class AnalogSynthVoice {
 		this.turing = turing;
 		envelope = new EnvADSR(P.ENV_CONF_AMP);
 		modEnvelope = new EnvADSR(P.ENV_CONF_MOD_ENV);
+		// OSC 1's cycle starts to the sample's fraction, for OSC 2's sync
+		OscillatorBase.shareSyncFrac(new float[P.SAMPLE_BUFFER_SIZE],
+				osc1_va, osc2_va, osc1_add, osc2_add, osc1_pluck, osc2_pluck,
+				osc1_blep, osc2_blep, osc1_fm, osc2_fm, osc1_gran, osc2_gran);
 	}
 	
 	public float captureWeight(long timestamp) {

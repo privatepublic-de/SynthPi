@@ -469,7 +469,11 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 			cyc += freq * invSr;
 			final boolean wrapped = cyc >= 1;
 			if (wrapped) cyc -= (int) cyc;
-			if (!second) sync[i] = wrapped;
+			if (!second) {
+				sync[i] = wrapped;
+				// read at marks only, where the step is above 0
+				syncFrac[i] = cyc / Math.max(1e-9f, freq * invSr);
+			}
 			final float rateRaw = freq * invBase; // level-0 samples per output sample
 			final float rate = rateRaw > 0 ? rateRaw : 0;
 			rates[i] = rate;

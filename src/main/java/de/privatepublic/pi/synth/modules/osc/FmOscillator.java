@@ -410,7 +410,10 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 			pc += incC;
 			if (pc >= 1) {
 				pc -= 1;
-				if (!second) syncOnFrameBuffer[i] = true;
+				if (!second) {
+					syncOnFrameBuffer[i] = true;
+					syncFrac[i] = pc / incC;
+				}
 			}
 			else if (!second) {
 				syncOnFrameBuffer[i] = false;

@@ -678,7 +678,7 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 				final float inc = fundInc;
 				for (int k = s; k < end; k++) {
 					p += inc;
-					if (p >= 1f) { p -= 1f; sync[k] = true; }
+					if (p >= 1f) { p -= 1f; sync[k] = true; syncFrac[k] = p / inc; }
 					else sync[k] = false;
 				}
 				fundPhase = p;
