@@ -2231,9 +2231,16 @@ body.desk #patchlistwindow[data-view="banks"] {
 .fui #btn-random-engine .osc2 {
   color: var(--engine2);
 }
-.fui #btn-random-engine .plus {
-  padding: 0 4px;
-  color: var(--ink-dim);
+.fui #btn-random-engine {
+  display: flex;
+  align-items: center;
+}
+.fui #btn-random-engine .enginename.two {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-size: 0.78em;
+  line-height: 1.1;
 }
 .fui .randgroup button:active {
   background: var(--line);

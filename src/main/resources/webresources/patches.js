@@ -181,7 +181,10 @@ class Patches {
 			const name = socket.batched(() => {
 				const [a, b] = [1, 2].map((n) => engineNameOf(socket.value(ENGINE_PATHS[n]) ?? 0));
 				engineName = a === b ? a : `${a} + ${b}`;
-				el.innerHTML = a === b ? a : `${a}<span class="plus">+</span><span class="osc2">${b}</span>`;
+				// two engines: their names stacked, so the button stays narrow
+				// enough for the Pi's header beside Back
+				el.classList.toggle("two", a !== b);
+				el.innerHTML = a === b ? a : `<span>${a}</span><span class="osc2">${b}</span>`;
 				engineBtn.title = `A random patch with the same engines: ${engineName}`;
 			});
 			for (const path of Object.values(ENGINE_PATHS)) socket.onParam(path, name);
