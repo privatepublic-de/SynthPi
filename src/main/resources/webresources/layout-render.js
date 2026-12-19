@@ -92,11 +92,6 @@ function control(ctl, n) {
 				["data-list", ctl.options.join(",")],
 				["data-step-floor", !!ctl.stepFloor],
 			])}>${ctl.lead ? switches(ctl.lead, n, "lead") : ""}${ctl.foot ? switches(ctl.foot, n) : ""}</div>`;
-		case "samplepick":
-			// the Granular oscillator's sample: a button with its name (samples.js),
-			// its module's headline (layout.js headline)
-			return `<div${attrs([...common(ctl, ctl.headline ? "samplepick headline" : "samplepick", n), ["data-sample-osc", String(ctl.osc)]])}>` +
-				`<button type="button" class="sp-btn" aria-label="${esc(`OSC ${ctl.osc} ${ctl.label}`)}"><span class="sp-name"></span><span class="caret">▾</span></button></div>`;
 		case "routing":
 			// the options in a row over the signal-flow drawing (routing.js)
 			return `<div${attrs([...common(ctl, "col routing", n), ["style", gridCol(ctl.col)], ["data-label", ctl.label]])}><div${attrs([
@@ -268,7 +263,6 @@ function module(mod, role) {
 	if (mod.header === false) cls.push("headless");
 	if (mod.controls.some((c) => c.row === 2)) cls.push("two-rows");
 	if (mod.controls.some((c) => c.strip)) cls.push("has-strip");
-	if (mod.controls.some((c) => c.headline)) cls.push("has-headline");
 	if (mod.ghost) cls.push(GHOST_CLASS[mod.ghost]);
 	// envelopes: always the graph; on the Pi with its ADSR faders below
 	if (mod.controls.some((c) => c.kind === "envelope")) cls.push("graph-view", "has-env");
@@ -284,7 +278,9 @@ function module(mod, role) {
 		(untitled ? "" : '<span class="sp"></span>') +
 		headerItems(right, mod) +
 		"</header>";
-	const scope = mod.scope ? `<div class="scope"><canvas${attrs([["data-scope", mod.scope], ["data-picture", mod.picture]])}></canvas></div>` : "";
+	// Granular: the display is the sample's button, its name in the corner (samples.js)
+	const pick = mod.samplePick ? `<button type="button" class="samplepick" data-sample-osc="${mod.scope}" aria-haspopup="dialog"><span class="sp-name"></span><span class="caret">▾</span></button>` : "";
+	const scope = mod.scope ? `<div class="scope"><canvas${attrs([["data-scope", mod.scope], ["data-picture", mod.picture]])}></canvas>${pick}</div>` : "";
 	const body = mod.controls
 		.map((ctl) => {
 			return mod.instances ? mod.instances.map((n) => control(ctl, n)).join("") : control(ctl);

@@ -34,6 +34,8 @@
 //   scope     oscillator number: waveform display for that oscillator
 //   picture   "set" | "ring", with scope: the module is that picture alone,
 //             under its title (fader-scope.js), and has no controls
+//   samplePick with scope: the display is the Granular sample's button, its
+//             name in a chip in the corner (samples.js)
 //   core      the page's main module(s), set apart so they read first: the
 //             two oscillators / strings, the filter, the amp envelope, the LFO
 //             (one per page at most, or one pair; FX and MTX have none)
@@ -45,9 +47,6 @@
 //             drawn without their colour while it is 0 (a filter that is off)
 // Control   { kind, path, label, col, ... }
 //   kind      fader | select | toggle | stack (toggles in one column)
-//             | samplepick (osc: the Granular oscillator's sample, a
-//             button with its name that opens the list: samples.js;
-//             strip: in the caption's line)
 //             | envelope (ADSR: graph, with its four faders below on the
 //             Pi; chips: [{ path, label, idleOn, tip }] its switches (Velocity,
 //             Loop, Sync), drawn as chips in the graph's top right
@@ -304,11 +303,13 @@ function fmOsc(n) {
 // last (Width: PW n) and how many start a second (Density); the playhead's
 // speed through the sample (Movement: backwards, frozen in the middle,
 // forwards), a random offset of each start (Spray) and the grains' shape
-// (Window). The sample itself, its Root and Key are its extra.
+// (Window). The display is the sample's button: its name in the corner, a
+// tap opens the list (samples.js; on the other block it selects that one
+// first, like the engine's name). Its Root and Key are its extra.
 function granOsc(n) {
 	const p = (k) => `/osc/${n}/gran/${k}`;
 	return {
-		id: `gran${n}`, engine: "gran", title: null, header: false, span: 3, scope: n,
+		id: `gran${n}`, engine: "gran", title: null, header: false, span: 3, scope: n, samplePick: true,
 		controls: [
 			{ kind: "fader", path: p("position"), label: "Position", serverLabel: true, col: 1, mod: n === 1 ? 4 : 5 },
 			{ kind: "fader", path: p("width"), label: "Width", serverLabel: true, col: 2, mod: n === 1 ? 2 : 3 },
@@ -349,14 +350,13 @@ const partials = (n) => ({
 		{ kind: "fader", path: `/osc/${n}/add/shimmer`, label: "Shimmer", col: 2 },
 	],
 });
-// Granular: the oscillator's sample (its name is the headline, a button that
-// opens the list: samples.js), the key that plays it as it is (Root), Key (off:
+// Granular: the oscillator's sample (picked on its display), the key that
+// plays it as it is (Root), Key (off:
 // every key plays the sample at its own pitch) and Once (Movement plays it
 // once, no loop: a pluck or a strike that ends)
 const sample = (n) => ({
-	id: `sample${n}`, engine: "gran", title: null, header: false, span: 2, side: true,
+	id: `sample${n}`, engine: "gran", title: "Sample", span: 2, side: true,
 	controls: [
-		{ kind: "samplepick", osc: n, label: "Sample", headline: true },
 		{ kind: "fader", path: `/osc/${n}/gran/root`, label: "Root", serverLabel: true, col: 1 },
 		{
 			kind: "stack", col: 2,

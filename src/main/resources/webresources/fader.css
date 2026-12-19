@@ -1069,62 +1069,58 @@ body:not(.same-engine) .both {
   font-size: 12px;
   letter-spacing: -0.3px;
 }
-/* Granular's sample (layout.js sample, samples.js): its name is the
-   module's headline, a button that opens the list */
-.mod.oscblock > .side.has-headline > .samplepick {
-  grid-row: 1;
-  grid-column: 1 / -1;
-  align-self: center;
-  justify-self: center;
-  max-width: calc(100% - 12px);
-  min-width: 0;
-  padding: 0;
+/* Granular's sample (layout.js granOsc, samples.js): the display is its
+   button, the name a chip in its top left corner, over the outline's quiet
+   edge. On the selected block a tap opens the list; on the other it selects
+   that block first (fader.js wireOscBlocks), like the engine's name. */
+.oscblock.core .mod[data-engine="gran"] > .scope {
+  cursor: pointer;
 }
-.mod.oscblock > .side.has-headline > :not(.samplepick) {
-  grid-row: 2;
-}
-.fui .samplepick .sp-btn {
+.fui .samplepick {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  z-index: 1; /* over the live marks (grainview.js) */
   display: flex;
   align-items: center;
-  gap: 4px;
-  width: 100%;
-  height: 26px;
-  padding: 0 8px;
+  gap: 3px;
+  max-width: calc(100% - 6px);
+  height: 16px;
+  padding: 0 5px 0 6px;
   border: 0;
-  border-radius: 6px;
-  background: var(--well);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--well) 78%, transparent);
   color: var(--color);
   font: inherit;
-  font-size: 13px;
+  font-size: 12px;
+  line-height: 16px;
   cursor: pointer;
 }
 .fui .samplepick .sp-name {
-  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: left;
+  white-space: nowrap; /* a long name is cut, no "…" (like fader names) */
 }
 .fui .samplepick .caret {
   flex: none;
+  font-size: 10px;
+  opacity: 0.8;
 }
-/* as a headline: the title's size and colour, no well */
-.fui .samplepick.headline .sp-btn {
-  height: var(--head);
-  padding: 0 4px;
-  background: none;
-  font-size: 14px;
+/* only the selected block opens the list from here: its caret shows that */
+.oscblock:not(.core) .samplepick .caret {
+  display: none;
 }
-.fui .samplepick.headline .sp-name {
-  flex: 0 1 auto;
+.fui .samplepick:focus-visible {
+  outline: 2px solid var(--color);
+  outline-offset: 1px;
 }
 /* its file is missing: the fallback plays (the title says which) */
-.fui .samplepick.missing .sp-btn {
+.fui .samplepick.missing {
   box-shadow: inset 0 0 0 1px #e07a5f;
 }
 .fui .samplepick.missing .sp-name {
   font-style: italic;
+  text-decoration: line-through;
 }
 .sample-sheet .sample-sheet-head,
 .sample-sheet .sample-sheet-hint,

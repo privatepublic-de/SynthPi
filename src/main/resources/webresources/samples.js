@@ -7,8 +7,9 @@
 // when its file is missing: the fallback plays, the patch keeps the name.
 // onSample tells the picture (fader-scope.js) and the pickers.
 //
-// The picker (layout.js samplePick, in the Sample extra's caption line): a
-// button with the sample's name that opens a sheet of every sample
+// The picker (layout.js granOsc samplePick): the oscillator's display is the
+// button, its name in a chip in the corner; on the selected block a tap
+// opens a sheet of every sample
 // (/samples.json, again on /samples/changed), the current one lit. A pick
 // sends /command/samplepick: Root follows the file's root key. On the
 // desktop the sheet ends in Upload WAV…: the file is posted to
@@ -260,13 +261,17 @@ function showName(el, n) {
 	const missing = !!(st.wanted && st.sample && st.sample.name !== st.wanted);
 	el.classList.toggle("missing", missing);
 	el.title = missing ? `“${labelOf(st.wanted)}” is missing: “${labelOf(st.sample.name)}” plays` : `OSC ${n} sample: ${labelOf(st.wanted)}`;
+	el.ariaLabel = el.title;
 }
 
 export function initSamples() {
 	const pickers = [...document.querySelectorAll(".samplepick[data-sample-osc]")];
 	for (const el of pickers) {
 		const n = Number(el.dataset.sampleOsc);
-		el.querySelector("button").addEventListener("click", () => openPicker(n));
+		// the whole display; on the other block the tap selects it (fader.js)
+		el.parentElement.addEventListener("click", () => {
+			if (document.body.dataset.oscSel === String(n)) openPicker(n);
+		});
 	}
 	const redraw = (n) => pickers.forEach((el) => Number(el.dataset.sampleOsc) === n && showName(el, n));
 	onSample(redraw);
