@@ -5,7 +5,8 @@
 //    triangle skew, double saw), as the engine does.
 //  - Wavetable: the engine pushes /waveform/oscN = 50 samples -> trace.
 //    Selected, the Wave Set picture beside its controls (canvas
-//    [data-picture="set"]): every wave of the set, the current one lit.
+//    [data-picture="set"]): the waves of the set as a stack in perspective,
+//    nearer waves hiding those behind, the current one lit as a slice.
 //  - Additive: the engine pushes the partials' volumes (negative) -> bars.
 //    The large spectrum in the additive pad view (canvas[data-pad], inside
 //    the XY pad of fader-pads.js) draws them as 24 bands, one per partial,
@@ -327,10 +328,12 @@ function renderExciter(num, ctx, W, H, color, ink, alone) {
 }
 
 // ---- Table: the Wave Set picture --------------------------------------------
-// The waves of the set (16 at most) behind one another, the first at the bottom like the
-// Wave fader's, and the one Wave stands at (a blend of its two neighbours, as
-// WaveTables.waveValues) lit at its place among them. The waves come from the
-// synth once (/wavesets.json: [set][frame][point], 100 = full scale).
+// The waves of the set (16 at most) as a stack in perspective, the first in front at the
+// bottom like the Wave fader's, the last at the back, smaller and up to the right. Each
+// wave hides what lies behind it (drawn back to front, filled below with the well's
+// colour) and fades with depth. The one Wave stands at (a blend of its two neighbours,
+// as WaveTables.waveValues) is lit at its place as a slice through the stack. The waves
+// come from the synth once (/wavesets.json: [set][frame][point], 100 = full scale).
 let waveSets = null, waveSetsAsked = false;
 function loadWaveSets() {
 	if (waveSetsAsked) return;
@@ -346,22 +349,39 @@ function loadWaveSets() {
 			scheduleRender();
 		}, 3000));
 }
+const STACK_SHRINK = 0.45; // how much smaller the back wave is than the front one
+/** where a wave of the stack sits, t from 0 (front) to 1 (back): left end, width,
+ * zero line and amplitude at full scale, in px */
+function stackPlace(W, H, t) {
+	const pad = 5;
+	const lean = W * 0.3; // how far the back wave stands to the right
+	const front = W - 2 * pad - lean;
+	const k = 1 - STACK_SHRINK * t;
+	const ampF = Math.min(H * 0.2, front * 0.22);
+	const amp = ampF * k;
+	const y0F = H - pad - ampF, y0B = pad + ampF * (1 - STACK_SHRINK) + H * 0.04;
+	// the depth eases off toward the back, as a floor seen at an angle
+	const d = t * (1.35 - 0.35 * t);
+	return { x0: pad + lean * d + (front * (1 - k)) * 0.15, w: front * k, y0: y0F + (y0B - y0F) * d, amp };
+}
+function stackPath(c, W, H, t, yAt, n) {
+	const { x0, w, y0, amp } = stackPlace(W, H, t);
+	c.beginPath();
+	for (let i = 0; i <= n; i++) c.lineTo(x0 + (i / n) * w, y0 - (yAt(i % n) / 100) * amp);
+	return { x0, w, y0, amp };
+}
+/** close a wave's path down to the bottom of its band: the face that hides what lies behind */
+function stackFace(c, g) {
+	c.lineTo(g.x0 + g.w, g.y0 + g.amp);
+	c.lineTo(g.x0, g.y0 + g.amp);
+	c.closePath();
+}
 /** the unlit waves, drawn once per set and size: a Wave drag repaints one line */
 const backdrops = new WeakMap();
 function drawWaveSet(canvas, ctx, W, H, color, s) {
 	if (!waveSets) return loadWaveSets();
 	const set = Math.max(0, Math.min(waveSets.length - 1, Math.floor(s.set * waveSets.length)));
 	const frames = waveSets[set], last = frames.length - 1;
-	const lean = Math.min(26, W * 0.22); // how far the last wave stands to the right
-	const amp = Math.min(14, H * 0.1); // px at full scale
-	const w = W - lean - 12;
-	const bottom = H - 6 - amp, top = 6 + amp;
-	const line = (c, pos, yAt, n) => {
-		const x0 = 6 + (pos / last) * lean, y0 = bottom - (pos / last) * (bottom - top);
-		c.beginPath();
-		for (let i = 0; i <= n; i++) c.lineTo(x0 + (i / n) * w, y0 - (yAt(i % n) / 100) * amp);
-		c.stroke();
-	};
 	const key = `${set} ${canvas.width} ${canvas.height} ${color}`;
 	let back = backdrops.get(canvas);
 	if (back?.key !== key) {
@@ -370,33 +390,67 @@ function drawWaveSet(canvas, ctx, W, H, color, s) {
 		c.height = canvas.height;
 		const g = c.getContext("2d");
 		g.scale(canvas.width / W, canvas.height / H);
-		g.strokeStyle = color;
-		g.globalAlpha = 0.4;
 		g.lineJoin = "round";
-		// 16 waves at most, the first and last always: 64 would fill the picture solid
+		const well = getComputedStyle(canvas.parentElement).backgroundColor || "#1a1816";
+		// the floor's two edges, under the stack
+		const f = stackPlace(W, H, 0), b = stackPlace(W, H, 1);
+		g.strokeStyle = color;
+		g.globalAlpha = 0.16;
+		g.lineWidth = 1;
+		g.beginPath();
+		g.moveTo(f.x0, f.y0 + f.amp);
+		g.lineTo(b.x0, b.y0 + b.amp);
+		g.moveTo(f.x0 + f.w, f.y0 + f.amp);
+		g.lineTo(b.x0 + b.w, b.y0 + b.amp);
+		g.stroke();
+		// 16 waves at most, the first and last always: 64 would fill the picture solid;
+		// back to front, each hiding the lower part of those behind it
 		const n = Math.min(16, frames.length);
-		for (let j = 0; j < n; j++) {
-			const k = Math.round((j / (n - 1)) * last), f = frames[k];
-			line(g, k, (i) => f[i], f.length);
+		for (let j = n - 1; j >= 0; j--) {
+			const k = Math.round((j / (n - 1)) * last), fr = frames[k], t = k / last;
+			const geo = stackPath(g, W, H, t, (i) => fr[i], fr.length);
+			g.save();
+			stackFace(g, geo);
+			g.globalAlpha = 1;
+			g.fillStyle = well;
+			g.fill();
+			g.globalAlpha = 0.05 + 0.05 * (1 - t); // the faces catch a little of the light
+			g.fillStyle = color;
+			g.fill();
+			g.restore();
+			stackPath(g, W, H, t, (i) => fr[i], fr.length);
+			g.globalAlpha = 0.2 + 0.4 * (1 - t);
+			g.lineWidth = 0.8 + 0.6 * (1 - t);
+			g.stroke();
 		}
 		backdrops.set(canvas, (back = { key, c }));
 	}
 	ctx.drawImage(back.c, 0, 0, W, H);
 	ctx.lineJoin = "round";
-	const waveAt = (wave) => {
+	const waveAt = (wave, lit) => {
 		const pos = Math.max(0, Math.min(1, wave)) * last;
 		const k = Math.min(Math.floor(pos), last - 1), mix = pos - k;
 		const a = frames[k], b = frames[k + 1];
-		line(ctx, pos, (i) => a[i] * (1 - mix) + b[i] * mix, a.length);
+		const yAt = (i) => a[i] * (1 - mix) + b[i] * mix;
+		const geo = stackPath(ctx, W, H, pos / last, yAt, a.length);
+		if (lit) {
+			// the slice: a glass pane in the engine's colour under the lit wave
+			stackFace(ctx, geo);
+			ctx.globalAlpha = 0.16;
+			ctx.fill();
+			ctx.globalAlpha = 1;
+			stackPath(ctx, W, H, pos / last, yAt, a.length);
+		}
+		ctx.stroke();
 	};
-	ctx.strokeStyle = color;
+	ctx.strokeStyle = ctx.fillStyle = color;
 	ctx.lineWidth = 2.5;
-	waveAt(s.wave);
+	waveAt(s.wave, true);
 	if (s.lv.wave === undefined) return;
 	// where modulation has it now, white as every live mark
 	ctx.strokeStyle = LIVE;
 	ctx.lineWidth = 1.75;
-	waveAt(s.lv.wave);
+	waveAt(s.lv.wave, false);
 }
 
 // FM: each pair's faders (FmOscillator defaults until the synth sends them)
