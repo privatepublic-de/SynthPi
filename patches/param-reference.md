@@ -70,7 +70,7 @@ Design and decisions: `patches/MODMATRIX.md`. Engine: `modules/mod/ModMatrix.jav
 | Invert | `/mtx/n/invert` | 0 / 1 | the via scales from full to 0 |
 
 - Codes are `round(v·1023)`, fixed: a new source or target needs no migration.
-- Depth used = `VALXC(depth) · via01`; `via01` = 1 for none, the unipolar sources as they are, the bipolar ones (LFOs, Key, Turing, Random) as (x + 1) / 2 (an LFO as via: its shape as named, without its Depth knob); Invert: 1 − via01. Read at the chunk's start.
+- Depth used = `VALXC(depth) · via01`; `via01` = 1 for none, the unipolar sources as they are, the bipolar ones (LFOs, Key, Turing, Random, Drift) as (x + 1) / 2 (an LFO as via: its shape as named, without its Depth knob); Invert: 1 − via01. Read at the chunk's start.
 - Two slots on the same source and target add up. A slot with target 0, source 0 or depth .5 does nothing.
 - A change of source, target, via or invert fades the slot out over 6 buffers, takes the new codes, fades in over 6 (`ModMatrix.step`); a patch load takes them at once.
 - Defaults (P): slot 1 LFO 1 → Cutoff 1 and slot 2 LFO 1 → Pitch, both at depth .5. The default CC map moves those two depths (`SLOT1_DEPTH` 393, CC 31; `SLOT2_DEPTH` 398, CC 79; CC 22 and 25 by code). The Inits and the style templates keep them there; migrated patches list their real routings from slot 1.
@@ -92,6 +92,7 @@ Design and decisions: `patches/MODMATRIX.md`. Engine: `modules/mod/ModMatrix.jav
 | 11 | Random | −1..1, one per note (kept under legato) | note-on |
 | 12 | Gate | the lowpass gate's vactrol, 0..1, in every Amp mode (VCA too) | per chunk |
 | 13, 14 | Filter Env 1, 2 | 0..1 | per chunk |
+| 15 | Drift | −1..1, each voice its own slow wander: eased segments of 2–5 s (0.2–0.5 per second) between random values; goes on where it was at the next note | per chunk |
 
 Global sources (the only ones a global target takes): LFO 1, LFO 2, Wheel, Pressure, Turing.
 
@@ -128,7 +129,7 @@ Global sources (the only ones a global target takes): LFO 1, LFO 2, Wheel, Press
 | 905 | Out Volume | the master: knob + Σ, clamp 0..1, then v⁴, per buffer | ±1 |
 | 906–908 | Turing Rate, Chance, Jitter | knob + Σ, clamp 0..1, per buffer (Rate free only) | ±1 |
 
-Engine targets (k): VA Shape 0 (Width, clamp .05–.95, per sample); Table Wave 0 (5 ms smoothing of wheel and pressure, the rest ramped per chunk); Additive Bright 0, Odd/Even 1, Formant 2, Focus 3, Stretch 4, Comb 5 (per 32-sample block); Exciter Excite 0 (centred, ±1, **at note-on**, from the global LFOs at their knobs, Turing, Wheel, Velocity, Key, Random), Position 1 (2 ms one-pole); FM Amount 0, Feedback 1 (ramped, LFO 1 / Env 1 per sample); Granular Position 0 (wraps), Width 1 (at grain start); West Timbre 0, Index 1 (ramped). Phase 3, each knob + Σ clamped 0..1 once per chunk: VA Sub 1 (its level; above 0 the sub plays); Additive Shimmer 6 (the partials' ratios recomputed when it moves); Exciter Damping 2 (≤ .97), Decay 3; FM Fine 2 (`VALXC + Σ`, ±100 cents at full depth); Granular Density 2, Movement 3, Spray 4; West Symmetry 2, AM 3 (ramped like Timbre). A slot on another engine's target is idle and plays again when the engine comes back.
+Engine targets (k): VA Shape 0 (Width, clamp .05–.95, per sample); Table Wave 0 (5 ms smoothing of wheel and pressure, the rest ramped per chunk); Additive Bright 0, Odd/Even 1, Formant 2, Focus 3, Stretch 4, Comb 5 (per 32-sample block); Exciter Excite 0 (centred, ±1, **at note-on**, from the global LFOs at their knobs, Turing, Wheel, Velocity, Key, Random, Drift), Position 1 (2 ms one-pole); FM Amount 0, Feedback 1 (ramped, LFO 1 / Env 1 per sample); Granular Position 0 (wraps), Width 1 (at grain start); West Timbre 0, Index 1 (ramped). Phase 3, each knob + Σ clamped 0..1 once per chunk: VA Sub 1 (its level; above 0 the sub plays); Additive Shimmer 6 (the partials' ratios recomputed when it moves); Exciter Damping 2 (≤ .97), Decay 3; FM Fine 2 (`VALXC + Σ`, ±100 cents at full depth); Granular Density 2, Movement 3, Spray 4; West Symmetry 2, AM 3 (ramped like Timbre). A slot on another engine's target is idle and plays again when the engine comes back.
 
 **Values for typical amounts** (depth value v for an effect e: v = .5 + .5·sign(e)·|e|^¼; 1 − v turns it over):
 - **Pitch (all three):** semitones s at source 1 → VALXC = s/48: +8 ¢ .6, +¼ st .634, ±25 ¢ vibrato .642, +1 st .69, +3 st .75, +7 st .81, +12 st .854, +24 st .92, +48 st 1. Pitch drops use v < .5.
