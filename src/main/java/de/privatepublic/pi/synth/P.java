@@ -15,6 +15,7 @@ import de.privatepublic.pi.synth.modules.fx.PlateReverb;
 import de.privatepublic.pi.synth.modules.mod.EnvADSR.EnvelopeParamConfig;
 import de.privatepublic.pi.synth.modules.osc.FmOscillator;
 import de.privatepublic.pi.synth.modules.osc.GranularOscillator;
+import de.privatepublic.pi.synth.modules.osc.WestOscillator;
 import de.privatepublic.pi.synth.sample.SampleLibrary;
 
 
@@ -30,14 +31,15 @@ public class P {
 	 * (selectedOscillatorMode, modeValue), with the names the synth shows.
 	 * Append new engines at the end: patches store the value, and adding an
 	 * engine needs a patch format step (PresetHandler, version 11 for FM, 18 for
-	 * Granular). */
+	 * Granular, 22 for West). */
 	public static enum OscillatorMode {
 		BLEP("VA"),
 		WAVETABLE("Table"),
 		ADDITIVE("Additive"),
 		EXITER("Exciter"),
 		FM("FM"),
-		GRANULAR("Granular");
+		GRANULAR("Granular"),
+		WEST("West");
 
 		private final String label;
 		OscillatorMode(String label) { this.label = label; }
@@ -232,7 +234,7 @@ public class P {
 	}
 
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 372;
+	public static final int PARAM_STORE_SIZE = 391;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -956,6 +958,44 @@ public class P {
 	 * off, so older patches play as before. */
 	public static final int TURING_LAG = 371;
 
+	// West (WestOscillator, indices 372-386): a complex oscillator after the
+	// Buchla 259. An internal modulator (Mod Wave: sine, triangle, saw; Ratio:
+	// free rates 0.1-16 Hz on the lowest steps, then FM's ratios to the note)
+	// drives through-zero FM (Index; matrix: the PW n column) and AM (1 = ring)
+	// of a sine, then a sine wavefolder (Timbre; matrix: the Wave n column) with
+	// Symmetry (bipolar). Contour moves the fold depth over the note. OSC 2 can
+	// take OSC 1's signal as its modulator (WEST2_MODSRC). Only the West engine
+	// reads them; patch format 22.
+	public static final int WEST1_RATIO = 372;
+	public static final int WEST2_RATIO = 373;
+	public static final int WEST1_INDEX = 374;
+	public static final int WEST2_INDEX = 375;
+	public static final int WEST1_MODWAVE = 376;
+	public static final int WEST2_MODWAVE = 377;
+	public static final int WEST1_TIMBRE = 378;
+	public static final int WEST2_TIMBRE = 379;
+	public static final int WEST1_SYM = 380;
+	public static final int WEST2_SYM = 381;
+	public static final int WEST1_AM = 382;
+	public static final int WEST2_AM = 383;
+	public static final int WEST1_CONTOUR = 384;
+	public static final int WEST2_CONTOUR = 385;
+	/** OSC 2's modulator: 0 its own, on = OSC 1's signal */
+	public static final int WEST2_MODSRC = 386;
+
+	// The lowpass gate (AnalogSynthVoice.lpg): a vactrol follows the amp
+	// envelope and opens a lowpass on each oscillator's signal (before the
+	// filters) and, in LPG mode, the level too. 0 in older patches: VCA, as
+	// before.
+	/** 0 VCA (the amp envelope alone), ½ LPG (gain and lowpass), 1 LP (lowpass only) */
+	public static final int LPG_MODE = 387;
+	/** the vactrol's speed: its fall from 20 ms (0) to 600 ms (1), slower near closed */
+	public static final int LPG_RESPONSE = 388;
+	/** how far the lowpass opens at full level: 200 Hz (0) … 20 kHz (1) */
+	public static final int LPG_COLOR = 389;
+	/** the Amp Env plays attack and decay to zero on every note: note-off and Sustain ignored (not with Loop) */
+	public static final int AMP_ENV_STRIKE = 390;
+
 	/**
 	 * One of these targets' modulation: every source times its depth (the
 	 * quartic centred VALXC, as all matrix depths), from the target's first
@@ -1035,7 +1075,16 @@ public class P {
 		FM1_AMOUNT,
 		FM2_AMOUNT,
 		FM1_FEEDBACK,
-		FM2_FEEDBACK
+		FM2_FEEDBACK,
+		WEST1_INDEX,
+		WEST2_INDEX,
+		WEST1_TIMBRE,
+		WEST2_TIMBRE,
+		WEST1_SYM,
+		WEST2_SYM,
+		WEST1_AM,
+		WEST2_AM,
+		LPG_COLOR
 	};
 	public static final int SET_INTERPOLATED_SIZE = SET_INTERPOLATED.length;
 	private static final boolean[] IS_INTERPOLATED = new boolean[PARAM_STORE_SIZE];
@@ -1319,6 +1368,25 @@ public class P {
 		OSC_PATH[FM2_KEY] = "/osc/2/fm/key";
 		OSC_PATH[FM1_CONTOUR] = "/osc/1/fm/contour";
 		OSC_PATH[FM2_CONTOUR] = "/osc/2/fm/contour";
+		OSC_PATH[WEST1_RATIO] = "/osc/1/west/ratio";
+		OSC_PATH[WEST2_RATIO] = "/osc/2/west/ratio";
+		OSC_PATH[WEST1_INDEX] = "/osc/1/west/index";
+		OSC_PATH[WEST2_INDEX] = "/osc/2/west/index";
+		OSC_PATH[WEST1_MODWAVE] = "/osc/1/west/modwave";
+		OSC_PATH[WEST2_MODWAVE] = "/osc/2/west/modwave";
+		OSC_PATH[WEST1_TIMBRE] = "/osc/1/west/timbre";
+		OSC_PATH[WEST2_TIMBRE] = "/osc/2/west/timbre";
+		OSC_PATH[WEST1_SYM] = "/osc/1/west/symmetry";
+		OSC_PATH[WEST2_SYM] = "/osc/2/west/symmetry";
+		OSC_PATH[WEST1_AM] = "/osc/1/west/am";
+		OSC_PATH[WEST2_AM] = "/osc/2/west/am";
+		OSC_PATH[WEST1_CONTOUR] = "/osc/1/west/contour";
+		OSC_PATH[WEST2_CONTOUR] = "/osc/2/west/contour";
+		OSC_PATH[WEST2_MODSRC] = "/osc/2/west/modsrc";
+		OSC_PATH[LPG_MODE] = "/amp/lpg/mode";
+		OSC_PATH[LPG_RESPONSE] = "/amp/lpg/response";
+		OSC_PATH[LPG_COLOR] = "/amp/lpg/color";
+		OSC_PATH[AMP_ENV_STRIKE] = "/amp/env/strike";
 		OSC_PATH[REVERB_TYPE] = "/fx/reverb/type";
 		OSC_PATH[GRAN1_POSITION] = "/osc/1/gran/position";
 		OSC_PATH[GRAN2_POSITION] = "/osc/2/gran/position";
@@ -1741,6 +1809,18 @@ public class P {
 				d[GRAN1_ROOT + o] = GranularOscillator.rootValue(GranularOscillator.ROOT_DEFAULT);
 				d[GRAN1_KEY + o] = 1;
 			}
+			// West: a ×1 modulator, a little FM, a gentle fold, Symmetry
+			// and Contour centred, no AM, its own modulator
+			for (int o = 0; o < 2; o++) {
+				d[WEST1_RATIO + o] = WestOscillator.ratioValue(1);
+				d[WEST1_INDEX + o] = .2f;
+				d[WEST1_TIMBRE + o] = .3f;
+				d[WEST1_SYM + o] = .5f;
+				d[WEST1_CONTOUR + o] = .5f;
+			}
+			// the lowpass gate: VCA (off); a medium vactrol, opening to ~5 kHz
+			d[LPG_RESPONSE] = .4f;
+			d[LPG_COLOR] = .7f;
 			// LFO 2: off (amount 0), a few Hz, every depth neutral
 			d[LFO2_RATE] = .5f;
 			d[MOD_LFO2_PITCH_AMOUNT] = .5f;

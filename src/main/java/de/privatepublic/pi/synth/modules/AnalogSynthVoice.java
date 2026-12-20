@@ -17,6 +17,8 @@ import de.privatepublic.pi.synth.modules.osc.GranularOscillator;
 import de.privatepublic.pi.synth.modules.osc.IOscillator;
 import de.privatepublic.pi.synth.modules.osc.OscillatorBase;
 import de.privatepublic.pi.synth.modules.osc.WaveTableOscillator;
+import de.privatepublic.pi.synth.modules.osc.WestOscillator;
+import de.privatepublic.pi.synth.util.FastCalc;
 
 public class AnalogSynthVoice {
 
@@ -72,6 +74,8 @@ public class AnalogSynthVoice {
 	private final FmOscillator osc2_fm = new FmOscillator(IOscillator.SECONDARY_OSC, lfo, lfo2);
 	private final GranularOscillator osc1_gran = new GranularOscillator(IOscillator.PRIMARY_OSC, lfo, lfo2);
 	private final GranularOscillator osc2_gran = new GranularOscillator(IOscillator.SECONDARY_OSC, lfo, lfo2);
+	private final WestOscillator osc1_west = new WestOscillator(IOscillator.PRIMARY_OSC, lfo, lfo2);
+	private final WestOscillator osc2_west = new WestOscillator(IOscillator.SECONDARY_OSC, lfo, lfo2);
 	
 	private final MultiModeFilter filter1 = new MultiModeFilter(
 			P.FILTER1_FREQ, 
@@ -123,6 +127,7 @@ public class AnalogSynthVoice {
 		case BLEP:     return osc1_blep;
 		case FM:       return osc1_fm;
 		case GRANULAR: return osc1_gran;
+		case WEST:     return osc1_west;
 		case WAVETABLE: default: return osc1_va;
 		}
 	}
@@ -135,6 +140,7 @@ public class AnalogSynthVoice {
 		case BLEP:     return osc2_blep;
 		case FM:       return osc2_fm;
 		case GRANULAR: return osc2_gran;
+		case WEST:     return osc2_west;
 		case WAVETABLE: default: return osc2_va;
 		}
 	}
@@ -147,13 +153,14 @@ public class AnalogSynthVoice {
 	 * sixteen of them in one buffer would run over its deadline. */
 	static int takeOversLeft = 0;
 
-	/** A legato note: FM and Granular take the new pitch only (operators,
-	 * grains and playhead run on), the other engines (and one new to this
-	 * note) are triggered. */
+	/** A legato note: FM, Granular and West take the new pitch only
+	 * (operators, grains and playhead, phases run on), the other engines (and
+	 * one new to this note) are triggered. */
 	private static void legato(final OscillatorBase osc, final OscillatorBase playing, final FmOscillator fm,
-			final GranularOscillator gran, final float frequency, final float velocity) {
+			final GranularOscillator gran, final WestOscillator west, final float frequency, final float velocity) {
 		if (osc == fm && osc == playing) fm.legato(frequency, velocity);
 		else if (osc == gran && osc == playing) gran.legato(frequency, velocity);
+		else if (osc == west && osc == playing) west.legato(frequency, velocity);
 		else osc.trigger(frequency, velocity);
 	}
 
@@ -425,12 +432,12 @@ public class AnalogSynthVoice {
 		// OSC 1's cycle starts to the sample's fraction, for OSC 2's sync
 		OscillatorBase.shareSyncFrac(new float[P.SAMPLE_BUFFER_SIZE],
 				osc1_va, osc2_va, osc1_add, osc2_add, osc1_pluck, osc2_pluck,
-				osc1_blep, osc2_blep, osc1_fm, osc2_fm, osc1_gran, osc2_gran);
+				osc1_blep, osc2_blep, osc1_fm, osc2_fm, osc1_gran, osc2_gran, osc1_west, osc2_west);
 	}
 	
 	public float captureWeight(long timestamp) {
 		if (envelope.state==State.REST) {
-			return 0;
+			return lpgLevel > LPG_END ? lpgLevel : 0; // the gate still rings: as a release
 		}
 		if (envelope.state==State.RELEASE) {
 			return envelope.outValue;
@@ -461,8 +468,9 @@ public class AnalogSynthVoice {
 	LFO lfo(final int n) { return n == 1 ? lfo : lfo2; }
 	MultiModeFilter filter(final int n) { return n == 1 ? filter1 : filter2; }
 
+	/** how loud the voice is now: the amp envelope, or the gate's vactrol while it rings on */
 	float envelopeValue() {
-		return envelope.outValue;
+		return Math.max(envelope.outValue, lpgLevel);
 	}
 
 	/** Oscillator n's Granular oscillator while it plays this voice's note, else null (ModView). */
@@ -471,16 +479,18 @@ public class AnalogSynthVoice {
 		return o == osc1_gran || o == osc2_gran ? (GranularOscillator) o : null;
 	}
 
+	/** sounding: the amp envelope runs, or the gate's vactrol still falls after it */
 	public boolean isActive() {
-		return (envelope.state!=EnvADSR.State.REST);
+		return envelope.state != EnvADSR.State.REST || lpgLevel > LPG_END;
 	}
 	
 	public boolean isIdle() {
-		return (envelope.state==EnvADSR.State.REST);
+		return !isActive();
 	}
 	
+	/** its key is down (a strike rings on after note-off, but isn't held) */
 	public boolean isHeld() {
-		return (envelope.state==EnvADSR.State.HOLD 
+		return !released && (envelope.state==EnvADSR.State.HOLD 
 				|| envelope.state==EnvADSR.State.ATTACK 
 				|| envelope.state==EnvADSR.State.DECAY 
 				|| envelope.state==EnvADSR.State.DECAY_LOOP);
@@ -491,6 +501,7 @@ public class AnalogSynthVoice {
 		lastTriggered = timestamp;
 		noteVelocity = velocity;
 		shed = false;
+		released = false;
 		final float octaves = (float)(Math.log(frequency / 440.0) / Math.log(2.0)) / 4f;
 		keyNorm = octaves < -1f ? -1f : (octaves > 1f ? 1f : octaves);
 		if (envelope.state==State.REST) {
@@ -524,8 +535,8 @@ public class AnalogSynthVoice {
 		if (P.IS[P.TURING_KEY]) keyStep(false); // legato: a new note, a new step
 		final OscillatorBase osc1 = osc1(P.VAL_OSC1_MODE);
 		final OscillatorBase osc2 = osc2(P.VAL_OSC2_MODE);
-		legato(osc1, playing1, osc1_fm, osc1_gran, frequency, velocity);
-		legato(osc2, playing2, osc2_fm, osc2_gran, frequency, velocity);
+		legato(osc1, playing1, osc1_fm, osc1_gran, osc1_west, frequency, velocity);
+		legato(osc2, playing2, osc2_fm, osc2_gran, osc2_west, frequency, velocity);
 		playing1 = osc1;
 		playing2 = osc2;
 		AnalogSynth.lastTriggeredFrequency = frequency;
@@ -554,6 +565,7 @@ public class AnalogSynthVoice {
 	/** The Amp Env's Attack and Time factors from the matrix, sampled now
 	 * (before its note-on or note-off), with this note's velocity. */
 	private void scaleAmpEnv(final float velocity) {
+		envelope.strike = P.IS[P.AMP_ENV_STRIKE];
 		final float tm = P.IS[P.TURING_KEY] ? turingHeld : P.TURING_GLOBAL;
 		envelope.attackScale = timeFactor(P.matrixSum(P.MOD_LFO_ATTACK_AMOUNT, lfoLast, lfo2Last,
 				modEnvelope.outValue, env2.outValue, velocity, keyNorm, tm));
@@ -568,7 +580,10 @@ public class AnalogSynthVoice {
 	}
 
 	public void noteOff() {
+		released = true;
+		final boolean strike = envelope.isStriking();
 		scaleAmpEnv(noteVelocity);
+		envelope.strike = strike; // the note's own, not the switch's now
 		envelope.noteOff();
 		modEnvelope.noteOff();
 		env2.noteOff();
@@ -580,7 +595,7 @@ public class AnalogSynthVoice {
 	private float noiseModAmount = 0;
 	
 	public void process(final float[][] outbuffers, final int startPos, final int nframes) {
-		if (envelope.state == State.REST) {
+		if (!isActive()) {
 			return;
 		}
 		final boolean filter1on = P.IS[P.FILTER1_ON];
@@ -765,6 +780,10 @@ public class AnalogSynthVoice {
 				osc1_gran.env2Val = env2Snap;
 				osc1_gran.processBuffer1st(nframes, osc1Vol, syncBuffer, am_buffer, modEnvBuf, osc1OutBuf);
 				break;
+			case WEST:
+				osc1_west.env2Val = env2Snap;
+				osc1_west.processBuffer1st(nframes, osc1Vol, syncBuffer, am_buffer, modEnvBuf, osc1OutBuf);
+				break;
 			case WAVETABLE:
 			default:
 				osc1_va.env2Val = env2Snap;
@@ -795,6 +814,12 @@ public class AnalogSynthVoice {
 				osc2_gran.env2Val = env2Snap;
 				osc2_gran.processBuffer2nd(nframes, osc2Vol, syncBuffer, am_buffer, modEnvBuf, osc2OutBuf);
 				break;
+			case WEST:
+				// OSC 1's signal as its modulator: at its own level, not the Exciter's trim
+				osc2_west.env2Val = env2Snap;
+				osc2_west.extGain = 1f / carrierTrim;
+				osc2_west.processBuffer2nd(nframes, osc2Vol, syncBuffer, am_buffer, modEnvBuf, osc2OutBuf);
+				break;
 			case WAVETABLE:
 			default:
 				osc2_va.env2Val = env2Snap;
@@ -822,6 +847,7 @@ public class AnalogSynthVoice {
 						+ P.VAL[P.MOD_WHEEL] * P.VALXC[P.MOD_WHEEL_VOL_AMOUNT]
 						+ lfo2Vol);
 			}
+			lpg(nframes);
 			filterRoute.processBuffer(nframes, osc1MixBuf, osc2MixBuf, envBuf, width, startPos, outL, outR);
 			// am_buffer is fully overwritten by OSC1 each buffer, no per-sample reset needed.
 		}
@@ -859,6 +885,97 @@ public class AnalogSynthVoice {
 	}
 	
 	
+	// The lowpass gate (P.LPG_MODE): a vactrol follows the amp level (the
+	// envelope with its LFO and wheel terms): it rises fast and falls slowly,
+	// slower still as it closes, as a vactrol's cell does. Its level opens a
+	// two-pole lowpass on each oscillator's signal, before the filters (20 Hz
+	// closed … Color's top open), and in LPG mode it is the voice's gain too,
+	// in place of the envelope: the note rings on as the vactrol falls, after
+	// the envelope has ended (isActive). LP mode keeps the envelope's gain.
+	// VCA: nothing here, the voice as before. The buffer path only (the
+	// per-sample fallback plays VCA).
+	/** below this the gate counts as closed (−70 dB; a resting envelope still reads 1e-4) */
+	private static final float LPG_END = 3e-4f;
+	/** the lowpass's cutoff when closed, and its lowest top (Color 0) */
+	private static final float LPG_CLOSED_HZ = 20f, LPG_TOP_MIN_HZ = 200f, LPG_TOP_SPAN = 100f;
+	/** the vactrol's rise and fall time constants: rise 0.5 … 5 ms, fall 20 … 600 ms by Response */
+	private static final float LPG_RISE_S = .0005f, LPG_RISE_SPAN = .0045f, LPG_FALL_S = .02f, LPG_FALL_SPAN = 30f;
+	/** the overload guard's fade (shed): the vactrol falls with it */
+	private static final float LPG_SHED_S = .003f;
+	/** the Gate's Mode names (P.LPG_MODE at 0, ½, 1) */
+	public static final String[] LPG_MODE_NAMES = { "VCA", "LPG", "LP" };
+
+	/** the vactrol's fall time constant (open) at Response r, in seconds */
+	public static float lpgFallSeconds(final float r) {
+		return LPG_FALL_S * (float) Math.pow(LPG_FALL_SPAN, r);
+	}
+
+	/** the lowpass's cutoff fully open at Color c, in Hz */
+	public static float lpgTopHz(final float c) {
+		return LPG_TOP_MIN_HZ * (float) Math.pow(LPG_TOP_SPAN, c);
+	}
+
+	/** the vactrol's level, 0..1 */
+	private float lpgVactrol = 0;
+	/** the voice's level the gate holds after its envelope (LPG mode: the vactrol; else 0) */
+	private float lpgLevel = 0;
+	/** the lowpass's states: two one-pole stages per oscillator */
+	private float lpg1a = 0, lpg1b = 0, lpg2a = 0, lpg2b = 0;
+	/** the note's key was let go (isHeld: a strike rings on) */
+	private boolean released = false;
+
+	private void lpg(final int n) {
+		final int mode = Math.round(P.VAL[P.LPG_MODE] * 2); // 0 VCA, 1 LPG, 2 LP
+		if (mode == 0) {
+			lpgVactrol = 0;
+			lpgLevel = 0;
+			return;
+		}
+		final float sr = P.SAMPLE_RATE_HZ;
+		final float resp = P.VAL[P.LPG_RESPONSE];
+		final float kRise = 1f - (float) Math.exp(-1.0 / ((LPG_RISE_S + LPG_RISE_SPAN * resp) * sr));
+		final float fall = shed ? LPG_SHED_S : lpgFallSeconds(resp);
+		final float kFall = 1f - (float) Math.exp(-1.0 / (fall * sr));
+		final float topHz = lpgTopHz(P.VAL[P.LPG_COLOR]);
+		final float octaves = (float) (Math.log(topHz / LPG_CLOSED_HZ) / Math.log(2));
+		final float wPerHz = (float) Math.PI / sr;
+		final boolean gain = mode == 1;
+		float v = lpgVactrol, s1a = lpg1a, s1b = lpg1b, s2a = lpg2a, s2b = lpg2b;
+		for (int i = 0; i < n; i++) {
+			final float e = envBuf[i];
+			// rise fast, fall slowly, half as fast again near closed
+			v += (e - v) * (e > v ? kRise : kFall * (.5f + .5f * v));
+			// cutoff: exponential in the level; tan by its (5,2) Padé, wc < 1.4
+			final float wc = Math.min(LPG_CLOSED_HZ * FastCalc.exp2(v * octaves) * wPerHz, 1.4f);
+			final float wc2 = wc * wc;
+			final float g = wc * (15f - wc2) / (15f - 6f * wc2);
+			final float G = g / (1f + g);
+			// two one-pole stages (zero-delay feedback, trapezoidal) per oscillator
+			float t = (osc1MixBuf[i] - s1a) * G;
+			float y = t + s1a;
+			s1a = y + t;
+			t = (y - s1b) * G;
+			y = t + s1b;
+			s1b = y + t;
+			osc1MixBuf[i] = y;
+			t = (osc2MixBuf[i] - s2a) * G;
+			y = t + s2a;
+			s2a = y + t;
+			t = (y - s2b) * G;
+			y = t + s2b;
+			s2b = y + t;
+			osc2MixBuf[i] = y;
+			if (gain) envBuf[i] = v;
+		}
+		// NaN never stays; LP mode's voice ends with its envelope
+		lpgVactrol = v <= 4f && v >= 0 ? v : 0;
+		lpgLevel = gain ? lpgVactrol : 0;
+		lpg1a = s1a <= 1e3f && s1a >= -1e3f ? s1a : 0;
+		lpg1b = s1b <= 1e3f && s1b >= -1e3f ? s1b : 0;
+		lpg2a = s2a <= 1e3f && s2a >= -1e3f ? s2a : 0;
+		lpg2b = s2b <= 1e3f && s2b >= -1e3f ? s2b : 0;
+	}
+
 	@SuppressWarnings("unused")
 	private static abstract class RouteFilters {
 

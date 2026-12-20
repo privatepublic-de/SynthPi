@@ -52,7 +52,7 @@ public class PresetHandler {
 	}
 	
 	/** F1 slots of the templates: engine Inits from 112 in P.OscillatorMode
-	 * order, the eight style templates from 120 (patches/BANKING.md). */
+	 * order (West 118, 119 free), the eight style templates from 120 (patches/BANKING.md). */
 	public static final int INIT_SLOT = 112, STYLE_SLOT = 120, STYLE_COUNT = 8;
 
 	/** /command/initpatch without a choice: the current engine, Plain. */
@@ -218,9 +218,12 @@ public class PresetHandler {
 	 *   <li>21 — the Chorus's Ensemble switch became its Type: Sweep,
 	 *       Ensemble, Flanger at 0, ½, 1 ({@link P#CHORUS_TYPE}). A switch
 	 *       that was on is ½, Ensemble.</li>
+	 *   <li>22 — a seventh engine, West, appended: {@code OSC_MODE} and
+	 *       {@code OSC2_MODE} step in sixths (n/6, were n/5); older loads keep
+	 *       their engines ({@link #modeFrom21}).</li>
 	 * </ul>
 	 */
-	public static final int CURRENT_PATCH_VERSION = 21;
+	public static final int CURRENT_PATCH_VERSION = 22;
 
 	/** Brings a patch's assembled parameter values (defaults + its own) from
 	 * {@code version} up to {@link #CURRENT_PATCH_VERSION}. */
@@ -325,6 +328,11 @@ public class PresetHandler {
 		}
 		if (version < 21) {
 			v[P.CHORUS_TYPE] = v[P.CHORUS_TYPE] > 0 ? P.ChorusType.ENSEMBLE.value() : P.ChorusType.SWEEP.value();
+		}
+		if (version < 22) {
+			// last: the steps above read the engine values of their own format
+			v[P.OSC_MODE] = modeFrom21(v[P.OSC_MODE]);
+			v[P.OSC2_MODE] = modeFrom21(v[P.OSC2_MODE]);
 		}
 	}
 
@@ -436,6 +444,11 @@ public class PresetHandler {
 	/** A format-17 engine value (five engines, n/4) as today's (n/5, Granular appended). */
 	static float modeFrom17(final float oldVal) {
 		return Math.round(oldVal * 4) / 5f;
+	}
+
+	/** A format-18-to-21 engine value (six engines, n/5) as today's (n/6, West appended). */
+	static float modeFrom21(final float oldVal) {
+		return Math.round(Math.max(0, Math.min(1, oldVal)) * 5) / 6f;
 	}
 
 	/** The engine of a format-11-to-17 engine value (five engines, n/4):

@@ -9,6 +9,7 @@ import de.privatepublic.pi.synth.modules.mod.TuringMachine;
 import de.privatepublic.pi.synth.modules.osc.Contour;
 import de.privatepublic.pi.synth.modules.osc.FmOscillator;
 import de.privatepublic.pi.synth.modules.osc.FmWaves;
+import de.privatepublic.pi.synth.modules.osc.WestOscillator;
 import de.privatepublic.pi.synth.modules.osc.GranularOscillator;
 import de.privatepublic.pi.synth.sample.SampleLibrary;
 
@@ -66,15 +67,16 @@ public class Randomizer {
 		randomize(osc1, osc2);
 	}
 
-	/** An engine, weighted toward VA and Table; Granular about one roll in twelve. */
+	/** An engine, weighted toward VA and Table; Granular and West about one roll in sixteen each. */
 	private static P.OscillatorMode pickEngine() {
 		final float roll = fullRange();
-		if (roll < 0.33f) return P.OscillatorMode.BLEP;
-		if (roll < 0.58f) return P.OscillatorMode.WAVETABLE;
-		if (roll < 0.72f) return P.OscillatorMode.ADDITIVE;
-		if (roll < 0.83f) return P.OscillatorMode.EXITER;
-		if (roll < 0.92f) return P.OscillatorMode.FM;
-		return P.OscillatorMode.GRANULAR;
+		if (roll < 0.31f) return P.OscillatorMode.BLEP;
+		if (roll < 0.55f) return P.OscillatorMode.WAVETABLE;
+		if (roll < 0.68f) return P.OscillatorMode.ADDITIVE;
+		if (roll < 0.79f) return P.OscillatorMode.EXITER;
+		if (roll < 0.88f) return P.OscillatorMode.FM;
+		if (roll < 0.94f) return P.OscillatorMode.GRANULAR;
+		return P.OscillatorMode.WEST;
 	}
 
 	/** A random patch with these engines. */
@@ -211,6 +213,29 @@ public class Randomizer {
 			}
 		}
 
+		// West: a modulator at a musical ratio (now and then a free, slow one),
+		// a little FM, a fold that sings, mostly a sine modulator, Symmetry
+		// mostly centred, AM now and then; the fold decays for struck sounds
+		// and swells for pads; OSC 2 now and then modulated by OSC 1
+		if (osc1 == P.OscillatorMode.WEST || osc2 == P.OscillatorMode.WEST) {
+			final boolean struck = archetype == Archetype.PLUCK || archetype == Archetype.KEYS || archetype == Archetype.BASS;
+			final float[] ratios = { .5f, 1, 1, 1, 2, 2, 3, 4 };
+			for (int i = 0; i < 2; i++) {
+				if ((i == 0 ? osc1 : osc2) != P.OscillatorMode.WEST) continue;
+				P.setDirectly(P.WEST1_RATIO + i, wild ? fullRange()
+						: enable(.1f) ? WestOscillator.freeValue(RANDOM.nextInt(WestOscillator.FREE_RATES.length))
+						: WestOscillator.ratioValue(ratios[RANDOM.nextInt(ratios.length)]));
+				P.setDirectly(P.WEST1_INDEX + i, wild ? fullRange() : range(0, .45f));
+				P.setDirectly(P.WEST1_TIMBRE + i, wild ? fullRange() : range(.15f, .75f));
+				if (enable(wild ? .5f : .3f)) P.setDirectly(P.WEST1_MODWAVE + i, RANDOM.nextInt(3) / 2f);
+				P.setDirectly(P.WEST1_SYM + i, enable(wild ? .5f : .3f) ? range(wild ? 0 : .3f, wild ? 1 : .7f) : .5f);
+				P.setDirectly(P.WEST1_AM + i, enable(wild ? .4f : .2f) ? range(.3f, 1) : 0);
+				if (struck ? enable(.7f) : enable(.15f)) P.setDirectly(P.WEST1_CONTOUR + i, Contour.fromDecay(range(wild ? .05f : .2f, .7f)));
+				else if (enable(swells ? .35f : .08f)) P.setDirectly(P.WEST1_CONTOUR + i, range(.6f, wild ? 1 : .85f));
+			}
+			if (osc2 == P.OscillatorMode.WEST && osc1 != P.OscillatorMode.WEST && enable(wild ? .4f : .25f)) P.setDirectly(P.WEST2_MODSRC, 1);
+		}
+
 		// Granular: any sample there is (the folder's too), its own root key;
 		// pads and drones drift slowly through it with Spray and long grains,
 		// played sounds read near real speed with shorter, denser grains;
@@ -262,6 +287,20 @@ public class Randomizer {
 
 		// ── Envelopes ──────────────────────────────────────────────────────────
 		ampEnvelope(archetype, exciter);
+
+		// the lowpass gate: now and then on plucks, keys and wild ones, a
+		// vactrol ping (Strike) half of those times
+		if ((archetype == Archetype.PLUCK || archetype == Archetype.KEYS || wild) && enable(wild ? .3f : .25f)) {
+			P.setDirectly(P.LPG_MODE, enable(.8f) ? .5f : 1f);
+			P.setDirectly(P.LPG_RESPONSE, range(.15f, wild ? 1 : .7f));
+			P.setDirectly(P.LPG_COLOR, range(.4f, 1));
+			if (enable(.5f)) {
+				// a strike ignores Sustain: its decay has to ring
+				P.setDirectly(P.AMP_ENV_STRIKE, 1);
+				P.setDirectly(P.AMP_ENV_D, Math.max(P.VAL[P.AMP_ENV_D], ms(range(500, 2500))));
+			}
+		}
+
 		if (played && !wild) {
 			P.setDirectly(P.AMP_ENV_VELOCITY_SENS, enable(.7f) ? 1 : 0);
 		} else if (enable(.2f)) {

@@ -33,6 +33,7 @@ import de.privatepublic.pi.synth.modules.mod.LFO;
 import de.privatepublic.pi.synth.modules.osc.WaveTables;
 import de.privatepublic.pi.synth.modules.osc.FmOscillator;
 import de.privatepublic.pi.synth.modules.osc.FmWaves;
+import de.privatepublic.pi.synth.modules.osc.WestOscillator;
 
 public class SynthPiAudioClient implements AudioClient {
 	
@@ -230,6 +231,8 @@ public class SynthPiAudioClient implements AudioClient {
 		warmupExciter(warm, buffers, wL, wR, chord);
 		warmupFm(warm, buffers, wL, wR, chord);
 		warmupGranular(warm, buffers, wL, wR, chord);
+		warmupWest(warm, buffers, wL, wR, chord);
+		warmupGate(warm, buffers, wL, wR, chord);
 		warmupLfo2(warm, buffers, wL, wR, chord);
 		warmupTuring(warm, buffers, wL, wR, chord);
 		warmupSync(warm, buffers, wL, wR, chord);
@@ -312,13 +315,20 @@ public class SynthPiAudioClient implements AudioClient {
 				// the next engine on OSC 2: every engine on either side of a
 				// mixed pair (an engine's own branches are the sections above)
 				P.setModes(mode, modes[(mode.ordinal() + fx) % modes.length]);
-				P.setDirectly(P.AMP_ENV_S, 1f);
+				// held below full: the amp envelope's decay runs for a while
+				// first (at 1 it ended at once, and the envelope compiled here
+				// knew no decay: the first real one deoptimised it, 2026-12-20)
+				P.setDirectly(P.AMP_ENV_S, .7f);
 				P.setDirectly(P.FILTER_PARALLEL, route[0]);
 				P.setDirectly(P.FILTER1_ON, route[1]);
 				P.setDirectly(P.FILTER2_ON, route[2]);
 				// OSC 2's sub (VA), free on one pair and synced on the other
 				P.setDirectly(P.OSC2_SUB_VOLUME, .3f);
 				P.setDirectly(P.OSC2_SYNC, fx);
+				// West on OSC 2: its own modulator on one pair, OSC 1's on the other
+				P.setDirectly(P.WEST2_MODSRC, fx);
+				// the lowpass gate on one pair (LPG), the plain VCA on the other
+				P.setDirectly(P.LPG_MODE, fx * .5f);
 				P.setDirectly(P.CHORUS_DEPTH, .5f);
 				P.setDirectly(P.DELAY_WET, .3f);
 				P.setDirectly(P.REVERB_ONE_KNOB, .5f);
@@ -340,8 +350,8 @@ public class SynthPiAudioClient implements AudioClient {
 	}
 
 	/** Filter routing (serial, parallel, per oscillator), Filter 1 on, Filter 2 on:
-	 * the ten RouteFilters cases, one per settle tour segment (six engines
-	 * × two FX sets: twelve segments, the first two cases twice). */
+	 * the ten RouteFilters cases, one per settle tour segment (seven engines
+	 * × two FX sets: fourteen segments, the first four cases twice). */
 	private static final float[][] SETTLE_ROUTES = {
 		{0f, 1f, 1f}, {0f, 1f, 0f}, {0f, 0f, 1f}, {0f, 0f, 0f},
 		{.5f, 1f, 1f}, {.5f, 1f, 0f}, {.5f, 0f, 1f},
@@ -648,6 +658,114 @@ public class SynthPiAudioClient implements AudioClient {
 	}
 
 	/**
+	 * West (WestOscillator): every modulator wave on both oscillators, with
+	 * ratios from the free rates to ×32 (the band-limited corners and, on
+	 * high notes, the sine the triangle and saw turn into), Index past
+	 * through zero, Timbre, Symmetry and AM at their ends, the Contour's
+	 * decay, swell and floor, Timbre and Index on the matrix (per-sample and
+	 * per-buffer sources), sync, ring mod, glide and legato, and OSC 2
+	 * modulated by OSC 1 in every engine. Same reason as {@link #warmupAdditive}.
+	 */
+	private static void warmupWest(AnalogSynth warm, List<FloatBuffer> buffers, FloatBuffer wL, FloatBuffer wR, int[] chord) {
+		final int[] high = {96, 103, 108, 115, 120, 127};
+		final int[] low = {0, 7, 12, 19, 24, 28};
+		final int waves = WestOscillator.MOD_WAVE_NAMES.length;
+		final float[][] steps = new float[waves * 2 + 7][];
+		int k = 0;
+		for (int w = 0; w < waves; w++) {
+			final float v = w / (float) (waves - 1), u = (waves - 1 - w) / (float) (waves - 1);
+			// every wave on both oscillators, at a ratio and at a free rate
+			steps[k++] = new float[] {P.WEST1_MODWAVE, v, P.WEST2_MODWAVE, u, P.WEST1_RATIO, WestOscillator.ratioValue(1),
+				P.WEST2_RATIO, WestOscillator.ratioValue(.25f), P.WEST1_INDEX, .5f, P.WEST2_INDEX, 1f};
+			steps[k++] = new float[] {P.WEST1_RATIO, WestOscillator.freeValue(w), P.WEST2_RATIO, 1f,
+				P.WEST1_TIMBRE, (w & 1) == 0 ? 1f : 0f, P.WEST2_TIMBRE, (w & 1) == 0 ? 0f : 1f};
+		}
+		steps[k++] = new float[] {P.WEST1_AM, 1f, P.WEST2_AM, .5f, P.WEST1_SYM, 1f, P.WEST2_SYM, 0f, P.WEST1_RATIO, WestOscillator.ratioValue(1.5f)};
+		steps[k++] = new float[] {P.WEST1_CONTOUR, .15f, P.WEST2_CONTOUR, .8f, P.WEST1_AM, 0f, P.WEST2_AM, 1f, P.WEST1_TIMBRE, .7f, P.WEST2_TIMBRE, .7f};
+		steps[k++] = new float[] {P.WEST1_CONTOUR, .9f, P.WEST2_CONTOUR, .3f, P.WEST1_SYM, .5f, P.WEST2_SYM, .5f};
+		steps[k++] = new float[] {P.WEST1_CONTOUR, .5f, P.WEST2_CONTOUR, .5f, P.MOD_AMOUNT_BASE, .6f, P.MOD_PITCH_AMOUNT, .8f,
+			P.MOD_WAVE1_AMOUNT, 1f, P.MOD_PW2_AMOUNT, 0f, P.MOD_ENV1_WAVE2_AMOUNT, .9f, P.MOD_ENV1_PW1_AMOUNT, .8f};
+		steps[k++] = new float[] {P.MOD_ENV2_WAVE1_AMOUNT, .9f, P.MOD_VEL_WAVE2_AMOUNT, .9f, P.MOD_KEY_PW1_AMOUNT, .2f, P.MOD_ENV1_PITCH_AMOUNT, 0f};
+		steps[k++] = new float[] {P.OSC2_SYNC, 1f, P.OSC2_TUNING, .7f, P.OSC2_AM, .6f};
+		steps[k++] = new float[] {P.OSC2_SYNC, 0f, P.OSC2_AM, 0f, P.OSC_GLIDE_RATE, .3f, P.OSC_MONO, 1f};
+		for (int pass = 0; pass < 2; pass++) {
+			P.setToDefaults();
+			P.setModes(P.OscillatorMode.WEST, P.OscillatorMode.WEST);
+			P.setDirectly(P.AMP_ENV_S, 1f);
+			noteAll(warm, chord, ShortMessage.NOTE_ON);
+			renderBuffers(warm, buffers, wL, wR, 16);
+			for (final float[] step : steps) {
+				for (int i = 0; i < step.length; i += 2) P.set((int) step[i], step[i + 1]);
+				renderBuffers(warm, buffers, wL, wR, 16);
+				for (final int[] notes : new int[][] {high, low, chord}) {
+					noteAll(warm, chord, ShortMessage.NOTE_OFF);
+					noteAll(warm, notes, ShortMessage.NOTE_ON);
+					renderBuffers(warm, buffers, wL, wR, 8);
+					noteAll(warm, notes, ShortMessage.NOTE_OFF);
+				}
+				noteAll(warm, chord, ShortMessage.NOTE_ON);
+				renderBuffers(warm, buffers, wL, wR, 8);
+			}
+			// the shortest decay, held until the fold has died out (its floor)
+			P.set(P.WEST1_CONTOUR, 0f);
+			P.set(P.WEST2_CONTOUR, 0f);
+			noteAll(warm, chord, ShortMessage.NOTE_OFF);
+			noteAll(warm, chord, ShortMessage.NOTE_ON);
+			renderBuffers(warm, buffers, wL, wR, fmDecayFloorBuffers());
+			noteAll(warm, chord, ShortMessage.NOTE_OFF);
+			renderBuffers(warm, buffers, wL, wR, 30);
+			// OSC 2 modulated by OSC 1, every engine there (an Exciter's trim undone)
+			P.setToDefaults();
+			P.setDirectly(P.AMP_ENV_S, 1f);
+			P.setDirectly(P.WEST2_MODSRC, 1f);
+			P.setDirectly(P.WEST2_INDEX, .6f);
+			P.setDirectly(P.WEST2_AM, .5f);
+			for (final P.OscillatorMode mode : P.OscillatorMode.values()) {
+				P.setModes(mode, P.OscillatorMode.WEST);
+				noteAll(warm, chord, ShortMessage.NOTE_ON);
+				renderBuffers(warm, buffers, wL, wR, 24);
+				noteAll(warm, chord, ShortMessage.NOTE_OFF);
+				renderBuffers(warm, buffers, wL, wR, 8);
+			}
+		}
+	}
+
+	/**
+	 * The lowpass gate (AnalogSynthVoice.lpg) and the Amp Env's Strike: LPG
+	 * and LP mode, the vactrol's Response and Color at their ends, struck
+	 * notes tapped and held (a strike ends by itself, its note-off is
+	 * ignored), notes that ring on after their envelope has ended and are
+	 * played again while they do, a strike with Loop on (Loop wins).
+	 */
+	private static void warmupGate(AnalogSynth warm, List<FloatBuffer> buffers, FloatBuffer wL, FloatBuffer wR, int[] chord) {
+		final float[][] steps = {
+			{P.LPG_MODE, .5f, P.LPG_RESPONSE, 0f, P.LPG_COLOR, 1f, P.AMP_ENV_STRIKE, 0f},
+			{P.LPG_MODE, .5f, P.LPG_RESPONSE, 1f, P.LPG_COLOR, 0f, P.AMP_ENV_STRIKE, 1f},
+			{P.LPG_MODE, 1f, P.LPG_RESPONSE, .4f, P.LPG_COLOR, .7f, P.AMP_ENV_STRIKE, 1f},
+			{P.LPG_MODE, 1f, P.AMP_ENV_STRIKE, 0f},
+			{P.LPG_MODE, .5f, P.AMP_ENV_STRIKE, 1f, P.AMP_ENV_LOOP, 1f},
+			{P.LPG_MODE, 0f, P.AMP_ENV_STRIKE, 1f, P.AMP_ENV_LOOP, 0f},
+		};
+		for (int pass = 0; pass < 2; pass++) {
+			P.setToDefaults();
+			P.setDirectly(P.AMP_ENV_S, .7f);
+			P.setDirectly(P.AMP_ENV_D, .3f);
+			for (final float[] step : steps) {
+				for (int i = 0; i < step.length; i += 2) P.set((int) step[i], step[i + 1]);
+				// held, let go, played again while it rings on, tapped
+				noteAll(warm, chord, ShortMessage.NOTE_ON);
+				renderBuffers(warm, buffers, wL, wR, 40);
+				noteAll(warm, chord, ShortMessage.NOTE_OFF);
+				renderBuffers(warm, buffers, wL, wR, 12);
+				noteAll(warm, chord, ShortMessage.NOTE_ON);
+				renderBuffers(warm, buffers, wL, wR, 4);
+				noteAll(warm, chord, ShortMessage.NOTE_OFF);
+				renderBuffers(warm, buffers, wL, wR, 60);
+			}
+		}
+	}
+
+	/**
 	 * Granular (GranularOscillator): every Window, Density and Width from
 	 * sparse to more grains than there are slots (shortened grains), the
 	 * playhead backwards, frozen and fast, Spray, Key on (grains aligned to
@@ -902,7 +1020,7 @@ public class SynthPiAudioClient implements AudioClient {
 	 * the progress shown while warming up: update the first from the
 	 * "JIT warmup complete" log line when the warm-up changes.
 	 */
-	private static final int WARMUP_FIXED_BUFFERS = 9424 + 2 * 160 + 1212; // measured 2026-12-12, with FM; + Granular 2026-12-17
+	private static final int WARMUP_FIXED_BUFFERS = 9424 + 2 * 160 + 1212 + 2430 + 1392; // measured 2026-12-12, with FM; + Granular 2026-12-17; + West, Gate 2026-12-20 (counted at buffer 64)
 	private static final int WARMUP_BUFFERS_PER_PATCH = 32;
 	private static volatile int warmupBuffers = 0;
 	private static int warmupExpected = 1;

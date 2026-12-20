@@ -15,7 +15,7 @@ import de.privatepublic.pi.synth.sample.SampleLibrary;
 import de.privatepublic.pi.synth.util.Seeds;
 
 /**
- * Render cost of the Granular engine against VA and FM: 8 held notes, both
+ * Render cost of the Granular and West engines against VA and FM: 8 held notes, both
  * oscillators, buffer 64, the defaults apart from the engine (filters on),
  * one thread. Per case: share of real time, the 99.9th percentile and the
  * slowest buffer against the buffer's deadline. Run it on the Pi.
@@ -45,7 +45,8 @@ public final class GrainBench {
 		System.out.printf(Locale.ROOT, "buffer %d (%.0f µs), 8 voices, warm %.0f s, measured %.0f s%n", BUF, deadlineUs, warm, measure);
 		System.out.printf(Locale.ROOT, "  %-36s %7s %9s %9s%n", "case", "load", "p99.9", "max");
 		final String[] cases = { "Init VA", "Table", "Additive", "Exciter", "FM", "Granular, Voice", "Granular, long", "Granular, long, 8 grains",
-				"Granular, long, 8 grains, spray", "Granular, long, dense short", "Granular, long, Key off" };
+				"Granular, long, 8 grains, spray", "Granular, long, dense short", "Granular, long, Key off",
+				"West", "West, saw, deep", "West, OSC 2 on OSC 1", "Init VA, LPG", "West, LPG, Strike" };
 		for (String c : cases) {
 			if (!c.contains(only)) continue;
 			final float[] v = P.defaultValues().clone();
@@ -55,6 +56,16 @@ public final class GrainBench {
 			if (c.equals("Additive")) v[P.OSC_MODE] = v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.ADDITIVE);
 			if (c.equals("Exciter")) v[P.OSC_MODE] = v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.EXITER);
 			if (c.startsWith("Granular")) v[P.OSC_MODE] = v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.GRANULAR);
+			if (c.startsWith("West")) v[P.OSC_MODE] = v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.WEST);
+			if (c.contains("saw, deep")) {
+				v[P.WEST1_MODWAVE] = v[P.WEST2_MODWAVE] = 1;
+				v[P.WEST1_INDEX] = v[P.WEST2_INDEX] = .6f;
+				v[P.WEST1_TIMBRE] = v[P.WEST2_TIMBRE] = .8f;
+				v[P.WEST1_AM] = v[P.WEST2_AM] = .5f;
+			}
+			if (c.contains("on OSC 1")) v[P.WEST2_MODSRC] = 1;
+			if (c.contains("LPG")) v[P.LPG_MODE] = .5f;
+			if (c.contains("Strike")) { v[P.AMP_ENV_STRIKE] = 1; v[P.AMP_ENV_D] = .6f; }
 			if (c.contains("long")) { s1 = longA; s2 = longB; }
 			if (c.contains("8 grains")) { v[P.GRAN1_WIDTH] = v[P.GRAN2_WIDTH] = 1; v[P.GRAN1_DENSITY] = v[P.GRAN2_DENSITY] = .8f; }
 			if (c.contains("spray")) { v[P.GRAN1_SPRAY] = v[P.GRAN2_SPRAY] = .8f; v[P.GRAN1_MOVEMENT] = v[P.GRAN2_MOVEMENT] = .95f; }

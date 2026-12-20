@@ -26,11 +26,14 @@
 //  - FM: calculated here (fm-wave.js) from the pair's Ratio, Amount,
 //    Feedback and waves: the carrier until the pair repeats, without the
 //    Decay and Key scaling that change it while a note plays.
+//  - West: calculated here too (west-wave.js) from Ratio, Index, Mod Wave,
+//    Timbre, Symmetry and AM, without the Contour.
 //
 //  - Live (the desktop only, from modview.js): each display also draws, in a
 //    thin white line, the shape modulation gives it now: VA's Width, the
 //    Table's Wave (from the Wave Set), the Exciter's Position (the Pluck),
-//    FM's Amount and Feedback, the Additive pad's formant window. The
+//    FM's Amount and Feedback, West's Timbre and Index, the Additive pad's
+//    formant window. The
 //    partials' levels come from the engine and stay as set. The Pi draws
 //    only the Wave Set picture's live wave: a canvas 30 times a second is
 //    too much there.
@@ -45,6 +48,7 @@
 import { socket } from "./socket.js";
 import { EXC_PATHS, ENGINE_PATHS, engineOf, modeKeyOf } from "./layout.js";
 import { fmCycle } from "./fm-wave.js";
+import { westCycle } from "./west-wave.js";
 import { INSET } from "./fader-pads.js";
 import { onLive } from "./modview.js";
 import { onSample, sampleOf } from "./samples.js";
@@ -59,6 +63,7 @@ const LIVE = "#fff"; // as every live mark
 const livePaths = (n) => ({
 	wave: `/osc/${n}/wave`, pw: `/osc/${n}/pw`, position: EXC_PATHS[n].position,
 	amount: `/osc/${n}/fm/amount`, feedback: `/osc/${n}/fm/feedback`,
+	timbre: `/osc/${n}/west/timbre`, index: `/osc/${n}/west/index`,
 	formant: `/osc/${n}/add/formant`, focus: `/osc/${n}/add/focus`,
 });
 
@@ -458,6 +463,11 @@ const fm = {
 	1: { ratio: 2 / 19, amount: 0.35, feedback: 0, modwave: 0, carwave: 0 },
 	2: { ratio: 2 / 19, amount: 0.35, feedback: 0, modwave: 0, carwave: 0 },
 };
+// West: each oscillator's faders (WestOscillator defaults until the synth sends them)
+const west = {
+	1: { ratio: 10 / 27, index: 0.2, modwave: 0, timbre: 0.3, symmetry: 0.5, am: 0, modsrc: 0 },
+	2: { ratio: 10 / 27, index: 0.2, modwave: 0, timbre: 0.3, symmetry: 0.5, am: 0, modsrc: 0 },
+};
 let pending = false;
 
 /** every display of oscillator `num` (one per engine, only one of them shown) */
@@ -582,6 +592,16 @@ function draw(canvas, num) {
 		if (lv.amount !== undefined || lv.feedback !== undefined) {
 			const z = fmCycle({ ...fm[num], amount: lv.amount ?? fm[num].amount, feedback: lv.feedback ?? fm[num].feedback });
 			traceCycles(ctx, W, H, LIVE, z.length - 1, (i) => Math.max(-1, Math.min(1, z[i])), 5, 1.5);
+		}
+	}
+	else if (m === "west") {
+		const y = westCycle(west[num]);
+		const clamp = (v) => Math.max(-1, Math.min(1, v));
+		traceCycles(ctx, W, H, color, y.length - 1, (i) => clamp(y[i]));
+		const lv = s.lv;
+		if (lv.timbre !== undefined || lv.index !== undefined) {
+			const z = westCycle({ ...west[num], timbre: lv.timbre ?? west[num].timbre, index: lv.index ?? west[num].index });
+			traceCycles(ctx, W, H, LIVE, z.length - 1, (i) => clamp(z[i]), 5, 1.5);
 		}
 	}
 	else if (m === "gran") drawGrains(ctx, W, H, color, num);
@@ -720,6 +740,15 @@ export function initFaderScopes() {
 			socket.onParam(`/osc/${num}/fm/${key}`, (v) => {
 				fm[num][key] = v;
 				if (engineOf(num) === "fm") scheduleRender();
+			});
+		}
+	}
+	for (const num of [1, 2]) {
+		for (const key of Object.keys(west[num])) {
+			if (key === "modsrc" && num === 1) continue;
+			socket.onParam(`/osc/${num}/west/${key}`, (v) => {
+				west[num][key] = v;
+				if (engineOf(num) === "west") scheduleRender();
 			});
 		}
 	}

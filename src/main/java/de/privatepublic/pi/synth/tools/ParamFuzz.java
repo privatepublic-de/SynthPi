@@ -20,6 +20,7 @@ import org.json.JSONArray;
 
 import de.privatepublic.pi.synth.modules.osc.FmOscillator;
 import de.privatepublic.pi.synth.modules.osc.FmWaves;
+import de.privatepublic.pi.synth.modules.osc.WestOscillator;
 import de.privatepublic.pi.synth.P;
 import de.privatepublic.pi.synth.PresetHandler;
 import de.privatepublic.pi.synth.comm.MidiHandler;
@@ -297,6 +298,30 @@ public final class ParamFuzz {
 			v[P.FM1_KEY] = .7f;
 			v[P.FM2_KEY] = .3f;
 			m.put(P.OscillatorMode.FM.name(), v);
+		}
+		// West: its Init is gentle; one that uses all of it beside it (deep
+		// FM through zero, a saw and a triangle, full fold, ring, OSC 1 as
+		// OSC 2's modulator, a free rate, Contour both ways)
+		{
+			final float[] v = P.defaultValues().clone();
+			v[P.OSC_MODE] = v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.WEST);
+			v[P.AMP_ENV_S] = 1;
+			v[P.WEST1_INDEX] = .7f;
+			v[P.WEST2_INDEX] = .9f;
+			v[P.WEST1_MODWAVE] = 1;
+			v[P.WEST2_MODWAVE] = .5f;
+			v[P.WEST1_TIMBRE] = .8f;
+			v[P.WEST2_TIMBRE] = 1;
+			v[P.WEST1_SYM] = .2f;
+			v[P.WEST2_SYM] = .9f;
+			v[P.WEST1_AM] = .5f;
+			v[P.WEST2_AM] = 1;
+			v[P.WEST1_RATIO] = WestOscillator.freeValue(5);
+			v[P.WEST2_RATIO] = WestOscillator.ratioValue(7);
+			v[P.WEST1_CONTOUR] = .25f;
+			v[P.WEST2_CONTOUR] = .8f;
+			v[P.WEST2_MODSRC] = 1;
+			m.put(P.OscillatorMode.WEST.name() + " deep", v);
 		}
 		return m;
 	}

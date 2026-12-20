@@ -44,6 +44,16 @@ public class EnvADSR {
 	public float timeScale = 1f;
 	/** the level the release (or fade out) started at, for the display */
 	private float releaseFrom = 0;
+	/** Strike (the Amp Env's switch), set by the voice before note-on: the
+	 * note plays attack and decay to zero whatever the key does, Sustain and
+	 * note-off ignored. Not with Loop (it would loop for ever). */
+	public boolean strike = false;
+	/** {@link #strike} as the note started */
+	private boolean striking = false;
+	/** where a decay that has reached its Sustain goes: HOLD, or REST for a
+	 * strike; chosen at note-on, so the per-sample code has no branch for it
+	 * (a branch the warm-up's held notes never take deoptimises it) */
+	private State afterDecay = State.HOLD;
 	
 	@SuppressWarnings("incomplete-switch")
 	public float nextValue() {
@@ -71,7 +81,8 @@ public class EnvADSR {
 			value += decayCoeff * value;
 			if (value<sustainValue) {
 				value = sustainValue;
-				state = State.HOLD;
+				// HOLD; a strike has decayed to its end: the note is over (REST)
+				state = afterDecay;
 			}
 			break;
 		case DECAY_LOOP:
@@ -138,7 +149,9 @@ public class EnvADSR {
 			loopCount = 0;
 		}
 //		attackCoeff = initStep(ZERO_THRESHOLD, velocityFactor, timeAttack);
-		sustainValue = conf.loopMode()?0:conf.sustain()*velocityFactor;
+		striking = strike && !conf.loopMode();
+		afterDecay = striking ? State.REST : State.HOLD;
+		sustainValue = conf.loopMode() ? 0 : striking ? ZERO_THRESHOLD : conf.sustain()*velocityFactor;
 		decayCoeff = initStep(velocityFactor, sustainValue, timeDecay);
 		state = State.ATTACK;
 	}
@@ -155,7 +168,13 @@ public class EnvADSR {
 		}
 	}
 	
+	/** whether the note playing is a strike (it ignores note-off) */
+	public boolean isStriking() {
+		return striking;
+	}
+
 	public void noteOff() {
+		if (striking) return;
 		if (state==State.ATTACK || state==State.DECAY || state==State.DECAY_LOOP || state==State.HOLD) {
 			releaseFrom = value;
 			releaseCoeff = initStep(value, ZERO_THRESHOLD, time(conf.release(), timeScale));

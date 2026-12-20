@@ -2,6 +2,7 @@ package de.privatepublic.pi.synth;
 
 import java.text.DecimalFormat;
 
+import de.privatepublic.pi.synth.modules.AnalogSynthVoice;
 import de.privatepublic.pi.synth.modules.fx.MultiModeFilter;
 import de.privatepublic.pi.synth.modules.fx.Chorus;
 import de.privatepublic.pi.synth.modules.fx.Freeverb;
@@ -16,6 +17,7 @@ import de.privatepublic.pi.synth.modules.osc.FmOscillator;
 import de.privatepublic.pi.synth.modules.osc.GranularOscillator;
 import de.privatepublic.pi.synth.modules.osc.FmWaves;
 import de.privatepublic.pi.synth.modules.osc.WaveTables;
+import de.privatepublic.pi.synth.modules.osc.WestOscillator;
 import de.privatepublic.pi.synth.sync.NoteValues;
 
 public class FancyParam {
@@ -111,6 +113,21 @@ public class FancyParam {
 		NAME[P.FM2_CONTOUR] = "Osc 2 FM Contour";
 		NAME[P.FM1_KEY] = "Osc 1 FM Key Scaling";
 		NAME[P.FM2_KEY] = "Osc 2 FM Key Scaling";
+		for (int o = 0; o < 2; o++) {
+			final String w = "West " + (o + 1) + " ";
+			NAME[P.WEST1_RATIO + o] = w + "Ratio";
+			NAME[P.WEST1_INDEX + o] = w + "Index";
+			NAME[P.WEST1_MODWAVE + o] = w + "Mod Wave";
+			NAME[P.WEST1_TIMBRE + o] = w + "Timbre";
+			NAME[P.WEST1_SYM + o] = w + "Symmetry";
+			NAME[P.WEST1_AM + o] = w + "AM";
+			NAME[P.WEST1_CONTOUR + o] = "Osc " + (o + 1) + " West Contour";
+		}
+		NAME[P.WEST2_MODSRC] = "Osc 2 West Mod Source";
+		NAME[P.LPG_MODE] = "Gate Mode";
+		NAME[P.LPG_RESPONSE] = "Gate Response";
+		NAME[P.LPG_COLOR] = "Gate Color";
+		NAME[P.AMP_ENV_STRIKE] = "Amp Env Strike";
 		for (int o = 0; o < 2; o++) {
 			final String g = "Osc " + (o + 1) + " Grain ";
 			NAME[P.GRAN1_POSITION + o] = g + "Position";
@@ -499,6 +516,64 @@ public class FancyParam {
 		case P.GRAN1_POSITION:
 		case P.GRAN2_POSITION:
 			result = FORMAT_INT.format(Math.round(value * 100)) + " %";
+			break;
+		case P.WEST1_RATIO:
+		case P.WEST2_RATIO: {
+			final float hz = WestOscillator.freeHz(value);
+			if (hz > 0) {
+				result = (hz < .995f ? FORMAT_FLOAT2.format(hz).replaceAll("0$", "") : FORMAT_INT.format(Math.round(hz))) + " Hz";
+			}
+			else {
+				final float r = WestOscillator.ratio(value);
+				result = "×" + (r == Math.round(r) ? FORMAT_INT.format(r) : FORMAT_FLOAT2.format(r).replaceAll("0$", ""));
+			}
+			break;
+		}
+		case P.WEST1_INDEX:
+		case P.WEST2_INDEX:
+			// the peak frequency swing in multiples of the note
+			result = index(WestOscillator.indexValue(value));
+			break;
+		case P.WEST1_MODWAVE:
+		case P.WEST2_MODWAVE:
+			result = WestOscillator.MOD_WAVE_NAMES[WestOscillator.modWave(value)];
+			break;
+		case P.WEST1_TIMBRE:
+		case P.WEST2_TIMBRE:
+			result = FORMAT_INT.format(Math.round(value * 100));
+			break;
+		case P.WEST1_SYM:
+		case P.WEST2_SYM: {
+			final int k = Math.round((value - .5f) * 200);
+			result = (k > 0 ? "+" : "") + k;
+			break;
+		}
+		case P.WEST1_AM:
+		case P.WEST2_AM:
+			result = value >= .995f ? "Ring" : FORMAT_INT.format(Math.round(value * 100));
+			break;
+		case P.WEST1_CONTOUR:
+		case P.WEST2_CONTOUR:
+			// decay: the fold depth's half-life
+			result = Contour.label(value, WestOscillator.decaySeconds(value));
+			break;
+		case P.WEST2_MODSRC:
+			result = value > 0 ? "OSC 1" : "Own";
+			break;
+		case P.LPG_MODE:
+			result = AnalogSynthVoice.LPG_MODE_NAMES[Math.round(Math.max(0, Math.min(1, value)) * 2)];
+			break;
+		case P.LPG_RESPONSE:
+			// the vactrol's fall (time constant, open)
+			result = ms(AnalogSynthVoice.lpgFallSeconds(value) * 1000);
+			break;
+		case P.LPG_COLOR: {
+			final float hz = AnalogSynthVoice.lpgTopHz(value);
+			result = hz < 995 ? FORMAT_INT.format(Math.round(hz)) + " Hz" : FORMAT_FLOAT.format(hz / 1000) + " kHz";
+			break;
+		}
+		case P.AMP_ENV_STRIKE:
+			result = value > 0 ? "On" : "Off";
 			break;
 		case P.GRAN1_WIDTH:
 		case P.GRAN2_WIDTH:

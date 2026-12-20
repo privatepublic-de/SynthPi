@@ -118,6 +118,7 @@ export const OSC_ENGINES = [
 	{ key: "exc", name: "Exciter" },
 	{ key: "fm", name: "FM" },
 	{ key: "gran", name: "Granular" },
+	{ key: "west", name: "West" },
 ];
 const OSC_MODES = OSC_ENGINES.map((e) => e.key);
 /** each oscillator's engine parameter (OSC 1's path is older than OSC 2's) */
@@ -144,7 +145,7 @@ export const SHAPE_COLUMNS = { 4: [1, "wave"], 2: [1, "pw"], 5: [2, "wave"], 3: 
 /** …per engine. null: the engine doesn't read that column ("—"): VA has no
  * wave to sweep, Table no pulse width. The Exciter takes Excite at note
  * start, Position all the time. FM: Amount is the index. Granular reads both
- * when a grain starts. Additive names them after their
+ * when a grain starts. West: Timbre is the fold, Index the FM. Additive names them after their
  * picks (ADD_MTX_COLUMNS). */
 const SHAPE_NAMES = {
 	blep: { wave: null, pw: "Shape" },
@@ -152,6 +153,7 @@ const SHAPE_NAMES = {
 	exc: { wave: "Excite", pw: "Position" },
 	fm: { wave: "Amount", pw: "Feedback" },
 	gran: { wave: "Position", pw: "Width" },
+	west: { wave: "Timbre", pw: "Index" },
 };
 /** the name of Shape column c now, null if its oscillator's engine doesn't
  * read it; pick: the additive column's target (index into ADD_DESTS) */
@@ -239,16 +241,18 @@ const GLIDE = {
 };
 
 const SYNC_LOOP_TIP = "With Loop on: one loop lasts the Decay fader's note value of the MIDI clock";
+const STRIKE_TIP = "Every note plays attack and decay to zero, however long the key is held: Sustain and Release do nothing (not with Loop)";
 
 /** ADSR envelope control: paths base/1..4, its switches as chips in the graph;
- * mods: the matrix column of each fader (A, D, S, R), where it has one */
-function envelope(base, col, velocity, mods) {
+ * mods: the matrix column of each fader (A, D, S, R), where it has one;
+ * strike: the Amp Env's Strike path (its switch is the Gate's), the graph draws it */
+function envelope(base, col, velocity, mods, strike) {
 	const chips = [
 		{ path: velocity, label: "Velocity" },
 		{ path: `${base}/loop`, label: "Loop" },
 		{ path: `${base}/sync`, label: "Sync", idleOn: `${base}/loop`, tip: SYNC_LOOP_TIP },
 	];
-	return { kind: "envelope", paths: [1, 2, 3, 4].map((i) => `${base}/${i}`), labels: ADSR, col, chips, mods, loop: `${base}/loop` };
+	return { kind: "envelope", paths: [1, 2, 3, 4].map((i) => `${base}/${i}`), labels: ADSR, col, chips, mods, loop: `${base}/loop`, strike };
 }
 
 // VA: the wave and its Shape
@@ -310,6 +314,27 @@ function fmOsc(n) {
 			{ kind: "fader", path: p("fine"), label: "Fine", bipolar: true, serverLabel: true, col: 1, row: 2 },
 			{ kind: "fader", path: p("feedback"), label: "Feedback", col: 2, row: 2, mod: n === 1 ? 2 : 3 },
 			{ kind: "fader", path: p("carwave"), label: "Car Wave", steps: 8, col: 3, row: 2 },
+		],
+	};
+}
+// West: a complex oscillator (WestOscillator). Its modulator (Ratio: free
+// rates on the lowest 8 steps, then ratios to the note; Mod Wave) on the
+// left, how deep it modulates (Index: through-zero FM, the PW column; AM) in
+// the middle, the wavefolder (Timbre: the Wave column; Symmetry) on the
+// right. OSC 2 can take OSC 1 as its modulator: Ratio and Mod Wave rest then.
+const WEST_RATIO_STEPS = 28, WEST_RATIO_X1 = 10;
+function westOsc(n) {
+	const p = (k) => `/osc/${n}/west/${k}`;
+	const ownMod = n === 2 ? { idleOn: "/osc/2/west/modsrc", idleWhenOn: true } : {};
+	return {
+		id: `west${n}`, engine: "west", title: null, header: false, span: 3, scope: n,
+		controls: [
+			{ kind: "fader", path: p("ratio"), label: "Ratio", steps: WEST_RATIO_STEPS, rest: WEST_RATIO_X1, serverLabel: true, col: 1, ...ownMod },
+			{ kind: "fader", path: p("index"), label: "Index", serverLabel: true, col: 2, mod: n === 1 ? 2 : 3 },
+			{ kind: "fader", path: p("timbre"), label: "Timbre", serverLabel: true, col: 3, mod: n === 1 ? 4 : 5 },
+			{ kind: "fader", path: p("modwave"), label: "Mod Wave", steps: 3, glyphs: "wave", col: 1, row: 2, ...ownMod },
+			{ kind: "fader", path: p("am"), label: "AM", serverLabel: true, col: 2, row: 2 },
+			{ kind: "fader", path: p("symmetry"), label: "Symmetry", bipolar: true, serverLabel: true, col: 3, row: 2 },
 		],
 	};
 }
@@ -391,6 +416,18 @@ const fmDepth = (n) => ({
 		{ kind: "fader", path: `/osc/${n}/fm/key`, label: "Key Scale", bipolar: true, serverLabel: true, col: 2 },
 	],
 });
+// West: the fold depth over the note (Contour: left it falls, right it rises
+// from none, the centre static); OSC 2: its modulator, its own or OSC 1
+const westFold = (n) => ({
+	id: `westfold${n}`, engine: "west", title: "Fold", span: 2, side: true,
+	controls: [
+		{ kind: "fader", path: `/osc/${n}/west/contour`, label: "Contour", bipolar: true, serverLabel: true, col: 1 },
+		...(n === 2 ? [{
+			kind: "stack", col: 2,
+			items: [{ path: "/osc/2/west/modsrc", label: "OSC 1", tip: "Modulated by OSC 1: its signal is the modulator, not OSC 2's own (Ratio and Mod Wave rest)" }],
+		}] : []),
+	],
+});
 // everything that goes into the filters: the oscillators' balance, ring
 // modulation, noise and the input gain (2×2)
 const OSC_MIX = {
@@ -415,9 +452,9 @@ const oscBlock = (n) => ({
 	// targets and depths (modsheet.js); in the wide header only
 	header: [{ kind: "view", engine: "add", view: addOsc(n).view }, { kind: "modbtn", engine: "add", osc: n }],
 	parts: [
-		...[vaOsc(n), tableOsc(n), addOsc(n), excOsc(n), fmOsc(n), granOsc(n)].map((m) => ({ ...m, inner: m.span < 3 ? m.span : undefined })),
+		...[vaOsc(n), tableOsc(n), addOsc(n), excOsc(n), fmOsc(n), granOsc(n), westOsc(n)].map((m) => ({ ...m, inner: m.span < 3 ? m.span : undefined })),
 		tune(n),
-		vaSub(n), waveSet(n), partials(n), ring(n), fmDepth(n), sample(n),
+		vaSub(n), waveSet(n), partials(n), ring(n), fmDepth(n), sample(n), westFold(n),
 	],
 });
 
@@ -457,7 +494,7 @@ export const PAGES = [
 		// the voice's output stage, after the filters: how they combine,
 		// their stereo spread (per voice, so only with two filter paths),
 		// then the amp
-		id: "amp", tab: "AMP", tint: "cat4", cols: 8,
+		id: "amp", tab: "AMP", tint: "cat4", cols: 11,
 		modules: [
 			{
 				id: "filters", title: "Filters", span: 4,
@@ -471,7 +508,22 @@ export const PAGES = [
 			{
 				id: "ampenv", title: "Amp Env", span: 4, core: true,
 				// Decay and Release share the Time column
-				controls: [envelope("/amp/env", 1, "/amp/velocity", [19, 20, undefined, 20])],
+				controls: [envelope("/amp/env", 1, "/amp/velocity", [19, 20, undefined, 20], "/amp/env/strike")],
+			},
+			{
+				// the lowpass gate (AnalogSynthVoice.lpg): a vactrol after the
+				// amp envelope opens a lowpass on the oscillators (before the
+				// filters) and, as LPG, the level too; Response: how slowly it
+				// falls, Color: how far it opens
+				id: "gate", title: "Gate", span: 3,
+				controls: [
+					{
+						kind: "select", path: "/amp/lpg/mode", label: "Mode", options: ["VCA", "LPG", "LP"], col: 1,
+						foot: [{ path: "/amp/env/strike", label: "Strike", tip: STRIKE_TIP }],
+					},
+					{ kind: "fader", path: "/amp/lpg/response", label: "Response", serverLabel: true, idleOn: "/amp/lpg/mode", col: 2 },
+					{ kind: "fader", path: "/amp/lpg/color", label: "Color", serverLabel: true, idleOn: "/amp/lpg/mode", col: 3 },
+				],
 			},
 		],
 	},

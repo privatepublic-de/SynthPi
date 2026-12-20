@@ -1,5 +1,5 @@
 // The Init picker (patches/BANKING.md, step 3): an engine and a style. Plain
-// loads the engine's Init (stored F1 slots 112–116); a style lays the style
+// loads the engine's Init (stored F1 slots 112–118); a style lays the style
 // template's style part (slots 120–127: envelopes, filters, LFOs, FX, …) over it, on the
 // server (PresetHandler.initPatch). A pick loads at once and the picker
 // stays open, so starting points can be tried one after another.

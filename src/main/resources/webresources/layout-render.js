@@ -113,6 +113,7 @@ function control(ctl, n) {
 				["style", `grid-column: ${ctl.col} / span 4`],
 				["data-paths", ctl.paths.map((p) => fill(p, n)).join(",")],
 				["data-loop", ctl.loop ? fill(ctl.loop, n) : undefined],
+				["data-strike", ctl.strike ? fill(ctl.strike, n) : undefined],
 			])}>${chips}</div>`;
 			// a looping envelope has no sustain (EnvADSR): its fader dims
 			const unused = (i) => (ctl.loop && i === 2 ? { idleOn: ctl.loop, idleWhenOn: true } : {});

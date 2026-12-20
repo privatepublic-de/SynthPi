@@ -10,6 +10,9 @@
 // and the release falls from half way up its end: a note can be let go at any
 // level of the loop.
 // Same picture with Sync, where the whole loop lasts the Decay note value.
+// With Strike on (data-strike, the Amp Env) and no Loop every note is attack
+// and a decay to zero, the key doesn't matter: the curve ends there, no
+// sustain, no release.
 //
 // While a note plays, a hollow dot runs along the curve where the newest
 // note's envelope is (modview.js), stepping as the live marks do. It moves
@@ -58,6 +61,7 @@ class EnvGraph {
 		this.paths = el.dataset.paths.split(",");
 		this.values = [0, 0, 0, 0];
 		this.loop = false;
+		this.strike = false;
 		this.drag = null;
 
 		this.svg = document.createElementNS(SVGNS, "svg");
@@ -124,6 +128,12 @@ class EnvGraph {
 				redraw();
 			});
 		}
+		if (el.dataset.strike) {
+			socket.onParam(el.dataset.strike, (v) => {
+				this.strike = v > 0;
+				redraw();
+			});
+		}
 		// value labels, e.g. /label/amp/env/1=0,46s (prefix sub: the faders
 		// own the exact-path label subscriptions)
 		const labelIndex = new Map(this.paths.map((p, i) => [`/label${p}`, i]));
@@ -149,8 +159,9 @@ class EnvGraph {
 		const [a, d, s, r] = this.values;
 		const xA = PAD + a * seg;
 		const xD = xA + d * seg;
-		const yS = this.loop ? bot : top + (1 - s) * h;
-		const xE = xD + (this.loop ? LOOP_GAP : HOLD * seg);
+		const struck = this.strike && !this.loop; // decays to zero, no sustain (EnvADSR striking)
+		const yS = this.loop || struck ? bot : top + (1 - s) * h;
+		const xE = xD + (this.loop || struck ? LOOP_GAP : HOLD * seg);
 		const xR = xE + r * seg;
 		return { W, H, seg, h, top, bot, pts: [[xA, top], [xD, yS], [xR, bot]], xE, yS };
 	}
@@ -163,8 +174,10 @@ class EnvGraph {
 		const [[xA, yA], [xD, yS], [xR, yR]] = g.pts;
 		// decay and release bend like an exponential fall
 		const rise = `M ${PAD} ${g.bot} L ${xA} ${yA} Q ${xA} ${yS} ${xD} ${yS}`;
+		const struck = this.strike && !this.loop;
 		const line = this.loop
 			? `${rise} M ${xD} ${(g.top + g.bot) / 2} Q ${xD} ${yR} ${xR} ${yR}`
+			: struck ? rise
 			: `${rise} L ${g.xE} ${yS} Q ${g.xE} ${yR} ${xR} ${yR}`;
 		this.band.setAttribute("d", this.loop ? `M ${PAD} 0 H ${xD} V ${g.H} H ${PAD} Z` : "");
 		this.marks.setAttribute("d", this.loop ? this.repeatMarks(PAD, xD, g.H) : "");
@@ -174,6 +187,8 @@ class EnvGraph {
 			this.dots[i].setAttribute("cx", x);
 			this.dots[i].setAttribute("cy", y);
 		});
+		// a strike has no release to grab
+		this.dots[2].style.display = struck ? "none" : "";
 		this.placeLive();
 	}
 
@@ -247,7 +262,7 @@ class EnvGraph {
 		if (d.point === 0) next[0] = clamp01(d.start[0] + dx);
 		if (d.point === 1) {
 			next[1] = clamp01(d.start[1] + dx);
-			if (!this.loop) next[2] = clamp01(d.start[2] - dy); // no sustain in a loop
+			if (!this.loop && !this.strike) next[2] = clamp01(d.start[2] - dy); // no sustain in a loop or a strike
 		}
 		if (d.point === 2) next[3] = clamp01(d.start[3] + dx);
 		next.forEach((v, i) => {

@@ -179,6 +179,8 @@ LFO 2 works the same way with `/mod/2/amount` and the `*/lfo2amt` cells.
 - **Sustain = v⁴** (:196-198): −3 dB .917, −6 dB .841, −9 dB .772, −12 dB .708, −18 dB .596, −24 dB .5.
 - **Velocity** `/amp/velocity` > 0: peak = vel and sustain = S·vel (linear, so vel 64 = −6 dB). Off: peak 1.
 - **Loop** (`/amp/env/loop`, `/filter/n/env/loop`, `/mod/env/loop`, `/mod/env/2/loop`) > 0: sustain is ignored. Attack → decay to −80 dB over tD → retrigger, repeating while the key is held. Period ≈ 0.78·tA + (audible part of tD). Release as normal (:38-58, 101).
+- **Strike** (`/amp/env/strike`, 390, the Gate module's switch; 0 in older patches): every note plays attack and a decay to −80 dB over tD, then ends; Sustain, Release and note-off are ignored, so a tap and a held key sound the same. Not with Loop (Loop wins, note-off then works as usual).
+- **Lowpass gate** (`/amp/lpg/*`, 387-389; Mode 0 in older patches: VCA, unchanged): a vactrol follows the amp level (envelope × LFO / wheel volume terms): one pole, rising with τ = 0.5 + 4.5·Response ms, falling with τ = 0.02·30^Response s (20 … 600 ms; .4 = 78 ms), twice as slow near closed (τ / (.5 + .5·level)). Its level L opens a two-pole lowpass (two TPT one-poles, 12 dB/oct, no resonance) on each oscillator's signal before the filters: fc = 20 Hz · (top / 20 Hz)^L, top = 200 Hz · 100^Color (200 Hz … 20 kHz; .7 = 5 kHz). **Mode** 0 VCA (no gate), ½ **LPG** (L is also the voice's gain, in place of the envelope: the note rings on after the envelope as L falls; the voice ends below −70 dB), 1 **LP** (lowpass only, the envelope's gain). Labels: Response as the fall time, Color as the top in Hz.
 - **Sync** (MIDI clock, `/…/env/sync` 234-241, off by default): with Loop on, one loop lasts the Decay fader's note value (`sync.NoteValues`: 24 steps from 1/32T up to 4 bars D, Decay 0 = 1/32T, 1 = 4 bars D) at the stable clock tempo, exactly (sample count, fraction carried); the attack keeps its time, the decay fades to −80 dB in what is left. Without Loop, Sync does nothing.
 - **LFO Sync** (`/mod/n/sync`): one cycle = the Rate fader's note value (top = 1/32T, bottom = 4 bars D); the phase comes from the clock's beat position, so all voices agree and Start returns to the bar; Retrig starts the cycle at the note-on instead. Matrix rate modulation is ignored while synced. S&H: one new value per cycle.
 - **Delay Sync** (`/fx/delay/sync`): Time / Time R in note values from 1/32T to 1 bar (0 → 1/32T, 1 → 1 bar), halved until they fit the 2.5 s line (a bar below 96 BPM; free times still scale to 2 s). Without a clock: 120 BPM, or the last tempo heard.
@@ -399,6 +401,25 @@ Two modulator → carrier pairs: OSC 1 and OSC 2 each one pair; Mix, Ring, OSC 2
 - **Bounds:** the index is capped per buffer by Carson's rule, the main sidebands under 0.45·fs: `cap = ((MAXF − hc·f0)/(hm·fm) − 1)/hc`, hm = 1 + .35·(mod wave harmonics − 1) + .5·feedback rad, never below **2 rad** (`INDEX_FLOOR`; since 2026-12-18, was a stricter bound with a tail and feedback at full weight, which left high ratios with nearly no index). So high notes and high ratios keep some FM and alias a little; pointy carriers blend to a sine where their harmonics, weighted the same way (1 + .35·(h − 1)), don't fit: from about G7, and wave jumps are spread over their actual phase step.
 - **Levels:** carrier waves are DC-free and scaled to the sine's RMS. At defaults about −15.5 dB RMS (VA −14).
 - **Scope:** drawn in the browser from the parameters (`fm-wave.js`), not from audio.
+
+## 10b. West (WestOscillator.java; since patch format v22)
+
+A complex oscillator after the Buchla 259, one per oscillator: an internal modulator drives through-zero FM and AM of a sine, which goes through a sine wavefolder, then a DC blocker (one pole, ~5 Hz). Mix, Ring, OSC 2 Tune / Fine / Pitch 2, Sync (restarts the sine and the modulator with OSC 1's cycle, the jump faded over 8 samples) and glide work as in the other engines. OSC 1 marks its sync cycles from the note's own phase, so deep FM doesn't move them.
+
+| path | law | default |
+|---|---|---|
+| `/osc/n/west/ratio` | 28 steps `round(v·27)`: steps 0–7 **free rates** 0.1 0.25 0.5 1 2 4 8 16 Hz (not key-tracked, no pitch modulation), steps 8–27 the modulator : note ratios of FM's list (0.25 … 32). Step k at k/27 | 10/27 (×1) |
+| `/osc/n/west/index` | peak frequency swing = 8 · v² × the note (v = fader + PW n column, Env 1 / 2 on the plain curve); the sine's step is inc·(1 + index·m): beyond 1 it runs backwards through zero | .2 (0.32) |
+| `/osc/n/west/modwave` | `round(v·2)`: Sine, Tri (sine-phased, BLAMP corners), Saw (BLEP); above 0.25 of the sample rate the modulator is a sine | 0 |
+| `/osc/n/west/timbre` | fold gain g = 1 + 9 · t · contour (t = fader + Wave n column, clamped 0..1); out = sin(π/2 · (g·x + s)) | .3 |
+| `/osc/n/west/symmetry` | s = VALC (−1 … +1) added before the fold: even harmonics | .5 (0) |
+| `/osc/n/west/am` | x = sine · ((1 − a) + a·m): 0 none, 1 ring (label "Ring") | 0 |
+| `/osc/n/west/contour` | as FM's Contour (decay 20 ms … 10 s half-life, static, swell 10 ms … 3 s), on the fold gain's extra above 1 | .5 |
+| `/osc/2/west/modsrc` | on: OSC 2's modulator is OSC 1's signal (am_buffer, an Exciter's ×4 undone, clamped ±2), its own Ratio and Mod Wave rest | 0 |
+
+- **Aliasing:** no oversampling and no bound (prototype 2026-12-20: the sine folder with a sine modulator is clean below −85 dB to C6; C7, deep FM and ring at C6+ alias, taken, as in FM). The folder's level stays within ~2 dB over Timbre.
+- **Levels:** Init West −22 dB RMS at Volume .6724 (Init FM's .7082 played it 1.8 dB hot).
+- **Scope:** drawn in the browser from the parameters (`west-wave.js`): a free rate is drawn with the modulator at its peak, OSC 1 as a sine at the note.
 
 ## 11. Levels: landing near −22 dB RMS
 
@@ -765,3 +786,22 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 369 | `/osc/2/fm/key` | FM2_KEY | 0.5 |
 | 370 | `/fx/chorus/feedback` | CHORUS_FEEDBACK | 0.5 |
 | 371 | `/turing/lag` | TURING_LAG | 0 |
+| 372 | `/osc/1/west/ratio` | WEST1_RATIO | 0.37037 |
+| 373 | `/osc/2/west/ratio` | WEST2_RATIO | 0.37037 |
+| 374 | `/osc/1/west/index` | WEST1_INDEX | 0.2 |
+| 375 | `/osc/2/west/index` | WEST2_INDEX | 0.2 |
+| 376 | `/osc/1/west/modwave` | WEST1_MODWAVE | 0 |
+| 377 | `/osc/2/west/modwave` | WEST2_MODWAVE | 0 |
+| 378 | `/osc/1/west/timbre` | WEST1_TIMBRE | 0.3 |
+| 379 | `/osc/2/west/timbre` | WEST2_TIMBRE | 0.3 |
+| 380 | `/osc/1/west/symmetry` | WEST1_SYM | 0.5 |
+| 381 | `/osc/2/west/symmetry` | WEST2_SYM | 0.5 |
+| 382 | `/osc/1/west/am` | WEST1_AM | 0 |
+| 383 | `/osc/2/west/am` | WEST2_AM | 0 |
+| 384 | `/osc/1/west/contour` | WEST1_CONTOUR | 0.5 |
+| 385 | `/osc/2/west/contour` | WEST2_CONTOUR | 0.5 |
+| 386 | `/osc/2/west/modsrc` | WEST2_MODSRC | 0 |
+| 387 | `/amp/lpg/mode` | LPG_MODE | 0 |
+| 388 | `/amp/lpg/response` | LPG_RESPONSE | 0.4 |
+| 389 | `/amp/lpg/color` | LPG_COLOR | 0.7 |
+| 390 | `/amp/env/strike` | AMP_ENV_STRIKE | 0 |
