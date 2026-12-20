@@ -62,6 +62,9 @@ public final class RandomReport {
 		final String[] classes = { "silent", "blip", "decay", "sustain" };
 		final double[] lengths = new double[n], loud = new double[n];
 		final Map<String, int[]> spice = new TreeMap<>();
+		// the slots: how often each source and target comes up, and routings that play nothing
+		final Map<String, int[]> sources = new TreeMap<>(), targets = new TreeMap<>();
+		int idle = 0, routings = 0;
 		int clipped = 0, wheelDead = 0, wheelSilent = 0, wheelClipped = 0;
 		final double[] wheelChange = new double[n];
 		for (int i = 0; i < n; i++) {
@@ -91,6 +94,20 @@ public final class RandomReport {
 			lengths[i] = lenS;
 			loud[i] = maxDb;
 			for (String k : spiceOf(v)) spice.computeIfAbsent(k, x -> new int[1])[0]++;
+			for (int sl = 0; sl < ModMatrix.SLOTS; sl++) {
+				final int src = ModMatrix.code(v[ModMatrix.param(sl, ModMatrix.F_SOURCE)]);
+				final int tgt = ModMatrix.code(v[ModMatrix.param(sl, ModMatrix.F_TARGET)]);
+				if (tgt == ModMatrix.T_NONE || src == ModMatrix.S_NONE || v[ModMatrix.param(sl, ModMatrix.F_DEPTH)] == 0.5f) continue;
+				routings++;
+				sources.computeIfAbsent(ModMatrix.SOURCE_NAMES[src], x -> new int[1])[0]++;
+				targets.computeIfAbsent(ModMatrix.targetName(tgt), x -> new int[1])[0]++;
+				final String why = idleWhy(v, src, tgt);
+				if (why != null) {
+					idle++;
+					if (list) System.out.printf(Locale.ROOT, "       idle slot %d: %s -> %s (%s)%n", sl + 1,
+						ModMatrix.SOURCE_NAMES[src], ModMatrix.targetName(tgt), why);
+				}
+			}
 			if (peak > 1) clipped++;
 			if (list) {
 				System.out.printf(Locale.ROOT, "%4d %-8s %-9s %-7s max %6.1f  1s %6.1f  2.9s %6.1f  tail %4.1f  len %4.1f  peak %4.2f  %s%n",
@@ -116,6 +133,9 @@ public final class RandomReport {
 			sb.append(String.format(Locale.ROOT, " %s %.0f %%", e.getKey(), 100.0 * e.getValue()[0] / n));
 		}
 		System.out.println(sb);
+		System.out.printf(Locale.ROOT, "  routings: %d (%.1f a patch), idle %d%n", routings, (double) routings / n, idle);
+		System.out.println("  sources:" + tally(sources));
+		System.out.println("  targets:" + tally(targets));
 		table("archetype", byArch, classes);
 		table("engine", byEngine, classes);
 		System.exit(0);
@@ -168,6 +188,38 @@ public final class RandomReport {
 		if (turing) a.add("turing");
 		if (wheel) a.add("wheel");
 		return a;
+	}
+
+	/** " name n" entries, most first */
+	private static String tally(Map<String, int[]> m) {
+		final StringBuilder b = new StringBuilder();
+		m.entrySet().stream().sorted((x, y) -> y.getValue()[0] - x.getValue()[0])
+			.forEach(e -> b.append(' ').append(e.getKey()).append(' ').append(e.getValue()[0]).append(','));
+		return b.length() > 0 ? b.substring(0, b.length() - 1) : "";
+	}
+
+	/** why a slot of this roll plays nothing, or null: another engine's
+	 * control, a global target from a per-voice source, an LFO at Depth 0 */
+	private static String idleWhy(float[] v, int src, int tgt) {
+		if (tgt >= ModMatrix.OSC1_BASE && tgt < ModMatrix.GLOBAL_BASE) {
+			final int osc = tgt < ModMatrix.OSC2_BASE ? 1 : 2;
+			final int engine = (tgt - (osc == 1 ? ModMatrix.OSC1_BASE : ModMatrix.OSC2_BASE)) / ModMatrix.ENGINE_SPAN;
+			if (P.selectedOscillatorMode(v[osc == 1 ? P.OSC_MODE : P.OSC2_MODE]).ordinal() != engine) return "another engine";
+		}
+		if (ModMatrix.isGlobalTarget(tgt) && !ModMatrix.GLOBAL_SOURCE[src]) return "per-voice source on a global target";
+		if (src == ModMatrix.S_LFO1 && !(v[P.MOD_AMOUNT_BASE] > 0) && !routedTo(v, ModMatrix.T_LFO1_DEPTH)) return "LFO 1 at Depth 0";
+		if (src == ModMatrix.S_LFO2 && !(v[P.LFO2_AMOUNT_BASE] > 0) && !routedTo(v, ModMatrix.T_LFO2_DEPTH)) return "LFO 2 at Depth 0";
+		return null;
+	}
+
+	/** whether a slot moves this target (an LFO's Depth brought in by the wheel) */
+	private static boolean routedTo(float[] v, int target) {
+		for (int sl = 0; sl < ModMatrix.SLOTS; sl++) {
+			if (ModMatrix.code(v[ModMatrix.param(sl, ModMatrix.F_TARGET)]) == target
+					&& ModMatrix.code(v[ModMatrix.param(sl, ModMatrix.F_SOURCE)]) != ModMatrix.S_NONE
+					&& v[ModMatrix.param(sl, ModMatrix.F_DEPTH)] != 0.5f) return true;
+		}
+		return false;
 	}
 
 	/** "VA", or "mixed" for two engines (their 20 pairs would swamp the table). */

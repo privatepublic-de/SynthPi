@@ -5,6 +5,7 @@ import java.util.Random;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import de.privatepublic.pi.synth.modules.mod.ModMatrix;
 import de.privatepublic.pi.synth.modules.mod.TuringMachine;
 import de.privatepublic.pi.synth.modules.osc.Contour;
 import de.privatepublic.pi.synth.modules.osc.FmOscillator;
@@ -35,11 +36,16 @@ public class Randomizer {
 	// WILD: any interval, the ugly ones included
 	private static final int[] WILD_TUNE_SEMIS = new int[]{-24, -13, -11, -6, -1, 1, 3, 6, 11, 13, 19, 24};
 	private static Random RANDOM = new Random();
+	/** The rolls for the routings the old grid never had (newRoutes): a
+	 * stream of its own, so a seeded run keeps the patches it rolled before
+	 * and only adds to them. */
+	private static Random EXTRA = new Random();
 	private static volatile String lastArchetype = "";
 
 	/** Offline tools (tools.RandomReport): repeatable rolls from now on. */
 	public static void seed(long seed) {
 		RANDOM = new Random(seed);
+		EXTRA = new Random(seed * 31 + 0x4D47L);
 	}
 
 	/** The archetype of the last roll, for tools.RandomReport. */
@@ -436,6 +442,8 @@ public class Randomizer {
 		// the picks above were made on the old grid's cells: as slots, as a
 		// patch of format 22 would load (same sound, same draws)
 		GridSlots.cellsToSlots(true);
+		// then a few of what the slots reach beyond the grid
+		newRoutes(archetype, osc1, osc2);
 
 		P.LAST_LOADED_PATCH_NAME = createFancyPatchName(archetype);
 		P.LAST_LOADED_PATCH_TAGS = PatchTags.NONE;
@@ -711,6 +719,136 @@ public class Randomizer {
 	}
 
 	// ── Effects ────────────────────────────────────────────────────────────────
+
+	// ── Routings beyond the old grid: Drift, Random, Gate, Velocity on the ────
+	// newer targets, each engine's own controls, the FX from global sources.
+	// Never a slot that would be idle or silent (another engine's control, an
+	// LFO at Depth 0, a filter or an effect that is off), depths small and
+	// mostly one-sided where a target can swamp the sound.
+
+	/** at most this many new routings per patch */
+	private static int routesLeft;
+
+	private static void newRoutes(Archetype a, P.OscillatorMode osc1, P.OscillatorMode osc2) {
+		final boolean wild = a == Archetype.WILD;
+		final boolean played = a != Archetype.PAD && a != Archetype.DRONE;
+		final boolean struck = a == Archetype.PLUCK || a == Archetype.KEYS;
+		final boolean f1 = P.IS[P.FILTER1_ON], f2 = P.IS[P.FILTER2_ON];
+		final boolean lfo2 = P.VAL[P.LFO2_AMOUNT_BASE] > 0;
+		routesLeft = xEnable(wild ? .5f : .25f) ? 3 : 2;
+		// analog life: each voice drifting a few cents, both oscillators or OSC 2 against OSC 1
+		if (xEnable(played && a != Archetype.LEAD && a != Archetype.KEYS ? .15f : .35f)) {
+			final float cents = xRange(2, wild ? 40 : 10);
+			route(ModMatrix.S_DRIFT, xEnable(.5f) ? ModMatrix.T_PITCH : ModMatrix.T_PITCH2, xSigned(cents / 4800f));
+		}
+		// each engine's own controls (once per engine)
+		engineRoutes(1, osc1, a, lfo2);
+		if (osc2 != osc1) engineRoutes(2, osc2, a, lfo2);
+		// the voice
+		if (played && f1 && P.VAL[P.FILTER1_ENV_DEPTH] > .55f && xEnable(.25f)) {
+			route(ModMatrix.S_VEL, ModMatrix.T_ENV_AMOUNT1, xRange(.1f, .3f));
+		}
+		if (P.VAL[P.LPG_MODE] > 0 && f1 && xEnable(.3f)) {
+			route(ModMatrix.S_GATE, ModMatrix.T_CUTOFF1, xRange(.02f, .08f));
+		}
+		if (struck && xEnable(.3f)) {
+			// higher notes shorter, as a struck string's
+			route(ModMatrix.S_KEY, ModMatrix.T_AMP_TIME, -xRange(.05f, .15f));
+		}
+		if ((a == Archetype.BASS || a == Archetype.LEAD || wild) && f1 && xEnable(.15f)) {
+			route(ModMatrix.S_VEL, ModMatrix.T_DRIVE1, xRange(.1f, .3f));
+		}
+		if (played && f1 && xEnable(.15f)) {
+			// ±100–430 Hz: the cutoff's additive part is in Hz, much on a dark patch
+			route(ModMatrix.S_RANDOM, ModMatrix.T_CUTOFF1, xSigned(xRange(.005f, .02f)));
+		}
+		if (f1 && f2 && P.VAL[P.FILTER_PARALLEL] > 0 && lfo2 && xEnable(.25f)) {
+			route(ModMatrix.S_LFO2, ModMatrix.T_FILTER_MIX, xSigned(xRange(.2f, .4f)));
+		}
+		if (wild && xEnable(.15f)) {
+			route(ModMatrix.S_RANDOM, ModMatrix.T_SPREAD, xRange(.3f, .7f));
+		}
+		// the FX, from global sources
+		if (P.VAL[P.DELAY_WET] > 0 && xEnable(.15f)) route(ModMatrix.S_WHEEL, ModMatrix.T_DELAY_MIX, xRange(.2f, .4f));
+		if (P.VAL[P.REVERB_ONE_KNOB] > 0 && xEnable(.15f)) route(ModMatrix.S_WHEEL, ModMatrix.T_REVERB_AMOUNT, xRange(.2f, .4f));
+		if (P.VAL[P.CHORUS_DEPTH] > 0 && lfo2 && xEnable(.15f)) route(ModMatrix.S_LFO2, ModMatrix.T_CHORUS_RATE, xSigned(xRange(.1f, .2f)));
+		if (P.VAL[P.OVERDRIVE] > 0 && xEnable(.15f)) route(ModMatrix.S_PRESS, ModMatrix.T_OVERDRIVE, xRange(.2f, .4f));
+	}
+
+	/** One oscillator's engine controls: what moves it musically, now and then. */
+	private static void engineRoutes(int osc, P.OscillatorMode m, Archetype a, boolean lfo2) {
+		final int i = osc - 1;
+		final boolean struck = a == Archetype.PLUCK || a == Archetype.KEYS || a == Archetype.BASS;
+		switch (m) {
+		case BLEP:
+			if (P.VAL[i == 0 ? P.OSC_SUB_VOLUME : P.OSC2_SUB_VOLUME] > 0 && xEnable(.3f)) {
+				// less sub up high
+				route(ModMatrix.S_KEY, ModMatrix.oscTarget(osc, m, ModMatrix.K_VA_SUB), -xRange(.1f, .3f));
+			} else if (xEnable(.2f)) {
+				route(ModMatrix.S_DRIFT, ModMatrix.oscTarget(osc, m, ModMatrix.K_VA_SHAPE), xSigned(xRange(.05f, .15f)));
+			}
+			break;
+		case WAVETABLE:
+			if (xEnable(.2f)) route(ModMatrix.S_DRIFT, ModMatrix.oscTarget(osc, m, ModMatrix.K_TABLE_WAVE), xSigned(xRange(.05f, .2f)));
+			break;
+		case ADDITIVE:
+			if (xEnable(.25f)) route(ModMatrix.S_WHEEL, ModMatrix.oscTarget(osc, m, ModMatrix.K_ADD_SHIMMER), xRange(.2f, .5f));
+			break;
+		case EXITER:
+			// harder notes brighter: less loss
+			if (xEnable(.3f)) route(ModMatrix.S_VEL, ModMatrix.oscTarget(osc, m, ModMatrix.K_EXC_DAMPING), -xRange(.1f, .3f));
+			else if (xEnable(.25f)) route(ModMatrix.S_RANDOM, ModMatrix.oscTarget(osc, m, ModMatrix.K_EXC_EXCITE), xSigned(xRange(.05f, .2f)));
+			break;
+		case FM:
+			// a detune that wanders: ±3–12 cents of the modulator
+			if (xEnable(.3f)) route(ModMatrix.S_DRIFT, ModMatrix.oscTarget(osc, m, ModMatrix.K_FM_FINE), xSigned(xRange(.03f, .12f)));
+			else if (struck && xEnable(.25f)) route(ModMatrix.S_VEL, ModMatrix.oscTarget(osc, m, ModMatrix.K_FM_AMOUNT), xRange(.1f, .3f));
+			break;
+		case GRANULAR:
+			// every note somewhere else in the sample
+			if (xEnable(.3f)) route(ModMatrix.S_RANDOM, ModMatrix.oscTarget(osc, m, ModMatrix.K_GRAN_POSITION), xSigned(xRange(.05f, .3f)));
+			else if (xEnable(.2f)) route(lfo2 ? ModMatrix.S_LFO2 : ModMatrix.S_DRIFT, ModMatrix.oscTarget(osc, m, ModMatrix.K_GRAN_DENSITY),
+					xSigned(xRange(.1f, .25f)));
+			break;
+		case WEST:
+			if (xEnable(.3f)) route(lfo2 ? ModMatrix.S_LFO2 : ModMatrix.S_DRIFT, ModMatrix.oscTarget(osc, m, ModMatrix.K_WEST_SYMMETRY),
+					xSigned(xRange(.1f, .3f)));
+			else if (P.VAL[P.WEST1_AM + i] > 0 && xEnable(.2f)) route(ModMatrix.S_VEL, ModMatrix.oscTarget(osc, m, ModMatrix.K_WEST_AM), xRange(.2f, .5f));
+			break;
+		default:
+			break;
+		}
+	}
+
+	/** source → target at the effect {@code e} (VALXC, −1..1), in the first
+	 * free slot; nothing when none is free or the patch has its share */
+	private static void route(int source, int target, float e) {
+		if (routesLeft <= 0) return;
+		for (int s = 0; s < ModMatrix.SLOTS; s++) {
+			if (ModMatrix.code(P.VAL[ModMatrix.param(s, ModMatrix.F_TARGET)]) != ModMatrix.T_NONE
+					&& ModMatrix.code(P.VAL[ModMatrix.param(s, ModMatrix.F_SOURCE)]) != ModMatrix.S_NONE) continue;
+			P.setDirectly(ModMatrix.param(s, ModMatrix.F_SOURCE), ModMatrix.value(source));
+			P.setDirectly(ModMatrix.param(s, ModMatrix.F_TARGET), ModMatrix.value(target));
+			P.setDirectly(ModMatrix.param(s, ModMatrix.F_DEPTH), xc(e));
+			P.setDirectly(ModMatrix.param(s, ModMatrix.F_VIA), 0);
+			P.setDirectly(ModMatrix.param(s, ModMatrix.F_INVERT), 0);
+			routesLeft--;
+			log.debug("Random routing: {} -> {} at {}", ModMatrix.SOURCE_NAMES[source], ModMatrix.targetName(target), e);
+			return;
+		}
+	}
+
+	private static boolean xEnable(float probability) {
+		return EXTRA.nextFloat() < probability;
+	}
+
+	private static float xRange(float min, float max) {
+		return (max - min) * EXTRA.nextFloat() + min;
+	}
+
+	private static float xSigned(float e) {
+		return EXTRA.nextBoolean() ? e : -e;
+	}
 
 	private static void effects(Archetype a) {
 		final boolean spacious = a == Archetype.PAD || a == Archetype.DRONE;
