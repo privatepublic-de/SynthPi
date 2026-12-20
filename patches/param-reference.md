@@ -95,7 +95,7 @@ Design and decisions: `patches/MODMATRIX.md`. Engine: `modules/mod/ModMatrix.jav
 
 Global sources (the only ones a global target takes): LFO 1, LFO 2, Wheel, Pressure, Turing.
 
-**Targets** (codes; phase 1). Every target adds `source · depth` (LFOs as named), except where a law multiplies (Cutoff's LFO factor, Level): `1 + Σ`.
+**Targets** (codes; phases 1 and 3). Every target adds `source · depth` (LFOs as named), except where a law multiplies (Cutoff's LFO factor, Level): `1 + Σ`.
 
 | code | target | law | full depth (|VALXC| = 1) |
 |---|---|---|---|
@@ -112,11 +112,23 @@ Global sources (the only ones a global target takes): LFO 1, LFO 2, Wheel, Press
 | 14 | Level | the voice's gain: `env · (1 + Σ)`, no clamp; LFO 1 and Env 1 per sample | ×0..×2 |
 | 15 | Amp Attack | `tA · 2^(6·clamp(Σ, ±1))` at note-on | ÷64..×64 |
 | 16 | Amp Time | Decay at note-on, Release at note-off, the same law | ÷64..×64 |
+| 17, 18 | Env Amount 1, 2 | `VALXC(envamt) + Σ`, clamp ±1, per chunk | ±1 (the quartic amount) |
+| 19, 20 | Drive 1, 2 | knob + Σ, clamp 0..1, then the knob's curves (gain `1 + 4v⁴`, dry / shaped blend), per chunk | ±1 |
+| 21 | Filter 1·2 | raw fader + Σ, clamp 0..1, then the equal-power law, per chunk | ±1 |
+| 22 | Spread | knob + Σ, clamp 0..1, per chunk | ±1 |
+| 23, 24 | Color, Response | the gate's knobs + Σ, clamp 0..1, per chunk | ±1 |
+| 25, 26 | Env 1 / 2 Time | as Amp Time, on Env 1 / 2's Decay (note-on) and Release (note-off) | ÷64..×64 |
 | 128 + 32·e + k | OSC 1's engine targets (e in `P.OscillatorMode` order: VA 0, Table 1, Additive 2, Exciter 3, FM 4, Granular 5, West 6) | below | |
 | 512 + 32·e + k | OSC 2's, the same | | |
 | 896 | Delay Time | `base · (1 + 0.5·Σ)` from the global sources (LFOs at their Depth knobs) | ±50 % |
+| 897, 898 | Delay Feedback, Amount | knob + Σ, clamp 0..1 (Amount then v²), per buffer | ±1 |
+| 899–902 | Chorus Amount, Rate, Depth, Feedback | knob + Σ, clamp 0..1, then the knob's law, per buffer | ±1 |
+| 903 | Reverb Amount | knob + Σ, clamp 0..1, then wet v², dry 1 − wet/2, per buffer | ±1 |
+| 904 | Overdrive | knob + Σ, clamp 0..1, then the knob's curves, per buffer | ±1 |
+| 905 | Out Volume | the master: knob + Σ, clamp 0..1, then v⁴, per buffer | ±1 |
+| 906–908 | Turing Rate, Chance, Jitter | knob + Σ, clamp 0..1, per buffer (Rate free only) | ±1 |
 
-Engine targets (k): VA Shape 0 (Width, clamp .05–.95, per sample); Table Wave 0 (5 ms smoothing of wheel and pressure, the rest ramped per chunk); Additive Bright 0, Odd/Even 1, Formant 2, Focus 3, Stretch 4, Comb 5 (per 32-sample block); Exciter Excite 0 (centred, ±1, **at note-on**, from the global LFOs at their knobs, Turing, Wheel, Velocity, Key, Random), Position 1 (2 ms one-pole); FM Amount 0, Feedback 1 (ramped, LFO 1 / Env 1 per sample); Granular Position 0 (wraps), Width 1 (at grain start); West Timbre 0, Index 1 (ramped). A slot on another engine's target is idle and plays again when the engine comes back.
+Engine targets (k): VA Shape 0 (Width, clamp .05–.95, per sample); Table Wave 0 (5 ms smoothing of wheel and pressure, the rest ramped per chunk); Additive Bright 0, Odd/Even 1, Formant 2, Focus 3, Stretch 4, Comb 5 (per 32-sample block); Exciter Excite 0 (centred, ±1, **at note-on**, from the global LFOs at their knobs, Turing, Wheel, Velocity, Key, Random), Position 1 (2 ms one-pole); FM Amount 0, Feedback 1 (ramped, LFO 1 / Env 1 per sample); Granular Position 0 (wraps), Width 1 (at grain start); West Timbre 0, Index 1 (ramped). Phase 3, each knob + Σ clamped 0..1 once per chunk: VA Sub 1 (its level; above 0 the sub plays); Additive Shimmer 6 (the partials' ratios recomputed when it moves); Exciter Damping 2 (≤ .97), Decay 3; FM Fine 2 (`VALXC + Σ`, ±100 cents at full depth); Granular Density 2, Movement 3, Spray 4; West Symmetry 2, AM 3 (ramped like Timbre). A slot on another engine's target is idle and plays again when the engine comes back.
 
 **Values for typical amounts** (depth value v for an effect e: v = .5 + .5·sign(e)·|e|^¼; 1 − v turns it over):
 - **Pitch (all three):** semitones s at source 1 → VALXC = s/48: +8 ¢ .6, +¼ st .634, ±25 ¢ vibrato .642, +1 st .69, +3 st .75, +7 st .81, +12 st .854, +24 st .92, +48 st 1. Pitch drops use v < .5.

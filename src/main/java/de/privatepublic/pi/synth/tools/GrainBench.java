@@ -8,6 +8,7 @@ import java.util.Locale;
 import javax.sound.midi.ShortMessage;
 
 import de.privatepublic.pi.synth.P;
+import de.privatepublic.pi.synth.modules.mod.ModMatrix;
 import de.privatepublic.pi.synth.modules.AnalogSynth;
 import de.privatepublic.pi.synth.modules.mod.LFO;
 import de.privatepublic.pi.synth.modules.osc.WaveTables;
@@ -46,15 +47,17 @@ public final class GrainBench {
 		System.out.printf(Locale.ROOT, "  %-36s %7s %9s %9s%n", "case", "load", "p99.9", "max");
 		final String[] cases = { "Init VA", "Table", "Additive", "Exciter", "FM", "Granular, Voice", "Granular, long", "Granular, long, 8 grains",
 				"Granular, long, 8 grains, spray", "Granular, long, dense short", "Granular, long, Key off",
-				"West", "West, saw, deep", "West, OSC 2 on OSC 1", "Init VA, LPG", "West, LPG, Strike" };
+				"West", "West, saw, deep", "West, OSC 2 on OSC 1", "Init VA, LPG", "West, LPG, Strike",
+				"Init VA, routed", "Additive, routed", "Exciter, routed", "FM, routed", "Granular, Voice, routed", "West, routed",
+				"Init VA, LPG, routed" };
 		for (String c : cases) {
 			if (!c.contains(only)) continue;
 			final float[] v = P.defaultValues().clone();
 			String s1 = SampleLibrary.BUNDLED[0], s2 = SampleLibrary.BUNDLED[0];
-			if (c.equals("FM")) v[P.OSC_MODE] = v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.FM);
+			if (c.startsWith("FM")) v[P.OSC_MODE] = v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.FM);
 			if (c.equals("Table")) v[P.OSC_MODE] = v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.WAVETABLE);
-			if (c.equals("Additive")) v[P.OSC_MODE] = v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.ADDITIVE);
-			if (c.equals("Exciter")) v[P.OSC_MODE] = v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.EXITER);
+			if (c.startsWith("Additive")) v[P.OSC_MODE] = v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.ADDITIVE);
+			if (c.startsWith("Exciter")) v[P.OSC_MODE] = v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.EXITER);
 			if (c.startsWith("Granular")) v[P.OSC_MODE] = v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.GRANULAR);
 			if (c.startsWith("West")) v[P.OSC_MODE] = v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.WEST);
 			if (c.contains("saw, deep")) {
@@ -71,9 +74,33 @@ public final class GrainBench {
 			if (c.contains("spray")) { v[P.GRAN1_SPRAY] = v[P.GRAN2_SPRAY] = .8f; v[P.GRAN1_MOVEMENT] = v[P.GRAN2_MOVEMENT] = .95f; }
 			if (c.contains("dense")) { v[P.GRAN1_WIDTH] = v[P.GRAN2_WIDTH] = .25f; v[P.GRAN1_DENSITY] = v[P.GRAN2_DENSITY] = 1; }
 			if (c.contains("Key off")) { v[P.GRAN1_KEY] = v[P.GRAN2_KEY] = 0; v[P.GRAN1_SPRAY] = v[P.GRAN2_SPRAY] = .5f; }
+			if (c.endsWith("routed")) route(v);
 			run(c, v, s1, s2, warm, measure, deadlineUs);
 		}
 		System.exit(0);
+	}
+
+	/** All 12 slots on phase 3's targets, from LFO 1 (moving every chunk): the
+	 * engine's new ones on both oscillators, then the voice's, the last on a
+	 * global one. The worst case for the targets read once per chunk. */
+	private static void route(final float[] v) {
+		final P.OscillatorMode m = P.selectedOscillatorMode(v[P.OSC_MODE]);
+		final java.util.List<Integer> t = new java.util.ArrayList<>();
+		final int[][] eng = { { ModMatrix.K_VA_SUB }, {}, { ModMatrix.K_ADD_SHIMMER }, { ModMatrix.K_EXC_DAMPING, ModMatrix.K_EXC_DECAY },
+			{ ModMatrix.K_FM_FINE }, { ModMatrix.K_GRAN_DENSITY, ModMatrix.K_GRAN_MOVEMENT, ModMatrix.K_GRAN_SPRAY },
+			{ ModMatrix.K_WEST_SYMMETRY, ModMatrix.K_WEST_AM } };
+		for (int osc = 1; osc <= 2; osc++) for (int k : eng[m.ordinal()]) t.add(ModMatrix.oscTarget(osc, m, k));
+		for (int c = ModMatrix.T_ENV_AMOUNT1; t.size() < ModMatrix.SLOTS - 1; c++) t.add(c);
+		t.add(ModMatrix.T_REVERB_AMOUNT);
+		v[P.MOD_AMOUNT_BASE] = .8f;
+		v[P.MOD_RATE] = .5f;
+		for (int sl = 0; sl < ModMatrix.SLOTS; sl++) {
+			v[ModMatrix.param(sl, ModMatrix.F_SOURCE)] = ModMatrix.value(ModMatrix.S_LFO1);
+			v[ModMatrix.param(sl, ModMatrix.F_TARGET)] = ModMatrix.value(t.get(sl));
+			v[ModMatrix.param(sl, ModMatrix.F_DEPTH)] = .8f;
+			v[ModMatrix.param(sl, ModMatrix.F_VIA)] = ModMatrix.value(sl % 2 == 0 ? ModMatrix.S_NONE : ModMatrix.S_ENV1);
+			v[ModMatrix.param(sl, ModMatrix.F_INVERT)] = 0f;
+		}
 	}
 
 	private static void run(String name, float[] v, String s1, String s2, double warm, double measure, double deadlineUs) {
