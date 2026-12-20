@@ -673,6 +673,8 @@ public class AnalogSynthVoice {
 	private float noiseLevel = 0;
 	/** this chunk's Filter 1·2 gains (P.mixGain of the modulated fader), the gate's Color and Response */
 	private float filterMixLow = .7071f, filterMixHigh = .7071f, lpgColor = 0f, lpgResponse = 0f;
+	/** the Filter 1·2 position the gains were computed for (NaN: none yet) */
+	private float filterMixPos = Float.NaN;
 	private float noiseModAmount = 0;
 	
 	public void process(final float[][] outbuffers, final int startPos, final int nframes) {
@@ -757,8 +759,12 @@ public class AnalogSynthVoice {
 		sv[ModMatrix.C_TURING] = tm;
 		// Filter 1·2 (the routings' mix), Spread, the gate's Color and Response
 		final float fmix = ModMatrix.sum01(P.VAL[P.FILTER_PARALLEL_MIX], d, ModMatrix.R_FILTER_MIX * ModMatrix.W, sv);
-		filterMixLow = P.mixGain(fmix);
-		filterMixHigh = P.mixGain(1 - fmix);
+		if (fmix != filterMixPos) {
+			// two sines: only when the position moves (Math.sin is dear on the Pi)
+			filterMixPos = fmix;
+			filterMixLow = P.mixGain(fmix);
+			filterMixHigh = P.mixGain(1 - fmix);
+		}
 		lpgColor = ModMatrix.sum01(P.VAL[P.LPG_COLOR], d, ModMatrix.R_COLOR * ModMatrix.W, sv);
 		lpgResponse = ModMatrix.sum01(P.VAL[P.LPG_RESPONSE], d, ModMatrix.R_RESPONSE * ModMatrix.W, sv);
 		// Modulate the OSC 1/2 mix position so both oscillators move complementarily.
