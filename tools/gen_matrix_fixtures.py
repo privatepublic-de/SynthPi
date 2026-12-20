@@ -41,6 +41,7 @@ def main():
     m1, m2 = idx("OSC_MODE"), idx("OSC2_MODE")
     wet, l1base, l2base = idx("DELAY_WET"), idx("MOD_AMOUNT_BASE"), idx("LFO2_AMOUNT_BASE")
     turing_chance = idx("TURING_CHANCE")
+    mix = idx("OSC_1_2_MIX")
     picks = [idx("ADD1_WAVE_DEST"), idx("ADD1_PW_DEST"), idx("ADD2_WAVE_DEST"), idx("ADD2_PW_DEST")]
     allcells = [c for col in COLS for c in col if c is not None]
     out = []
@@ -55,6 +56,7 @@ def main():
         vals[l1base] = 0.6
         vals[l2base] = 0.5
         vals[turing_chance] = 0.5  # a moving line
+        vals[mix] = 0.5  # both oscillators heard (the Inits have OSC 2 at 0)
         for c, v in cells:
             vals[c] = v
         for k, v in (extra or {}).items():
