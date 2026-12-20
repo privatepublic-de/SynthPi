@@ -1640,12 +1640,59 @@ body:not([data-amp-mode="lpg"], [data-amp-mode="lp"]) .lpg-only .tf-why {
   gap: 5px;
   min-width: 0;
 }
-.slot-n {
-  flex: 0 0 18px;
+.fui .slot-n {
+  flex: 0 0 22px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
   color: var(--ink-dim);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  font: inherit;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   text-align: center;
+  cursor: default;
+}
+/* a dimmed row's number: ringed and at full ink, a tap tells why */
+.fui :is(.mslot.idle, .mslot.muted) .slot-n {
+  color: var(--ink);
+  border: 1px dashed var(--ink-dim);
+  cursor: pointer;
+}
+/* its touch area takes the row's height, not only the ring */
+.fui :is(.mslot.idle, .mslot.muted) .slot-n::before {
+  content: "";
+  position: absolute;
+  inset: -10px -5px;
+}
+.fui .slot-n {
+  position: relative;
+}
+/* the reason, over the Depth line (slotlist.js toggleWhy) */
+.mslot {
+  position: relative;
+}
+.slot-why {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  color: var(--ink);
+  background: var(--surface-hi);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.15;
+  padding-block: 2px;
+  overflow: hidden;
+  cursor: pointer;
+}
+.slot-why[hidden] {
+  display: none;
 }
 .fui .slot-chip {
   flex: 1 1 0;
@@ -1766,9 +1813,9 @@ body:not([data-amp-mode="lpg"], [data-amp-mode="lp"]) .lpg-only .tf-why {
   border: 1px solid var(--surface);
 }
 /* plays nothing now (another engine's control): dimmed, still editable */
-.mslot.idle > .slot-l1,
+.mslot.idle > .slot-l1 > :not(.slot-n),
 .mslot.idle > .slot-l2,
-.mslot.muted > .slot-l1,
+.mslot.muted > .slot-l1 > :not(.slot-n),
 .mslot.muted > .slot-l2 {
   opacity: 0.45;
 }

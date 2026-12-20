@@ -6,7 +6,8 @@
 // a horizontal fader, the Via chip and ↕ (Invert, greyed without a via). An
 // empty slot is "+ Route" across its row. A row whose slot plays nothing
 // now (another engine's control, slots.js idleWhy) keeps its values, names
-// its target with the engine and is drawn dimmed, still editable.
+// its target with the engine and is drawn dimmed, still editable; its number
+// is ringed, and a tap on it shows why over the Depth line for a while.
 //
 // Rows are built once per place and kept (their faders subscribe for good);
 // what changes is redrawn from the slots (slots.js onSlots), touching only
@@ -179,20 +180,43 @@ export async function route(n, { source = 0, target = 0 } = {}) {
 
 // ---- a slot's row -------------------------------------------------------------
 
+// the one row showing its reason, and when it goes again (no animation)
+let shownWhy = null;
+let whyTimer = 0;
+function hideWhy() {
+	clearTimeout(whyTimer);
+	if (shownWhy) shownWhy.el.querySelector(".slot-why").hidden = true;
+	shownWhy = null;
+}
+function toggleWhy(row) {
+	const was = shownWhy === row;
+	hideWhy();
+	if (was) return;
+	const box = row.el.querySelector(".slot-why");
+	const l2 = row.el.querySelector(".slot-l2");
+	box.textContent = row.why;
+	box.style.top = `${l2.offsetTop}px`;
+	box.style.minHeight = `${l2.offsetHeight}px`;
+	box.hidden = false;
+	shownWhy = row;
+	whyTimer = setTimeout(hideWhy, 5000);
+}
+
 /** One row for slot n (built once, redrawn by update()). */
 export function slotRow(n) {
 	const el = document.createElement("div");
 	el.className = "mslot";
 	el.dataset.n = String(n);
 	el.innerHTML =
-		`<div class="slot-l1"><span class="slot-n">${n}</span>` +
+		`<div class="slot-l1"><button type="button" class="slot-n" tabindex="-1">${n}</button>` +
 		'<button type="button" class="slot-chip slot-src"></button><span class="slot-to">→</span>' +
 		'<button type="button" class="slot-chip slot-tgt"></button>' +
 		`<button type="button" class="slot-x" aria-label="Clear slot ${n}" title="Clear this slot">×</button></div>` +
 		'<div class="slot-l2"><div class="tf horiz slot-depth" data-bipolar></div>' +
 		'<button type="button" class="slot-chip slot-via"></button>' +
 		'<button type="button" class="slot-inv" title="Invert the via: full depth with it at 0, none at its top">↕</button></div>' +
-		`<button type="button" class="slot-add">+ Route</button>`;
+		`<button type="button" class="slot-add">+ Route</button>` +
+		'<div class="slot-why" role="status" hidden></div>';
 	const fader = el.querySelector(".slot-depth");
 	fader.dataset.osc = slotPath(n, "depth");
 	fader.dataset.label = `Slot ${n} Depth`;
@@ -214,9 +238,15 @@ export function slotRow(n) {
 	q(".slot-inv").addEventListener("click", () => s.via && setSlot(n, { invert: !s.invert }));
 	q(".slot-x").addEventListener("click", () => clearSlot(n));
 	q(".slot-add").addEventListener("click", () => route(n));
+	// a dimmed row's number (ringed) shows why it plays nothing, over its
+	// Depth line: touch has no hover text
+	q(".slot-n").addEventListener("click", () => {
+		if (row.why) toggleWhy(row);
+	});
+	q(".slot-why").addEventListener("click", () => hideWhy());
 	// chips and buttons are no fader drags, and no outside tap of a sheet
 	el.querySelectorAll("button").forEach((b) => b.addEventListener("pointerdown", (e) => e.stopPropagation()));
-	const row = { el, n, tf, key: "" };
+	const row = { el, n, tf, key: "", why: "" };
 	row.update = () => update(row);
 	update(row);
 	return row;
@@ -235,7 +265,16 @@ function update(row) {
 	el.classList.toggle("empty", !used);
 	el.classList.toggle("idle", !!why);
 	el.classList.toggle("muted", muted);
-	el.title = why ? `Plays nothing now: ${why}` : muted ? `${sourceName(s.source)} Depth is 0 (MOD page): this routing does nothing` : "";
+	row.why = why ? `Plays nothing now: ${why}` : muted ? `Plays nothing now: ${sourceName(s.source)} Depth is 0 (MOD page)` : "";
+	el.title = row.why;
+	const num = el.querySelector(".slot-n");
+	num.tabIndex = row.why ? 0 : -1;
+	if (row.why) num.setAttribute("aria-label", `Slot ${row.n}: why it plays nothing`);
+	else num.removeAttribute("aria-label");
+	if (shownWhy === row) {
+		if (row.why) text(el.querySelector(".slot-why"), row.why);
+		else hideWhy();
+	}
 	text(el.querySelector(".slot-src"), sourceName(s.source));
 	const tgt = el.querySelector(".slot-tgt");
 	text(tgt, targetName(s.target, !!why && !!engineKeyOf(s.target)));
