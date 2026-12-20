@@ -18,7 +18,6 @@ Paths relative to `src/main/java/de/privatepublic/pi/synth/`. `v` = raw 0..1 val
   - `/amp/env/3` = 1. Amp A/D/R = 0 means 2 ms, so the release clicks.
   - `/osc/2/keytrack` = 1.
   - `/osc/1/exc/decay` and `/osc/2/exc/decay` = 1 (no extra loss).
-  - `/osc/1/add/pwdest` and `/osc/2/add/pwdest` = .2 (Odd/Even).
   - `/fx/delay/rate` and `/fx/delay/rateright` = .66, which is 381 ms.
   - `/mod/2/rate` = .5, which is 3.87 Hz.
 - **`/play/mod/wheel` has a path, so it is stored in the patch.** A nonzero value makes every wheel route live at load. PatchReport plays with the wheel at 0.
@@ -51,7 +50,6 @@ The modulation slots default to empty (depth 0.5), but slot 1 holds LFO 1 → Cu
 | /mod/env/2/3 (env2 S) | 1 | |
 | /fx/delay/rate · /rateright | .66 · .66 | 381 ms |
 | /osc/n/add/formant, /stretch | .5 | neutral |
-| /osc/n/add/pwdest | .2 | Odd/Even (wavedest 0 = Bright) |
 | /osc/2/exc/excite · /damping | .3333 · .5 | = string 1 |
 | /osc/n/exc/decay | 1 | no extra loss |
 
@@ -311,7 +309,7 @@ A looping line of step values; its matrix row has LFO 2's targets (plus LFO 2 am
 | Comb | `/osc/n/add/comb` | gain .5+.5cos(2π·i·.5v²), i = k−1, fundamental kept. 1 = even partials notched (:220,229) |
 | Contour | `/osc/n/add/contour` | bipolar, format 20 (was the shared Decay, `/osc/add/decay`). **c ≤ .48 decay:** v = c/.48, partial k × 2^(−r·t·log2 k), r = 40·(0.1/40)^v halvings/s per octave of k: c .05 → 22, .14 → 6.6, .24 → 2, .48 → 0.1 (label "↓ 1/r", the halving time of partial 2). **.48–.52 static** (default .5). **c ≥ .52 swell:** partial k × k^(−d), d from 10 (partial 2 at −60 dB) halving log2 10 times per τ, so d = 1 (half open) at τ = 0.01·300^w s, w = (c−.52)/.48: 10 ms … 3 s (label "↑ τ"). Old Decay v → c = .48·v, 0 → .5 |
 | Shimmer | `/osc/n/add/shimmer` | fixed random detune per partial ±1 %·v², fundamental exact (:269-270); per oscillator since format 20 |
-| wavedest, pwdest | `/osc/n/add/wavedest`, `pwdest` | `round(v·5)`: 0 Bright, .2 Odd/Even, .4 Formant, .6 Focus, .8 Stretch, 1 Comb (:281-282,314). Defaults: wave → Bright, pw → Odd/Even |
+| wavedest, pwdest | 189–192, no path since the slots | what the old grid's two Additive columns modulated, `round(v·5)`: 0 Bright, .2 Odd/Even, .4 Formant, .6 Focus, .8 Stretch, 1 Comb; read by the format 23 migration only (every Additive control is a slot target of its own) |
 
 - With OSC2 volume 0 (mix 0), OSC2 is paused (:559).
 - Ring and sync work as in §4.4–4.5.
@@ -538,10 +536,6 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 186 | `/osc/2/add/stretch` | ADD2_STRETCH | 0.5 |
 | 187 | `/osc/1/add/comb` | ADD1_COMB | 0 |
 | 188 | `/osc/2/add/comb` | ADD2_COMB | 0 |
-| 189 | `/osc/1/add/wavedest` | ADD1_WAVE_DEST | 0 |
-| 190 | `/osc/2/add/wavedest` | ADD2_WAVE_DEST | 0 |
-| 191 | `/osc/1/add/pwdest` | ADD1_PW_DEST | 0.2 |
-| 192 | `/osc/2/add/pwdest` | ADD2_PW_DEST | 0.2 |
 | 194 | `/osc/1/add/shimmer` | ADD1_SHIMMER | 0 |
 | 195 | `/osc/2/exc/excite` | EXC2_EXCITE | 0.33333 |
 | 196 | `/osc/2/exc/damping` | EXC2_DAMPING | 0.5 |

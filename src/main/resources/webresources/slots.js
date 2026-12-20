@@ -210,6 +210,24 @@ for (const s of slots) {
 	);
 	// a slot's engine targets change their meaning with the engines: marks too
 }
+/** LFO n's Depth knob (MOD page) and the slot target that moves it */
+const LFO_DEPTH = { 1: ["/mod/1/amount", 10], 2: ["/mod/2/amount", 12] };
+const lfoDepth = { 1: 1, 2: 1 };
+for (const n of [1, 2]) {
+	socket.onParam(LFO_DEPTH[n][0], (v) => {
+		const was = lfoDepth[n] > 0;
+		lfoDepth[n] = v;
+		if (was !== v > 0) changed();
+	});
+}
+
+/** an LFO at Depth 0 that no slot modulates: its routings do nothing */
+export function isMuted(code) {
+	const d = LFO_DEPTH[code];
+	if (!d || lfoDepth[code] > 0) return false;
+	return !slots.some((s) => s.target === d[1] && isRouted(s) && !idleWhy(s.source, s.target));
+}
+
 // the engines decide which slots are idle
 socket.onParam("/osc/mode", () => changed());
 socket.onParam("/osc/2/mode", () => changed());

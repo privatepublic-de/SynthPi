@@ -1661,6 +1661,12 @@ body:not([data-chorus-type="flanger"]) .flanger-only .tf-why {
 .fui .slot-tgt {
   flex-grow: 1.2;
 }
+/* an idle slot names its target's engine: "Formant 1 · Additive" */
+.fui .mslot.idle .slot-tgt {
+  flex-grow: 1.6;
+  padding: 0 5px;
+  font-size: 12px;
+}
 .fui .slot-tgt[data-engine] {
   color: var(--eng);
   border-color: color-mix(in srgb, var(--eng) 55%, transparent);
@@ -2103,7 +2109,7 @@ body.desk #patchlistwindow[data-view="banks"] {
   font-size: 11px;
 }
 /* bank and slot at the row's end, one column: U = yours (bright), F = factory */
-.fui .modal .patch-entry .mslot {
+.fui .modal .patch-entry .slot {
   flex: none;
   min-width: 42px;
   text-align: right;
@@ -2111,12 +2117,12 @@ body.desk #patchlistwindow[data-view="banks"] {
   font-variant-numeric: tabular-nums;
   color: var(--ink-dim);
 }
-.fui .modal .patch-entry .mslot.user {
+.fui .modal .patch-entry .slot.user {
   color: var(--ink);
   font-weight: 600;
 }
 .fui #patchlistwindow .patch-entry.current .meta,
-.fui #patchlistwindow .patch-entry.current .mslot {
+.fui #patchlistwindow .patch-entry.current .slot {
   color: #1a1715;
 }
 /* ---- tag chips: list filter and save dialog (patches.js) -----------------

@@ -26,7 +26,7 @@ import { SOURCES, SLOTS, T, slots, isUsed, freeSlot, addRouting, sourceName, sou
 import { slotRow, pick } from "./slotlist.js";
 import { isMuted, showInMatrix, codesOf } from "./modsources.js";
 
-const sheet = { el: null, head: null, body: null, note: null, rows: null, view: null, anchor: null };
+const sheet = { el: null, head: null, body: null, note: null, rows: null, view: null, anchor: null, built: "" };
 
 function build() {
 	const el = document.createElement("div");
@@ -107,7 +107,11 @@ function sourceChips(code, folded) {
 	return box;
 }
 
-/** fills the sheet's body from the slots now (on opening and on every slot change) */
+/** what the shown view lists: its key, the slots in use with their ends, whether one is free */
+const structure = () =>
+	`${sheet.view?.key}|${slots.filter(isUsed).map((s) => `${s.n}:${s.source}:${s.target}`).join(",")}|${!!freeSlot()}`;
+
+/** fills the sheet's body from the slots now (on opening and when its routings change) */
 function fill() {
 	const v = sheet.view;
 	const parts = [];
@@ -140,6 +144,7 @@ function fill() {
 		}
 	}
 	sheet.body.replaceChildren(...parts);
+	sheet.built = structure();
 	for (const r of sheet.rows) r.update();
 	sheet.el.classList.toggle("by-src", v.kind === "source");
 	fillNote();
@@ -265,8 +270,17 @@ export function initModSheet() {
 		b.addEventListener("pointerdown", (e) => e.stopPropagation());
 		b.addEventListener("click", () => (isOpen(String(codeOf(b)), b) ? close() : openSource(codeOf(b), b)));
 	});
-	// the slots changed (a pick, a ✕, a load): what the shown view lists
-	onSlots(() => sheet.view && fill());
+	// the slots changed (a pick, a ✕, a load): what the shown view lists; a
+	// depth step (a drag in the sheet) changes none of that, and a rebuild
+	// would move the row under the finger
+	onSlots(() => {
+		if (!sheet.view) return;
+		if (structure() !== sheet.built) fill();
+		else {
+			for (const r of sheet.rows) r.update();
+			fillNote();
+		}
+	});
 	for (const path of ["/mod/1/amount", "/mod/2/amount"]) socket.onParam(path, () => sheet.view && fillNote());
 	for (const path of Object.values(ENGINE_PATHS)) socket.onParam(path, () => sheet.view && fill()); // idle rows
 	// outside taps close it; the picker (over it) is no outside tap

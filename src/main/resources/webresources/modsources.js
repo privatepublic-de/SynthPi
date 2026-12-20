@@ -16,18 +16,8 @@
 
 import { socket } from "./socket.js";
 import { pointAt } from "./slotlist.js";
-import { SOURCES, slots, isUsed, isRouted, idleWhy, sourceName, depthLabel, onSlots, T } from "./slots.js";
-
-/** LFO n: its Depth knob and the slot target of that Depth */
-const LFO_DEPTH = { 1: ["/mod/1/amount", T.LFO1_DEPTH], 2: ["/mod/2/amount", T.LFO2_DEPTH] };
-const base = { 1: 1, 2: 1 };
-
-/** an LFO at Depth 0 that no slot modulates: its routings do nothing */
-export function isMuted(code) {
-	const d = LFO_DEPTH[code];
-	if (!d || base[code] > 0) return false;
-	return !slots.some((s) => s.target === d[1] && isRouted(s) && !idleWhy(s.source, s.target));
-}
+import { SOURCES, slots, isUsed, isRouted, idleWhy, isMuted, sourceName, depthLabel, onSlots } from "./slots.js";
+export { isMuted };
 
 /** a slot that moves something now */
 export const isLive = (s) => isRouted(s) && !idleWhy(s.source, s.target) && !isMuted(s.source);
@@ -45,11 +35,20 @@ const info = (code) => {
 	return { count: mine.length, routed: mine.length > 0, live: mine.some(isLive), muted: isMuted(code) };
 };
 
+let srcEls = null; // source name → its elements, collected again when the overview rebuilt its names
+
 function refreshSources() {
+	if (!srcEls) {
+		srcEls = new Map();
+		for (const el of document.querySelectorAll("[data-mod-src]")) {
+			if (!srcEls.has(el.dataset.modSrc)) srcEls.set(el.dataset.modSrc, []);
+			srcEls.get(el.dataset.modSrc).push(el);
+		}
+	}
 	for (const src of SOURCES) {
 		const { count, routed, live, muted } = info(src.code);
 		const n = String(count);
-		document.querySelectorAll(`[data-mod-src="${src.name}"]`).forEach((el) => {
+		(srcEls.get(src.name) ?? []).forEach((el) => {
 			el.classList.toggle("mod-live", live);
 			el.classList.toggle("mod-dim", routed && !live);
 			const mc = el.querySelector(".mc");
@@ -110,13 +109,10 @@ export function initModSources(tabs) {
 	tabsRef = tabs;
 	collectTargets();
 	onSlots(redraw);
-	for (const n of [1, 2]) {
-		socket.onParam(LFO_DEPTH[n][0], (v) => {
-			base[n] = v;
-			redraw();
-		});
-	}
 	// the desktop overview rebuilt its source names: their badges
-	document.addEventListener("mod-sources-redraw", redraw);
+	document.addEventListener("mod-sources-redraw", () => {
+		srcEls = null;
+		redraw();
+	});
 	redraw();
 }

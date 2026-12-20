@@ -16,7 +16,7 @@ import { socket } from "./socket.js";
 import { OSC_ENGINES } from "./layout.js";
 import {
 	SLOTS, SOURCES, slots, slotPath, sourceName, targetName, targetGroups, engineKeyOf, isGlobalTarget,
-	isGlobalSource, idleWhy, isUsed, freeSlot, setSlot, clearSlot, onSlots, depthLabel, newDepth,
+	isGlobalSource, idleWhy, isMuted, isUsed, freeSlot, setSlot, clearSlot, onSlots, depthLabel, newDepth,
 } from "./slots.js";
 
 let makeFader = null;
@@ -98,23 +98,28 @@ function fillTargets(current, source) {
 	const groups = targetGroups();
 	const out = [];
 	let otherBox = null;
+	const others = new Map(); // engine key → its controls on both oscillators (one row each)
 	for (const g of groups) {
 		const key = g.engine;
+		const other = key && !g.now;
 		const chips = g.codes.map((c) =>
-			chip(key ? targetName(c).replace(/ \d$/, "") : targetName(c), c, {
+			chip(key && !other ? targetName(c).replace(/ \d$/, "") : targetName(c), c, {
 				on: c === current,
 				engine: key || undefined,
-				dim: key && !g.now,
+				dim: other,
 				off: voiceOnly && isGlobalTarget(c),
 				why: `${sourceName(source)} is per voice: the FX take global sources only`,
 			}),
 		);
-		const name = key ? `${g.title} ${OSC_ENGINES.find((e) => e.key === key).name}` : g.title;
-		if (key && !g.now) {
-			otherBox ??= Object.assign(document.createElement("div"), { className: "slotpick-others" });
-			otherBox.appendChild(group(name, chips, "other"));
+		if (other) {
+			if (!others.has(key)) others.set(key, []);
+			others.get(key).push(...chips);
 		}
-		else out.push(group(name, chips));
+		else out.push(group(key ? `${g.title} ${OSC_ENGINES.find((e) => e.key === key).name}` : g.title, chips));
+	}
+	for (const [key, chips] of others) {
+		otherBox ??= Object.assign(document.createElement("div"), { className: "slotpick-others" });
+		otherBox.appendChild(group(OSC_ENGINES.find((e) => e.key === key).name, chips, "other"));
 	}
 	if (otherBox) {
 		const b = document.createElement("button");
@@ -205,7 +210,8 @@ export function slotRow(n) {
 function update(row) {
 	const s = slots[row.n - 1];
 	const why = idleWhy(s.source, s.target);
-	const key = `${s.source} ${s.target} ${s.via} ${s.invert} ${why}`;
+	const muted = isMuted(s.source);
+	const key = `${s.source} ${s.target} ${s.via} ${s.invert} ${why} ${muted}`;
 	if (key === row.key) return;
 	const targetChanged = row.key.split(" ")[1] !== String(s.target);
 	row.key = key;
@@ -213,7 +219,8 @@ function update(row) {
 	const used = isUsed(s);
 	el.classList.toggle("empty", !used);
 	el.classList.toggle("idle", !!why);
-	el.title = why ? `Plays nothing now: ${why}` : "";
+	el.classList.toggle("muted", muted);
+	el.title = why ? `Plays nothing now: ${why}` : muted ? `${sourceName(s.source)} Depth is 0 (MOD page): this routing does nothing` : "";
 	text(el.querySelector(".slot-src"), sourceName(s.source));
 	const tgt = el.querySelector(".slot-tgt");
 	text(tgt, targetName(s.target, !!why && !!engineKeyOf(s.target)));
