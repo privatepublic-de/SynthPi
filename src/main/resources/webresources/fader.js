@@ -1037,6 +1037,9 @@ function wireGhosts() {
 	socket.onParam("/fx/chorus/ensemble", (v) => {
 		document.body.dataset.chorusType = ["sweep", "ensemble", "flanger"][Math.round(v * 2)] || "sweep";
 	});
+	socket.onParam("/amp/lpg/mode", (v) => {
+		document.body.dataset.ampMode = ["vca", "lpg", "lp"][Math.round(Math.max(0, Math.min(1, v)) * 2)] || "vca";
+	});
 	socket.onParam("/filter/parallel", (v) => {
 		document.body.dataset.filterRouting = ["serial", "parallel", "perosc"][Math.round(v * 2)] || "serial";
 	});

@@ -26,10 +26,10 @@
 //             is /mod/env, Env 2 /mod/env/2). A UI may show them side by
 //             side or switch between them (`switch` names that group: the
 //             tabs switch the modules of that group only).
-//   ghost     "split" | "digital" | "flanger": shown but inactive unless
-//             filter routing is Parallel or Per OSC (serial
+//   ghost     "split" | "digital" | "flanger" | "lpg": shown but inactive
+//             unless filter routing is Parallel or Per OSC (serial
 //             routing is mono: no filter mix, no spread) / the delay is digital
-//             / the Chorus Type is Flanger;
+//             / the Chorus Type is Flanger / the Amp's Mode is LPG or LP;
 //             an inactive fader says why in its track (layout-render GHOST_WHY)
 //   scope     oscillator number: waveform display for that oscillator
 //   picture   "set" | "ring", with scope: the module is that picture alone,
@@ -60,6 +60,8 @@
 //             idleWhenOn: dimmed while it is on instead (the Turing Rate
 //             with Key)
 //   row       2: a second row of controls under the first
+//   tall      true: in a module with a second row, the control spans both
+//             (a select, the routing drawing beside stacked faders)
 //   under     fader: a short one under the column's switches (a stack),
 //             level with the envelope faders beside it (the Turing Lag)
 //   col       fader-UI column inside the module (1-based), or "2 / span 3"
@@ -464,12 +466,13 @@ export const PAGES = [
 		id: "amp", tab: "AMP", tint: "cat4", cols: 11,
 		modules: [
 			{
-				id: "filters", title: "Filters", span: 4,
+				// the drawing takes the room, its two faders stacked beside it
+				id: "filters", title: "Filters", span: 5,
 				controls: [
 					// the three options over a drawing of the signal flow (routing.js)
-					{ kind: "routing", path: "/filter/parallel", label: "Routing", options: ["Serial", "Parallel", "Per OSC"], col: "1 / span 2" },
-					{ kind: "fader", path: "/filter/parallelmix", label: "Filter 1·2", mix: true, ghost: "split", col: 3, mod: MT.FILTER_MIX },
-					{ kind: "fader", path: "/fx/spread", label: "Spread", ghost: "split", col: 4, mod: MT.SPREAD },
+					{ kind: "routing", path: "/filter/parallel", label: "Routing", options: ["Serial", "Parallel", "Per OSC"], col: "1 / span 4", tall: true },
+					{ kind: "fader", path: "/filter/parallelmix", label: "Filter 1·2", mix: true, ghost: "split", col: 5, mod: MT.FILTER_MIX },
+					{ kind: "fader", path: "/fx/spread", label: "Spread", ghost: "split", col: 5, row: 2, mod: MT.SPREAD },
 				],
 			},
 			{
@@ -479,15 +482,16 @@ export const PAGES = [
 				// envelope alone) or the lowpass gate (AnalogSynthVoice.
 				// lpgVactrol: a vactrol after the envelope opens a lowpass on
 				// the voice's output and, as LPG, the level too); Response:
-				// how slowly it falls, Color: how far it opens
-				id: "gate", title: "Amp", span: 3,
+				// how slowly it falls, Color: how far it opens (both stacked,
+				// ghosts as VCA)
+				id: "gate", title: "Amp", span: 2,
 				controls: [
 					{
-						kind: "select", path: "/amp/lpg/mode", label: "Mode", options: ["VCA", "LPG", "LP"], col: 1,
+						kind: "select", path: "/amp/lpg/mode", label: "Mode", options: ["VCA", "LPG", "LP"], col: 1, tall: true,
 						foot: [{ path: "/amp/env/strike", label: "Strike", tip: STRIKE_TIP }],
 					},
-					{ kind: "fader", path: "/amp/lpg/response", label: "Response", serverLabel: true, idleOn: "/amp/lpg/mode", col: 2, mod: MT.RESPONSE },
-					{ kind: "fader", path: "/amp/lpg/color", label: "Color", serverLabel: true, idleOn: "/amp/lpg/mode", col: 3, mod: MT.COLOR },
+					{ kind: "fader", path: "/amp/lpg/response", label: "Response", serverLabel: true, ghost: "lpg", col: 2, mod: MT.RESPONSE },
+					{ kind: "fader", path: "/amp/lpg/color", label: "Color", serverLabel: true, ghost: "lpg", col: 2, row: 2, mod: MT.COLOR },
 				],
 			},
 			{

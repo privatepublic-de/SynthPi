@@ -147,8 +147,14 @@ export function idleWhy(source, target) {
 		return "";
 	}
 	if (isGlobalTarget(target) && source && !isGlobalSource(source)) return "synth-wide targets (FX, Out Volume, Turing) take global sources only";
+	// what the faders show as ghosts (layout.js ghost): the lowpass gate's
+	// controls as VCA, the two paths' mix and spread in Serial routing
+	if ((target === T.RESPONSE || target === T.COLOR) && ampMode === 0) return "Off in VCA mode (Amp module)";
+	if ((target === T.FILTER_MIX || target === T.SPREAD) && routing === 0) return "Off in Serial routing (Filters module)";
 	return "";
 }
+let ampMode = 0;
+let routing = 0;
 
 // ---- depths --------------------------------------------------------------------
 
@@ -240,6 +246,19 @@ export function isMuted(code) {
 // the engines decide which slots are idle
 socket.onParam("/osc/mode", () => changed());
 socket.onParam("/osc/2/mode", () => changed());
+// …and so do the Amp's Mode and the filter routing
+socket.onParam("/amp/lpg/mode", (v) => {
+	const m = Math.round(Math.max(0, Math.min(1, v)) * 2);
+	if (m === ampMode) return;
+	ampMode = m;
+	changed();
+});
+socket.onParam("/filter/parallel", (v) => {
+	const r = Math.round(Math.max(0, Math.min(1, v)) * 2);
+	if (r === routing) return;
+	routing = r;
+	changed();
+});
 
 /** Sets a whole slot in one message (missing fields keep theirs). */
 export function setSlot(n, fields) {

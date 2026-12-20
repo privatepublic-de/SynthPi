@@ -14,6 +14,9 @@
 // ends in the middle. Line weights follow Filter 1·2 (its power shares, the
 // "76/24" the fader shows; not on a dry path). A filter box opens that
 // filter on the FLT page.
+// Serial draws its two filters side by side, Filter 1 handing over to
+// Filter 2, so every routing has one row of filters and the drawing stays
+// low enough to grow into a wide box.
 // The voice's last stage, across both lanes above the stereo bar: the
 // amp (the Amp module, AnalogSynthVoice.lpgVactrol): VCA in grey (the amp
 // envelope alone), lit as LPG or LP when the lowpass gate is on.
@@ -21,21 +24,30 @@
 
 import { socket } from "./socket.js";
 import { FILTER_TYPES as TYPES } from "./layout.js";
-const W = 160;
-const H = 280;
-const X1 = 42; // left lane: OSC 1, Filter 1, L
-const X2 = 118; // right lane
-const XM = W / 2;
-const Y_SRC = 18;
-const Y_SUM = 58;
-const Y_GATE = 224; // the amp / gate stage
-const Y_OUT = 264;
-const BAR_L = 30; // the stereo bar's ends
-const BAR_R = W - 30;
+// The drawing is as wide as its box allows (its height fixed, its width
+// from the box's shape, measured when the box changes size, never per
+// frame): the lanes spread with it, so the Pi's wide, low box gets a larger
+// drawing, not a portrait one with room on both sides.
+const H = 220;
+const W_MIN = 170;
+const W_MAX = 400;
+const Y_SRC = 16;
+const Y_SUM = 50;
+const Y_FLT = 100; // the filters' row, in every routing
+const Y_GATE = 160; // the amp / gate stage
+const Y_OUT = 200;
 
 const state = { routing: 0, on1: 1, on2: 1, mix: 0.5, spread: 0, type1: 0, type2: 0, gate: 0 };
 const GATE_MODES = ["VCA", "LPG", "LP"];
 const GATE_SUBS = ["Amp Env", "Lowpass Gate", "Gate Lowpass"];
+
+/** the lanes and the stereo bar for a drawing W wide */
+function geometry(W) {
+	const XM = W / 2;
+	const half = Math.min(W * 0.24, 90); // a lane's distance from the middle
+	const X1 = XM - half, X2 = XM + half;
+	return { W, XM, X1, X2, BAR_L: X1 - 14, BAR_R: X2 + 14, FW: Math.min(88, 2 * half - 26) };
+}
 
 /** a line from (ax, ay) down to (bx, by), a smooth S where the lanes differ */
 function line(ax, ay, bx, by, w = 1, cls = "") {
@@ -50,10 +62,10 @@ function pill(x, y, text, w = 56) {
 }
 
 /** the stereo bar with a dot where each line ends (xs) */
-function stereoBar(xs) {
+function stereoBar(g, xs) {
 	return (
-		`<g class="rt-bar"><path d="M${BAR_L} ${Y_OUT}H${BAR_R}M${XM} ${Y_OUT - 4}V${Y_OUT + 4}"/>` +
-		`<text x="${BAR_L - 10}" y="${Y_OUT + 4}">L</text><text x="${BAR_R + 10}" y="${Y_OUT + 4}">R</text></g>` +
+		`<g class="rt-bar"><path d="M${g.BAR_L} ${Y_OUT}H${g.BAR_R}M${g.XM} ${Y_OUT - 4}V${Y_OUT + 4}"/>` +
+		`<text x="${g.BAR_L - 10}" y="${Y_OUT + 4}">L</text><text x="${g.BAR_R + 10}" y="${Y_OUT + 4}">R</text></g>` +
 		xs.map((x) => `<circle class="rt-sum" cx="${x.toFixed(1)}" cy="${Y_OUT}" r="3.5"/>`).join("")
 	);
 }
@@ -64,29 +76,34 @@ function filterBox(n, x, y, w, on) {
 }
 
 /** the amp stage across both lanes: the lines run under it */
-function gateBox() {
-	const g = state.gate, on = g > 0;
-	const w = W - 28;
-	return `<g class="rt-gate${on ? "" : " off"}"><title>${on ? "Lowpass gate" : "VCA"}: the voice's last stage (the Amp module)</title><rect x="${(W - w) / 2}" y="${Y_GATE - 15}" width="${w}" height="30" rx="7"/><text x="${XM}" y="${Y_GATE - 1}">${GATE_MODES[g]}</text><text class="rt-sub" x="${XM}" y="${Y_GATE + 11}">${GATE_SUBS[g]}</text></g>`;
+function gateBox(g) {
+	const m = state.gate, on = m > 0;
+	const w = g.BAR_R - g.BAR_L + 24;
+	return `<g class="rt-gate${on ? "" : " off"}"><title>${on ? "Lowpass gate" : "VCA"}: the voice's last stage (the Amp module)</title><rect x="${g.XM - w / 2}" y="${Y_GATE - 15}" width="${w}" height="30" rx="7"/><text x="${g.XM}" y="${Y_GATE - 1}">${GATE_MODES[m]}</text><text class="rt-sub" x="${g.XM}" y="${Y_GATE + 11}">${GATE_SUBS[m]}</text></g>`;
 }
 
-function draw() {
+function draw(W) {
+	const g = geometry(W);
+	const { XM, X1, X2, FW } = g;
 	const { routing, on1, on2 } = state;
 	let lines = "";
 	let boxes = "";
 	const allOff = !on1 && !on2;
+	const top = Y_FLT - 19, bottom = Y_FLT + 19;
 	if (routing === 0 && !allOff) {
-		// Serial: sum → Filter 1 → Filter 2 → mono
-		const y1 = 104;
-		const y2 = 168;
-		lines += line(X1, Y_SRC + 10, XM, Y_SUM) + line(X2, Y_SRC + 10, XM, Y_SUM);
-		lines += line(XM, Y_SUM, XM, Y_OUT);
-		boxes += `<circle class="rt-sum" cx="${XM}" cy="${Y_SUM}" r="4"/>`;
-		boxes += filterBox(1, XM, y1, 84, on1) + filterBox(2, XM, y2, 84, on2);
-		boxes += stereoBar([XM]);
+		// Serial: sum → Filter 1 → Filter 2 → mono; the two filters side by
+		// side, Filter 1 handing over to Filter 2 across the lanes
+		// (summed over Filter 1's lane, so OSC 1 runs straight down)
+		lines += line(X1, Y_SRC + 10, X1, top) + line(X2, Y_SRC + 10, X1, Y_SUM);
+		const ax = X1 + FW / 2, bx = X2 - FW / 2;
+		lines += `<path class="rt-line" d="M${ax} ${Y_FLT}H${bx - 1}" stroke-width="4.5"/>`;
+		lines += `<path class="rt-arrow" d="M${bx - 7} ${Y_FLT - 5}L${bx} ${Y_FLT}L${bx - 7} ${Y_FLT + 5}"/>`;
+		lines += line(X2, bottom, XM, Y_OUT);
+		boxes += `<circle class="rt-sum" cx="${X1}" cy="${Y_SUM}" r="4"/>`;
+		boxes += filterBox(1, X1, Y_FLT, FW, on1) + filterBox(2, X2, Y_FLT, FW, on2);
+		boxes += stereoBar(g, [XM]);
 	} else {
 		// two lanes: Parallel, Per OSC, or every routing with both filters off
-		const yf = 140;
 		const parallel = routing === 1 && !allOff;
 		// a filtered side carries its Filter 1·2 power share (P.mixGain,
 		// sine / cosine), a dry one all of it
@@ -95,26 +112,33 @@ function draw() {
 		const w2 = on2 && !allOff ? s2 : 1;
 		// how far each side sits from the middle, 0..1
 		const pan = state.spread / (2 - state.spread);
-		const out1 = XM - pan * (XM - BAR_L);
-		const out2 = XM + pan * (BAR_R - XM);
+		const out1 = XM - pan * (XM - g.BAR_L);
+		const out2 = XM + pan * (g.BAR_R - XM);
 		if (parallel) {
 			lines += line(X1, Y_SRC + 10, XM, Y_SUM) + line(X2, Y_SRC + 10, XM, Y_SUM);
 			boxes += `<circle class="rt-sum" cx="${XM}" cy="${Y_SUM}" r="4"/>`;
 		}
 		// into each filter: the sum (Parallel, filter on) or its own oscillator
-		lines += on1 && parallel ? line(XM, Y_SUM, X1, yf - 19) : line(X1, Y_SRC + 10, X1, yf - 19);
-		lines += on2 && parallel ? line(XM, Y_SUM, X2, yf - 19) : line(X2, Y_SRC + 10, X2, yf - 19);
+		lines += on1 && parallel ? line(XM, Y_SUM, X1, top) : line(X1, Y_SRC + 10, X1, top);
+		lines += on2 && parallel ? line(XM, Y_SUM, X2, top) : line(X2, Y_SRC + 10, X2, top);
 		// through a filter that is off
-		if (!on1) lines += line(X1, yf - 19, X1, yf + 19);
-		if (!on2) lines += line(X2, yf - 19, X2, yf + 19);
+		if (!on1) lines += line(X1, top, X1, bottom);
+		if (!on2) lines += line(X2, top, X2, bottom);
 		// out: each side to its place in the stereo field
-		lines += line(X1, yf + 19, out1, Y_OUT, w1) + line(X2, yf + 19, out2, Y_OUT, w2);
-		boxes += filterBox(1, X1, yf, 64, on1) + filterBox(2, X2, yf, 64, on2);
-		boxes += stereoBar([out1, out2]);
+		lines += line(X1, bottom, out1, Y_OUT, w1) + line(X2, bottom, out2, Y_OUT, w2);
+		boxes += filterBox(1, X1, Y_FLT, FW, on1) + filterBox(2, X2, Y_FLT, FW, on2);
+		boxes += stereoBar(g, [out1, out2]);
 	}
-	boxes += gateBox();
+	boxes += gateBox(g);
 	boxes += pill(X1, Y_SRC, "OSC 1") + pill(X2, Y_SRC, "OSC 2");
-	return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="false" role="img" aria-label="Filter routing">${lines}${boxes}</svg>`;
+	return `<svg viewBox="0 0 ${W.toFixed(1)} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="false" role="img" aria-label="Filter routing">${lines}${boxes}</svg>`;
+}
+
+/** the drawing's width for a box: its shape at the fixed height */
+function widthFor(el) {
+	const w = el.clientWidth, h = el.clientHeight;
+	if (!w || !h) return 0; // not shown: drawn when it is
+	return Math.round(Math.max(W_MIN, Math.min(W_MAX, (H * w) / h)));
 }
 
 /** open filter n on the FLT page: in the drawing's own pane (desktop:
@@ -138,10 +162,19 @@ export function initRouting() {
 		queued = true;
 		requestAnimationFrame(() => {
 			queued = false;
-			const svg = draw();
-			for (const el of els) el.innerHTML = svg;
+			for (const el of els) {
+				const W = widthFor(el);
+				el.dataset.w = W;
+				if (W) el.innerHTML = draw(W);
+			}
 		});
 	};
+	// a box that changes shape (a page shown, a pane resized, the note
+	// strip opened) is drawn again at its new width; nothing else moves it
+	const ro = new ResizeObserver(() => {
+		if (els.some((el) => String(widthFor(el)) !== el.dataset.w)) redraw();
+	});
+	for (const el of els) ro.observe(el);
 	const watch = (path, key, map = (v) => v) =>
 		socket.onParam(path, (v) => {
 			const next = map(v);
