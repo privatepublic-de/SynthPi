@@ -9,6 +9,7 @@ import de.privatepublic.pi.synth.comm.IPitchBendReceiver;
 import de.privatepublic.pi.synth.comm.MidiHandler;
 import de.privatepublic.pi.synth.modules.mod.EnvADSR;
 import de.privatepublic.pi.synth.modules.mod.LFO;
+import de.privatepublic.pi.synth.modules.mod.ModMatrix;
 
 /**
  * Plucked string (Karplus-Strong). On a note the string's delay line gets a
@@ -108,13 +109,7 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 	private final SplittableRandom random = de.privatepublic.pi.synth.util.Seeds.splittable();
 	private final LFO lfo;
 	private final LFO lfo2;
-	private final int exciteIndex, dampingIndex, exciteLfoIndex, exciteLfo2Index, exciteTuringIndex, decayIndex, positionIndex;
-	private final int exciteWheelIndex, exciteVelIndex, exciteKeyIndex;
-	// Position's matrix column (PW n)
-	private final int posLfoIx, posEnv1Ix, posEnv2Ix, posPressIx, posKeyIx, posVelIx, posWheelIx, posLfo2Ix, posTuringIx;
-	/** per-sample fallback scratch (AnalogSynthVoice.USE_BUFFER_PATH = false) */
-	private final float[] modEnvScratch = new float[P.SAMPLE_BUFFER_SIZE];
-	private final float[] outScratch = new float[P.SAMPLE_BUFFER_SIZE];
+	private final int exciteIndex, dampingIndex, decayIndex, positionIndex;
 
 	public ExciterOscillator(boolean primaryOrSecondary, LFO lfo, LFO lfo2) {
 		super(primaryOrSecondary);
@@ -122,23 +117,8 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		this.lfo2 = lfo2;
 		exciteIndex = isBase ? P.OSC1_WAVE : P.EXC2_EXCITE;
 		dampingIndex = isBase ? P.EXC1_DAMPING : P.EXC2_DAMPING;
-		exciteLfoIndex = isBase ? P.MOD_WAVE1_AMOUNT : P.MOD_WAVE2_AMOUNT;
-		exciteLfo2Index = isBase ? P.MOD_LFO2_WAVE1_AMOUNT : P.MOD_LFO2_WAVE2_AMOUNT;
-		exciteTuringIndex = isBase ? P.MOD_TURING_WAVE1_AMOUNT : P.MOD_TURING_WAVE2_AMOUNT;
-		exciteWheelIndex = isBase ? P.MOD_WHEEL_WAVE1_AMOUNT : P.MOD_WHEEL_WAVE2_AMOUNT;
-		exciteVelIndex = isBase ? P.MOD_VEL_WAVE1_AMOUNT : P.MOD_VEL_WAVE2_AMOUNT;
-		exciteKeyIndex = isBase ? P.MOD_KEY_WAVE1_AMOUNT : P.MOD_KEY_WAVE2_AMOUNT;
 		decayIndex = isBase ? P.EXC1_DECAY : P.EXC2_DECAY;
 		positionIndex = isBase ? P.EXC1_POSITION : P.EXC2_POSITION;
-		posLfoIx = isBase ? P.MOD_PW1_AMOUNT : P.MOD_PW2_AMOUNT;
-		posEnv1Ix = isBase ? P.MOD_ENV1_PW1_AMOUNT : P.MOD_ENV1_PW2_AMOUNT;
-		posEnv2Ix = isBase ? P.MOD_ENV2_PW1_AMOUNT : P.MOD_ENV2_PW2_AMOUNT;
-		posPressIx = isBase ? P.MOD_PRESS_PW1_AMOUNT : P.MOD_PRESS_PW2_AMOUNT;
-		posKeyIx = isBase ? P.MOD_KEY_PW1_AMOUNT : P.MOD_KEY_PW2_AMOUNT;
-		posVelIx = isBase ? P.MOD_VEL_PW1_AMOUNT : P.MOD_VEL_PW2_AMOUNT;
-		posWheelIx = isBase ? P.MOD_WHEEL_PW1_AMOUNT : P.MOD_WHEEL_PW2_AMOUNT;
-		posLfo2Ix = isBase ? P.MOD_LFO2_PW1_AMOUNT : P.MOD_LFO2_PW2_AMOUNT;
-		posTuringIx = isBase ? P.MOD_TURING_PW1_AMOUNT : P.MOD_TURING_PW2_AMOUNT;
 		MidiHandler.registerReceiver(this);
 	}
 
@@ -158,12 +138,15 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		syncFadeRemaining = 0;
 
 		// the global LFOs: a voice's own ones aren't rendered while it rests
-		float waveval = P.VALC[exciteIndex] + LFO.GLOBAL.bufferedValueAt(0) * P.MOD_AMOUNT_COMBINED * P.VALXC[exciteLfoIndex]
-				+ LFO.GLOBAL2.bufferedValueAt(0) * P.MOD2_AMOUNT_COMBINED * P.VALXC[exciteLfo2Index]
-				+ (P.IS[P.TURING_KEY] ? P.TURING_KEY_STEP : P.TURING_GLOBAL) * P.VALXC[exciteTuringIndex]; // with Key: this note's step
-		// the wheel as it is, this note's velocity and key (set by super.trigger)
-		waveval += P.VAL[P.MOD_WHEEL] * P.VALXC[exciteWheelIndex] + noteVelocity * P.VALXC[exciteVelIndex]
-				+ keyNorm * P.VALXC[exciteKeyIndex];
+		// its matrix depths as at this note-on (the voice's note table)
+		final float[] nd = noteDep;
+		final int re = row(ModMatrix.O_EXC_EXCITE);
+		float waveval = P.VALC[exciteIndex] + LFO.GLOBAL.bufferedValueAt(0) * P.MOD_AMOUNT_COMBINED * nd[re + ModMatrix.C_LFO1]
+				+ LFO.GLOBAL2.bufferedValueAt(0) * P.MOD2_AMOUNT_COMBINED * nd[re + ModMatrix.C_LFO2]
+				+ (P.IS[P.TURING_KEY] ? P.TURING_KEY_STEP : P.TURING_GLOBAL) * nd[re + ModMatrix.C_TURING]; // with Key: this note's step
+		// the wheel as it is, this note's velocity and key (set by super.trigger), Random
+		waveval += P.VAL[P.MOD_WHEEL] * nd[re + ModMatrix.C_WHEEL] + noteVelocity * nd[re + ModMatrix.C_VEL]
+				+ keyNorm * nd[re + ModMatrix.C_KEY] + nd[re + ModMatrix.C_RANDOM];
 		waveval = waveval < -1 ? -1 : (waveval > 1 ? 1 : waveval);
 		final float sinevol = Math.max(-waveval, 0);
 		final float sawvol = 1 - Math.abs(waveval);
@@ -321,11 +304,10 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		// Position: the fader plus its matrix column. LFO 1 and Env 1 change per
 		// sample, the rest once per buffer (smoothed below). Env 1 / 2 on the
 		// plain centred curve, as every engine's PW column
-		final float posLfo = P.VALXC[posLfoIx] * modAmount;
-		final float posEnv1 = P.VALC[posEnv1Ix];
-		final float posCtl = P.VAL[positionIndex] + env2v * P.VALC[posEnv2Ix] + pressure * P.VALXC[posPressIx]
-				+ kn * P.VALXC[posKeyIx] + noteVelocity * P.VALXC[posVelIx] + wh * P.VALXC[posWheelIx]
-				+ mod2Amount * P.VALXC[posLfo2Ix] * lfo2Val + tmv * P.VALXC[posTuringIx];
+		final int rp = row(ModMatrix.O_EXC_POSITION);
+		final float posLfo = dep[rp + ModMatrix.C_LFO1] * modAmount;
+		final float posEnv1 = dep[rp + ModMatrix.C_ENV1];
+		final float posCtl = chunkSum(P.VAL[positionIndex], rp, lfo2Val, mod2Amount, tmv, env2v, pressure, kn, noteVelocity, wh);
 		final float posK = 1 / (1 + POSITION_SECONDS * sampleRate);
 		float plucked = fresh ? clamp01(posCtl + lfo.bufferedValueAt(from) * posLfo + modEnvBuf[from] * posEnv1) : position;
 		fresh = false;
@@ -471,20 +453,6 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		render(0, nframes, volume, syncOnFrameBuffer, am_buffer, modEnvBuf, outBuf);
 	}
 
-	// Per-sample fallback (AnalogSynthVoice.USE_BUFFER_PATH = false): one-sample renders.
-	@Override
-	public float processSample1st(int sampleNo, float volume, boolean[] syncOnFrameBuffer, float[] am_buffer, EnvADSR modEnvelope) {
-		modEnvScratch[sampleNo] = modEnvelope.outValue;
-		render(sampleNo, sampleNo + 1, volume, syncOnFrameBuffer, am_buffer, modEnvScratch, outScratch);
-		return outScratch[sampleNo];
-	}
-
-	@Override
-	public float processSample2nd(int sampleNo, float volume, boolean[] syncOnFrameBuffer, float[] am_buffer, EnvADSR modEnvelope) {
-		modEnvScratch[sampleNo] = modEnvelope.outValue;
-		render(sampleNo, sampleNo + 1, volume, syncOnFrameBuffer, am_buffer, modEnvScratch, outScratch);
-		return outScratch[sampleNo];
-	}
 
 	@Override
 	public void onPitchBend() {

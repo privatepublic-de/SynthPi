@@ -1,5 +1,6 @@
 package de.privatepublic.pi.synth.modules.fx;
 
+import de.privatepublic.pi.synth.modules.mod.ModMatrix;
 import de.privatepublic.pi.synth.P;
 import de.privatepublic.pi.synth.modules.mod.LFO;
 
@@ -16,6 +17,9 @@ import de.privatepublic.pi.synth.modules.mod.LFO;
  * finer-grained crossfading.
  */
 public class DigitalDelay extends DelayBase {
+	/** the global modulation table's Delay Time row */
+	private static final int DT = ModMatrix.G_DELAY_TIME * ModMatrix.W;
+
 
 	private static final float DC_OFFSET = 1.0E-25f;
 	private final int delayLineSize = (int)(P.SAMPLE_RATE_HZ*LINE_SECONDS);
@@ -62,11 +66,11 @@ public class DigitalDelay extends DelayBase {
 		if (!(lastrateL <= under)) lastrateL = under;
 		if (!(lastrateR <= under)) lastrateR = under;
 		final float feedback = P.VAL[P.DELAY_FEEDBACK];
-		final float lfoAdd = LFO.lfoAmountAdd(0, P.VALXC[P.MOD_DELAY_TIME_AMOUNT])
-				+ LFO.lfo2AmountAdd(0, P.VALXC[P.MOD_LFO2_DELAY_AMOUNT])
-					+ P.TURING_GLOBAL * P.VALXC[P.MOD_TURING_DELAY_AMOUNT];
-		final float pressAdd = P.CHANNEL_PRESSURE * P.VALXC[P.MOD_PRESS_DELAY_AMOUNT];
-		final float wheelAdd = P.VAL[P.MOD_WHEEL] * P.VALXC[P.MOD_WHEEL_DELAY_AMOUNT];
+		final float lfoAdd = LFO.lfoAmountAdd(0, ModMatrix.G[DT + ModMatrix.C_LFO1])
+				+ LFO.lfo2AmountAdd(0, ModMatrix.G[DT + ModMatrix.C_LFO2])
+					+ P.TURING_GLOBAL * ModMatrix.G[DT + ModMatrix.C_TURING];
+		final float pressAdd = P.CHANNEL_PRESSURE * ModMatrix.G[DT + ModMatrix.C_PRESS];
+		final float wheelAdd = P.VAL[P.MOD_WHEEL] * ModMatrix.G[DT + ModMatrix.C_WHEEL];
 		final int limit = rateLimit(freeUnder, under);
 		final float baseL  = baseRate(P.DELAY_RATE, freeUnder, under);
 		final float baseR  = baseRate(P.DELAY_RATE_RIGHT, freeUnder, under);

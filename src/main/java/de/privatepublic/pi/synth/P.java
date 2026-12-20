@@ -233,6 +233,10 @@ public class P {
 		return index >= TURING_STEP_FIRST && index < TURING_STEP_FIRST + TURING_STEP_COUNT;
 	}
 
+	/** The modulation slots' first parameter (ModMatrix): slot n (1–12) at
+	 * SLOT_FIRST + 5 · (n − 1), its source, target, depth, via, invert. */
+	public static final int SLOT_FIRST = 391;
+
 	/** Number of available parameters */
 	public static final int PARAM_STORE_SIZE = 391;
 	

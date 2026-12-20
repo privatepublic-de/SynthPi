@@ -6,8 +6,8 @@ import org.slf4j.LoggerFactory;
 import de.privatepublic.pi.synth.P;
 import de.privatepublic.pi.synth.comm.IPitchBendReceiver;
 import de.privatepublic.pi.synth.comm.MidiHandler;
-import de.privatepublic.pi.synth.modules.mod.EnvADSR;
 import de.privatepublic.pi.synth.modules.mod.LFO;
+import de.privatepublic.pi.synth.modules.mod.ModMatrix;
 import de.privatepublic.pi.synth.util.FastCalc;
 
 /**
@@ -29,30 +29,12 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 	private final LFO lfo;
 	private final LFO lfo2;
 
-	// per-sample fallback (AnalogSynthVoice.USE_BUFFER_PATH = false)
-	private final float[] modEnvScratch = new float[P.SAMPLE_BUFFER_SIZE];
-	private final float[] outScratch = new float[P.SAMPLE_BUFFER_SIZE];
-
 	public WaveTableOscillator(boolean primaryOrSecondary, LFO lfo, LFO lfo2) {
 		super(primaryOrSecondary);
 		this.lfo = lfo;
 		this.lfo2 = lfo2;
 		wavesetparamindex = primaryOrSecondary?P.OSC1_WAVE_SET:P.OSC2_WAVE_SET;
 		MidiHandler.registerReceiver(this);
-	}
-
-	@Override
-	public float processSample1st(final int sampleNo, final float vol, final boolean[] syncOnFrameBuffer, final float[] am_buffer, final EnvADSR modEnvelope) {
-		modEnvScratch[sampleNo] = modEnvelope.outValue;
-		render1st(sampleNo, sampleNo + 1, vol, syncOnFrameBuffer, am_buffer, modEnvScratch, outScratch);
-		return outScratch[sampleNo];
-	}
-
-	@Override
-	public float processSample2nd(final int sampleNo, final float vol, final boolean[] syncOnFrameBuffer, final float[] am_buffer, final EnvADSR modEnvelope) {
-		modEnvScratch[sampleNo] = modEnvelope.outValue;
-		render2nd(sampleNo, sampleNo + 1, vol, syncOnFrameBuffer, am_buffer, modEnvScratch, outScratch);
-		return outScratch[sampleNo];
 	}
 
 	/**
@@ -84,12 +66,6 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 		final float pitchModPressDepth = P.VALXC[P.MOD_PRESS_PITCH_AMOUNT];
 		final float pitchModKeyDepth = P.VALXC[P.MOD_KEY_PITCH1_AMOUNT];
 		final float wfBase = P.VAL[P.OSC1_WAVE];
-		final float wfDepth = P.VALXC[P.MOD_WAVE1_AMOUNT];
-		final float wfModEnvDepth = P.VALXC[P.MOD_ENV1_WAVE_AMOUNT];
-		final float wfEnv2Depth = P.VALXC[P.MOD_ENV2_WAVE1_AMOUNT];
-		final float wfPressDepth = P.VALXC[P.MOD_PRESS_WAVE1_AMOUNT];
-		final float wfKeyDepth = P.VALXC[P.MOD_KEY_WAVE1_AMOUNT];
-		final float wfVelDepth = P.VALXC[P.MOD_VEL_WAVE1_AMOUNT];
 		final float modAmount = P.MOD_AMOUNT_COMBINED;
 		// LFO 2: its amount times each depth, hoisted
 		final float mod2Amount = P.MOD2_AMOUNT_COMBINED;
@@ -97,13 +73,11 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 		final float lfo2Val = lfo2.bufferedValueAt(0);
 		final float tmv = P.TURING_VOICE; // Turing machine: control rate as LFO 2
 		final float pitchLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PITCH_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_PITCH_AMOUNT];
-		final float wfLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_WAVE1_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_WAVE1_AMOUNT];
 		final float env2v = env2Val;
 		final float pressure = P.CHANNEL_PRESSURE;
 		final float kn = keyNorm;
 		final float nv = noteVelocity;
 		final float wh = P.VAL[P.MOD_WHEEL];
-		final float wfWheelDepth = P.VALXC[P.MOD_WHEEL_WAVE1_AMOUNT];
 		final float pitchWheelDepth = P.VALXC[P.MOD_WHEEL_PITCH1_AMOUNT];
 		final int set = WaveTables.setIndex(P.VAL[wavesetparamindex]);
 		final float[][][] frames = WaveTables.TABLES[set];
@@ -121,10 +95,15 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 		final float glide = glideStepSize;
 		// What moves once an audio buffer (fader, wheel, pressure) is smoothed, and the sum
 		// with what moves once a chunk (Env 2, LFO 2, Turing) ramps: steps would hiss.
-		final float wfSlowTarget = wfBase + pressure*wfPressDepth + wh*wfWheelDepth;
+		final float[] d = dep;
+		final int rw = row(ModMatrix.O_TABLE_WAVE);
+		final float wfDepth = d[rw + ModMatrix.C_LFO1];
+		final float wfModEnvDepth = d[rw + ModMatrix.C_ENV1];
+		final float wfSlowTarget = wfBase + pressure*d[rw + ModMatrix.C_PRESS] + wh*d[rw + ModMatrix.C_WHEEL];
 		final boolean fresh = waveBlock != waveBlock;
 		waveSlow = fresh ? wfSlowTarget : waveSlow + (wfSlowTarget - waveSlow) * Math.min(1f, (to - from) * invSr / WAVE_SMOOTH_S);
-		final float wfTarget = waveSlow + env2v*wfEnv2Depth + kn*wfKeyDepth + nv*wfVelDepth + wfLfo2;
+		final float wfTarget = waveSlow + env2v*d[rw + ModMatrix.C_ENV2] + kn*d[rw + ModMatrix.C_KEY] + nv*d[rw + ModMatrix.C_VEL]
+				+ (mod2Amount * d[rw + ModMatrix.C_LFO2] * lfo2Val + tmv * d[rw + ModMatrix.C_TURING] + d[rw + ModMatrix.C_NEW]);
 		float wfBlock = fresh ? wfTarget : waveBlock;
 		final float wfStep = (wfTarget - wfBlock) / (to - from);
 		waveBlock = wfTarget;
@@ -189,30 +168,14 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 		final float pitch2ModPressDepth = P.VALXC[P.MOD_PRESS_PITCH2_AMOUNT];
 		final float pitch2ModKeyDepth = P.VALXC[P.MOD_KEY_PITCH2_AMOUNT];
 		final float wfBase = P.VAL[P.OSC2_WAVE];
-		final float wfDepth = P.VALXC[P.MOD_WAVE2_AMOUNT];
-		final float wfModEnvDepth = P.VALXC[P.MOD_ENV1_WAVE2_AMOUNT];
-		final float wfEnv2Depth = P.VALXC[P.MOD_ENV2_WAVE2_AMOUNT];
-		final float wfPressDepth = P.VALXC[P.MOD_PRESS_WAVE2_AMOUNT];
-		final float wfKeyDepth = P.VALXC[P.MOD_KEY_WAVE2_AMOUNT];
-		final float wfVelDepth = P.VALXC[P.MOD_VEL_WAVE2_AMOUNT];
 		final float modAmount = P.MOD_AMOUNT_COMBINED;
-		final float ampModAmount = P.VALC[P.MOD_ENV1_AM_AMOUNT];
-		final float lfoRingAmt = P.VALXC[P.MOD_LFO_RING_AMOUNT];
 		// LFO 2: its amount times each depth, hoisted
 		final float mod2Amount = P.MOD2_AMOUNT_COMBINED;
 		// LFO 2 runs at control rate: one value per block, folded into the hoisted terms
 		final float lfo2Val = lfo2.bufferedValueAt(0);
 		final float tmv = P.TURING_VOICE; // Turing machine: control rate as LFO 2
-		final float lfo2RingDepth = P.VALXC[P.MOD_LFO2_RING_AMOUNT];
-		final float ringLfo2 = mod2Amount * lfo2RingDepth * lfo2Val + tmv * P.VALXC[P.MOD_TURING_RING_AMOUNT];
 		final float pitchLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PITCH_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_PITCH_AMOUNT];
 		final float pitch2Lfo2Half = mod2Amount * 0.5f * P.VALXC[P.MOD_LFO2_PITCH2_AMOUNT] * (lfo2Val + 1) + 0.5f * P.VALXC[P.MOD_TURING_PITCH2_AMOUNT] * (tmv + 1);
-		final float wfLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_WAVE2_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_WAVE2_AMOUNT];
-		final float env2RingAmt = P.VALXC[P.MOD_ENV2_RING_AMOUNT];
-		final float pressRingAmt = P.VALXC[P.MOD_PRESS_RING_AMOUNT];
-		final float keyRingAmt = P.VALXC[P.MOD_KEY_RING_AMOUNT];
-		final float velRingAmt = P.VALXC[P.MOD_VEL_RING_AMOUNT];
-		final float wheelRingAmt = P.VALXC[P.MOD_WHEEL_RING_AMOUNT];
 		final float env2v = env2Val;
 		final float pressure = P.CHANNEL_PRESSURE;
 		final float kn = keyNorm;
@@ -220,7 +183,6 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 		final float wh = P.VAL[P.MOD_WHEEL];
 		final float pitchWheelDepth  = P.VALXC[P.MOD_WHEEL_PITCH1_AMOUNT];
 		final float pitch2WheelDepth = P.VALXC[P.MOD_WHEEL_PITCH2_AMOUNT];
-		final float wfWheelDepth     = P.VALXC[P.MOD_WHEEL_WAVE2_AMOUNT];
 		final float osc2AmBase = P.VAL[P.OSC2_AM];
 		final boolean osc2SyncIs = P.IS[P.OSC2_SYNC];
 		final int set = WaveTables.setIndex(P.VAL[wavesetparamindex]);
@@ -238,13 +200,24 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 		final float glide = glideStepSize;
 		// What moves once an audio buffer (fader, wheel, pressure) is smoothed, and the sum
 		// with what moves once a chunk (Env 2, LFO 2, Turing) ramps: steps would hiss.
-		final float wfSlowTarget = wfBase + pressure*wfPressDepth + wh*wfWheelDepth;
+		final float[] d = dep;
+		final int rw = row(ModMatrix.O_TABLE_WAVE);
+		final float wfDepth = d[rw + ModMatrix.C_LFO1];
+		final float wfModEnvDepth = d[rw + ModMatrix.C_ENV1];
+		final float wfSlowTarget = wfBase + pressure*d[rw + ModMatrix.C_PRESS] + wh*d[rw + ModMatrix.C_WHEEL];
 		final boolean fresh = waveBlock != waveBlock;
 		waveSlow = fresh ? wfSlowTarget : waveSlow + (wfSlowTarget - waveSlow) * Math.min(1f, (to - from) * invSr / WAVE_SMOOTH_S);
-		final float wfTarget = waveSlow + env2v*wfEnv2Depth + kn*wfKeyDepth + nv*wfVelDepth + wfLfo2;
+		final float wfTarget = waveSlow + env2v*d[rw + ModMatrix.C_ENV2] + kn*d[rw + ModMatrix.C_KEY] + nv*d[rw + ModMatrix.C_VEL]
+				+ (mod2Amount * d[rw + ModMatrix.C_LFO2] * lfo2Val + tmv * d[rw + ModMatrix.C_TURING] + d[rw + ModMatrix.C_NEW]);
 		float wfBlock = fresh ? wfTarget : waveBlock;
 		final float wfStep = (wfTarget - wfBlock) / (to - from);
 		waveBlock = wfTarget;
+		final int rr = ModMatrix.R_RING * ModMatrix.W;
+		final float lfoRingAmt = d[rr + ModMatrix.C_LFO1];
+		final float ampModAmount = d[rr + ModMatrix.C_ENV1];
+		final float env2RingAmt = d[rr + ModMatrix.C_ENV2], pressRingAmt = d[rr + ModMatrix.C_PRESS],
+				keyRingAmt = d[rr + ModMatrix.C_KEY], velRingAmt = d[rr + ModMatrix.C_VEL], wheelRingAmt = d[rr + ModMatrix.C_WHEEL];
+		final float ringLfo2 = mod2Amount * d[rr + ModMatrix.C_LFO2] * lfo2Val + tmv * d[rr + ModMatrix.C_TURING] + d[rr + ModMatrix.C_NEW];
 		followSyncLag(osc2SyncIs);
 		float held = syncHeld, pendA = syncPendA, pendB = syncPendB, raw = syncLastRaw;
 

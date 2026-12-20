@@ -10,6 +10,7 @@ import de.privatepublic.pi.synth.comm.IPitchBendReceiver;
 import de.privatepublic.pi.synth.comm.MidiHandler;
 import de.privatepublic.pi.synth.modules.mod.EnvADSR;
 import de.privatepublic.pi.synth.modules.mod.LFO;
+import de.privatepublic.pi.synth.modules.mod.ModMatrix;
 import de.privatepublic.pi.synth.util.FastCalc;
 
 /**
@@ -90,9 +91,6 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 	// Cached parameter indices, primary-vs-secondary specific
 	private final int paramOscWave;
 	private final int paramOscPW;
-	private final int paramModPW;
-	private final int paramModEnv1PW;
-	private final int paramModEnv2PW;
 	private final int paramModEnv1Pitch;
 	private final int paramModEnv2Pitch;
 	private final int paramModPressPitch;
@@ -109,9 +107,6 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		if (primaryOrSecondary) {
 			paramOscWave = P.OSC1_WAVE;
 			paramOscPW = P.OSC1_PULSE_WIDTH;
-			paramModPW = P.MOD_PW1_AMOUNT;
-			paramModEnv1PW = P.MOD_ENV1_PW1_AMOUNT;
-			paramModEnv2PW = P.MOD_ENV2_PW1_AMOUNT;
 			paramModEnv1Pitch = P.MOD_ENV1_PITCH_AMOUNT;
 			paramModEnv2Pitch = P.MOD_ENV2_PITCH_AMOUNT;
 			paramModPressPitch = P.MOD_PRESS_PITCH_AMOUNT;
@@ -122,9 +117,6 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		} else {
 			paramOscWave = P.OSC2_WAVE;
 			paramOscPW = P.OSC2_PULSE_WIDTH;
-			paramModPW = P.MOD_PW2_AMOUNT;
-			paramModEnv1PW = P.MOD_ENV1_PW2_AMOUNT;
-			paramModEnv2PW = P.MOD_ENV2_PW2_AMOUNT;
 			paramModEnv1Pitch = P.MOD_ENV1_PITCH2_AMOUNT;
 			paramModEnv2Pitch = P.MOD_ENV2_PITCH2_AMOUNT;
 			paramModPressPitch = P.MOD_PRESS_PITCH2_AMOUNT;
@@ -565,134 +557,6 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		return 2 + Math.max(0, Math.min(3, Math.round(P.VAL[paramSubDivide] * 3f)));
 	}
 
-	// --- IOscillator: per-sample variants (used by USE_BUFFER_PATH=false fallback) ---
-
-	@Override
-	public float processSample1st(final int sampleNo, final float volume,
-			final boolean[] syncOnFrameBuffer, final float[] am_buffer, final EnvADSR modEnvelope) {
-		// Glide
-		if (effectiveFrequency != targetFrequency) {
-			if (effectiveFrequency < targetFrequency) effectiveFrequency += glideStepSize;
-			else effectiveFrequency -= glideStepSize;
-			if (Math.abs(effectiveFrequency - targetFrequency) < glideStepSize) {
-				effectiveFrequency = targetFrequency;
-			}
-		}
-		// Compute frequency with all modulation sources
-		final float lfoVal = lfo.bufferedValueAt(sampleNo);
-		final float modAmount = P.MOD_AMOUNT_COMBINED;
-		final float pitchModLfo = 1 - lfoVal*modAmount*P.VALXC[paramModPitch];
-		final float pitchModEnv = modEnvelope.outValue * P.VALXC[paramModEnv1Pitch]
-				+ env2.outValue * P.VALXC[paramModEnv2Pitch]
-				+ P.CHANNEL_PRESSURE * P.VALXC[paramModPressPitch];
-		final float freq = effectiveFrequency * (pitchModLfo + pitchModEnv) * P.PITCH_BEND_FACTOR;
-		final float dt = safeDt(freq / P.SAMPLE_RATE_HZ);
-		// Compute pulse width with all modulation
-		final float pwBase = P.VAL[paramOscPW];
-		final float pwMod = lfoVal*modAmount*P.VALXC[paramModPW]
-				+ modEnvelope.outValue * P.VALC[paramModEnv1PW]
-				+ env2.outValue * P.VALC[paramModEnv2PW];
-		final float pw = FastCalc.ensureRange(pwBase + pwMod, 0.05f, 0.95f);
-		// Wave selection from knob
-		final float waveSel = P.VAL[paramOscWave];
-		final float val = generateSample(waveSel, phase, dt, pw);
-		// Sub-osc
-		float subS = 0f;
-		final int subN = subDivisor();
-		subCount %= subN;
-		if (P.IS[paramSubVolume]) {
-			final float invN = 1f / subN;
-			subS = generateSubSample((subCount + phase) * invN, dt * invN, P.VAL[paramSubWave]) * P.VAL[paramSubVolume];
-		}
-		am_buffer[sampleNo] = val + subS;
-		// Advance phase
-		phase += dt;
-		if (phase >= 1f) {
-			phase -= 1f;
-			syncOnFrameBuffer[sampleNo] = true;
-			syncFrac[sampleNo] = phase / dt;
-			// the sub's divider counts OSC 1's cycles
-			if (++subCount >= subN) subCount = 0;
-		} else {
-			syncOnFrameBuffer[sampleNo] = false;
-		}
-		return val * volume + subS * subGain;
-	}
-
-	@Override
-	public float processSample2nd(final int sampleNo, final float volume,
-			final boolean[] syncOnFrameBuffer, final float[] am_buffer, final EnvADSR modEnvelope) {
-		// ring mod depth: OSC 2 crossfades into OSC 1 × OSC 2 (see processBuffer2nd)
-		final float ring = FastCalc.ensureRange(P.VAL[P.OSC2_AM] + modEnvelope.outValue*P.VALC[P.MOD_ENV1_AM_AMOUNT], 0, 1);
-		if (effectiveFrequency != targetFrequency) {
-			if (effectiveFrequency < targetFrequency) effectiveFrequency += glideStepSize;
-			else effectiveFrequency -= glideStepSize;
-			if (Math.abs(effectiveFrequency - targetFrequency) < glideStepSize) {
-				effectiveFrequency = targetFrequency;
-			}
-		}
-		final float lfoVal = lfo.bufferedValueAt(sampleNo);
-		final float modAmount = P.MOD_AMOUNT_COMBINED;
-		final float pitchModLfo = 1 - lfoVal*modAmount*P.VALXC[P.MOD_PITCH_AMOUNT];
-		final float pitchModEnv = modEnvelope.outValue * P.VALXC[P.MOD_ENV1_PITCH_AMOUNT];
-		// Pitch 2: octaves (P.PITCH2_OCTAVES)
-		final float pitch2 = FastCalc.exp2Pitch(P.PITCH2_OCTAVES * (((lfoVal+1)*modAmount*0.5f*P.VALXC[paramModPitch])
-				+ modEnvelope.outValue * P.VALXC[paramModEnv1Pitch]
-				+ env2.outValue * P.VALXC[paramModEnv2Pitch]
-				+ P.CHANNEL_PRESSURE * P.VALXC[paramModPressPitch]));
-		final float freq = effectiveFrequency * (pitchModLfo + pitchModEnv) * P.PITCH_BEND_FACTOR * pitch2;
-		final float dt = safeDt(freq / P.SAMPLE_RATE_HZ);
-		final float pwBase = P.VAL[paramOscPW];
-		final float pwMod = lfoVal*modAmount*P.VALXC[paramModPW]
-				+ modEnvelope.outValue * P.VALC[paramModEnv1PW]
-				+ env2.outValue * P.VALC[paramModEnv2PW];
-		final float pw = FastCalc.ensureRange(pwBase + pwMod, 0.05f, 0.95f);
-		final float waveSel = P.VAL[paramOscWave];
-		float val = generateSample(waveSel, phase, dt, pw);
-		final int subN = subDivisor();
-		subCount %= subN;
-		float subS = 0f;
-		if (P.IS[paramSubVolume]) {
-			if (P.IS[P.OSC2_SYNC]) {
-				if (syncStep == 0f) startSubSync((subCount + phase + subShift) % subN);
-				fitSubSync(subN);
-				subS = nextSyncedSub(syncOnFrameBuffer[sampleNo], subN, P.VAL[paramSubWave]);
-			}
-			else {
-				if (syncStep != 0f) endSubSync(subCount + phase, subN);
-				subS = generateSubSample((subCount + phase + subShift) % subN / subN, dt / subN, P.VAL[paramSubWave]);
-			}
-		}
-		final boolean sync = P.IS[P.OSC2_SYNC];
-		followSyncLag(sync);
-		if (sync) {
-			// as in processBuffer2nd
-			val += syncPendA;
-			syncPendA = syncPendB;
-			syncPendB = 0f;
-			if (syncOnFrameBuffer[sampleNo]) {
-				final float e = syncEdgeAfter(sampleNo);
-				syncReset(waveSel, phase, dt, pw, e);
-				syncHeld += syncC0;
-				val += syncC1;
-				syncPendA += syncC2;
-				syncPendB += syncC3;
-				phase = (1f - e) * dt - dt;
-			}
-			final float late = syncHeld;
-			syncHeld = val;
-			val = late;
-		}
-		syncLastRaw = val;
-		phase += dt;
-		if (phase >= 1f) {
-			phase -= 1f;
-			if (++subCount >= subN) subCount = 0;
-		}
-		return val * (1 + ring*(am_buffer[sampleNo] - 1)) * volume
-				+ subS * P.VAL[paramSubVolume] * subGain;
-	}
-
 	// --- IOscillator: buffer-rate variants (used by USE_BUFFER_PATH=true, the default) ---
 
 	public void processBuffer1st(final int nframes, final float vol,
@@ -713,21 +577,21 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		final float lfo2Val = lfo2.bufferedValueAt(0);
 		final float tmv = P.TURING_VOICE; // Turing machine: control rate as LFO 2
 		final float pitchLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PITCH_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_PITCH_AMOUNT];
-		final float pwLfo2 = mod2Amount * P.VALXC[isBase ? P.MOD_LFO2_PW1_AMOUNT : P.MOD_LFO2_PW2_AMOUNT] * lfo2Val + tmv * P.VALXC[isBase ? P.MOD_TURING_PW1_AMOUNT : P.MOD_TURING_PW2_AMOUNT];
 		final float pwBase = P.VAL[paramOscPW];
-		final float pwLfoDepth = P.VALXC[paramModPW];
-		final float pwModEnv1Depth = P.VALC[paramModEnv1PW];
-		final float pwModEnv2Depth = P.VALC[paramModEnv2PW];
-		final float pwModPressDepth = P.VALXC[isBase ? P.MOD_PRESS_PW1_AMOUNT : P.MOD_PRESS_PW2_AMOUNT];
-		final float pwModKeyDepth   = P.VALXC[isBase ? P.MOD_KEY_PW1_AMOUNT   : P.MOD_KEY_PW2_AMOUNT];
-		final float pwModVelDepth   = P.VALXC[isBase ? P.MOD_VEL_PW1_AMOUNT   : P.MOD_VEL_PW2_AMOUNT];
-		final float pwModWheelDepth = P.VALXC[isBase ? P.MOD_WHEEL_PW1_AMOUNT  : P.MOD_WHEEL_PW2_AMOUNT];
 		final float pitchWheelDepth = P.VALXC[isBase ? P.MOD_WHEEL_PITCH1_AMOUNT : P.MOD_WHEEL_PITCH2_AMOUNT];
 		final float waveSel = P.VAL[paramOscWave];
 		final float env2Val = env2.outValue;
 		final float kn = keyNorm;
 		final float nv = noteVelocity;
 		final float wh = P.VAL[P.MOD_WHEEL];
+		// Shape (Width): LFO 1 and Env 1 per sample, the rest per chunk
+		final int rs = row(ModMatrix.O_VA_SHAPE);
+		final float pwLfoDepth = dep[rs + ModMatrix.C_LFO1];
+		final float pwModEnv1Depth = dep[rs + ModMatrix.C_ENV1];
+		final float pwModEnv2Depth = dep[rs + ModMatrix.C_ENV2], pwModPressDepth = dep[rs + ModMatrix.C_PRESS],
+				pwModKeyDepth = dep[rs + ModMatrix.C_KEY], pwModVelDepth = dep[rs + ModMatrix.C_VEL],
+				pwModWheelDepth = dep[rs + ModMatrix.C_WHEEL];
+		final float pwLfo2 = mod2Amount * dep[rs + ModMatrix.C_LFO2] * lfo2Val + tmv * dep[rs + ModMatrix.C_TURING] + dep[rs + ModMatrix.C_NEW];
 		final boolean subOn = P.IS[paramSubVolume];
 		final float subVol = subOn ? P.VAL[paramSubVolume] : 0f;
 		final float subWave = P.VAL[paramSubWave];
@@ -804,37 +668,34 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		final float channelPressure = P.CHANNEL_PRESSURE;
 		final float wh = P.VAL[P.MOD_WHEEL];
 		final float modAmount = P.MOD_AMOUNT_COMBINED;
-		final float ampModAmount = P.VALC[P.MOD_ENV1_AM_AMOUNT];
-		final float lfoRingAmt = P.VALXC[P.MOD_LFO_RING_AMOUNT];
 		// LFO 2: its amount times each depth, hoisted
 		final float mod2Amount = P.MOD2_AMOUNT_COMBINED;
 		// LFO 2 runs at control rate: one value per block, folded into the hoisted terms
 		final float lfo2Val = lfo2.bufferedValueAt(0);
 		final float tmv = P.TURING_VOICE; // Turing machine: control rate as LFO 2
-		final float lfo2RingDepth = P.VALXC[P.MOD_LFO2_RING_AMOUNT];
-		final float ringLfo2 = mod2Amount * lfo2RingDepth * lfo2Val + tmv * P.VALXC[P.MOD_TURING_RING_AMOUNT];
 		final float pitchLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PITCH_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_PITCH_AMOUNT];
 		final float pitch2Lfo2Half = mod2Amount * 0.5f * P.VALXC[P.MOD_LFO2_PITCH2_AMOUNT] * (lfo2Val + 1) + 0.5f * P.VALXC[P.MOD_TURING_PITCH2_AMOUNT] * (tmv + 1);
-		final float pwLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PW2_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_PW2_AMOUNT];
-		final float env2RingAmt = P.VALXC[P.MOD_ENV2_RING_AMOUNT];
-		final float pressRingAmt = P.VALXC[P.MOD_PRESS_RING_AMOUNT];
-		final float keyRingAmt = P.VALXC[P.MOD_KEY_RING_AMOUNT];
-		final float velRingAmt = P.VALXC[P.MOD_VEL_RING_AMOUNT];
-		final float wheelRingAmt = P.VALXC[P.MOD_WHEEL_RING_AMOUNT];
-		final float pwModWheelDepth = P.VALXC[P.MOD_WHEEL_PW2_AMOUNT];
 		final float osc2AmBase = P.VAL[P.OSC2_AM];
 		final boolean osc2SyncIs = P.IS[P.OSC2_SYNC];
 		final float pwBase = P.VAL[paramOscPW];
-		final float pwLfoDepth = P.VALXC[paramModPW];
-		final float pwModEnv1Depth = P.VALC[paramModEnv1PW];
-		final float pwModEnv2Depth = P.VALC[paramModEnv2PW];
-		final float pwModPressDepth = P.VALXC[P.MOD_PRESS_PW2_AMOUNT];
-		final float pwModKeyDepth   = P.VALXC[P.MOD_KEY_PW2_AMOUNT];
-		final float pwModVelDepth   = P.VALXC[P.MOD_VEL_PW2_AMOUNT];
 		final float waveSel = P.VAL[paramOscWave];
 		final float env2Val = env2.outValue;
 		final float kn = keyNorm;
 		final float nv = noteVelocity;
+		// Ringmod and Shape (Width): LFO 1 and Env 1 per sample, the rest per chunk
+		final float[] d = dep;
+		final int rr = ModMatrix.R_RING * ModMatrix.W, rs = row(ModMatrix.O_VA_SHAPE);
+		final float lfoRingAmt = d[rr + ModMatrix.C_LFO1];
+		final float ampModAmount = d[rr + ModMatrix.C_ENV1];
+		final float env2RingAmt = d[rr + ModMatrix.C_ENV2], pressRingAmt = d[rr + ModMatrix.C_PRESS],
+				keyRingAmt = d[rr + ModMatrix.C_KEY], velRingAmt = d[rr + ModMatrix.C_VEL], wheelRingAmt = d[rr + ModMatrix.C_WHEEL];
+		final float ringLfo2 = mod2Amount * d[rr + ModMatrix.C_LFO2] * lfo2Val + tmv * d[rr + ModMatrix.C_TURING] + d[rr + ModMatrix.C_NEW];
+		final float pwLfoDepth = d[rs + ModMatrix.C_LFO1];
+		final float pwModEnv1Depth = d[rs + ModMatrix.C_ENV1];
+		final float pwModEnv2Depth = d[rs + ModMatrix.C_ENV2], pwModPressDepth = d[rs + ModMatrix.C_PRESS],
+				pwModKeyDepth = d[rs + ModMatrix.C_KEY], pwModVelDepth = d[rs + ModMatrix.C_VEL],
+				pwModWheelDepth = d[rs + ModMatrix.C_WHEEL];
+		final float pwLfo2 = mod2Amount * d[rs + ModMatrix.C_LFO2] * lfo2Val + tmv * d[rs + ModMatrix.C_TURING] + d[rs + ModMatrix.C_NEW];
 
 		final float subVol = P.VAL[paramSubVolume];
 		final boolean subOn = P.IS[paramSubVolume];

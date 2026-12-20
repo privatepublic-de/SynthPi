@@ -99,8 +99,14 @@ public class LFO {
 	/** 1 = LFO 1, 2 = LFO 2 (matrix rate modulation, cross-modulation with
 	 * {@link #other}); 0 = no rate modulation (chorus). */
 	private final int slot;
-	// rate modulation depths: own output, the other LFO, pressure, wheel, env 1, env 2, key
-	private final int depthSelf, depthOther, depthPress, depthWheel, depthEnv1, depthEnv2, depthKey, depthTuring;
+	/** its Rate row in a voice's modulation table (× W), and the columns of its own and the other LFO */
+	private final int rateRow, colSelf, colOther;
+	/** The modulation table the rate reads: the voice now rendered sets it
+	 * before advancing its LFOs; the global pair, advanced after all voices,
+	 * reads the last one's (as it reads that voice's envelopes and key). */
+	public static float[] rateDepths = new float[ModMatrix.SIZE];
+	/** the velocity of the voice now rendered, as P.KEY_NORM_GLOBAL its key */
+	public static float velocityNow = 0f;
 	/** MIDI clock sync and key trig (Retrig) switches, -1 = none (chorus). */
 	private final int paraIndexSync, paraIndexReset;
 	/** Beat position of phase 0 while synced: 0 (the bar, shared by all voices)
@@ -214,27 +220,17 @@ public class LFO {
 		if (slot == 2) {
 			paraIndexLfoRate = P.LFO2_RATE;
 			paraIndexLfoType = P.LFO2_TYPE;
-			depthSelf = P.MOD_LFO2_LFO2RATE_AMOUNT;
-			depthOther = P.MOD_LFO_LFO2RATE_AMOUNT;
-			depthPress = P.MOD_PRESS_LFO2RATE_AMOUNT;
-			depthWheel = P.MOD_WHEEL_LFO2RATE_AMOUNT;
-			depthEnv1 = P.MOD_ENV1_LFO2RATE_AMOUNT;
-			depthEnv2 = P.MOD_ENV2_LFO2RATE_AMOUNT;
-			depthKey = P.MOD_KEY_LFO2RATE_AMOUNT;
-			depthTuring = P.MOD_TURING_LFO2RATE_AMOUNT;
+			rateRow = ModMatrix.R_LFO2_RATE * ModMatrix.W;
+			colSelf = ModMatrix.C_LFO2;
+			colOther = ModMatrix.C_LFO1;
 			paraIndexSync = P.LFO2_SYNC;
 			paraIndexReset = P.LFO2_RESET;
 		} else {
 			paraIndexLfoRate = P.MOD_RATE;
 			paraIndexLfoType = P.MOD_LFO_TYPE;
-			depthSelf = P.MOD_LFO_LFORATE_AMOUNT;
-			depthOther = P.MOD_LFO2_LFORATE_AMOUNT;
-			depthPress = P.MOD_PRESS_LFO_AMOUNT;
-			depthWheel = P.MOD_WHEEL_LFORATE_AMOUNT;
-			depthEnv1 = P.MOD_ENV1_LFORATE_AMOUNT;
-			depthEnv2 = P.MOD_ENV2_LFORATE_AMOUNT;
-			depthKey = P.MOD_KEY_LFORATE_AMOUNT;
-			depthTuring = P.MOD_TURING_LFORATE_AMOUNT;
+			rateRow = ModMatrix.R_LFO1_RATE * ModMatrix.W;
+			colSelf = ModMatrix.C_LFO1;
+			colOther = ModMatrix.C_LFO2;
 			paraIndexSync = P.LFO1_SYNC;
 			paraIndexReset = P.MOD_LFO_RESET;
 		}
@@ -247,7 +243,7 @@ public class LFO {
 		this.slot = 0;
 		this.paraIndexLfoRate = paraIndexLfoRate;
 		this.paraIndexLfoType = paraIndexLfoType;
-		depthSelf = depthOther = depthPress = depthWheel = depthEnv1 = depthEnv2 = depthKey = depthTuring = 0;
+		rateRow = colSelf = colOther = 0;
 		paraIndexSync = paraIndexReset = -1;
 		currentWave = TABLES[(int)(P.VAL[paraIndexLfoType]*WAVE_COUNT_CALC)];
 	}
@@ -265,16 +261,20 @@ public class LFO {
 			// amounts of this LFO and the other one (the voice's, see AnalogSynthVoice)
 			final float ownAmount = slot == 1 ? P.MOD_AMOUNT_COMBINED : P.MOD2_AMOUNT_COMBINED;
 			final float otherAmount = slot == 1 ? P.MOD2_AMOUNT_COMBINED : P.MOD_AMOUNT_COMBINED;
+			final float[] d = rateDepths;
+			final int r = rateRow;
 			tableIndexIncrement = FastCalc.ensureRange(
 				tableIndexIncrement
-					+ P.CHANNEL_PRESSURE * P.VALXC[depthPress] * FREQ_RANGE
-					+ bufferValues[0] * ownAmount * P.VALXC[depthSelf] * FREQ_RANGE
-					+ P.VAL[P.MOD_WHEEL] * P.VALXC[depthWheel] * FREQ_RANGE
-					+ P.MOD_ENV1_GLOBAL * P.VALXC[depthEnv1] * FREQ_RANGE
-					+ P.MOD_ENV2_GLOBAL * P.VALXC[depthEnv2] * FREQ_RANGE
-					+ P.KEY_NORM_GLOBAL * P.VALXC[depthKey] * FREQ_RANGE
-					+ other.bufferValues[0] * otherAmount * P.VALXC[depthOther] * FREQ_RANGE
-					+ P.TURING_VOICE * P.VALXC[depthTuring] * FREQ_RANGE,
+					+ P.CHANNEL_PRESSURE * d[r + ModMatrix.C_PRESS] * FREQ_RANGE
+					+ bufferValues[0] * ownAmount * d[r + colSelf] * FREQ_RANGE
+					+ P.VAL[P.MOD_WHEEL] * d[r + ModMatrix.C_WHEEL] * FREQ_RANGE
+					+ P.MOD_ENV1_GLOBAL * d[r + ModMatrix.C_ENV1] * FREQ_RANGE
+					+ P.MOD_ENV2_GLOBAL * d[r + ModMatrix.C_ENV2] * FREQ_RANGE
+					+ P.KEY_NORM_GLOBAL * d[r + ModMatrix.C_KEY] * FREQ_RANGE
+					+ other.bufferValues[0] * otherAmount * d[r + colOther] * FREQ_RANGE
+					+ P.TURING_VOICE * d[r + ModMatrix.C_TURING] * FREQ_RANGE
+					+ velocityNow * d[r + ModMatrix.C_VEL] * FREQ_RANGE
+					+ d[r + ModMatrix.C_NEW] * FREQ_RANGE,
 				LOW_FREQ, LOW_FREQ + FREQ_RANGE);
 		}
 		if (currentWave==TABLES[WAVE_SH]) {

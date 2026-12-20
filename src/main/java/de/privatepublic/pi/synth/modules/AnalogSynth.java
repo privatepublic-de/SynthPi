@@ -22,6 +22,7 @@ import de.privatepublic.pi.synth.modules.fx.Freeverb;
 import de.privatepublic.pi.synth.modules.fx.PlateReverb;
 import de.privatepublic.pi.synth.modules.fx.IProcessor;
 import de.privatepublic.pi.synth.modules.fx.Limiter;
+import de.privatepublic.pi.synth.modules.mod.ModMatrix;
 import de.privatepublic.pi.synth.modules.mod.LFO;
 import de.privatepublic.pi.synth.modules.mod.TuringMachine;
 import de.privatepublic.pi.synth.sync.TempoClock;
@@ -249,6 +250,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 			LFO.GLOBAL2.nextBufferSlice(thisChunkLen);
 			TempoClock.advance(thisChunkLen);
 		}
+		ModMatrix.fillGlobalFromGrid(); // STAGE A
 		stagePeak(0, outputL, outputR, nframes);
 		distort.process(nframes, outputs);
 		stagePeak(1, outputL, outputR, nframes);

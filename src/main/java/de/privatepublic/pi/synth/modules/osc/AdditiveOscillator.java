@@ -8,6 +8,7 @@ import de.privatepublic.pi.synth.comm.IPitchBendReceiver;
 import de.privatepublic.pi.synth.comm.MidiHandler;
 import de.privatepublic.pi.synth.modules.mod.EnvADSR;
 import de.privatepublic.pi.synth.modules.mod.LFO;
+import de.privatepublic.pi.synth.modules.mod.ModMatrix;
 
 /**
  * Additive oscillator: a bank of sine partials whose levels and frequencies
@@ -138,9 +139,6 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 	private final float[] accBuf = new float[P.SAMPLE_BUFFER_SIZE];
 	/** OSC 2: output value just before a sync reset, per sample. */
 	private final float[] syncJump = new float[P.SAMPLE_BUFFER_SIZE];
-	/** per-sample fallback path: mod-envelope value and output scratch */
-	private final float[] modEnvScratch = new float[P.SAMPLE_BUFFER_SIZE];
-	private final float[] outScratch = new float[P.SAMPLE_BUFFER_SIZE];
 
 	/** spectrum controls after modulation, and as of the last recompute */
 	private final float[] ctl = new float[CONTROLS];
@@ -299,16 +297,17 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 	// hoisted once per render call (see hoist())
 	private float sr, invSr, pitchBend, pitchDepth, pitchEnv1, pitchEnv2, pitchPress, pitchKey, pitchWheel;
 	private float pitch2Depth, pitch2Env1, pitch2Env2, pitch2Press, pitch2Key, pitch2Wheel;
-	private float wfLfo, wfEnv1, wfEnv2, wfPress, wfKey, wfVel, wfWheel;
-	private float pwLfo, pwEnv1, pwEnv2, pwPress, pwKey, pwVel, pwWheel;
+	/** each spectrum control's matrix depths for LFO 1 and Env 1 (per block), and the rest (per chunk) */
+	private final float[] ctlLfo = new float[CONTROLS], ctlEnv1 = new float[CONTROLS], ctlEnv2 = new float[CONTROLS],
+			ctlPress = new float[CONTROLS], ctlKey = new float[CONTROLS], ctlVel = new float[CONTROLS],
+			ctlWheel = new float[CONTROLS], ctlLfo2 = new float[CONTROLS];
 	private final float[] ctlBase = new float[CONTROLS];
-	private int waveDest, pwDest;
 	private float shimmer, decayRate, swellSec;
 	private float modAmount, env2v, pressure, wheel;
-	private float amBase, amEnv1, amLfo, amEnv2, amPress, amKey, amVel, amWheel;
+	private float amBase, amEnv1, amLfo, amEnv2, amPress, amKey, amVel, amWheel, amLfo2;
 	private boolean syncIs;
 	// LFO 2: its amount times each depth
-	private float pitchLfo2, pitch2Lfo2Half, wfLfo2, pwLfo2, amLfo2;
+	private float pitchLfo2, pitch2Lfo2Half;
 
 	private void hoist() {
 		sr = P.SAMPLE_RATE_HZ;
@@ -345,24 +344,6 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 			b[FOCUS] = P.VAL[P.ADD1_FOCUS];
 			b[STRETCH] = P.VAL[P.ADD1_STRETCH];
 			b[COMB] = P.VAL[P.ADD1_COMB];
-			waveDest = Math.round(P.VAL[P.ADD1_WAVE_DEST] * (CONTROLS - 1));
-			pwDest = Math.round(P.VAL[P.ADD1_PW_DEST] * (CONTROLS - 1));
-			wfLfo = P.VALXC[P.MOD_WAVE1_AMOUNT];
-			wfEnv1 = P.VALXC[P.MOD_ENV1_WAVE_AMOUNT];
-			wfEnv2 = P.VALXC[P.MOD_ENV2_WAVE1_AMOUNT];
-			wfPress = P.VALXC[P.MOD_PRESS_WAVE1_AMOUNT];
-			wfKey = P.VALXC[P.MOD_KEY_WAVE1_AMOUNT];
-			wfVel = P.VALXC[P.MOD_VEL_WAVE1_AMOUNT];
-			wfWheel = P.VALXC[P.MOD_WHEEL_WAVE1_AMOUNT];
-			pwLfo = P.VALXC[P.MOD_PW1_AMOUNT];
-			pwEnv1 = P.VALC[P.MOD_ENV1_PW1_AMOUNT];
-			pwEnv2 = P.VALC[P.MOD_ENV2_PW1_AMOUNT];
-			pwPress = P.VALXC[P.MOD_PRESS_PW1_AMOUNT];
-			pwKey = P.VALXC[P.MOD_KEY_PW1_AMOUNT];
-			pwVel = P.VALXC[P.MOD_VEL_PW1_AMOUNT];
-			pwWheel = P.VALXC[P.MOD_WHEEL_PW1_AMOUNT];
-			wfLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_WAVE1_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_WAVE1_AMOUNT];
-			pwLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PW1_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_PW1_AMOUNT];
 		}
 		else {
 			pitch2Depth = P.VALXC[P.MOD_PITCH2_AMOUNT];
@@ -377,35 +358,31 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 			b[FOCUS] = P.VAL[P.ADD2_FOCUS];
 			b[STRETCH] = P.VAL[P.ADD2_STRETCH];
 			b[COMB] = P.VAL[P.ADD2_COMB];
-			waveDest = Math.round(P.VAL[P.ADD2_WAVE_DEST] * (CONTROLS - 1));
-			pwDest = Math.round(P.VAL[P.ADD2_PW_DEST] * (CONTROLS - 1));
-			wfLfo = P.VALXC[P.MOD_WAVE2_AMOUNT];
-			wfEnv1 = P.VALXC[P.MOD_ENV1_WAVE2_AMOUNT];
-			wfEnv2 = P.VALXC[P.MOD_ENV2_WAVE2_AMOUNT];
-			wfPress = P.VALXC[P.MOD_PRESS_WAVE2_AMOUNT];
-			wfKey = P.VALXC[P.MOD_KEY_WAVE2_AMOUNT];
-			wfVel = P.VALXC[P.MOD_VEL_WAVE2_AMOUNT];
-			wfWheel = P.VALXC[P.MOD_WHEEL_WAVE2_AMOUNT];
-			pwLfo = P.VALXC[P.MOD_PW2_AMOUNT];
-			pwEnv1 = P.VALC[P.MOD_ENV1_PW2_AMOUNT];
-			pwEnv2 = P.VALC[P.MOD_ENV2_PW2_AMOUNT];
-			pwPress = P.VALXC[P.MOD_PRESS_PW2_AMOUNT];
-			pwKey = P.VALXC[P.MOD_KEY_PW2_AMOUNT];
-			pwVel = P.VALXC[P.MOD_VEL_PW2_AMOUNT];
-			pwWheel = P.VALXC[P.MOD_WHEEL_PW2_AMOUNT];
-			amBase = P.VAL[P.OSC2_AM];
-			amEnv1 = P.VALC[P.MOD_ENV1_AM_AMOUNT];
-			amLfo = P.VALXC[P.MOD_LFO_RING_AMOUNT];
-			amEnv2 = P.VALXC[P.MOD_ENV2_RING_AMOUNT];
-			amPress = P.VALXC[P.MOD_PRESS_RING_AMOUNT];
-			amKey = P.VALXC[P.MOD_KEY_RING_AMOUNT];
-			amVel = P.VALXC[P.MOD_VEL_RING_AMOUNT];
-			amWheel = P.VALXC[P.MOD_WHEEL_RING_AMOUNT];
 			pitch2Lfo2Half = mod2Amount * 0.5f * P.VALXC[P.MOD_LFO2_PITCH2_AMOUNT] * (lfo2Val + 1) + 0.5f * P.VALXC[P.MOD_TURING_PITCH2_AMOUNT] * (tmv + 1);
-			wfLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_WAVE2_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_WAVE2_AMOUNT];
-			pwLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PW2_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_PW2_AMOUNT];
-			amLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_RING_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_RING_AMOUNT];
+			amBase = P.VAL[P.OSC2_AM];
+			final int rr = ModMatrix.R_RING * ModMatrix.W;
+			amLfo = dep[rr + ModMatrix.C_LFO1];
+			amEnv1 = dep[rr + ModMatrix.C_ENV1];
+			amEnv2 = dep[rr + ModMatrix.C_ENV2];
+			amPress = dep[rr + ModMatrix.C_PRESS];
+			amKey = dep[rr + ModMatrix.C_KEY];
+			amVel = dep[rr + ModMatrix.C_VEL];
+			amWheel = dep[rr + ModMatrix.C_WHEEL];
+			amLfo2 = mod2Amount * dep[rr + ModMatrix.C_LFO2] * lfo2Val + tmv * dep[rr + ModMatrix.C_TURING] + dep[rr + ModMatrix.C_NEW];
 			syncIs = P.IS[P.OSC2_SYNC];
+		}
+		// the six spectrum controls and their matrix targets
+		final float[] d = dep;
+		for (int c = 0; c < CONTROLS; c++) {
+			final int r = row(ModMatrix.O_ADD + c);
+			ctlLfo[c] = d[r + ModMatrix.C_LFO1];
+			ctlEnv1[c] = d[r + ModMatrix.C_ENV1];
+			ctlEnv2[c] = d[r + ModMatrix.C_ENV2];
+			ctlPress[c] = d[r + ModMatrix.C_PRESS];
+			ctlKey[c] = d[r + ModMatrix.C_KEY];
+			ctlVel[c] = d[r + ModMatrix.C_VEL];
+			ctlWheel[c] = d[r + ModMatrix.C_WHEEL];
+			ctlLfo2[c] = mod2Amount * d[r + ModMatrix.C_LFO2] * lfo2Val + tmv * d[r + ModMatrix.C_TURING] + d[r + ModMatrix.C_NEW];
 		}
 	}
 
@@ -450,19 +427,11 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 		fundInc = f0 * invSr;
 		PEAK_F0[oscNo] = Math.max(PEAK_F0[oscNo], f0); // for the display (no branch)
 
-		// spectrum controls: fader + the Wave / PW matrix columns at their destinations
-		final float waveMod = lfoMod * wfLfo + modEnvVal * wfEnv1 + env2v * wfEnv2
-				+ pressure * wfPress + kn * wfKey + nv * wfVel + wheel * wfWheel
-				+ wfLfo2;
-		final float pwMod = lfoMod * pwLfo + modEnvVal * pwEnv1 + env2v * pwEnv2
-				+ pressure * pwPress + kn * pwKey + nv * pwVel + wheel * pwWheel
-				+ pwLfo2;
+		// spectrum controls: fader + their matrix targets
 		boolean shapeChanged = false;
 		for (int c = 0; c < CONTROLS; c++) {
-			float v = ctlBase[c];
-			if (c == waveDest) v += waveMod;
-			if (c == pwDest) v += pwMod;
-			v = clamp01(v);
+			final float v = clamp01(ctlBase[c] + (lfoMod * ctlLfo[c] + modEnvVal * ctlEnv1[c] + env2v * ctlEnv2[c]
+					+ pressure * ctlPress[c] + kn * ctlKey[c] + nv * ctlVel[c] + wheel * ctlWheel[c] + ctlLfo2[c]));
 			ctl[c] = v;
 			if (v != lastCtl[c]) shapeChanged = true;
 		}
@@ -714,21 +683,6 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 	public void processBuffer2nd(final int nframes, final float volume, final boolean[] syncOnFrameBuffer,
 			final float[] am_buffer, final float[] modEnvBuf, final float[] outBuf) {
 		render(0, nframes, volume, syncOnFrameBuffer, am_buffer, modEnvBuf, outBuf);
-	}
-
-	// Per-sample fallback (AnalogSynthVoice.USE_BUFFER_PATH = false): one-sample renders.
-	@Override
-	public float processSample1st(int sampleNo, float volume, boolean[] syncOnFrameBuffer, float[] am_buffer, EnvADSR modEnvelope) {
-		modEnvScratch[sampleNo] = modEnvelope.outValue;
-		render(sampleNo, sampleNo + 1, volume, syncOnFrameBuffer, am_buffer, modEnvScratch, outScratch);
-		return outScratch[sampleNo];
-	}
-
-	@Override
-	public float processSample2nd(int sampleNo, float volume, boolean[] syncOnFrameBuffer, float[] am_buffer, EnvADSR modEnvelope) {
-		modEnvScratch[sampleNo] = modEnvelope.outValue;
-		render(sampleNo, sampleNo + 1, volume, syncOnFrameBuffer, am_buffer, modEnvScratch, outScratch);
-		return outScratch[sampleNo];
 	}
 
 	// -------------------------------------------------------------- display

@@ -1,5 +1,6 @@
 package de.privatepublic.pi.synth.modules.fx;
 
+import de.privatepublic.pi.synth.modules.mod.ModMatrix;
 import de.privatepublic.pi.synth.P;
 import de.privatepublic.pi.synth.modules.mod.LFO;
 
@@ -12,6 +13,9 @@ import de.privatepublic.pi.synth.modules.mod.LFO;
  * between adjacent samples smooths the moving read head.
  */
 public class TapeDelay extends DelayBase {
+	/** the global modulation table's Delay Time row */
+	private static final int DT = ModMatrix.G_DELAY_TIME * ModMatrix.W;
+
 
 	private static final float DC_OFFSET = 1.0E-25f;
 	private final int delayLineSize = (int)(P.SAMPLE_RATE_HZ*LINE_SECONDS);
@@ -63,11 +67,11 @@ public class TapeDelay extends DelayBase {
 		final float feedback = P.VAL[P.DELAY_FEEDBACK];
 		final float baseRate = baseRate(P.DELAY_RATE, freeUnder, under);
 		final float targetRate = Math.max(1f, Math.min(rateLimit(freeUnder, under),
-				baseRate + baseRate*0.5f*(LFO.lfoAmountAdd(0, P.VALXC[P.MOD_DELAY_TIME_AMOUNT])
-					+ LFO.lfo2AmountAdd(0, P.VALXC[P.MOD_LFO2_DELAY_AMOUNT])
-					+ P.TURING_GLOBAL * P.VALXC[P.MOD_TURING_DELAY_AMOUNT])
-				+ baseRate*0.5f*P.CHANNEL_PRESSURE*P.VALXC[P.MOD_PRESS_DELAY_AMOUNT]
-				+ baseRate*0.5f*P.VAL[P.MOD_WHEEL]*P.VALXC[P.MOD_WHEEL_DELAY_AMOUNT]));
+				baseRate + baseRate*0.5f*(LFO.lfoAmountAdd(0, ModMatrix.G[DT + ModMatrix.C_LFO1])
+					+ LFO.lfo2AmountAdd(0, ModMatrix.G[DT + ModMatrix.C_LFO2])
+					+ P.TURING_GLOBAL * ModMatrix.G[DT + ModMatrix.C_TURING])
+				+ baseRate*0.5f*P.CHANNEL_PRESSURE*ModMatrix.G[DT + ModMatrix.C_PRESS]
+				+ baseRate*0.5f*P.VAL[P.MOD_WHEEL]*ModMatrix.G[DT + ModMatrix.C_WHEEL]));
 		final float wet = P.VAL[P.DELAY_WET] * P.VAL[P.DELAY_WET]; // v² (format 10; was v)
 		final float wetInv = 1-wet;
 		final float[] bufL = buffers[0];

@@ -2,9 +2,15 @@ package de.privatepublic.pi.synth.modules.osc;
 
 import de.privatepublic.pi.synth.P;
 import de.privatepublic.pi.synth.modules.AnalogSynth;
+import de.privatepublic.pi.synth.modules.mod.ModMatrix;
 
 
 public abstract class OscillatorBase implements IOscillator {
+
+	/** this oscillator's first row of engine targets (× W), as {@link ModMatrix#oscRow} */
+	protected int row(final int o) {
+		return ModMatrix.oscRow(isBase ? 1 : 2, o);
+	}
 	
 	public static final float PI2 = (float) (2.0*Math.PI);
 	
@@ -12,6 +18,23 @@ public abstract class OscillatorBase implements IOscillator {
 	protected float effectiveFrequency = 440;
 	protected float targetFrequency = 440;
 	protected float glideStepSize = 0;
+
+	/** The voice's modulation depths (ModMatrix): filled each control chunk
+	 * ({@link #dep}) and at note-on / off ({@link #noteDep}, Excite). Shared
+	 * by the voice's oscillators (AnalogSynthVoice). */
+	public float[] dep = new float[ModMatrix.SIZE], noteDep = new float[ModMatrix.SIZE];
+
+	/** {@code base} plus row {@code r} (× W, as {@link ModMatrix#oscRow}) at
+	 * control rate: every source but LFO 1 and Env 1, which the read site adds
+	 * per sample; summed in the order the read sites always summed them.
+	 * {@code mod2} is LFO 2's amount, {@code lfo2} its value. */
+	protected final float chunkSum(final float base, final int r, final float lfo2, final float mod2, final float tm,
+			final float env2, final float pressure, final float key, final float velocity, final float wheel) {
+		final float[] d = dep;
+		return base + env2 * d[r + ModMatrix.C_ENV2] + pressure * d[r + ModMatrix.C_PRESS] + key * d[r + ModMatrix.C_KEY]
+				+ velocity * d[r + ModMatrix.C_VEL] + wheel * d[r + ModMatrix.C_WHEEL]
+				+ mod2 * d[r + ModMatrix.C_LFO2] * lfo2 + tm * d[r + ModMatrix.C_TURING] + d[r + ModMatrix.C_NEW];
+	}
 
 	/** Control-rate env2 snapshot set by AnalogSynthVoice before each processBuffer call. */
 	public float env2Val = 0f;

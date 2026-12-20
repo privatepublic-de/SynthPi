@@ -5,6 +5,7 @@ import de.privatepublic.pi.synth.comm.IPitchBendReceiver;
 import de.privatepublic.pi.synth.comm.MidiHandler;
 import de.privatepublic.pi.synth.modules.mod.EnvADSR;
 import de.privatepublic.pi.synth.modules.mod.LFO;
+import de.privatepublic.pi.synth.modules.mod.ModMatrix;
 import de.privatepublic.pi.synth.util.FastCalc;
 
 /**
@@ -92,8 +93,6 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 
 	// the parameters and matrix depths of this pair (OSC 1 or OSC 2)
 	private final int ratioIx, fineIx, amountIx, feedbackIx, modWaveIx, carWaveIx, contourIx, keyIx;
-	private final int wfLfoIx, wfEnv1Ix, wfEnv2Ix, wfPressIx, wfKeyIx, wfVelIx, wfWheelIx, wfLfo2Ix, wfTuringIx;
-	private final int pwLfoIx, pwEnv1Ix, pwEnv2Ix, pwPressIx, pwKeyIx, pwVelIx, pwWheelIx, pwLfo2Ix, pwTuringIx;
 
 	private float phC = 0, phM = 0;   // carrier, modulator phase (cycles)
 	private float fb1 = 0, fb2 = 0;   // the modulator's last two outputs
@@ -104,9 +103,6 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 	private float amountPrev, feedbackPrev, capPrev, decayPrev;
 	private boolean fresh = true;
 
-	// per-sample fallback (AnalogSynthVoice.USE_BUFFER_PATH = false)
-	private final float[] modEnvScratch = new float[P.SAMPLE_BUFFER_SIZE];
-	private final float[] outScratch = new float[P.SAMPLE_BUFFER_SIZE];
 
 	public FmOscillator(boolean primaryOrSecondary, LFO lfo, LFO lfo2) {
 		super(primaryOrSecondary);
@@ -121,26 +117,6 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 		carWaveIx = one ? P.FM1_CARWAVE : P.FM2_CARWAVE;
 		contourIx = one ? P.FM1_CONTOUR : P.FM2_CONTOUR;
 		keyIx = one ? P.FM1_KEY : P.FM2_KEY;
-		// Amount: the matrix's Wave n column
-		wfLfoIx = one ? P.MOD_WAVE1_AMOUNT : P.MOD_WAVE2_AMOUNT;
-		wfEnv1Ix = one ? P.MOD_ENV1_WAVE_AMOUNT : P.MOD_ENV1_WAVE2_AMOUNT;
-		wfEnv2Ix = one ? P.MOD_ENV2_WAVE1_AMOUNT : P.MOD_ENV2_WAVE2_AMOUNT;
-		wfPressIx = one ? P.MOD_PRESS_WAVE1_AMOUNT : P.MOD_PRESS_WAVE2_AMOUNT;
-		wfKeyIx = one ? P.MOD_KEY_WAVE1_AMOUNT : P.MOD_KEY_WAVE2_AMOUNT;
-		wfVelIx = one ? P.MOD_VEL_WAVE1_AMOUNT : P.MOD_VEL_WAVE2_AMOUNT;
-		wfWheelIx = one ? P.MOD_WHEEL_WAVE1_AMOUNT : P.MOD_WHEEL_WAVE2_AMOUNT;
-		wfLfo2Ix = one ? P.MOD_LFO2_WAVE1_AMOUNT : P.MOD_LFO2_WAVE2_AMOUNT;
-		wfTuringIx = one ? P.MOD_TURING_WAVE1_AMOUNT : P.MOD_TURING_WAVE2_AMOUNT;
-		// Feedback: the PW n column
-		pwLfoIx = one ? P.MOD_PW1_AMOUNT : P.MOD_PW2_AMOUNT;
-		pwEnv1Ix = one ? P.MOD_ENV1_PW1_AMOUNT : P.MOD_ENV1_PW2_AMOUNT;
-		pwEnv2Ix = one ? P.MOD_ENV2_PW1_AMOUNT : P.MOD_ENV2_PW2_AMOUNT;
-		pwPressIx = one ? P.MOD_PRESS_PW1_AMOUNT : P.MOD_PRESS_PW2_AMOUNT;
-		pwKeyIx = one ? P.MOD_KEY_PW1_AMOUNT : P.MOD_KEY_PW2_AMOUNT;
-		pwVelIx = one ? P.MOD_VEL_PW1_AMOUNT : P.MOD_VEL_PW2_AMOUNT;
-		pwWheelIx = one ? P.MOD_WHEEL_PW1_AMOUNT : P.MOD_WHEEL_PW2_AMOUNT;
-		pwLfo2Ix = one ? P.MOD_LFO2_PW1_AMOUNT : P.MOD_LFO2_PW2_AMOUNT;
-		pwTuringIx = one ? P.MOD_TURING_PW1_AMOUNT : P.MOD_TURING_PW2_AMOUNT;
 		MidiHandler.registerReceiver(this);
 	}
 
@@ -174,23 +150,6 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 	@Override
 	public void onPitchBend() {
 		setTargetFrequency(frequency);
-	}
-
-	@Override
-	public float processSample1st(final int sampleNo, final float vol, final boolean[] syncOnFrameBuffer, final float[] am_buffer, final EnvADSR modEnvelope) {
-		return renderSample(sampleNo, vol, syncOnFrameBuffer, am_buffer, modEnvelope);
-	}
-
-	@Override
-	public float processSample2nd(final int sampleNo, final float vol, final boolean[] syncOnFrameBuffer, final float[] am_buffer, final EnvADSR modEnvelope) {
-		return renderSample(sampleNo, vol, syncOnFrameBuffer, am_buffer, modEnvelope);
-	}
-
-	// one sample of the per-sample fallback (OSC 1 or 2: render knows which)
-	private float renderSample(final int sampleNo, final float vol, final boolean[] syncOnFrameBuffer, final float[] am_buffer, final EnvADSR modEnvelope) {
-		modEnvScratch[sampleNo] = modEnvelope.outValue;
-		render(sampleNo, sampleNo + 1, vol, syncOnFrameBuffer, am_buffer, modEnvScratch, outScratch);
-		return outScratch[sampleNo];
 	}
 
 	/** Buffer-rate render for OSC 1: fills am_buffer and the sync flags for OSC 2. */
@@ -246,28 +205,23 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 
 		// ring mod (OSC 2): 0 plain, 1 OSC 1 × OSC 2, AM between
 		final float osc2AmBase = second ? P.VAL[P.OSC2_AM] : 0;
-		final float ampModAmount = second ? P.VALC[P.MOD_ENV1_AM_AMOUNT] : 0;
-		final float lfoRingAmt = second ? P.VALXC[P.MOD_LFO_RING_AMOUNT] : 0;
-		final float ringCtl = second ? osc2AmBase + env2v * P.VALXC[P.MOD_ENV2_RING_AMOUNT]
-				+ pressure * P.VALXC[P.MOD_PRESS_RING_AMOUNT] + kn * P.VALXC[P.MOD_KEY_RING_AMOUNT]
-				+ nv * P.VALXC[P.MOD_VEL_RING_AMOUNT] + wh * P.VALXC[P.MOD_WHEEL_RING_AMOUNT]
-				+ mod2Amount * P.VALXC[P.MOD_LFO2_RING_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_RING_AMOUNT] : 0;
+		final float[] d = dep;
+		final int rr = ModMatrix.R_RING * ModMatrix.W;
+		final float ampModAmount = second ? d[rr + ModMatrix.C_ENV1] : 0;
+		final float lfoRingAmt = second ? d[rr + ModMatrix.C_LFO1] : 0;
+		final float ringCtl = second ? chunkSum(osc2AmBase, rr, lfo2Val, mod2Amount, tmv, env2v, pressure, kn, nv, wh) : 0;
 		final boolean syncIs = second && P.IS[P.OSC2_SYNC];
 
 		// Amount and Feedback: the fader plus its matrix column. LFO 1 and Env 1
 		// change per sample, the rest once per buffer: ramped from where the
 		// last buffer ended.
-		final float amtLfo = P.VALXC[wfLfoIx] * modAmount;
-		final float amtEnv1 = P.VALXC[wfEnv1Ix];
-		final float amountCtl = P.VAL[amountIx] + env2v * P.VALXC[wfEnv2Ix] + pressure * P.VALXC[wfPressIx]
-				+ kn * P.VALXC[wfKeyIx] + nv * P.VALXC[wfVelIx] + wh * P.VALXC[wfWheelIx]
-				+ mod2Amount * P.VALXC[wfLfo2Ix] * lfo2Val + tmv * P.VALXC[wfTuringIx];
-		// PW columns read Env 1 / 2 on the plain centred curve, as VA's Shape does
-		final float fbLfo = P.VALXC[pwLfoIx] * modAmount;
-		final float fbEnv1 = P.VALC[pwEnv1Ix];
-		final float feedbackCtl = P.VAL[feedbackIx] + env2v * P.VALC[pwEnv2Ix] + pressure * P.VALXC[pwPressIx]
-				+ kn * P.VALXC[pwKeyIx] + nv * P.VALXC[pwVelIx] + wh * P.VALXC[pwWheelIx]
-				+ mod2Amount * P.VALXC[pwLfo2Ix] * lfo2Val + tmv * P.VALXC[pwTuringIx];
+		final int ra = row(ModMatrix.O_FM_AMOUNT), rf = row(ModMatrix.O_FM_FEEDBACK);
+		final float amtLfo = d[ra + ModMatrix.C_LFO1] * modAmount;
+		final float amtEnv1 = d[ra + ModMatrix.C_ENV1];
+		final float amountCtl = chunkSum(P.VAL[amountIx], ra, lfo2Val, mod2Amount, tmv, env2v, pressure, kn, nv, wh);
+		final float fbLfo = d[rf + ModMatrix.C_LFO1] * modAmount;
+		final float fbEnv1 = d[rf + ModMatrix.C_ENV1];
+		final float feedbackCtl = chunkSum(P.VAL[feedbackIx], rf, lfo2Val, mod2Amount, tmv, env2v, pressure, kn, nv, wh);
 
 		final float ratio = ratio(P.VAL[ratioIx]) * FastCalc.exp2(P.VALXC[fineIx] * (100f / 1200f));
 		final int modWave = FmWaves.index(P.VAL[modWaveIx]);
