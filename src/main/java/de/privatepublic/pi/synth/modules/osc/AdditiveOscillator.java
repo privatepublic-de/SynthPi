@@ -295,8 +295,7 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 	// ------------------------------------------------------------ parameters
 
 	// hoisted once per render call (see hoist())
-	private float sr, invSr, pitchBend, pitchDepth, pitchEnv1, pitchEnv2, pitchPress, pitchKey, pitchWheel;
-	private float pitch2Depth, pitch2Env1, pitch2Env2, pitch2Press, pitch2Key, pitch2Wheel;
+	private float sr, invSr, pitchBend, pitchLfoDepth, pitchEnv1Depth, pitchChunk;
 	/** each spectrum control's matrix depths for LFO 1 and Env 1 (per block), and the rest (per chunk) */
 	private final float[] ctlLfo = new float[CONTROLS], ctlEnv1 = new float[CONTROLS], ctlEnv2 = new float[CONTROLS],
 			ctlPress = new float[CONTROLS], ctlKey = new float[CONTROLS], ctlVel = new float[CONTROLS],
@@ -307,27 +306,24 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 	private float amBase, amEnv1, amLfo, amEnv2, amPress, amKey, amVel, amWheel, amLfo2;
 	private boolean syncIs;
 	// LFO 2: its amount times each depth
-	private float pitchLfo2, pitch2Lfo2Half;
 
 	private void hoist() {
 		sr = P.SAMPLE_RATE_HZ;
 		invSr = 1f / sr;
-		pitchBend = P.PITCH_BEND_FACTOR;
-		pitchDepth = P.VALXC[P.MOD_PITCH_AMOUNT];
-		pitchEnv1 = P.VALXC[P.MOD_ENV1_PITCH_AMOUNT];
-		pitchEnv2 = P.VALXC[P.MOD_ENV2_PITCH_AMOUNT];
-		pitchPress = P.VALXC[P.MOD_PRESS_PITCH_AMOUNT];
-		pitchKey = P.VALXC[P.MOD_KEY_PITCH1_AMOUNT];
-		pitchWheel = P.VALXC[P.MOD_WHEEL_PITCH1_AMOUNT];
 		modAmount = P.MOD_AMOUNT_COMBINED;
 		final float mod2Amount = P.MOD2_AMOUNT_COMBINED;
 		// LFO 2 runs at control rate: one value per block, folded into the hoisted terms
 		final float lfo2Val = lfo2.bufferedValueAt(0);
 		final float tmv = P.TURING_VOICE; // Turing machine: control rate as LFO 2
-		pitchLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PITCH_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_PITCH_AMOUNT];
 		env2v = env2Val;
 		pressure = P.CHANNEL_PRESSURE;
 		wheel = P.VAL[P.MOD_WHEEL];
+		// Pitch, exponential (P.PITCH_OCTAVES at full depth): LFO 1 and Env 1 per block, the rest per chunk
+		pitchBend = P.PITCH_BEND_FACTOR;
+		final int rpt = pitchRow();
+		pitchLfoDepth = dep[rpt + ModMatrix.C_LFO1];
+		pitchEnv1Depth = dep[rpt + ModMatrix.C_ENV1];
+		pitchChunk = chunkSum(0f, rpt, lfo2Val, mod2Amount, tmv, env2v, pressure, keyNorm, noteVelocity, wheel);
 		final float shim = P.VAL[shimmerIx];
 		shimmer = MAX_SHIMMER * shim * shim;
 		final float con = P.VAL[contourIx];
@@ -346,19 +342,12 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 			b[COMB] = P.VAL[P.ADD1_COMB];
 		}
 		else {
-			pitch2Depth = P.VALXC[P.MOD_PITCH2_AMOUNT];
-			pitch2Env1 = P.VALXC[P.MOD_ENV1_PITCH2_AMOUNT];
-			pitch2Env2 = P.VALXC[P.MOD_ENV2_PITCH2_AMOUNT];
-			pitch2Press = P.VALXC[P.MOD_PRESS_PITCH2_AMOUNT];
-			pitch2Key = P.VALXC[P.MOD_KEY_PITCH2_AMOUNT];
-			pitch2Wheel = P.VALXC[P.MOD_WHEEL_PITCH2_AMOUNT];
 			b[BRIGHT] = P.VAL[P.OSC2_WAVE];
 			b[ODDEVEN] = P.VAL[P.OSC2_PULSE_WIDTH];
 			b[FORMANT] = P.VAL[P.ADD2_FORMANT];
 			b[FOCUS] = P.VAL[P.ADD2_FOCUS];
 			b[STRETCH] = P.VAL[P.ADD2_STRETCH];
 			b[COMB] = P.VAL[P.ADD2_COMB];
-			pitch2Lfo2Half = mod2Amount * 0.5f * P.VALXC[P.MOD_LFO2_PITCH2_AMOUNT] * (lfo2Val + 1) + 0.5f * P.VALXC[P.MOD_TURING_PITCH2_AMOUNT] * (tmv + 1);
 			amBase = P.VAL[P.OSC2_AM];
 			final int rr = ModMatrix.R_RING * ModMatrix.W;
 			amLfo = dep[rr + ModMatrix.C_LFO1];
@@ -401,28 +390,15 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 		final float lfoVal = lfo.bufferedValueAt(s);
 		final float lfoMod = lfoVal * modAmount;
 		final float kn = keyNorm, nv = noteVelocity;
-		final float pitchLfo = (1 - lfoMod * pitchDepth)
-				+ modEnvVal * pitchEnv1 + env2v * pitchEnv2
-				+ pressure * pitchPress + kn * pitchKey + wheel * pitchWheel
-				- pitchLfo2;
-
-		float pitch;
-		if (isBase) {
-			glide();
-			pitch = effectiveFrequency * pitchLfo * pitchBend;
-		}
-		else {
+		// Pitch, exponential (P.PITCH_OCTAVES)
+		final float pitchMod = FastCalc.exp2Pitch(P.PITCH_OCTAVES * (lfoMod * pitchLfoDepth + modEnvVal * pitchEnv1Depth + pitchChunk));
+		if (!isBase) {
 			ring = clamp01(amBase + lfoMod * amLfo + modEnvVal * amEnv1
 					+ env2v * amEnv2 + pressure * amPress + kn * amKey + nv * amVel + wheel * amWheel
 					+ amLfo2);
-			glide();
-			// Pitch 2: octaves (P.PITCH2_OCTAVES)
-			final float pitch2 = FastCalc.exp2Pitch(P.PITCH2_OCTAVES * (((lfoVal + 1) * modAmount * 0.5f * pitch2Depth)
-					+ modEnvVal * pitch2Env1 + env2v * pitch2Env2
-					+ pressure * pitch2Press + kn * pitch2Key + wheel * pitch2Wheel
-					+ pitch2Lfo2Half));
-			pitch = effectiveFrequency * pitchLfo * pitchBend * pitch2;
 		}
+		glide();
+		final float pitch = effectiveFrequency * pitchBend * pitchMod;
 		final float f0 = pitch > 0 ? pitch : 0;
 		fundInc = f0 * invSr;
 		PEAK_F0[oscNo] = Math.max(PEAK_F0[oscNo], f0); // for the display (no branch)

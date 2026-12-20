@@ -1,5 +1,6 @@
 package de.privatepublic.pi.synth;
 
+import de.privatepublic.pi.synth.modules.mod.ModMatrix;
 import java.text.DecimalFormat;
 
 import de.privatepublic.pi.synth.modules.AnalogSynthVoice;
@@ -222,6 +223,15 @@ public class FancyParam {
 		NAME[P.FILTER2_OVERLOAD] = "Filter 2 Drive";
 	}
 	
+	static {
+		final String[] fields = { "Source", "Target", "Depth", "Via", "Invert" };
+		for (int sl = 0; sl < ModMatrix.SLOTS; sl++) {
+			for (int f = 0; f < ModMatrix.FIELDS; f++) {
+				NAME[ModMatrix.param(sl, f)] = "Slot " + (sl + 1) + " " + fields[f];
+			}
+		}
+	}
+
 	public static String nameOf(int paramindex) {
 		if (paramindex<0 || paramindex>NAME.length-1) {
 			return "unknown";
@@ -253,6 +263,10 @@ public class FancyParam {
 	/** Faders whose value text depends on {@code paramindex} (a sync or loop
 	 * switch): their labels are sent again when it changes. */
 	public static int[] labelPeers(final int paramindex) {
+		if (paramindex >= P.SLOT_FIRST && (paramindex - P.SLOT_FIRST) % ModMatrix.FIELDS == ModMatrix.F_TARGET) {
+			// a slot's depth reads in semitones on a pitch target, in per cent elsewhere
+			return new int[] { paramindex - ModMatrix.F_TARGET + ModMatrix.F_DEPTH };
+		}
 		switch (paramindex) {
 		case P.LFO1_SYNC: return new int[] { P.MOD_RATE };
 		case P.LFO2_SYNC: return new int[] { P.LFO2_RATE };
@@ -300,8 +314,40 @@ public class FancyParam {
 		return (t < 9.95f ? FORMAT_FLOAT.format(t) : FORMAT_INT.format(Math.round(t))) + " ms";
 	}
 
+	/** a pitch depth (the exponential pitch targets): semitones at source 1, cents below one */
+	private static String pitchDepth(final float value) {
+		final float pc = (value-.5f)*2;
+		final float st = Math.signum(pc)*pc*pc*pc*pc*P.PITCH_OCTAVES*12;
+		if (Math.abs(st) < 0.995f) {
+			final int ct = Math.round(st * 100);
+			return ct == 0 ? "0" : (ct > 0 ? "+" : "-") + Math.abs(ct) + " ¢";
+		}
+		return signedPercent(st) + " st";
+	}
+
+	/** A modulation slot's field (ModMatrix): source and via names, the target's, the depth as it moves the target. */
+	private static String slotValue(final int paramindex, final float value) {
+		final int slot = (paramindex - P.SLOT_FIRST) / ModMatrix.FIELDS;
+		final int code = ModMatrix.code(value);
+		switch ((paramindex - P.SLOT_FIRST) % ModMatrix.FIELDS) {
+		case ModMatrix.F_SOURCE:
+		case ModMatrix.F_VIA:
+			return code < ModMatrix.SOURCES ? ModMatrix.SOURCE_NAMES[code] : "Source " + code;
+		case ModMatrix.F_TARGET:
+			return ModMatrix.targetName(code);
+		case ModMatrix.F_DEPTH:
+			return ModMatrix.isPitch(ModMatrix.code(P.TARGET_VAL[ModMatrix.param(slot, ModMatrix.F_TARGET)]))
+					? pitchDepth(value) : quarticPercent(value);
+		default:
+			return value >= .5f ? "On" : "Off";
+		}
+	}
+
 	public static String valueOf(int paramindex) {
 		final float value = P.TARGET_VAL[paramindex];
+		if (paramindex >= P.SLOT_FIRST) {
+			return slotValue(paramindex, value);
+		}
 		float calculatedVal;
 		String result;
 		switch (paramindex) {

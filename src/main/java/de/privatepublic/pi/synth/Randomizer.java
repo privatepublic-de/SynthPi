@@ -433,6 +433,10 @@ public class Randomizer {
 		// ── FX: space for pads, drones and plucks, a little for leads ──────────
 		effects(archetype);
 
+		// the picks above were made on the old grid's cells: as slots, as a
+		// patch of format 22 would load (same sound, same draws)
+		GridSlots.cellsToSlots(true);
+
 		P.LAST_LOADED_PATCH_NAME = createFancyPatchName(archetype);
 		P.LAST_LOADED_PATCH_TAGS = PatchTags.NONE;
 		P.LAST_LOADED_PATCH_ID = null;

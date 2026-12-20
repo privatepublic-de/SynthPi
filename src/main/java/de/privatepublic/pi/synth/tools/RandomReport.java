@@ -11,6 +11,7 @@ import java.util.TreeMap;
 
 import javax.sound.midi.ShortMessage;
 
+import de.privatepublic.pi.synth.modules.mod.ModMatrix;
 import de.privatepublic.pi.synth.P;
 import de.privatepublic.pi.synth.Randomizer;
 import de.privatepublic.pi.synth.modules.AnalogSynth;
@@ -148,9 +149,15 @@ public final class RandomReport {
 	private static List<String> spiceOf(float[] v) {
 		final List<String> a = new ArrayList<>();
 		if (v[P.OSC2_SYNC] > 0) a.add("sync");
-		boolean ring = v[P.OSC2_AM] > 0;
-		for (int ix : new int[] { P.MOD_WHEEL_RING_AMOUNT, P.MOD_LFO_RING_AMOUNT, P.MOD_LFO2_RING_AMOUNT, P.MOD_VEL_RING_AMOUNT, P.MOD_ENV2_RING_AMOUNT }) {
-			if (v[ix] != 0.5f) ring = true;
+		boolean ring = v[P.OSC2_AM] > 0, turing = false, wheel = false;
+		for (int sl = 0; sl < ModMatrix.SLOTS; sl++) {
+			final int src = ModMatrix.code(v[ModMatrix.param(sl, ModMatrix.F_SOURCE)]);
+			final int tgt = ModMatrix.code(v[ModMatrix.param(sl, ModMatrix.F_TARGET)]);
+			if (tgt == ModMatrix.T_NONE || src == ModMatrix.S_NONE || v[ModMatrix.param(sl, ModMatrix.F_DEPTH)] == 0.5f) continue;
+			if (tgt == ModMatrix.T_RING && (src == ModMatrix.S_WHEEL || src == ModMatrix.S_LFO1 || src == ModMatrix.S_LFO2
+					|| src == ModMatrix.S_VEL || src == ModMatrix.S_ENV2)) ring = true;
+			if (src == ModMatrix.S_TURING) turing = true;
+			if (src == ModMatrix.S_WHEEL) wheel = true;
 		}
 		if (ring) a.add("ring");
 		if (v[P.OVERDRIVE] > 0 || v[P.FILTER1_OVERLOAD] > 0 || v[P.FILTER2_OVERLOAD] > 0) a.add("drive");
@@ -158,13 +165,8 @@ public final class RandomReport {
 		if (v[P.OSC_NOISE_LEVEL] > 0.4f) a.add("noisy");
 		if (v[P.AMP_ENV_LOOP] > 0 || v[P.FILTER1_ENV_LOOP] > 0) a.add("loop");
 		if (v[P.MOD_AMOUNT_BASE] > 0 && v[P.MOD_RATE] > 0.6f) a.add("lfo-fast");
-		for (int ix = P.MOD_TURING_PITCH_AMOUNT; ix <= P.MOD_TURING_LFO2RATE_AMOUNT; ix++) {
-			if (v[ix] != 0.5f) { a.add("turing"); break; }
-		}
-		if (v[P.MOD_WHEEL_FILTER1_AMOUNT] != 0.5f || v[P.MOD_WHEEL_LFOAMT_AMOUNT] != 0.5f || v[P.MOD_WHEEL_LFORATE_AMOUNT] != 0.5f
-			|| v[P.MOD_WHEEL_WAVE1_AMOUNT] != 0.5f || v[P.MOD_WHEEL_PITCH2_AMOUNT] != 0.5f || v[P.MOD_WHEEL_OSC2VOL_AMOUNT] != 0.5f
-			|| v[P.MOD_WHEEL_RING_AMOUNT] != 0.5f || v[P.MOD_WHEEL_NOISE_AMOUNT] != 0.5f || v[P.MOD_WHEEL_DELAY_AMOUNT] != 0.5f
-			|| v[P.MOD_WHEEL_LFO2RATE_AMOUNT] != 0.5f || v[P.MOD_WHEEL_WAVE2_AMOUNT] != 0.5f || v[P.MOD_WHEEL_PW1_AMOUNT] != 0.5f) a.add("wheel");
+		if (turing) a.add("turing");
+		if (wheel) a.add("wheel");
 		return a;
 	}
 

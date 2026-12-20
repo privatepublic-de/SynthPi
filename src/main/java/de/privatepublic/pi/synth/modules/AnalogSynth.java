@@ -116,7 +116,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 	/** @param receiveMidi false for a throw-away instance (JIT warm-up) */
 	public AnalogSynth(boolean receiveMidi) {
 		for (int i=0;i<P.POLYPHONY_MAX;++i) {
-			voices[i] = new AnalogSynthVoice(turing);
+			voices[i] = new AnalogSynthVoice(turing, i);
 		}
 		TempoClock.reset(); // the sample rate is known now
 		// the synth-wide LFOs and the held-key list are static: start them
@@ -250,7 +250,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 			LFO.GLOBAL2.nextBufferSlice(thisChunkLen);
 			TempoClock.advance(thisChunkLen);
 		}
-		ModMatrix.fillGlobalFromGrid(); // STAGE A
+		ModMatrix.fillGlobal(); // the FX's modulation, from the global sources
 		stagePeak(0, outputL, outputR, nframes);
 		distort.process(nframes, outputs);
 		stagePeak(1, outputL, outputR, nframes);

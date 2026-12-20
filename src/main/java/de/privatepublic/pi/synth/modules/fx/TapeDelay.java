@@ -67,8 +67,8 @@ public class TapeDelay extends DelayBase {
 		final float feedback = P.VAL[P.DELAY_FEEDBACK];
 		final float baseRate = baseRate(P.DELAY_RATE, freeUnder, under);
 		final float targetRate = Math.max(1f, Math.min(rateLimit(freeUnder, under),
-				baseRate + baseRate*0.5f*(LFO.lfoAmountAdd(0, ModMatrix.G[DT + ModMatrix.C_LFO1])
-					+ LFO.lfo2AmountAdd(0, ModMatrix.G[DT + ModMatrix.C_LFO2])
+				baseRate + baseRate*0.5f*(LFO.GLOBAL.bufferedValueAt(0) * P.VAL[P.MOD_AMOUNT_BASE] * ModMatrix.G[DT + ModMatrix.C_LFO1]
+					+ LFO.GLOBAL2.bufferedValueAt(0) * P.VAL[P.LFO2_AMOUNT_BASE] * ModMatrix.G[DT + ModMatrix.C_LFO2]
 					+ P.TURING_GLOBAL * ModMatrix.G[DT + ModMatrix.C_TURING])
 				+ baseRate*0.5f*P.CHANNEL_PRESSURE*ModMatrix.G[DT + ModMatrix.C_PRESS]
 				+ baseRate*0.5f*P.VAL[P.MOD_WHEEL]*ModMatrix.G[DT + ModMatrix.C_WHEEL]));

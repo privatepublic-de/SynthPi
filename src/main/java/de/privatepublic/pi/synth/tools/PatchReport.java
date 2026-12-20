@@ -26,6 +26,7 @@ import de.privatepublic.pi.synth.PresetHandler;
 import de.privatepublic.pi.synth.modules.AnalogSynth;
 import de.privatepublic.pi.synth.modules.osc.WaveTables;
 import de.privatepublic.pi.synth.modules.mod.LFO;
+import de.privatepublic.pi.synth.modules.mod.ModMatrix;
 
 /**
  * Offline patch report for the factory bank tooling (tools/patches.py):
@@ -246,10 +247,9 @@ public final class PatchReport {
 		r.put("tailS", round((tailMs - quietMs) / 1000, 1));
 		r.put("tailCapped", tailMs >= TAIL_MAX_S * 1000);
 		r.put("loadPct", round(100.0 * renderNs / (phraseEnd * 1e6), 1));
-		final float[] d = P.defaultValues();
-		r.put("wheel", routes(v, d, "/mod/wheel/depth/"));
-		r.put("pressure", routes(v, d, "/mod/press/depth/"));
-		final JSONArray vel = routes(v, d, "/mod/vel/depth/");
+		r.put("wheel", routes(v, ModMatrix.S_WHEEL));
+		r.put("pressure", routes(v, ModMatrix.S_PRESS));
+		final JSONArray vel = routes(v, ModMatrix.S_VEL);
 		for (int ix : new int[] { P.AMP_ENV_VELOCITY_SENS, P.FILTER1_ENV_VELOCITY_SENS, P.FILTER2_ENV_VELOCITY_SENS }) {
 			if (v[ix] > 0.02f) vel.put(P.OSC_PATH[ix]);
 		}
@@ -257,13 +257,16 @@ public final class PatchReport {
 		return r;
 	}
 
-	/** Matrix routings of one source that differ from the defaults. */
-	private static JSONArray routes(float[] v, float[] d, String prefix) {
+	/** The targets one source moves (the slots with it as source or via, a depth off the centre). */
+	private static JSONArray routes(float[] v, int source) {
 		final JSONArray a = new JSONArray();
-		for (int i = 0; i < v.length; i++) {
-			final String path = P.OSC_PATH[i];
-			if (path != null && path.startsWith(prefix) && Math.abs(v[i] - d[i]) > 0.01f) {
-				a.put(path.substring(prefix.length()));
+		for (int s = 0; s < ModMatrix.SLOTS; s++) {
+			final int src = ModMatrix.code(v[ModMatrix.param(s, ModMatrix.F_SOURCE)]);
+			final int tgt = ModMatrix.code(v[ModMatrix.param(s, ModMatrix.F_TARGET)]);
+			final int via = ModMatrix.code(v[ModMatrix.param(s, ModMatrix.F_VIA)]);
+			if (tgt != ModMatrix.T_NONE && src != ModMatrix.S_NONE && (src == source || via == source)
+					&& Math.abs(v[ModMatrix.param(s, ModMatrix.F_DEPTH)] - .5f) > 0.01f) {
+				a.put(ModMatrix.targetName(tgt));
 			}
 		}
 		return a;

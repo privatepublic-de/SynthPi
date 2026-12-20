@@ -66,8 +66,8 @@ public class DigitalDelay extends DelayBase {
 		if (!(lastrateL <= under)) lastrateL = under;
 		if (!(lastrateR <= under)) lastrateR = under;
 		final float feedback = P.VAL[P.DELAY_FEEDBACK];
-		final float lfoAdd = LFO.lfoAmountAdd(0, ModMatrix.G[DT + ModMatrix.C_LFO1])
-				+ LFO.lfo2AmountAdd(0, ModMatrix.G[DT + ModMatrix.C_LFO2])
+		final float lfoAdd = LFO.GLOBAL.bufferedValueAt(0) * P.VAL[P.MOD_AMOUNT_BASE] * ModMatrix.G[DT + ModMatrix.C_LFO1]
+				+ LFO.GLOBAL2.bufferedValueAt(0) * P.VAL[P.LFO2_AMOUNT_BASE] * ModMatrix.G[DT + ModMatrix.C_LFO2]
 					+ P.TURING_GLOBAL * ModMatrix.G[DT + ModMatrix.C_TURING];
 		final float pressAdd = P.CHANNEL_PRESSURE * ModMatrix.G[DT + ModMatrix.C_PRESS];
 		final float wheelAdd = P.VAL[P.MOD_WHEEL] * ModMatrix.G[DT + ModMatrix.C_WHEEL];

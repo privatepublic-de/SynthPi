@@ -1,5 +1,6 @@
 package de.privatepublic.pi.synth;
 
+import de.privatepublic.pi.synth.modules.mod.ModMatrix;
 import java.util.Timer;
 import java.util.TimerTask;
 import java.util.concurrent.atomic.AtomicReference;
@@ -118,12 +119,15 @@ public class P {
 	 * nothing it drives changes). Patch format 12 lowered the Volume of older
 	 * Exciter patches to match (PresetHandler.migrate). */
 	public static final float EXCITER_OUTPUT_TRIM = 4f;
-	/** Pitch 2 (OSC 2's own pitch targets) is exponential: OSC 2 runs at
-	 * 2^(PITCH2_OCTAVES · Σ source · depth) of its tuned pitch, depth the
-	 * quartic VALXC. A depth of 100 % at source 1 is +4 octaves (wide enough
-	 * for sync sweeps), 75 % +3 semitones, 60 % +8 cents (vibrato). Before
-	 * patch format 15 it was linear, 1 + Σ source · depth, +1 octave at most. */
-	public static final float PITCH2_OCTAVES = 4f;
+	/** The matrix's pitch targets (Pitch, Pitch 1, Pitch 2) are exponential:
+	 * an oscillator runs at 2^(PITCH_OCTAVES · Σ source · depth) of its tuned
+	 * pitch, depth the quartic VALXC. A depth of 100 % at source 1 is +4
+	 * octaves (wide enough for sync sweeps), 75 % +3 semitones, 60 % +8 cents
+	 * (vibrato). Pitch 2 since patch format 15, Pitch and Pitch 1 since 23
+	 * (Pitch All was linear, 1 + Σ source · depth). */
+	public static final float PITCH_OCTAVES = 4f;
+	/** Pitch 2's octaves at full depth, as {@link #PITCH_OCTAVES} (the patch migrations of formats 15 and 23) */
+	public static final float PITCH2_OCTAVES = PITCH_OCTAVES;
 	public static int SAMPLE_BUFFER_SIZE = 128;
 	/** Number of samples per control-rate tick. Must divide {@link #SAMPLE_BUFFER_SIZE} evenly. */
 	public static final int CONTROL_BUFFER_SIZE = 16;
@@ -236,9 +240,13 @@ public class P {
 	/** The modulation slots' first parameter (ModMatrix): slot n (1–12) at
 	 * SLOT_FIRST + 5 · (n − 1), its source, target, depth, via, invert. */
 	public static final int SLOT_FIRST = 391;
+	/** Slot 1's and slot 2's depth: what the default CC map moves (the Inits
+	 * and the defaults hold LFO 1 → Cutoff 1 and LFO 1 → Pitch there) */
+	public static final int SLOT1_DEPTH = 393;
+	public static final int SLOT2_DEPTH = 398;
 
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 391;
+	public static final int PARAM_STORE_SIZE = 451;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -321,6 +329,12 @@ public class P {
 	public static float TURING_KEY_STEP = 0f;
 	
 	public static final String[] OSC_PATH = new String[PARAM_STORE_SIZE];
+	/** The old modulation grid's 174 cells (patch format 22 and older): no
+	 * parameter of the sound any more (no OSC_PATH: not stored, compared or
+	 * kept), read by the format 23 migration, and by the old matrix UI
+	 * through the compatibility layer (comm.MatrixCompat), which shows the
+	 * slots as cells (patches/MODMATRIX.md). */
+	public static final String[] GRID_PATH = new String[PARAM_STORE_SIZE];
 	
 	public static FilterType[] VAL_FILTER_TYPE_FOR = new FilterType[] {FilterType.LOWPASS, FilterType.ALLPASS};
 	public static FilterRouting VAL_FILTER_ROUTING = FilterRouting.SERIAL;
@@ -1000,24 +1014,6 @@ public class P {
 	/** the Amp Env plays attack and decay to zero on every note: note-off and Sustain ignored (not with Loop) */
 	public static final int AMP_ENV_STRIKE = 390;
 
-	/**
-	 * One of these targets' modulation: every source times its depth (the
-	 * quartic centred VALXC, as all matrix depths), from the target's first
-	 * depth (its LFO 1 one) on. lfo and lfo2 already carry their Amount;
-	 * wheel and pressure are read here. Allocation-free (audio thread).
-	 */
-	public static float matrixSum(final int first, final float lfo, final float lfo2, final float env1, final float env2,
-			final float velocity, final float key, final float turing) {
-		return lfo * VALXC[first]
-			+ lfo2 * VALXC[first + 1]
-			+ env1 * VALXC[first + 2]
-			+ env2 * VALXC[first + 3]
-			+ VAL[MOD_WHEEL] * VALXC[first + 4]
-			+ CHANNEL_PRESSURE * VALXC[first + 5]
-			+ velocity * VALXC[first + 6]
-			+ key * VALXC[first + 7]
-			+ turing * VALXC[first + 8];
-	}
 
 	// Mod wheel as independent matrix source (indices 160-173).
 	// Wheel signal = VAL[MOD_WHEEL] (0..1). Depth knobs are bipolar (0.5 = no mod).
@@ -1088,7 +1084,10 @@ public class P {
 		WEST2_SYM,
 		WEST1_AM,
 		WEST2_AM,
-		LPG_COLOR
+		LPG_COLOR,
+		// the slots' depths: an edit ramps, a patch load doesn't (setAll)
+		SLOT_FIRST + 2, SLOT_FIRST + 7, SLOT_FIRST + 12, SLOT_FIRST + 17, SLOT_FIRST + 22, SLOT_FIRST + 27,
+		SLOT_FIRST + 32, SLOT_FIRST + 37, SLOT_FIRST + 42, SLOT_FIRST + 47, SLOT_FIRST + 52, SLOT_FIRST + 57
 	};
 	public static final int SET_INTERPOLATED_SIZE = SET_INTERPOLATED.length;
 	private static final boolean[] IS_INTERPOLATED = new boolean[PARAM_STORE_SIZE];
@@ -1166,23 +1165,23 @@ public class P {
 		OSC_PATH[MOD_AMOUNT_BASE] = "/mod/1/amount";
 		OSC_PATH[MOD_LFO_TYPE] = "/mod/1/type";
 		OSC_PATH[MOD_LFO_RESET] = "/mod/1/reset";
-		OSC_PATH[MOD_FILTER1_AMOUNT] = "/mod/1/depth/filter/1";
-		OSC_PATH[MOD_FILTER2_AMOUNT] = "/mod/1/depth/filter/2";
-		OSC_PATH[MOD_PITCH_AMOUNT] = "/mod/1/depth/pitch";
-		OSC_PATH[MOD_PITCH2_AMOUNT] = "/mod/1/depth/pitch/2";
-		OSC_PATH[MOD_WAVE1_AMOUNT] = "/mod/1/depth/wave/1";
-		OSC_PATH[MOD_WAVE2_AMOUNT] = "/mod/1/depth/wave/2";
-		OSC_PATH[MOD_VOL_AMOUNT] = "/mod/1/depth/vol";
+		GRID_PATH[MOD_FILTER1_AMOUNT] = "/mod/1/depth/filter/1";
+		GRID_PATH[MOD_FILTER2_AMOUNT] = "/mod/1/depth/filter/2";
+		GRID_PATH[MOD_PITCH_AMOUNT] = "/mod/1/depth/pitch";
+		GRID_PATH[MOD_PITCH2_AMOUNT] = "/mod/1/depth/pitch/2";
+		GRID_PATH[MOD_WAVE1_AMOUNT] = "/mod/1/depth/wave/1";
+		GRID_PATH[MOD_WAVE2_AMOUNT] = "/mod/1/depth/wave/2";
+		GRID_PATH[MOD_VOL_AMOUNT] = "/mod/1/depth/vol";
 		OSC_PATH[MOD_ENV1_A] = "/mod/env/1";
 		OSC_PATH[MOD_ENV1_D] = "/mod/env/2";
 		OSC_PATH[MOD_ENV1_S] = "/mod/env/3";
 		OSC_PATH[MOD_ENV1_R] = "/mod/env/4";
 		OSC_PATH[MOD_ENV1_LOOP] = "/mod/env/loop";
-		OSC_PATH[MOD_ENV1_PITCH_AMOUNT] = "/mod/env/depth/pitch";
-		OSC_PATH[MOD_ENV1_PITCH2_AMOUNT] = "/mod/env/depth/pitch/2";
-		OSC_PATH[MOD_ENV1_WAVE_AMOUNT] = "/mod/env/depth/wave";
-		OSC_PATH[MOD_ENV1_NOISE_AMOUNT] = "/mod/env/depth/noise";
-		OSC_PATH[MOD_ENV1_AM_AMOUNT] = "/mod/env/depth/am";
+		GRID_PATH[MOD_ENV1_PITCH_AMOUNT] = "/mod/env/depth/pitch";
+		GRID_PATH[MOD_ENV1_PITCH2_AMOUNT] = "/mod/env/depth/pitch/2";
+		GRID_PATH[MOD_ENV1_WAVE_AMOUNT] = "/mod/env/depth/wave";
+		GRID_PATH[MOD_ENV1_NOISE_AMOUNT] = "/mod/env/depth/noise";
+		GRID_PATH[MOD_ENV1_AM_AMOUNT] = "/mod/env/depth/am";
 		OSC_PATH[MOD_WHEEL] = "/play/mod/wheel";
 		
 		// filters
@@ -1220,24 +1219,24 @@ public class P {
 		// new params for control-rate / BlepOscillator / dual-delay migration
 		OSC_PATH[DELAY_TYPE] = "/fx/delay/type";
 		OSC_PATH[DELAY_RATE_RIGHT] = "/fx/delay/rateright";
-		OSC_PATH[MOD_DELAY_TIME_AMOUNT] = "/mod/1/depth/delaytime";
+		GRID_PATH[MOD_DELAY_TIME_AMOUNT] = "/mod/1/depth/delaytime";
 
 		OSC_PATH[MOD_ENV2_A] = "/mod/env/2/1";
 		OSC_PATH[MOD_ENV2_D] = "/mod/env/2/2";
 		OSC_PATH[MOD_ENV2_S] = "/mod/env/2/3";
 		OSC_PATH[MOD_ENV2_R] = "/mod/env/2/4";
 		OSC_PATH[MOD_ENV2_LOOP] = "/mod/env/2/loop";
-		OSC_PATH[MOD_ENV2_PITCH_AMOUNT] = "/mod/env/2/depth/pitch";
-		OSC_PATH[MOD_ENV2_PITCH2_AMOUNT] = "/mod/env/2/depth/pitch/2";
-		OSC_PATH[MOD_ENV2_PW1_AMOUNT] = "/mod/env/2/depth/pw/1";
-		OSC_PATH[MOD_ENV2_PW2_AMOUNT] = "/mod/env/2/depth/pw/2";
-		OSC_PATH[MOD_ENV2_FILTER_AMOUNT] = "/mod/env/2/depth/filter";
-		OSC_PATH[MOD_ENV2_LFORATE_AMOUNT] = "/mod/env/2/depth/lforate";
-		OSC_PATH[MOD_ENV2_OSC2_VOL_AMOUNT] = "/mod/env/2/depth/osc2vol";
-		OSC_PATH[MOD_ENV2_NOISE_AMOUNT] = "/mod/env/2/depth/noise";
+		GRID_PATH[MOD_ENV2_PITCH_AMOUNT] = "/mod/env/2/depth/pitch";
+		GRID_PATH[MOD_ENV2_PITCH2_AMOUNT] = "/mod/env/2/depth/pitch/2";
+		GRID_PATH[MOD_ENV2_PW1_AMOUNT] = "/mod/env/2/depth/pw/1";
+		GRID_PATH[MOD_ENV2_PW2_AMOUNT] = "/mod/env/2/depth/pw/2";
+		GRID_PATH[MOD_ENV2_FILTER_AMOUNT] = "/mod/env/2/depth/filter";
+		GRID_PATH[MOD_ENV2_LFORATE_AMOUNT] = "/mod/env/2/depth/lforate";
+		GRID_PATH[MOD_ENV2_OSC2_VOL_AMOUNT] = "/mod/env/2/depth/osc2vol";
+		GRID_PATH[MOD_ENV2_NOISE_AMOUNT] = "/mod/env/2/depth/noise";
 
-		OSC_PATH[MOD_ENV1_PW1_AMOUNT] = "/mod/env/depth/pw/1";
-		OSC_PATH[MOD_ENV1_PW2_AMOUNT] = "/mod/env/depth/pw/2";
+		GRID_PATH[MOD_ENV1_PW1_AMOUNT] = "/mod/env/depth/pw/1";
+		GRID_PATH[MOD_ENV1_PW2_AMOUNT] = "/mod/env/depth/pw/2";
 
 		OSC_PATH[OSC1_PULSE_WIDTH] = "/osc/1/pw";
 		OSC_PATH[OSC2_PULSE_WIDTH] = "/osc/2/pw";
@@ -1248,13 +1247,13 @@ public class P {
 		OSC_PATH[OSC2_SUB_DIVIDE] = "/osc/2/sub/divide";
 		OSC_PATH[OSC2_SUB_WAVE] = "/osc/2/sub/wave";
 
-		OSC_PATH[MOD_PW1_AMOUNT] = "/mod/1/depth/pw/1";
-		OSC_PATH[MOD_PW2_AMOUNT] = "/mod/1/depth/pw/2";
+		GRID_PATH[MOD_PW1_AMOUNT] = "/mod/1/depth/pw/1";
+		GRID_PATH[MOD_PW2_AMOUNT] = "/mod/1/depth/pw/2";
 
-		OSC_PATH[MOD_PRESS_PITCH_AMOUNT] = "/mod/press/depth/pitch";
-		OSC_PATH[MOD_PRESS_PITCH2_AMOUNT] = "/mod/press/depth/pitch/2";
-		OSC_PATH[MOD_PRESS_FILTER_AMOUNT] = "/mod/press/depth/filter";
-		OSC_PATH[MOD_PRESS_LFO_AMOUNT] = "/mod/press/depth/lfo";
+		GRID_PATH[MOD_PRESS_PITCH_AMOUNT] = "/mod/press/depth/pitch";
+		GRID_PATH[MOD_PRESS_PITCH2_AMOUNT] = "/mod/press/depth/pitch/2";
+		GRID_PATH[MOD_PRESS_FILTER_AMOUNT] = "/mod/press/depth/filter";
+		GRID_PATH[MOD_PRESS_LFO_AMOUNT] = "/mod/press/depth/lfo";
 
 		OSC_PATH[OSC2_KEYTRACKING] = "/osc/2/keytrack";
 
@@ -1262,76 +1261,76 @@ public class P {
 		OSC_PATH[MOD_ENV1_VEL_SENS] = "/mod/env/velsens";
 		OSC_PATH[MOD_ENV2_VEL_SENS] = "/mod/env/2/velsens";
 
-		OSC_PATH[MOD_LFO_OSC2VOL_AMOUNT] = "/mod/1/depth/osc2vol";
-		OSC_PATH[MOD_LFO_RING_AMOUNT] = "/mod/1/depth/ring";
-		OSC_PATH[MOD_LFO_NOISE_AMOUNT] = "/mod/1/depth/noise";
-		OSC_PATH[MOD_LFO_LFORATE_AMOUNT] = "/mod/1/depth/lforate";
+		GRID_PATH[MOD_LFO_OSC2VOL_AMOUNT] = "/mod/1/depth/osc2vol";
+		GRID_PATH[MOD_LFO_RING_AMOUNT] = "/mod/1/depth/ring";
+		GRID_PATH[MOD_LFO_NOISE_AMOUNT] = "/mod/1/depth/noise";
+		GRID_PATH[MOD_LFO_LFORATE_AMOUNT] = "/mod/1/depth/lforate";
 
-		OSC_PATH[MOD_ENV1_WAVE2_AMOUNT] = "/mod/env/depth/wave/2";
-		OSC_PATH[MOD_ENV1_FILTER1_AMOUNT] = "/mod/env/depth/filter/1";
-		OSC_PATH[MOD_ENV1_FILTER2_AMOUNT] = "/mod/env/depth/filter/2";
-		OSC_PATH[MOD_ENV1_OSC2VOL_AMOUNT] = "/mod/env/depth/osc2vol";
-		OSC_PATH[MOD_ENV1_LFORATE_AMOUNT] = "/mod/env/depth/lforate";
+		GRID_PATH[MOD_ENV1_WAVE2_AMOUNT] = "/mod/env/depth/wave/2";
+		GRID_PATH[MOD_ENV1_FILTER1_AMOUNT] = "/mod/env/depth/filter/1";
+		GRID_PATH[MOD_ENV1_FILTER2_AMOUNT] = "/mod/env/depth/filter/2";
+		GRID_PATH[MOD_ENV1_OSC2VOL_AMOUNT] = "/mod/env/depth/osc2vol";
+		GRID_PATH[MOD_ENV1_LFORATE_AMOUNT] = "/mod/env/depth/lforate";
 
-		OSC_PATH[MOD_ENV2_WAVE1_AMOUNT] = "/mod/env/2/depth/wave/1";
-		OSC_PATH[MOD_ENV2_WAVE2_AMOUNT] = "/mod/env/2/depth/wave/2";
-		OSC_PATH[MOD_ENV2_FILTER2_AMOUNT] = "/mod/env/2/depth/filter/2";
-		OSC_PATH[MOD_ENV2_RING_AMOUNT] = "/mod/env/2/depth/ring";
+		GRID_PATH[MOD_ENV2_WAVE1_AMOUNT] = "/mod/env/2/depth/wave/1";
+		GRID_PATH[MOD_ENV2_WAVE2_AMOUNT] = "/mod/env/2/depth/wave/2";
+		GRID_PATH[MOD_ENV2_FILTER2_AMOUNT] = "/mod/env/2/depth/filter/2";
+		GRID_PATH[MOD_ENV2_RING_AMOUNT] = "/mod/env/2/depth/ring";
 
-		OSC_PATH[MOD_PRESS_PW1_AMOUNT] = "/mod/press/depth/pw/1";
-		OSC_PATH[MOD_PRESS_PW2_AMOUNT] = "/mod/press/depth/pw/2";
-		OSC_PATH[MOD_PRESS_WAVE1_AMOUNT] = "/mod/press/depth/wave/1";
-		OSC_PATH[MOD_PRESS_WAVE2_AMOUNT] = "/mod/press/depth/wave/2";
-		OSC_PATH[MOD_PRESS_FILTER2_AMOUNT] = "/mod/press/depth/filter/2";
-		OSC_PATH[MOD_PRESS_OSC2VOL_AMOUNT] = "/mod/press/depth/osc2vol";
-		OSC_PATH[MOD_PRESS_RING_AMOUNT] = "/mod/press/depth/ring";
-		OSC_PATH[MOD_PRESS_NOISE_AMOUNT] = "/mod/press/depth/noise";
-		OSC_PATH[MOD_PRESS_DELAY_AMOUNT] = "/mod/press/depth/delaytime";
+		GRID_PATH[MOD_PRESS_PW1_AMOUNT] = "/mod/press/depth/pw/1";
+		GRID_PATH[MOD_PRESS_PW2_AMOUNT] = "/mod/press/depth/pw/2";
+		GRID_PATH[MOD_PRESS_WAVE1_AMOUNT] = "/mod/press/depth/wave/1";
+		GRID_PATH[MOD_PRESS_WAVE2_AMOUNT] = "/mod/press/depth/wave/2";
+		GRID_PATH[MOD_PRESS_FILTER2_AMOUNT] = "/mod/press/depth/filter/2";
+		GRID_PATH[MOD_PRESS_OSC2VOL_AMOUNT] = "/mod/press/depth/osc2vol";
+		GRID_PATH[MOD_PRESS_RING_AMOUNT] = "/mod/press/depth/ring";
+		GRID_PATH[MOD_PRESS_NOISE_AMOUNT] = "/mod/press/depth/noise";
+		GRID_PATH[MOD_PRESS_DELAY_AMOUNT] = "/mod/press/depth/delaytime";
 
-		OSC_PATH[MOD_KEY_PITCH1_AMOUNT] = "/mod/key/depth/pitch";
-		OSC_PATH[MOD_KEY_PITCH2_AMOUNT] = "/mod/key/depth/pitch/2";
-		OSC_PATH[MOD_KEY_PW1_AMOUNT] = "/mod/key/depth/pw/1";
-		OSC_PATH[MOD_KEY_PW2_AMOUNT] = "/mod/key/depth/pw/2";
-		OSC_PATH[MOD_KEY_WAVE1_AMOUNT] = "/mod/key/depth/wave/1";
-		OSC_PATH[MOD_KEY_WAVE2_AMOUNT] = "/mod/key/depth/wave/2";
-		OSC_PATH[MOD_KEY_FILTER1_AMOUNT] = "/mod/key/depth/filter/1";
-		OSC_PATH[MOD_KEY_FILTER2_AMOUNT] = "/mod/key/depth/filter/2";
-		OSC_PATH[MOD_KEY_OSC2VOL_AMOUNT] = "/mod/key/depth/osc2vol";
-		OSC_PATH[MOD_KEY_RING_AMOUNT] = "/mod/key/depth/ring";
-		OSC_PATH[MOD_KEY_NOISE_AMOUNT] = "/mod/key/depth/noise";
-		OSC_PATH[MOD_KEY_LFORATE_AMOUNT] = "/mod/key/depth/lforate";
+		GRID_PATH[MOD_KEY_PITCH1_AMOUNT] = "/mod/key/depth/pitch";
+		GRID_PATH[MOD_KEY_PITCH2_AMOUNT] = "/mod/key/depth/pitch/2";
+		GRID_PATH[MOD_KEY_PW1_AMOUNT] = "/mod/key/depth/pw/1";
+		GRID_PATH[MOD_KEY_PW2_AMOUNT] = "/mod/key/depth/pw/2";
+		GRID_PATH[MOD_KEY_WAVE1_AMOUNT] = "/mod/key/depth/wave/1";
+		GRID_PATH[MOD_KEY_WAVE2_AMOUNT] = "/mod/key/depth/wave/2";
+		GRID_PATH[MOD_KEY_FILTER1_AMOUNT] = "/mod/key/depth/filter/1";
+		GRID_PATH[MOD_KEY_FILTER2_AMOUNT] = "/mod/key/depth/filter/2";
+		GRID_PATH[MOD_KEY_OSC2VOL_AMOUNT] = "/mod/key/depth/osc2vol";
+		GRID_PATH[MOD_KEY_RING_AMOUNT] = "/mod/key/depth/ring";
+		GRID_PATH[MOD_KEY_NOISE_AMOUNT] = "/mod/key/depth/noise";
+		GRID_PATH[MOD_KEY_LFORATE_AMOUNT] = "/mod/key/depth/lforate";
 
-		OSC_PATH[MOD_VEL_PW1_AMOUNT] = "/mod/vel/depth/pw/1";
-		OSC_PATH[MOD_VEL_PW2_AMOUNT] = "/mod/vel/depth/pw/2";
-		OSC_PATH[MOD_VEL_WAVE1_AMOUNT] = "/mod/vel/depth/wave/1";
-		OSC_PATH[MOD_VEL_WAVE2_AMOUNT] = "/mod/vel/depth/wave/2";
-		OSC_PATH[MOD_VEL_FILTER1_AMOUNT] = "/mod/vel/depth/filter/1";
-		OSC_PATH[MOD_VEL_FILTER2_AMOUNT] = "/mod/vel/depth/filter/2";
-		OSC_PATH[MOD_VEL_OSC2VOL_AMOUNT] = "/mod/vel/depth/osc2vol";
-		OSC_PATH[MOD_VEL_RING_AMOUNT] = "/mod/vel/depth/ring";
-		OSC_PATH[MOD_VEL_NOISE_AMOUNT] = "/mod/vel/depth/noise";
+		GRID_PATH[MOD_VEL_PW1_AMOUNT] = "/mod/vel/depth/pw/1";
+		GRID_PATH[MOD_VEL_PW2_AMOUNT] = "/mod/vel/depth/pw/2";
+		GRID_PATH[MOD_VEL_WAVE1_AMOUNT] = "/mod/vel/depth/wave/1";
+		GRID_PATH[MOD_VEL_WAVE2_AMOUNT] = "/mod/vel/depth/wave/2";
+		GRID_PATH[MOD_VEL_FILTER1_AMOUNT] = "/mod/vel/depth/filter/1";
+		GRID_PATH[MOD_VEL_FILTER2_AMOUNT] = "/mod/vel/depth/filter/2";
+		GRID_PATH[MOD_VEL_OSC2VOL_AMOUNT] = "/mod/vel/depth/osc2vol";
+		GRID_PATH[MOD_VEL_RING_AMOUNT] = "/mod/vel/depth/ring";
+		GRID_PATH[MOD_VEL_NOISE_AMOUNT] = "/mod/vel/depth/noise";
 
-		OSC_PATH[MOD_ENV1_LFOAMT_AMOUNT]  = "/mod/env/depth/lfoamt";
-		OSC_PATH[MOD_ENV2_LFOAMT_AMOUNT]  = "/mod/env/2/depth/lfoamt";
-		OSC_PATH[MOD_PRESS_LFOAMT_AMOUNT] = "/mod/press/depth/lfoamt";
-		OSC_PATH[MOD_WHEEL_LFOAMT_AMOUNT] = "/mod/wheel/depth/lfoamt";
-		OSC_PATH[MOD_KEY_LFOAMT_AMOUNT]   = "/mod/key/depth/lfoamt";
-		OSC_PATH[MOD_VEL_LFOAMT_AMOUNT]   = "/mod/vel/depth/lfoamt";
+		GRID_PATH[MOD_ENV1_LFOAMT_AMOUNT]  = "/mod/env/depth/lfoamt";
+		GRID_PATH[MOD_ENV2_LFOAMT_AMOUNT]  = "/mod/env/2/depth/lfoamt";
+		GRID_PATH[MOD_PRESS_LFOAMT_AMOUNT] = "/mod/press/depth/lfoamt";
+		GRID_PATH[MOD_WHEEL_LFOAMT_AMOUNT] = "/mod/wheel/depth/lfoamt";
+		GRID_PATH[MOD_KEY_LFOAMT_AMOUNT]   = "/mod/key/depth/lfoamt";
+		GRID_PATH[MOD_VEL_LFOAMT_AMOUNT]   = "/mod/vel/depth/lfoamt";
 
-		OSC_PATH[MOD_WHEEL_PITCH1_AMOUNT]  = "/mod/wheel/depth/pitch";
-		OSC_PATH[MOD_WHEEL_PITCH2_AMOUNT]  = "/mod/wheel/depth/pitch/2";
-		OSC_PATH[MOD_WHEEL_PW1_AMOUNT]     = "/mod/wheel/depth/pw/1";
-		OSC_PATH[MOD_WHEEL_PW2_AMOUNT]     = "/mod/wheel/depth/pw/2";
-		OSC_PATH[MOD_WHEEL_WAVE1_AMOUNT]   = "/mod/wheel/depth/wave/1";
-		OSC_PATH[MOD_WHEEL_WAVE2_AMOUNT]   = "/mod/wheel/depth/wave/2";
-		OSC_PATH[MOD_WHEEL_FILTER1_AMOUNT] = "/mod/wheel/depth/filter/1";
-		OSC_PATH[MOD_WHEEL_FILTER2_AMOUNT] = "/mod/wheel/depth/filter/2";
-		OSC_PATH[MOD_WHEEL_VOL_AMOUNT]     = "/mod/wheel/depth/vol";
-		OSC_PATH[MOD_WHEEL_OSC2VOL_AMOUNT] = "/mod/wheel/depth/osc2vol";
-		OSC_PATH[MOD_WHEEL_RING_AMOUNT]    = "/mod/wheel/depth/ring";
-		OSC_PATH[MOD_WHEEL_NOISE_AMOUNT]   = "/mod/wheel/depth/noise";
-		OSC_PATH[MOD_WHEEL_LFORATE_AMOUNT] = "/mod/wheel/depth/lforate";
-		OSC_PATH[MOD_WHEEL_DELAY_AMOUNT]   = "/mod/wheel/depth/delaytime";
+		GRID_PATH[MOD_WHEEL_PITCH1_AMOUNT]  = "/mod/wheel/depth/pitch";
+		GRID_PATH[MOD_WHEEL_PITCH2_AMOUNT]  = "/mod/wheel/depth/pitch/2";
+		GRID_PATH[MOD_WHEEL_PW1_AMOUNT]     = "/mod/wheel/depth/pw/1";
+		GRID_PATH[MOD_WHEEL_PW2_AMOUNT]     = "/mod/wheel/depth/pw/2";
+		GRID_PATH[MOD_WHEEL_WAVE1_AMOUNT]   = "/mod/wheel/depth/wave/1";
+		GRID_PATH[MOD_WHEEL_WAVE2_AMOUNT]   = "/mod/wheel/depth/wave/2";
+		GRID_PATH[MOD_WHEEL_FILTER1_AMOUNT] = "/mod/wheel/depth/filter/1";
+		GRID_PATH[MOD_WHEEL_FILTER2_AMOUNT] = "/mod/wheel/depth/filter/2";
+		GRID_PATH[MOD_WHEEL_VOL_AMOUNT]     = "/mod/wheel/depth/vol";
+		GRID_PATH[MOD_WHEEL_OSC2VOL_AMOUNT] = "/mod/wheel/depth/osc2vol";
+		GRID_PATH[MOD_WHEEL_RING_AMOUNT]    = "/mod/wheel/depth/ring";
+		GRID_PATH[MOD_WHEEL_NOISE_AMOUNT]   = "/mod/wheel/depth/noise";
+		GRID_PATH[MOD_WHEEL_LFORATE_AMOUNT] = "/mod/wheel/depth/lforate";
+		GRID_PATH[MOD_WHEEL_DELAY_AMOUNT]   = "/mod/wheel/depth/delaytime";
 
 		OSC_PATH[ADD1_FORMANT] = "/osc/1/add/formant";
 		OSC_PATH[ADD2_FORMANT] = "/osc/2/add/formant";
@@ -1416,35 +1415,35 @@ public class P {
 		OSC_PATH[LFO2_TYPE] = "/mod/2/type";
 		OSC_PATH[LFO2_RESET] = "/mod/2/reset";
 		OSC_PATH[LFO2_AMOUNT_BASE] = "/mod/2/amount";
-		OSC_PATH[MOD_LFO2_PITCH_AMOUNT] = "/mod/2/depth/pitch";
-		OSC_PATH[MOD_LFO2_PITCH2_AMOUNT] = "/mod/2/depth/pitch/2";
-		OSC_PATH[MOD_LFO2_PW1_AMOUNT] = "/mod/2/depth/pw/1";
-		OSC_PATH[MOD_LFO2_PW2_AMOUNT] = "/mod/2/depth/pw/2";
-		OSC_PATH[MOD_LFO2_WAVE1_AMOUNT] = "/mod/2/depth/wave/1";
-		OSC_PATH[MOD_LFO2_WAVE2_AMOUNT] = "/mod/2/depth/wave/2";
-		OSC_PATH[MOD_LFO2_FILTER1_AMOUNT] = "/mod/2/depth/filter/1";
-		OSC_PATH[MOD_LFO2_FILTER2_AMOUNT] = "/mod/2/depth/filter/2";
-		OSC_PATH[MOD_LFO2_NOISE_AMOUNT] = "/mod/2/depth/noise";
-		OSC_PATH[MOD_LFO2_RING_AMOUNT] = "/mod/2/depth/ring";
-		OSC_PATH[MOD_LFO2_DELAY_AMOUNT] = "/mod/2/depth/delaytime";
-		OSC_PATH[MOD_LFO2_LFOAMT_AMOUNT] = "/mod/2/depth/lfoamt";
-		OSC_PATH[MOD_LFO2_LFORATE_AMOUNT] = "/mod/2/depth/lforate";
-		OSC_PATH[MOD_LFO2_OSC2VOL_AMOUNT] = "/mod/2/depth/osc2vol";
-		OSC_PATH[MOD_LFO2_VOL_AMOUNT] = "/mod/2/depth/vol";
-		OSC_PATH[MOD_LFO2_LFO2RATE_AMOUNT] = "/mod/2/depth/lfo2rate";
-		OSC_PATH[MOD_LFO_LFO2AMT_AMOUNT] = "/mod/1/depth/lfo2amt";
-		OSC_PATH[MOD_ENV1_LFO2AMT_AMOUNT] = "/mod/env/depth/lfo2amt";
-		OSC_PATH[MOD_ENV2_LFO2AMT_AMOUNT] = "/mod/env/2/depth/lfo2amt";
-		OSC_PATH[MOD_WHEEL_LFO2AMT_AMOUNT] = "/mod/wheel/depth/lfo2amt";
-		OSC_PATH[MOD_PRESS_LFO2AMT_AMOUNT] = "/mod/press/depth/lfo2amt";
-		OSC_PATH[MOD_VEL_LFO2AMT_AMOUNT] = "/mod/vel/depth/lfo2amt";
-		OSC_PATH[MOD_KEY_LFO2AMT_AMOUNT] = "/mod/key/depth/lfo2amt";
-		OSC_PATH[MOD_LFO_LFO2RATE_AMOUNT] = "/mod/1/depth/lfo2rate";
-		OSC_PATH[MOD_ENV1_LFO2RATE_AMOUNT] = "/mod/env/depth/lfo2rate";
-		OSC_PATH[MOD_ENV2_LFO2RATE_AMOUNT] = "/mod/env/2/depth/lfo2rate";
-		OSC_PATH[MOD_WHEEL_LFO2RATE_AMOUNT] = "/mod/wheel/depth/lfo2rate";
-		OSC_PATH[MOD_PRESS_LFO2RATE_AMOUNT] = "/mod/press/depth/lfo2rate";
-		OSC_PATH[MOD_KEY_LFO2RATE_AMOUNT] = "/mod/key/depth/lfo2rate";
+		GRID_PATH[MOD_LFO2_PITCH_AMOUNT] = "/mod/2/depth/pitch";
+		GRID_PATH[MOD_LFO2_PITCH2_AMOUNT] = "/mod/2/depth/pitch/2";
+		GRID_PATH[MOD_LFO2_PW1_AMOUNT] = "/mod/2/depth/pw/1";
+		GRID_PATH[MOD_LFO2_PW2_AMOUNT] = "/mod/2/depth/pw/2";
+		GRID_PATH[MOD_LFO2_WAVE1_AMOUNT] = "/mod/2/depth/wave/1";
+		GRID_PATH[MOD_LFO2_WAVE2_AMOUNT] = "/mod/2/depth/wave/2";
+		GRID_PATH[MOD_LFO2_FILTER1_AMOUNT] = "/mod/2/depth/filter/1";
+		GRID_PATH[MOD_LFO2_FILTER2_AMOUNT] = "/mod/2/depth/filter/2";
+		GRID_PATH[MOD_LFO2_NOISE_AMOUNT] = "/mod/2/depth/noise";
+		GRID_PATH[MOD_LFO2_RING_AMOUNT] = "/mod/2/depth/ring";
+		GRID_PATH[MOD_LFO2_DELAY_AMOUNT] = "/mod/2/depth/delaytime";
+		GRID_PATH[MOD_LFO2_LFOAMT_AMOUNT] = "/mod/2/depth/lfoamt";
+		GRID_PATH[MOD_LFO2_LFORATE_AMOUNT] = "/mod/2/depth/lforate";
+		GRID_PATH[MOD_LFO2_OSC2VOL_AMOUNT] = "/mod/2/depth/osc2vol";
+		GRID_PATH[MOD_LFO2_VOL_AMOUNT] = "/mod/2/depth/vol";
+		GRID_PATH[MOD_LFO2_LFO2RATE_AMOUNT] = "/mod/2/depth/lfo2rate";
+		GRID_PATH[MOD_LFO_LFO2AMT_AMOUNT] = "/mod/1/depth/lfo2amt";
+		GRID_PATH[MOD_ENV1_LFO2AMT_AMOUNT] = "/mod/env/depth/lfo2amt";
+		GRID_PATH[MOD_ENV2_LFO2AMT_AMOUNT] = "/mod/env/2/depth/lfo2amt";
+		GRID_PATH[MOD_WHEEL_LFO2AMT_AMOUNT] = "/mod/wheel/depth/lfo2amt";
+		GRID_PATH[MOD_PRESS_LFO2AMT_AMOUNT] = "/mod/press/depth/lfo2amt";
+		GRID_PATH[MOD_VEL_LFO2AMT_AMOUNT] = "/mod/vel/depth/lfo2amt";
+		GRID_PATH[MOD_KEY_LFO2AMT_AMOUNT] = "/mod/key/depth/lfo2amt";
+		GRID_PATH[MOD_LFO_LFO2RATE_AMOUNT] = "/mod/1/depth/lfo2rate";
+		GRID_PATH[MOD_ENV1_LFO2RATE_AMOUNT] = "/mod/env/depth/lfo2rate";
+		GRID_PATH[MOD_ENV2_LFO2RATE_AMOUNT] = "/mod/env/2/depth/lfo2rate";
+		GRID_PATH[MOD_WHEEL_LFO2RATE_AMOUNT] = "/mod/wheel/depth/lfo2rate";
+		GRID_PATH[MOD_PRESS_LFO2RATE_AMOUNT] = "/mod/press/depth/lfo2rate";
+		GRID_PATH[MOD_KEY_LFO2RATE_AMOUNT] = "/mod/key/depth/lfo2rate";
 		OSC_PATH[LFO1_SYNC] = "/mod/1/sync";
 		OSC_PATH[LFO2_SYNC] = "/mod/2/sync";
 		OSC_PATH[MOD_ENV1_SYNC] = "/mod/env/sync";
@@ -1460,23 +1459,23 @@ public class P {
 		OSC_PATH[TURING_SYNC] = "/turing/sync";
 		OSC_PATH[TURING_KEY] = "/turing/key";
 		OSC_PATH[TURING_LAG] = "/turing/lag";
-		OSC_PATH[MOD_TURING_PITCH_AMOUNT] = "/turing/depth/pitch";
-		OSC_PATH[MOD_TURING_PITCH2_AMOUNT] = "/turing/depth/pitch/2";
-		OSC_PATH[MOD_TURING_PW1_AMOUNT] = "/turing/depth/pw/1";
-		OSC_PATH[MOD_TURING_PW2_AMOUNT] = "/turing/depth/pw/2";
-		OSC_PATH[MOD_TURING_WAVE1_AMOUNT] = "/turing/depth/wave/1";
-		OSC_PATH[MOD_TURING_WAVE2_AMOUNT] = "/turing/depth/wave/2";
-		OSC_PATH[MOD_TURING_FILTER1_AMOUNT] = "/turing/depth/filter/1";
-		OSC_PATH[MOD_TURING_FILTER2_AMOUNT] = "/turing/depth/filter/2";
-		OSC_PATH[MOD_TURING_NOISE_AMOUNT] = "/turing/depth/noise";
-		OSC_PATH[MOD_TURING_RING_AMOUNT] = "/turing/depth/ring";
-		OSC_PATH[MOD_TURING_DELAY_AMOUNT] = "/turing/depth/delaytime";
-		OSC_PATH[MOD_TURING_LFOAMT_AMOUNT] = "/turing/depth/lfoamt";
-		OSC_PATH[MOD_TURING_LFORATE_AMOUNT] = "/turing/depth/lforate";
-		OSC_PATH[MOD_TURING_OSC2VOL_AMOUNT] = "/turing/depth/osc2vol";
-		OSC_PATH[MOD_TURING_VOL_AMOUNT] = "/turing/depth/vol";
-		OSC_PATH[MOD_TURING_LFO2AMT_AMOUNT] = "/turing/depth/lfo2amt";
-		OSC_PATH[MOD_TURING_LFO2RATE_AMOUNT] = "/turing/depth/lfo2rate";
+		GRID_PATH[MOD_TURING_PITCH_AMOUNT] = "/turing/depth/pitch";
+		GRID_PATH[MOD_TURING_PITCH2_AMOUNT] = "/turing/depth/pitch/2";
+		GRID_PATH[MOD_TURING_PW1_AMOUNT] = "/turing/depth/pw/1";
+		GRID_PATH[MOD_TURING_PW2_AMOUNT] = "/turing/depth/pw/2";
+		GRID_PATH[MOD_TURING_WAVE1_AMOUNT] = "/turing/depth/wave/1";
+		GRID_PATH[MOD_TURING_WAVE2_AMOUNT] = "/turing/depth/wave/2";
+		GRID_PATH[MOD_TURING_FILTER1_AMOUNT] = "/turing/depth/filter/1";
+		GRID_PATH[MOD_TURING_FILTER2_AMOUNT] = "/turing/depth/filter/2";
+		GRID_PATH[MOD_TURING_NOISE_AMOUNT] = "/turing/depth/noise";
+		GRID_PATH[MOD_TURING_RING_AMOUNT] = "/turing/depth/ring";
+		GRID_PATH[MOD_TURING_DELAY_AMOUNT] = "/turing/depth/delaytime";
+		GRID_PATH[MOD_TURING_LFOAMT_AMOUNT] = "/turing/depth/lfoamt";
+		GRID_PATH[MOD_TURING_LFORATE_AMOUNT] = "/turing/depth/lforate";
+		GRID_PATH[MOD_TURING_OSC2VOL_AMOUNT] = "/turing/depth/osc2vol";
+		GRID_PATH[MOD_TURING_VOL_AMOUNT] = "/turing/depth/vol";
+		GRID_PATH[MOD_TURING_LFO2AMT_AMOUNT] = "/turing/depth/lfo2amt";
+		GRID_PATH[MOD_TURING_LFO2RATE_AMOUNT] = "/turing/depth/lfo2rate";
 		for (int i = 0; i < TURING_STEP_COUNT; i++) {
 			OSC_PATH[TURING_STEP_FIRST + i] = "/turing/step/" + (i + 1);
 		}
@@ -1488,42 +1487,105 @@ public class P {
 		OSC_PATH[CHORUS_RATE] = "/fx/chorus/rate";
 		OSC_PATH[CHORUS_MOD_DEPTH] = "/fx/chorus/depth";
 		OSC_PATH[CHORUS_FEEDBACK] = "/fx/chorus/feedback";
-		OSC_PATH[MOD_LFO_RES1_AMOUNT] = "/mod/1/depth/res/1";
-		OSC_PATH[MOD_LFO2_RES1_AMOUNT] = "/mod/2/depth/res/1";
-		OSC_PATH[MOD_ENV1_RES1_AMOUNT] = "/mod/env/depth/res/1";
-		OSC_PATH[MOD_ENV2_RES1_AMOUNT] = "/mod/env/2/depth/res/1";
-		OSC_PATH[MOD_WHEEL_RES1_AMOUNT] = "/mod/wheel/depth/res/1";
-		OSC_PATH[MOD_PRESS_RES1_AMOUNT] = "/mod/press/depth/res/1";
-		OSC_PATH[MOD_VEL_RES1_AMOUNT] = "/mod/vel/depth/res/1";
-		OSC_PATH[MOD_KEY_RES1_AMOUNT] = "/mod/key/depth/res/1";
-		OSC_PATH[MOD_TURING_RES1_AMOUNT] = "/turing/depth/res/1";
-		OSC_PATH[MOD_LFO_RES2_AMOUNT] = "/mod/1/depth/res/2";
-		OSC_PATH[MOD_LFO2_RES2_AMOUNT] = "/mod/2/depth/res/2";
-		OSC_PATH[MOD_ENV1_RES2_AMOUNT] = "/mod/env/depth/res/2";
-		OSC_PATH[MOD_ENV2_RES2_AMOUNT] = "/mod/env/2/depth/res/2";
-		OSC_PATH[MOD_WHEEL_RES2_AMOUNT] = "/mod/wheel/depth/res/2";
-		OSC_PATH[MOD_PRESS_RES2_AMOUNT] = "/mod/press/depth/res/2";
-		OSC_PATH[MOD_VEL_RES2_AMOUNT] = "/mod/vel/depth/res/2";
-		OSC_PATH[MOD_KEY_RES2_AMOUNT] = "/mod/key/depth/res/2";
-		OSC_PATH[MOD_TURING_RES2_AMOUNT] = "/turing/depth/res/2";
-		OSC_PATH[MOD_LFO_ATTACK_AMOUNT] = "/mod/1/depth/attack";
-		OSC_PATH[MOD_LFO2_ATTACK_AMOUNT] = "/mod/2/depth/attack";
-		OSC_PATH[MOD_ENV1_ATTACK_AMOUNT] = "/mod/env/depth/attack";
-		OSC_PATH[MOD_ENV2_ATTACK_AMOUNT] = "/mod/env/2/depth/attack";
-		OSC_PATH[MOD_WHEEL_ATTACK_AMOUNT] = "/mod/wheel/depth/attack";
-		OSC_PATH[MOD_PRESS_ATTACK_AMOUNT] = "/mod/press/depth/attack";
-		OSC_PATH[MOD_VEL_ATTACK_AMOUNT] = "/mod/vel/depth/attack";
-		OSC_PATH[MOD_KEY_ATTACK_AMOUNT] = "/mod/key/depth/attack";
-		OSC_PATH[MOD_TURING_ATTACK_AMOUNT] = "/turing/depth/attack";
-		OSC_PATH[MOD_LFO_TIME_AMOUNT] = "/mod/1/depth/time";
-		OSC_PATH[MOD_LFO2_TIME_AMOUNT] = "/mod/2/depth/time";
-		OSC_PATH[MOD_ENV1_TIME_AMOUNT] = "/mod/env/depth/time";
-		OSC_PATH[MOD_ENV2_TIME_AMOUNT] = "/mod/env/2/depth/time";
-		OSC_PATH[MOD_WHEEL_TIME_AMOUNT] = "/mod/wheel/depth/time";
-		OSC_PATH[MOD_PRESS_TIME_AMOUNT] = "/mod/press/depth/time";
-		OSC_PATH[MOD_VEL_TIME_AMOUNT] = "/mod/vel/depth/time";
-		OSC_PATH[MOD_KEY_TIME_AMOUNT] = "/mod/key/depth/time";
-		OSC_PATH[MOD_TURING_TIME_AMOUNT] = "/turing/depth/time";
+		GRID_PATH[MOD_LFO_RES1_AMOUNT] = "/mod/1/depth/res/1";
+		GRID_PATH[MOD_LFO2_RES1_AMOUNT] = "/mod/2/depth/res/1";
+		GRID_PATH[MOD_ENV1_RES1_AMOUNT] = "/mod/env/depth/res/1";
+		GRID_PATH[MOD_ENV2_RES1_AMOUNT] = "/mod/env/2/depth/res/1";
+		GRID_PATH[MOD_WHEEL_RES1_AMOUNT] = "/mod/wheel/depth/res/1";
+		GRID_PATH[MOD_PRESS_RES1_AMOUNT] = "/mod/press/depth/res/1";
+		GRID_PATH[MOD_VEL_RES1_AMOUNT] = "/mod/vel/depth/res/1";
+		GRID_PATH[MOD_KEY_RES1_AMOUNT] = "/mod/key/depth/res/1";
+		GRID_PATH[MOD_TURING_RES1_AMOUNT] = "/turing/depth/res/1";
+		GRID_PATH[MOD_LFO_RES2_AMOUNT] = "/mod/1/depth/res/2";
+		GRID_PATH[MOD_LFO2_RES2_AMOUNT] = "/mod/2/depth/res/2";
+		GRID_PATH[MOD_ENV1_RES2_AMOUNT] = "/mod/env/depth/res/2";
+		GRID_PATH[MOD_ENV2_RES2_AMOUNT] = "/mod/env/2/depth/res/2";
+		GRID_PATH[MOD_WHEEL_RES2_AMOUNT] = "/mod/wheel/depth/res/2";
+		GRID_PATH[MOD_PRESS_RES2_AMOUNT] = "/mod/press/depth/res/2";
+		GRID_PATH[MOD_VEL_RES2_AMOUNT] = "/mod/vel/depth/res/2";
+		GRID_PATH[MOD_KEY_RES2_AMOUNT] = "/mod/key/depth/res/2";
+		GRID_PATH[MOD_TURING_RES2_AMOUNT] = "/turing/depth/res/2";
+		GRID_PATH[MOD_LFO_ATTACK_AMOUNT] = "/mod/1/depth/attack";
+		GRID_PATH[MOD_LFO2_ATTACK_AMOUNT] = "/mod/2/depth/attack";
+		GRID_PATH[MOD_ENV1_ATTACK_AMOUNT] = "/mod/env/depth/attack";
+		GRID_PATH[MOD_ENV2_ATTACK_AMOUNT] = "/mod/env/2/depth/attack";
+		GRID_PATH[MOD_WHEEL_ATTACK_AMOUNT] = "/mod/wheel/depth/attack";
+		GRID_PATH[MOD_PRESS_ATTACK_AMOUNT] = "/mod/press/depth/attack";
+		GRID_PATH[MOD_VEL_ATTACK_AMOUNT] = "/mod/vel/depth/attack";
+		GRID_PATH[MOD_KEY_ATTACK_AMOUNT] = "/mod/key/depth/attack";
+		GRID_PATH[MOD_TURING_ATTACK_AMOUNT] = "/turing/depth/attack";
+		GRID_PATH[MOD_LFO_TIME_AMOUNT] = "/mod/1/depth/time";
+		GRID_PATH[MOD_LFO2_TIME_AMOUNT] = "/mod/2/depth/time";
+		GRID_PATH[MOD_ENV1_TIME_AMOUNT] = "/mod/env/depth/time";
+		GRID_PATH[MOD_ENV2_TIME_AMOUNT] = "/mod/env/2/depth/time";
+		GRID_PATH[MOD_WHEEL_TIME_AMOUNT] = "/mod/wheel/depth/time";
+		GRID_PATH[MOD_PRESS_TIME_AMOUNT] = "/mod/press/depth/time";
+		GRID_PATH[MOD_VEL_TIME_AMOUNT] = "/mod/vel/depth/time";
+		GRID_PATH[MOD_KEY_TIME_AMOUNT] = "/mod/key/depth/time";
+		GRID_PATH[MOD_TURING_TIME_AMOUNT] = "/turing/depth/time";
+
+		// the modulation slots (ModMatrix): slot n at SLOT_FIRST + 5·(n − 1),
+		// its source, target, depth, via and invert; one line each (tools/patches.py reads them)
+		OSC_PATH[391] = "/mtx/1/source";
+		OSC_PATH[392] = "/mtx/1/target";
+		OSC_PATH[393] = "/mtx/1/depth";
+		OSC_PATH[394] = "/mtx/1/via";
+		OSC_PATH[395] = "/mtx/1/invert";
+		OSC_PATH[396] = "/mtx/2/source";
+		OSC_PATH[397] = "/mtx/2/target";
+		OSC_PATH[398] = "/mtx/2/depth";
+		OSC_PATH[399] = "/mtx/2/via";
+		OSC_PATH[400] = "/mtx/2/invert";
+		OSC_PATH[401] = "/mtx/3/source";
+		OSC_PATH[402] = "/mtx/3/target";
+		OSC_PATH[403] = "/mtx/3/depth";
+		OSC_PATH[404] = "/mtx/3/via";
+		OSC_PATH[405] = "/mtx/3/invert";
+		OSC_PATH[406] = "/mtx/4/source";
+		OSC_PATH[407] = "/mtx/4/target";
+		OSC_PATH[408] = "/mtx/4/depth";
+		OSC_PATH[409] = "/mtx/4/via";
+		OSC_PATH[410] = "/mtx/4/invert";
+		OSC_PATH[411] = "/mtx/5/source";
+		OSC_PATH[412] = "/mtx/5/target";
+		OSC_PATH[413] = "/mtx/5/depth";
+		OSC_PATH[414] = "/mtx/5/via";
+		OSC_PATH[415] = "/mtx/5/invert";
+		OSC_PATH[416] = "/mtx/6/source";
+		OSC_PATH[417] = "/mtx/6/target";
+		OSC_PATH[418] = "/mtx/6/depth";
+		OSC_PATH[419] = "/mtx/6/via";
+		OSC_PATH[420] = "/mtx/6/invert";
+		OSC_PATH[421] = "/mtx/7/source";
+		OSC_PATH[422] = "/mtx/7/target";
+		OSC_PATH[423] = "/mtx/7/depth";
+		OSC_PATH[424] = "/mtx/7/via";
+		OSC_PATH[425] = "/mtx/7/invert";
+		OSC_PATH[426] = "/mtx/8/source";
+		OSC_PATH[427] = "/mtx/8/target";
+		OSC_PATH[428] = "/mtx/8/depth";
+		OSC_PATH[429] = "/mtx/8/via";
+		OSC_PATH[430] = "/mtx/8/invert";
+		OSC_PATH[431] = "/mtx/9/source";
+		OSC_PATH[432] = "/mtx/9/target";
+		OSC_PATH[433] = "/mtx/9/depth";
+		OSC_PATH[434] = "/mtx/9/via";
+		OSC_PATH[435] = "/mtx/9/invert";
+		OSC_PATH[436] = "/mtx/10/source";
+		OSC_PATH[437] = "/mtx/10/target";
+		OSC_PATH[438] = "/mtx/10/depth";
+		OSC_PATH[439] = "/mtx/10/via";
+		OSC_PATH[440] = "/mtx/10/invert";
+		OSC_PATH[441] = "/mtx/11/source";
+		OSC_PATH[442] = "/mtx/11/target";
+		OSC_PATH[443] = "/mtx/11/depth";
+		OSC_PATH[444] = "/mtx/11/via";
+		OSC_PATH[445] = "/mtx/11/invert";
+		OSC_PATH[446] = "/mtx/12/source";
+		OSC_PATH[447] = "/mtx/12/target";
+		OSC_PATH[448] = "/mtx/12/depth";
+		OSC_PATH[449] = "/mtx/12/via";
+		OSC_PATH[450] = "/mtx/12/invert";
 
 		// defaults!
 		setToDefaults();
@@ -1867,6 +1929,15 @@ public class P {
 			for (int i = MOD_LFO_RES1_AMOUNT; i <= MOD_TURING_TIME_AMOUNT; i++) {
 				d[i] = .5f;
 			}
+			// the slots: empty (depth ½), but slot 1 LFO 1 → Cutoff 1 and slot 2
+			// LFO 1 → Pitch, at depth ½: the default CC map moves those two depths
+			for (int sl = 0; sl < ModMatrix.SLOTS; sl++) {
+				d[ModMatrix.param(sl, ModMatrix.F_DEPTH)] = .5f;
+			}
+			d[ModMatrix.param(0, ModMatrix.F_SOURCE)] = ModMatrix.value(ModMatrix.S_LFO1);
+			d[ModMatrix.param(0, ModMatrix.F_TARGET)] = ModMatrix.value(ModMatrix.T_CUTOFF1);
+			d[ModMatrix.param(1, ModMatrix.F_SOURCE)] = ModMatrix.value(ModMatrix.S_LFO1);
+			d[ModMatrix.param(1, ModMatrix.F_TARGET)] = ModMatrix.value(ModMatrix.T_PITCH);
 			// a fixed line, so a fresh sound has steps to play
 			final java.util.Random line = new java.util.Random(0x7E57L);
 			for (int i = 0; i < TURING_STEP_COUNT; i++) {
@@ -1912,6 +1983,7 @@ public class P {
 		P.VAL[P.CHORUS_LFO_RATE] = 1/12f;
 		P.VALX[P.CHORUS_LFO_RATE] =  (float) Math.pow(P.VAL[P.CHORUS_LFO_RATE], 4);
 		P.VAL[P.CHORUS_LFO_TYPE] = 0;
+		ModMatrix.snap();
 	}
 	
 	public static void set(int index, float val) {
@@ -1953,7 +2025,27 @@ public class P {
 		for (int i=0;i<PARAM_STORE_SIZE;++i) {
 			set(i, values[i]);
 		}
+		// the slots: depths at once (no ramp from the last patch's), the codes
+		// taken without a fade (a switch is silent for a few buffers anyway)
+		for (int s = 0; s < ModMatrix.SLOTS; s++) {
+			final int ix = ModMatrix.param(s, ModMatrix.F_DEPTH);
+			setDirectly(ix, TARGET_VAL[ix]);
+		}
+		ModMatrix.snap();
 		VAL_RAW_MIDI[PITCH_BEND] = 8192; // as after setToDefaults()
+	}
+
+	/** Sets a parameter at once, as a patch load does (tools, random patches,
+	 * the warm-up): a slot's codes are taken without the fade. */
+	public static void setNow(final int index, final float val) {
+		setDirectly(index, val);
+		if (index >= SLOT_FIRST) ModMatrix.snap();
+	}
+
+	/** The old grid's cells as the compatibility layer shows them
+	 * (comm.MatrixCompat): a view, read by nothing in the engine. */
+	public static void setView(final int index, final float val) {
+		setDirectly(index, val);
 	}
 
 	private static final AtomicReference<float[]> PENDING_PATCH = new AtomicReference<>();
@@ -2024,6 +2116,8 @@ public class P {
 				setDirectly(pi, (y1*(1-stepfactor)+y2*stepfactor), false);
 			}
 		}
+		// the slots whose source, target, via or invert changed fade over
+		ModMatrix.step();
 		// Smooth CHANNEL_PRESSURE toward its target. One-pole low-pass (per audio
 		// buffer ~= 375 Hz at default settings) to take the edge off MIDI 7-bit
 		// staircase. Only matters once Phase 5 wires CHANNEL_PRESSURE into the
@@ -2121,6 +2215,11 @@ public class P {
 		}
 		else {
 			v = val==64?.5f:val/127f;
+		}
+		if (GridSlots.isCell(index)) {
+			// a CC learned on a cell of the old grid: its slot (MatrixCompat)
+			de.privatepublic.pi.synth.comm.MatrixCompat.write(index, v);
+			return;
 		}
 		set(index, v);
 		VAL_RAW_MIDI[index] = (int)val;

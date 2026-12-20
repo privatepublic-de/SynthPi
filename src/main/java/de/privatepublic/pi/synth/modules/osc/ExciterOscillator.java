@@ -137,12 +137,12 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		syncCorrection = syncCorrectionStep = 0;
 		syncFadeRemaining = 0;
 
-		// the global LFOs: a voice's own ones aren't rendered while it rests
+		// the global LFOs at their Depth knobs: a voice's own ones aren't rendered while it rests
 		// its matrix depths as at this note-on (the voice's note table)
 		final float[] nd = noteDep;
 		final int re = row(ModMatrix.O_EXC_EXCITE);
-		float waveval = P.VALC[exciteIndex] + LFO.GLOBAL.bufferedValueAt(0) * P.MOD_AMOUNT_COMBINED * nd[re + ModMatrix.C_LFO1]
-				+ LFO.GLOBAL2.bufferedValueAt(0) * P.MOD2_AMOUNT_COMBINED * nd[re + ModMatrix.C_LFO2]
+		float waveval = P.VALC[exciteIndex] + LFO.GLOBAL.bufferedValueAt(0) * P.VAL[P.MOD_AMOUNT_BASE] * nd[re + ModMatrix.C_LFO1]
+				+ LFO.GLOBAL2.bufferedValueAt(0) * P.VAL[P.LFO2_AMOUNT_BASE] * nd[re + ModMatrix.C_LFO2]
 				+ (P.IS[P.TURING_KEY] ? P.TURING_KEY_STEP : P.TURING_GLOBAL) * nd[re + ModMatrix.C_TURING]; // with Key: this note's step
 		// the wheel as it is, this note's velocity and key (set by super.trigger), Random
 		waveval += P.VAL[P.MOD_WHEEL] * nd[re + ModMatrix.C_WHEEL] + noteVelocity * nd[re + ModMatrix.C_VEL]
@@ -266,32 +266,23 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 	private void render(final int from, final int to, final float volume, final boolean[] syncOnFrameBuffer,
 			final float[] am_buffer, final float[] modEnvBuf, final float[] outBuf) {
 		final boolean second = isSecond;
-		final float pitchBend = P.PITCH_BEND_FACTOR;
-		final float pitchDepth = P.VALXC[P.MOD_PITCH_AMOUNT];
-		final float pitchModEnvDepth = P.VALXC[P.MOD_ENV1_PITCH_AMOUNT];
-		final float pitchModEnv2Depth = P.VALXC[P.MOD_ENV2_PITCH_AMOUNT];
-		final float pitchModPressDepth = P.VALXC[P.MOD_PRESS_PITCH_AMOUNT];
-		final float pitchModKeyDepth = P.VALXC[P.MOD_KEY_PITCH1_AMOUNT];
-		final float pitchWheelDepth = P.VALXC[P.MOD_WHEEL_PITCH1_AMOUNT];
 		// OSC 2 only (zero depth on string 1: factor 1)
-		final float pitch2Depth = second ? P.VALXC[P.MOD_PITCH2_AMOUNT] : 0;
-		final float pitch2ModEnvDepth = second ? P.VALXC[P.MOD_ENV1_PITCH2_AMOUNT] : 0;
-		final float pitch2ModEnv2Depth = second ? P.VALXC[P.MOD_ENV2_PITCH2_AMOUNT] : 0;
-		final float pitch2ModPressDepth = second ? P.VALXC[P.MOD_PRESS_PITCH2_AMOUNT] : 0;
-		final float pitch2ModKeyDepth = second ? P.VALXC[P.MOD_KEY_PITCH2_AMOUNT] : 0;
-		final float pitch2WheelDepth = second ? P.VALXC[P.MOD_WHEEL_PITCH2_AMOUNT] : 0;
 		final float modAmount = P.MOD_AMOUNT_COMBINED;
 		// LFO 2: its amount times each depth, hoisted (pitch 2: OSC 2 only)
 		final float mod2Amount = P.MOD2_AMOUNT_COMBINED;
 		// LFO 2 runs at control rate: one value per block, folded into the hoisted terms
 		final float lfo2Val = lfo2.bufferedValueAt(0);
 		final float tmv = P.TURING_VOICE; // Turing machine: control rate as LFO 2
-		final float pitchLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PITCH_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_PITCH_AMOUNT];
-		final float pitch2Lfo2Half = second ? mod2Amount * 0.5f * P.VALXC[P.MOD_LFO2_PITCH2_AMOUNT] * (lfo2Val + 1) + 0.5f * P.VALXC[P.MOD_TURING_PITCH2_AMOUNT] * (tmv + 1) : 0;
 		final float env2v = env2Val;
 		final float pressure = P.CHANNEL_PRESSURE;
 		final float kn = keyNorm;
 		final float wh = P.VAL[P.MOD_WHEEL];
+		// Pitch, exponential (P.PITCH_OCTAVES at full depth): LFO 1 and Env 1 per sample, the rest per chunk
+		final float pitchBend = P.PITCH_BEND_FACTOR;
+		final int rpt = pitchRow();
+		final float pitchLfoDepth = dep[rpt + ModMatrix.C_LFO1] * modAmount;
+		final float pitchEnv1Depth = dep[rpt + ModMatrix.C_ENV1];
+		final float pitchChunk = chunkSum(0f, rpt, lfo2Val, mod2Amount, tmv, env2v, pressure, kn, noteVelocity, wh);
 		final boolean syncIs = second && P.IS[P.OSC2_SYNC];
 		// ring mod depth (string 2): 0 plain, 1 string 1 × string 2, AM between
 		final float ring = second ? P.VAL[P.OSC2_AM] : 0;
@@ -355,18 +346,8 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 			}
 			final float lfoVal = lfo.bufferedValueAt(i);
 			final float modEnvVal = modEnvBuf[i];
-			final float pitchLfo = (1 - lfoVal*modAmount*pitchDepth)
-					+ modEnvVal*pitchModEnvDepth + env2v*pitchModEnv2Depth
-					+ pressure*pitchModPressDepth + kn*pitchModKeyDepth + wh*pitchWheelDepth
-					- pitchLfo2;
-			final float pitchAsymm = second
-					// Pitch 2: octaves (P.PITCH2_OCTAVES)
-					? FastCalc.exp2Pitch(P.PITCH2_OCTAVES * (((lfoVal+1)*modAmount*0.5f*pitch2Depth)
-						+ modEnvVal*pitch2ModEnvDepth + env2v*pitch2ModEnv2Depth
-						+ pressure*pitch2ModPressDepth + kn*pitch2ModKeyDepth + wh*pitch2WheelDepth
-						+ pitch2Lfo2Half))
-					: 1;
-			final float freq = effFreq * pitchLfo * pitchBend * pitchAsymm;
+			final float pitchMod = FastCalc.exp2Pitch(P.PITCH_OCTAVES * (lfoVal * pitchLfoDepth + modEnvVal * pitchEnv1Depth + pitchChunk));
+			final float freq = effFreq * pitchBend * pitchMod;
 			if (freq != lastFreq) {
 				// loop length = one period: whole samples + allpass fraction (0.5..1.5) + lowpass delay
 				lastFreq = freq;

@@ -305,30 +305,21 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 		final Sample s = SampleLibrary.current(osc);
 
 		// pitch, as the other engines (OSC 2: plus its own Pitch 2 column)
-		final float pitchBend = P.PITCH_BEND_FACTOR;
-		final float pitchDepth = P.VALXC[P.MOD_PITCH_AMOUNT];
-		final float pitchModEnvDepth = P.VALXC[P.MOD_ENV1_PITCH_AMOUNT];
-		final float pitchModEnv2Depth = P.VALXC[P.MOD_ENV2_PITCH_AMOUNT];
-		final float pitchModPressDepth = P.VALXC[P.MOD_PRESS_PITCH_AMOUNT];
-		final float pitchModKeyDepth = P.VALXC[P.MOD_KEY_PITCH1_AMOUNT];
-		final float pitchWheelDepth = P.VALXC[P.MOD_WHEEL_PITCH1_AMOUNT];
-		final float pitch2Depth = second ? P.VALXC[P.MOD_PITCH2_AMOUNT] : 0;
-		final float pitch2ModEnvDepth = second ? P.VALXC[P.MOD_ENV1_PITCH2_AMOUNT] : 0;
-		final float pitch2ModEnv2Depth = second ? P.VALXC[P.MOD_ENV2_PITCH2_AMOUNT] : 0;
-		final float pitch2ModPressDepth = second ? P.VALXC[P.MOD_PRESS_PITCH2_AMOUNT] : 0;
-		final float pitch2ModKeyDepth = second ? P.VALXC[P.MOD_KEY_PITCH2_AMOUNT] : 0;
-		final float pitch2WheelDepth = second ? P.VALXC[P.MOD_WHEEL_PITCH2_AMOUNT] : 0;
 		final float modAmount = P.MOD_AMOUNT_COMBINED;
 		final float mod2Amount = P.MOD2_AMOUNT_COMBINED;
 		final float lfo2Val = lfo2.bufferedValueAt(0);
 		final float tmv = P.TURING_VOICE;
-		final float pitchLfo2 = mod2Amount * P.VALXC[P.MOD_LFO2_PITCH_AMOUNT] * lfo2Val + tmv * P.VALXC[P.MOD_TURING_PITCH_AMOUNT];
-		final float pitch2Lfo2Half = second ? mod2Amount * 0.5f * P.VALXC[P.MOD_LFO2_PITCH2_AMOUNT] * (lfo2Val + 1) + 0.5f * P.VALXC[P.MOD_TURING_PITCH2_AMOUNT] * (tmv + 1) : 0;
 		final float env2v = env2Val;
 		final float pressure = P.CHANNEL_PRESSURE;
 		final float kn = keyNorm;
 		final float nv = noteVelocity;
 		final float wh = P.VAL[P.MOD_WHEEL];
+		// Pitch, exponential (P.PITCH_OCTAVES at full depth): LFO 1 and Env 1 per sample, the rest per chunk
+		final float pitchBend = P.PITCH_BEND_FACTOR;
+		final int rpt = pitchRow();
+		final float pitchLfoDepth = dep[rpt + ModMatrix.C_LFO1] * modAmount;
+		final float pitchEnv1Depth = dep[rpt + ModMatrix.C_ENV1];
+		final float pitchChunk = chunkSum(0f, rpt, lfo2Val, mod2Amount, tmv, env2v, pressure, kn, nv, wh);
 
 		// ring mod (OSC 2): 0 plain, 1 OSC 1 × OSC 2, AM between
 		final float osc2AmBase = second ? P.VAL[P.OSC2_AM] : 0;
@@ -411,15 +402,8 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 			}
 			final float lfoVal = lfo.bufferedValueAt(i);
 			final float modEnvVal = modEnvBuf[i];
-			final float pitchLfo = (1 - lfoVal * modAmount * pitchDepth)
-					+ modEnvVal * pitchModEnvDepth + env2v * pitchModEnv2Depth
-					+ pressure * pitchModPressDepth + kn * pitchModKeyDepth + wh * pitchWheelDepth
-					- pitchLfo2;
-			final float pitchAsymm = FastCalc.exp2Pitch(P.PITCH2_OCTAVES * (((lfoVal + 1) * modAmount * 0.5f * pitch2Depth)
-					+ modEnvVal * pitch2ModEnvDepth + env2v * pitch2ModEnv2Depth
-					+ pressure * pitch2ModPressDepth + kn * pitch2ModKeyDepth + wh * pitch2WheelDepth
-					+ pitch2Lfo2Half));
-			final float freq = effFreq * pitchLfo * pitchBend * pitchAsymm;
+			final float pitchMod = FastCalc.exp2Pitch(P.PITCH_OCTAVES * (lfoVal * pitchLfoDepth + modEnvVal * pitchEnv1Depth + pitchChunk));
+			final float freq = effFreq * pitchBend * pitchMod;
 			// the note's cycle: grain alignment, and OSC 1's marks for OSC 2's sync
 			cyc += freq * invSr;
 			final boolean wrapped = cyc >= 1;

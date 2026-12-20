@@ -23,6 +23,7 @@ import de.privatepublic.pi.synth.PresetHandler;
 import de.privatepublic.pi.synth.Randomizer;
 import de.privatepublic.pi.synth.SynthPi;
 import de.privatepublic.pi.synth.comm.web.SynthSocket;
+import de.privatepublic.pi.synth.modules.mod.ModMatrix;
 import de.privatepublic.pi.synth.modules.ModView;
 import de.privatepublic.pi.synth.modules.osc.AdditiveOscillator;
 import de.privatepublic.pi.synth.modules.osc.WaveTables;
@@ -64,6 +65,7 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 		SYSTEM_REBOOT("/command/system/reboot"),
 		PANIC("/command/panic"),
 		TEMPO("/command/tempo"),
+		SLOT("/command/slot"),
 		MOD_VIEW("/command/modview"),
 		// before SAMPLE: find() matches prefixes
 		SAMPLE_PICK("/command/samplepick"),
@@ -326,6 +328,29 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 			case MOD_VIEW: // live modulation marks off / on, for measurements (not stored; "=0" never gets here)
 				ModView.ENABLED = !msg.trim().endsWith("=off");
 				break;
+			case SLOT: // "/command/slot=<n> <source> <target> <depth> <via> <invert>": a whole slot at once (ModMatrix)
+				if (parts.length == 2) {
+					try {
+						final String[] f = parts[1].trim().split("\\s+");
+						final int n = Integer.parseInt(f[0]);
+						if (n >= 1 && n <= ModMatrix.SLOTS && f.length == 6) {
+							final int sl = n - 1;
+							// the codes first: the slot fades out before it takes them, so no half-built slot plays
+							P.set(ModMatrix.param(sl, ModMatrix.F_SOURCE), ModMatrix.value(Integer.parseInt(f[1])));
+							P.set(ModMatrix.param(sl, ModMatrix.F_TARGET), ModMatrix.value(Integer.parseInt(f[2])));
+							P.set(ModMatrix.param(sl, ModMatrix.F_VIA), ModMatrix.value(Integer.parseInt(f[4])));
+							P.set(ModMatrix.param(sl, ModMatrix.F_INVERT), Integer.parseInt(f[5]) != 0 ? 1f : 0f);
+							P.set(ModMatrix.param(sl, ModMatrix.F_DEPTH), Float.parseFloat(f[3]));
+							update(ModMatrix.param(sl, ModMatrix.F_DEPTH));
+						}
+						else {
+							log.warn("Bad slot command: {}", msg);
+						}
+					} catch (NumberFormatException e) {
+						log.warn("Bad slot command: {}", msg);
+					}
+				}
+				break;
 			case TEMPO: // internal tempo (whole BPM); a running MIDI clock still wins
 				if (parts.length == 2) {
 					try {
@@ -350,11 +375,35 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 					Integer pi = PATH_INDEX.get(parts[0]);
 					if (pi != null) {
 						int i = pi;
-						P.set(i, Float.valueOf(parts[1]));
+						final float pval = Float.valueOf(parts[1]);
+						if (i == P.ADD1_WAVE_DEST || i == P.ADD1_PW_DEST || i == P.ADD2_WAVE_DEST || i == P.ADD2_PW_DEST) {
+							MatrixCompat.beforePick(i, pval); // the old UI's picks move their column's slots
+						}
+						P.set(i, pval);
 						if (i==P.OSC2_TUNING || i==P.OSC2_TUNING_FINE || i==P.OSC1_TUNING || i==P.OSC1_TUNING_FINE) {
 							MidiHandler.sendPitchBendNotification();
 						}
 						update(session, i);
+					}
+					else {
+						// the old matrix UI's cells, on the slots (MatrixCompat)
+						final int cell = MatrixCompat.cellOf(parts[0]);
+						if (cell >= 0) {
+							final float cval;
+							try {
+								cval = Float.parseFloat(parts[1]);
+							} catch (NumberFormatException e) {
+								break;
+							}
+							if (!MatrixCompat.write(cell, cval)) {
+								// refused: the cell goes back to what it showed
+								if (session != null && session.isOpen()) {
+									session.sendText(parts[0] + "=" + P.TARGET_VAL[cell] + "\n", Callback.NOOP);
+								}
+								sendToAll("/patch/notice=All " + ModMatrix.SLOTS + " slots are used\n");
+							}
+							update(session, cell);
+						}
 					}
 				}
 				break;
@@ -364,6 +413,26 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 		}
 	}
 	
+	/** the slots' values last sent ({@link #slotChanges}) */
+	private final float[] slotSent = new float[ModMatrix.SLOTS * ModMatrix.FIELDS];
+
+	/** Value and label of every slot field that changed since it was last
+	 * sent, apart from {@code except} (sent anyway): the old UI's cells move
+	 * slots behind its back. */
+	private String slotChanges(final int except) {
+		final StringBuilder b = new StringBuilder();
+		synchronized (slotSent) {
+			for (int i = 0; i < slotSent.length; i++) {
+				final int ix = P.SLOT_FIRST + i;
+				if (P.TARGET_VAL[ix] != slotSent[i]) {
+					slotSent[i] = P.TARGET_VAL[ix];
+					if (ix != except) b.append(createValueAndLabelMessage(ix));
+				}
+			}
+		}
+		return b.toString();
+	}
+
 	/** Last /patch/modified sent: the flag goes out only when it flips. */
 	private volatile boolean modifiedSent = false;
 
@@ -389,6 +458,10 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 		for (int i=0;i<P.PARAM_STORE_SIZE;++i) {
 			completeMsg.append(createValueAndLabelMessage(i));
 		}
+		synchronized (slotSent) {
+			for (int i = 0; i < slotSent.length; i++) slotSent[i] = P.TARGET_VAL[P.SLOT_FIRST + i];
+		}
+		completeMsg.append(MatrixCompat.refresh(true)); // the old matrix UI's cells
 		// meta data
 		completeMsg.append("/config/performancedata="+P.HTTP_SEND_PERFORMACE_DATA+"\n");
 		final boolean modified = P.isPatchModified();
@@ -437,6 +510,10 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 		// all osc-aware thingys are updated with value and label, matching websocket session only gets label update
 		String labelMsg = createLabelMessage(paramIndex);
 		String labelAndValueMsg = createValueAndLabelMessage(paramIndex);
+		// slots changed through the old UI's cells, and the cells' views of the slots
+		final String matrix = slotChanges(paramIndex) + MatrixCompat.refresh(false);
+		labelMsg += matrix;
+		labelAndValueMsg += matrix;
 		final boolean modified = P.isPatchModified();
 		if (modified != modifiedSent) {
 			modifiedSent = modified;

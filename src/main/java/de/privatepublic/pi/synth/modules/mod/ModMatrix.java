@@ -16,7 +16,7 @@ import de.privatepublic.pi.synth.P;
  * has one ({@link #ROWS} targets × {@link #W} columns), filled once per
  * control chunk by {@link #fill}; the read sites multiply a column by its
  * source's signal, as they read the grid's cells before. Columns 0–8 are the
- * first nine sources (the old grid's rows, in {@link P#matrixSum} order),
+ * first nine sources (the old grid's rows, in its order),
  * column 9 holds the ready contribution of the five newer sources (value ×
  * depth × via), column 10 that of Random alone (what Excite reads at
  * note-on), column 11 takes what nobody reads. The FX's global targets have
@@ -76,6 +76,53 @@ public final class ModMatrix {
 	/** the code of oscillator {@code osc}'s (1, 2) engine target k */
 	public static int oscTarget(final int osc, final P.OscillatorMode engine, final int k) {
 		return (osc == 1 ? OSC1_BASE : OSC2_BASE) + ENGINE_SPAN * engine.ordinal() + k;
+	}
+
+	private static final String[] VOICE_TARGET_NAMES = new String[GLOBAL_BASE];
+	private static final String[][] ENGINE_TARGET_NAMES = {
+		{ "Shape" }, { "Wave" }, { "Bright", "Odd/Even", "Formant", "Focus", "Stretch", "Comb" },
+		{ "Excite", "Position" }, { "Amount", "Feedback" }, { "Position", "Width" }, { "Timbre", "Index" } };
+	static {
+		final String[] n = VOICE_TARGET_NAMES;
+		n[T_PITCH] = "Pitch";
+		n[T_PITCH1] = "Pitch 1";
+		n[T_PITCH2] = "Pitch 2";
+		n[T_MIX] = "OSC 1·2";
+		n[T_RING] = "Ringmod";
+		n[T_NOISE] = "Noise";
+		n[T_CUTOFF1] = "Cutoff 1";
+		n[T_CUTOFF2] = "Cutoff 2";
+		n[T_RESO1] = "Reso 1";
+		n[T_RESO2] = "Reso 2";
+		n[T_LFO1_DEPTH] = "LFO 1 Depth";
+		n[T_LFO1_RATE] = "LFO 1 Rate";
+		n[T_LFO2_DEPTH] = "LFO 2 Depth";
+		n[T_LFO2_RATE] = "LFO 2 Rate";
+		n[T_LEVEL] = "Level";
+		n[T_AMP_ATTACK] = "Amp Attack";
+		n[T_AMP_TIME] = "Amp Time";
+	}
+
+	/** A target's name as the UI shows it ("Cutoff 1", "Formant 2 · Additive"), "None" for 0. */
+	public static String targetName(final int code) {
+		if (code == T_NONE) return "None";
+		if (code == T_DELAY_TIME) return "Delay Time";
+		final int osc = oscOf(code);
+		if (osc > 0) {
+			final int e = engineOf(code), k = (code - OSC1_BASE) % (OSC2_BASE - OSC1_BASE) % ENGINE_SPAN;
+			if (e < ENGINE_TARGET_NAMES.length && k < ENGINE_TARGET_NAMES[e].length) {
+				return ENGINE_TARGET_NAMES[e][k] + " " + osc + " · " + P.OscillatorMode.values()[e].label();
+			}
+		}
+		else if (code > 0 && code < GLOBAL_BASE && VOICE_TARGET_NAMES[code] != null) {
+			return VOICE_TARGET_NAMES[code];
+		}
+		return "Target " + code;
+	}
+
+	/** Whether a target is a pitch (its depth reads in semitones). */
+	public static boolean isPitch(final int code) {
+		return code == T_PITCH || code == T_PITCH1 || code == T_PITCH2;
 	}
 
 	/** an engine target's oscillator (1, 2), 0 for any other code */
@@ -172,6 +219,18 @@ public final class ModMatrix {
 			ROW_A[oscTarget(osc, P.OscillatorMode.WEST, K_WEST_INDEX)] = r + O_WEST_INDEX;
 		}
 		ROW_G[T_DELAY_TIME] = G_DELAY_TIME;
+	}
+
+	/** a target's row in a voice's table (R_SPARE for none), and its second one (Pitch: OSC 2's) */
+	public static int voiceRow(final int code) {
+		return code >= 0 && code <= CODE_MAX ? ROW_A[code] : R_SPARE;
+	}
+	public static int voiceRow2(final int code) {
+		return code >= 0 && code <= CODE_MAX ? ROW_B[code] : R_SPARE;
+	}
+	/** a target's row in the global table (G_SPARE for none) */
+	public static int globalRow(final int code) {
+		return code >= 0 && code <= CODE_MAX ? ROW_G[code] : G_SPARE;
 	}
 
 	/** Whether the engine reads target {@code code} in phase 1 (a voice or global row). */
@@ -278,7 +337,7 @@ public final class ModMatrix {
 		}
 	}
 
-	/** Row {@code r} (× W) summed as {@link P#matrixSum} sums a column, plus
+	/** Row {@code r} (× W) summed in the grid's source order, plus
 	 * the newer sources: the LFOs with their amounts, the wheel and pressure
 	 * as they are now. */
 	public static float rowSum(final float[] d, final int r, final float lfo, final float lfo2, final float env1,
@@ -326,105 +385,4 @@ public final class ModMatrix {
 	}
 	/** global targets have one row each */
 	private static final int[] ROW_G_B = new int[CODE_MAX + 1];
-
-	// ---- the grid as stage A's throwaway source (removed with format 23) ----
-
-	/** The old grid's cells by column, sources LFO 1 … Turing; -1 none. */
-	public static final int[][] GRID = {
-		{ 30, 205, 57, 92, 160, 109, -1, 138, 248 },
-		{ 45, 206, 58, 93, 161, 110, -1, 139, 249 },
-		{ 107, 207, 100, 94, 162, 129, 150, 140, 250 },
-		{ 108, 208, 101, 95, 163, 130, 151, 141, 251 },
-		{ 47, 209, 59, 125, 164, 131, 152, 142, 252 },
-		{ 77, 210, 120, 126, 165, 132, 153, 143, 253 },
-		{ 20, 211, 121, 96, 166, 111, 154, 144, 254 },
-		{ 37, 212, 122, 127, 167, 133, 155, 145, 255 },
-		{ 118, 213, 60, 99, 171, 136, 158, 148, 256 },
-		{ 117, 214, 79, 128, 170, 135, 157, 147, 257 },
-		{ 86, 215, -1, -1, 173, 137, -1, -1, 258 },
-		{ -1, 216, 174, 175, 177, 176, 179, 178, 259 },
-		{ 119, 217, 124, 97, 172, 112, -1, 149, 260 },
-		{ 116, 218, 123, 98, 169, 134, 156, 146, 261 },
-		{ 78, 219, -1, -1, 168, -1, -1, -1, 262 },
-		{ 221, -1, 222, 223, 224, 225, 226, 227, 263 },
-		{ 228, 220, 229, 230, 231, 232, -1, 233, 264 },
-		{ 288, 289, 290, 291, 292, 293, 294, 295, 296 },
-		{ 297, 298, 299, 300, 301, 302, 303, 304, 305 },
-		{ 306, 307, 308, 309, 310, 311, 312, 313, 314 },
-		{ 315, 316, 317, 318, 319, 320, 321, 322, 323 },
-	};
-	public static final int GRID_COLUMNS = GRID.length;
-	public static final int COL_PITCH_ALL = 0, COL_PITCH2 = 1, COL_PW1 = 2, COL_PW2 = 3, COL_WAVE1 = 4,
-			COL_WAVE2 = 5, COL_CUTOFF1 = 6, COL_CUTOFF2 = 7, COL_NOISE = 8, COL_RING = 9, COL_DELAY = 10,
-			COL_LFO1_DEPTH = 11, COL_LFO1_RATE = 12, COL_MIX = 13, COL_LEVEL = 14, COL_LFO2_DEPTH = 15,
-			COL_LFO2_RATE = 16, COL_RESO1 = 17, COL_RESO2 = 18, COL_AMP_ATTACK = 19, COL_AMP_TIME = 20;
-
-	/** STAGE A (throwaway): a voice's table and the global one copied from the grid's cells, as the old read sites read them. */
-	public static void fillFromGrid(final float[] d, final P.OscillatorMode m1, final P.OscillatorMode m2) {
-		java.util.Arrays.fill(d, 0f);
-		for (int c = 0; c < GRID_COLUMNS; c++) {
-			if (c == COL_PITCH_ALL || c == COL_PITCH2 || c == COL_DELAY) continue;
-			for (int r = 0; r < 9; r++) {
-				final int cell = GRID[c][r];
-				if (cell < 0) continue;
-				float v = isPlainCell(cell) ? P.VALC[cell] : P.VALXC[cell];
-				if ((c == COL_CUTOFF1 || c == COL_CUTOFF2) && (r == 0 || r == 1 || r == 8)) v = -v;
-				final int row = gridRow(c, c == COL_PW1 || c == COL_WAVE1 ? m1 : m2);
-				if (row < 0) continue;
-				d[row * W + r] += v;
-			}
-		}
-	}
-
-	/** STAGE A (throwaway): the global table from the grid. */
-	public static void fillGlobalFromGrid() {
-		java.util.Arrays.fill(G, 0f);
-		for (int r = 0; r < 9; r++) {
-			final int cell = GRID[COL_DELAY][r];
-			if (cell >= 0) G[G_DELAY_TIME * W + r] = P.VALXC[cell];
-		}
-	}
-
-	private static int gridRow(final int c, final P.OscillatorMode m) {
-		final int osc = c == COL_PW1 || c == COL_WAVE1 ? 1 : 2;
-		final int base = R_OSC + OSC_ROWS * (osc - 1);
-		final boolean pw = c == COL_PW1 || c == COL_PW2;
-		switch (c) {
-		case COL_PW1: case COL_PW2: case COL_WAVE1: case COL_WAVE2:
-			switch (m) {
-			case BLEP: return pw ? base + O_VA_SHAPE : -1;
-			case WAVETABLE: return pw ? -1 : base + O_TABLE_WAVE;
-			case ADDITIVE: {
-				final int pick = Math.round(P.VAL[osc == 1 ? (pw ? P.ADD1_PW_DEST : P.ADD1_WAVE_DEST)
-						: (pw ? P.ADD2_PW_DEST : P.ADD2_WAVE_DEST)] * 5);
-				return base + O_ADD + pick;
-			}
-			case EXITER: return base + (pw ? O_EXC_POSITION : O_EXC_EXCITE);
-			case FM: return base + (pw ? O_FM_FEEDBACK : O_FM_AMOUNT);
-			case GRANULAR: return base + (pw ? O_GRAN_WIDTH : O_GRAN_POSITION);
-			case WEST: return base + (pw ? O_WEST_INDEX : O_WEST_TIMBRE);
-			default: return -1;
-			}
-		case COL_CUTOFF1: return R_CUTOFF1;
-		case COL_CUTOFF2: return R_CUTOFF2;
-		case COL_NOISE: return R_NOISE;
-		case COL_RING: return R_RING;
-		case COL_LFO1_DEPTH: return R_LFO1_DEPTH;
-		case COL_LFO1_RATE: return R_LFO1_RATE;
-		case COL_MIX: return R_MIX;
-		case COL_LEVEL: return R_LEVEL;
-		case COL_LFO2_DEPTH: return R_LFO2_DEPTH;
-		case COL_LFO2_RATE: return R_LFO2_RATE;
-		case COL_RESO1: return R_RESO1;
-		case COL_RESO2: return R_RESO2;
-		case COL_AMP_ATTACK: return R_AMP_ATTACK;
-		case COL_AMP_TIME: return R_AMP_TIME;
-		default: return -1;
-		}
-	}
-
-	/** the five cells read on the plain centred curve (VALC), not the quartic one */
-	public static boolean isPlainCell(final int cell) {
-		return cell == 100 || cell == 101 || cell == 94 || cell == 95 || cell == 79;
-	}
 }

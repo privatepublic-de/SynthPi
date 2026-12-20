@@ -26,6 +26,7 @@ import org.slf4j.LoggerFactory;
 
 import de.privatepublic.pi.synth.comm.ControlMessageDispatcher;
 import de.privatepublic.pi.synth.comm.MidiPlayback;
+import de.privatepublic.pi.synth.modules.mod.ModMatrix;
 import de.privatepublic.pi.synth.modules.AnalogSynth;
 import de.privatepublic.pi.synth.sync.TempoClock;
 import de.privatepublic.pi.synth.modules.ISynth;
@@ -172,6 +173,8 @@ public class SynthPiAudioClient implements AudioClient {
 		// the random rounds pick samples too: the sound's own come back after
 		final String[] samples = P.currentSamples();
 		try {
+			gridScratch = true;
+			System.arraycopy(P.VAL, 0, cellsSeen, 0, cellsSeen.length);
 			runWarmup();
 		} catch (Throwable t) {
 			// never let the warm-up keep the synth from starting
@@ -185,6 +188,7 @@ public class SynthPiAudioClient implements AudioClient {
 		// too: back to its centre, as setAll does (the UI's Bend strip reads it
 		// on every tune change and showed −100)
 		P.VAL_RAW_MIDI[P.PITCH_BEND] = 8192;
+		ModMatrix.snap(); // the restored slots at once
 		P.LAST_LOADED_PATCH_NAME = patchName;
 		P.LAST_LOADED_PATCH_TAGS = patchTags;
 		P.LAST_LOADED_PATCH_ID = patchId;
@@ -216,6 +220,22 @@ public class SynthPiAudioClient implements AudioClient {
 				}
 			}
 		}
+	}
+
+	/** The warm-up sections route through the old grid's cells (GridSlots.cellsToSlots); the slot tour doesn't. */
+	private static boolean gridScratch = true;
+	/** the grid's cells as last converted */
+	private static final float[] cellsSeen = new float[P.PARAM_STORE_SIZE];
+
+	private static boolean cellsChanged() {
+		boolean changed = false;
+		for (int i = 0; i < P.PARAM_STORE_SIZE; i++) {
+			if (GridSlots.isCell(i) && P.VAL[i] != cellsSeen[i]) {
+				cellsSeen[i] = P.VAL[i];
+				changed = true;
+			}
+		}
+		return changed;
 	}
 
 	private static void warmupRounds(AnalogSynth warm, List<FloatBuffer> buffers, FloatBuffer wL, FloatBuffer wR, int[] chord) {
@@ -269,6 +289,7 @@ public class SynthPiAudioClient implements AudioClient {
 	private static void warmupSettle(AnalogSynth warm, List<FloatBuffer> buffers, FloatBuffer wL, FloatBuffer wR, int[] chord) {
 		final CompilationMXBean jit = ManagementFactory.getCompilationMXBean();
 		final boolean timed = jit != null && jit.isCompilationTimeMonitoringSupported();
+		gridScratch = false; // the slot tour sets the slots itself
 		// The digital delay's line wraps only after 2 s (DelayBase.FREE_SECONDS)
 		// without a switch to it, which resets it; every section above plays it
 		// shorter, and its first wrap threw DigitalDelay.process away after
@@ -338,14 +359,60 @@ public class SynthPiAudioClient implements AudioClient {
 				P.setDirectly(P.CHORUS_TYPE, P.ChorusType.values()[segment % P.ChorusType.values().length].value());
 				P.setDirectly(P.CHORUS_FEEDBACK, .8f);
 				P.setDirectly(P.DELAY_TYPE, fx);
+				final P.OscillatorMode m1 = mode, m2 = modes[(mode.ordinal() + fx) % modes.length];
+				slotTour(segment, m1, m2);
 				noteAll(warm, chord, ShortMessage.NOTE_ON);
-				renderBuffers(warm, buffers, wL, wR, SETTLE_HELD_BUFFERS);
+				renderBuffers(warm, buffers, wL, wR, SETTLE_HELD_BUFFERS / 2);
+				// a slot changes its target under the chord: the fade out and in
+				final int moved = segment % (ModMatrix.SLOTS - 1);
+				P.set(ModMatrix.param(moved, ModMatrix.F_TARGET), ModMatrix.value(SLOT_TOUR_VOICE[(segment + 5) % SLOT_TOUR_VOICE.length]));
+				renderBuffers(warm, buffers, wL, wR, SETTLE_HELD_BUFFERS - SETTLE_HELD_BUFFERS / 2);
 				// another engine on either side while the chord is held
 				P.setModes(modes[(mode.ordinal() + 1) % modes.length], modes[(mode.ordinal() + fx + 2) % modes.length]);
 				renderBuffers(warm, buffers, wL, wR, SETTLE_SWITCHED_BUFFERS);
 				noteAll(warm, chord, ShortMessage.NOTE_OFF);
 				renderBuffers(warm, buffers, wL, wR, SETTLE_RELEASED_BUFFERS);
 			}
+		}
+	}
+
+	/** The voice targets every engine has (ModMatrix), for the slot tour. */
+	private static final int[] SLOT_TOUR_VOICE = { ModMatrix.T_PITCH, ModMatrix.T_PITCH1, ModMatrix.T_PITCH2,
+		ModMatrix.T_MIX, ModMatrix.T_RING, ModMatrix.T_NOISE, ModMatrix.T_CUTOFF1, ModMatrix.T_CUTOFF2,
+		ModMatrix.T_RESO1, ModMatrix.T_RESO2, ModMatrix.T_LFO1_DEPTH, ModMatrix.T_LFO1_RATE, ModMatrix.T_LFO2_DEPTH,
+		ModMatrix.T_LFO2_RATE, ModMatrix.T_LEVEL, ModMatrix.T_AMP_ATTACK, ModMatrix.T_AMP_TIME };
+	/** each engine's targets in phase 1 (k of ModMatrix.oscTarget), P.OscillatorMode order */
+	private static final int[][] SLOT_TOUR_ENGINE = { { 0 }, { 0 }, { 0, 1, 2, 3, 4, 5 }, { 0, 1 }, { 0, 1 }, { 0, 1 }, { 0, 1 } };
+	private static final int[] SLOT_TOUR_GLOBAL_SOURCES = { ModMatrix.S_LFO1, ModMatrix.S_LFO2, ModMatrix.S_WHEEL,
+		ModMatrix.S_PRESS, ModMatrix.S_TURING };
+
+	/**
+	 * The slot tour (ModMatrix): all 12 slots routed for a settle tour's
+	 * segment, the sources, vias and Invert going round over the segments
+	 * (every code the engine knows comes up, as source and as via), the
+	 * engine targets of both oscillators first, then the voice's, the last
+	 * slot on a global target. A code the tours never fill is a branch C2
+	 * never saw: the fill and the read sites have none, but the slots' fade
+	 * has (P.interpolate), and the depths' paths do.
+	 */
+	private static void slotTour(final int segment, final P.OscillatorMode m1, final P.OscillatorMode m2) {
+		final List<Integer> targets = new ArrayList<>();
+		for (final int k : SLOT_TOUR_ENGINE[m1.ordinal()]) targets.add(ModMatrix.oscTarget(1, m1, k));
+		for (final int k : SLOT_TOUR_ENGINE[m2.ordinal()]) targets.add(ModMatrix.oscTarget(2, m2, k));
+		for (int i = 0; targets.size() < ModMatrix.SLOTS - 1; i++) {
+			targets.add(SLOT_TOUR_VOICE[(segment * 7 + i) % SLOT_TOUR_VOICE.length]);
+		}
+		for (int sl = 0; sl < ModMatrix.SLOTS; sl++) {
+			final boolean global = sl == ModMatrix.SLOTS - 1;
+			final int source = global ? SLOT_TOUR_GLOBAL_SOURCES[segment % SLOT_TOUR_GLOBAL_SOURCES.length]
+					: 1 + (sl + segment) % (ModMatrix.SOURCES - 1);
+			final int via = global ? (segment % 2 == 0 ? ModMatrix.S_NONE : ModMatrix.S_WHEEL)
+					: (sl * 5 + segment) % ModMatrix.SOURCES;
+			P.setNow(ModMatrix.param(sl, ModMatrix.F_SOURCE), ModMatrix.value(source));
+			P.setNow(ModMatrix.param(sl, ModMatrix.F_TARGET), ModMatrix.value(global ? ModMatrix.T_DELAY_TIME : targets.get(sl)));
+			P.setNow(ModMatrix.param(sl, ModMatrix.F_DEPTH), (sl + segment) % 2 == 0 ? .64f : .38f);
+			P.setNow(ModMatrix.param(sl, ModMatrix.F_VIA), ModMatrix.value(via));
+			P.setNow(ModMatrix.param(sl, ModMatrix.F_INVERT), (sl + segment) % 3 == 0 ? 1f : 0f);
 		}
 	}
 
@@ -841,6 +908,10 @@ public class SynthPiAudioClient implements AudioClient {
 	}
 
 	private static void renderBuffers(AnalogSynth warm, List<FloatBuffer> buffers, FloatBuffer wL, FloatBuffer wR, int count) {
+		// the sections below still route by the old grid's cells (their
+		// scratch): the slots follow them, through the fade, when a section
+		// changed one (a loaded patch keeps its own slots)
+		if (gridScratch && cellsChanged()) GridSlots.cellsToSlots(false);
 		for (int i = 0; i < count; i++) {
 			wL.rewind();
 			wR.rewind();

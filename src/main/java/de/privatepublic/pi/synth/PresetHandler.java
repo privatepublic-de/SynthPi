@@ -221,9 +221,20 @@ public class PresetHandler {
 	 *   <li>22 — a seventh engine, West, appended: {@code OSC_MODE} and
 	 *       {@code OSC2_MODE} step in sixths (n/6, were n/5); older loads keep
 	 *       their engines ({@link #modeFrom21}).</li>
+	 *   <li>23 — the modulation grid (174 cells) became 12 routing slots
+	 *       (ModMatrix, patches/MODMATRIX.md): every cell with an effect is a
+	 *       slot, in column order, the deepest 12 kept; LFO and Turing depths
+	 *       turned over where the grid ran against the shape's name and the
+	 *       bars, the plain-curve cells on the quartic one, Pitch All
+	 *       (linear) and Pitch 2's LFOs and Turing (unipolar) on the
+	 *       exponential pitch law, their constant half a shift of OSC 2's
+	 *       Tune ({@link GridSlots#toSlots}).</li>
 	 * </ul>
 	 */
-	public static final int CURRENT_PATCH_VERSION = 22;
+	public static final int CURRENT_PATCH_VERSION = 23;
+
+	/** What the last format 23 conversion did (the load's notice, the audit). */
+	public static volatile GridSlots.Report lastMigration = null;
 
 	/** Brings a patch's assembled parameter values (defaults + its own) from
 	 * {@code version} up to {@link #CURRENT_PATCH_VERSION}. */
@@ -330,9 +341,28 @@ public class PresetHandler {
 			v[P.CHORUS_TYPE] = v[P.CHORUS_TYPE] > 0 ? P.ChorusType.ENSEMBLE.value() : P.ChorusType.SWEEP.value();
 		}
 		if (version < 22) {
-			// last: the steps above read the engine values of their own format
+			// the steps above read the engine values of their own format
 			v[P.OSC_MODE] = modeFrom21(v[P.OSC_MODE]);
 			v[P.OSC2_MODE] = modeFrom21(v[P.OSC2_MODE]);
+		}
+		lastMigration = null;
+		if (version < 23) {
+			// last: reads the grid and the engines as format 22 has them
+			final GridSlots.Report r = GridSlots.toSlots(v);
+			lastMigration = r;
+			if (r.dropped > 0) {
+				log.warn("Patch format 23: {} ({})", r.notice(), String.join("; ", r.lines));
+			}
+		}
+	}
+
+	/** After a load: says so on the patch button when routings didn't fit into the slots. */
+	private static void migrationNotice(final String name) {
+		final GridSlots.Report r = lastMigration;
+		lastMigration = null;
+		if (r != null && r.notice() != null) {
+			SynthPi.uiMessage(name + ": " + r.notice() + ".");
+			ControlMessageDispatcher.INSTANCE.sendToAll("/patch/notice=" + r.notice());
 		}
 	}
 
@@ -1025,6 +1055,7 @@ public class PresetHandler {
 		}
 		keepEditedSound();
 		P.setAllAtBufferStart(patchValues(patch));
+		migrationNotice(patch.name);
 		applySamples(patch.samples);
 		P.markPatchClean();
 		P.LAST_PATCH_LOAD_NANOS = System.nanoTime();

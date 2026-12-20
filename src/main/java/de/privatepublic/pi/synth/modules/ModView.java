@@ -4,6 +4,7 @@ import de.privatepublic.pi.synth.modules.osc.GranularOscillator;
 import de.privatepublic.pi.synth.P;
 import de.privatepublic.pi.synth.modules.fx.MultiModeFilter;
 import de.privatepublic.pi.synth.modules.mod.LFO;
+import de.privatepublic.pi.synth.modules.mod.ModMatrix;
 
 /**
  * Where modulation puts the controls right now, for the live marks of the web
@@ -12,8 +13,11 @@ import de.privatepublic.pi.synth.modules.mod.LFO;
  * runs on (a mark may mix two neighbouring chunks: fine for a display).
  *
  * The laws are the engine's, worked out again here from the sources and the
- * matrix depths: a change of how a target sums its column (oscillators,
- * AnalogSynthVoice, MultiModeFilter, LFO, the delays) belongs here too.
+ * modulation slots (ModMatrix): a change of how a target reads its row
+ * (oscillators, AnalogSynthVoice, MultiModeFilter, LFO, the delays) belongs
+ * here too. A slot's reach is its source's reach times its depth times its
+ * via's reach (0..1, inverted or not); live, the newest voice's value times
+ * its via's value. Slots on another engine's controls count for nothing.
  *
  * One voice is shown: the newest held one, else the newest still sounding.
  * An LFO faster than {@link #FAST_HZ} would only alias at thirty values a second:
@@ -33,105 +37,31 @@ public final class ModView {
 	/** a move smaller than this isn't sent: below a pixel on the Pi */
 	private static final float STEPS = 250f;
 
-	// sources, in the matrix's row order (matrix.js)
-	private static final int LFO1 = 0, LFO2 = 1, ENV1 = 2, ENV2 = 3, WHEEL = 4, PRESS = 5, VEL = 6, KEY = 7, TURING = 8, SOURCES = 9;
-	// targets: the matrix's column numbers (0 Pitch All has no control; 19, 20 are read at note-on / off only)
-	private static final int PITCH2 = 1, PW1 = 2, WAVE1 = 4, CUT1 = 6, NOISE = 8, RING = 9, DELAY = 10,
-			DEPTH1 = 11, RATE1 = 12, MIX = 13, VOL = 14, DEPTH2 = 15, RATE2 = 16, RES1 = 17, COLUMNS = 19;
+	// sources: the slots' codes; values as the shapes are named (the LFOs turned over)
+	private static final int NONE = ModMatrix.S_NONE, LFO1 = ModMatrix.S_LFO1, LFO2 = ModMatrix.S_LFO2,
+			ENV1 = ModMatrix.S_ENV1, ENV2 = ModMatrix.S_ENV2, WHEEL = ModMatrix.S_WHEEL, PRESS = ModMatrix.S_PRESS,
+			VEL = ModMatrix.S_VEL, KEY = ModMatrix.S_KEY, TURING = ModMatrix.S_TURING, AMP = ModMatrix.S_AMP_ENV,
+			RANDOM = ModMatrix.S_RANDOM, GATE = ModMatrix.S_GATE, FENV1 = ModMatrix.S_FILTER_ENV1,
+			FENV2 = ModMatrix.S_FILTER_ENV2, SOURCES = ModMatrix.SOURCES;
+	/** the voice's sources but the LFOs (an LFO Depth's first stage, the cutoff's additive part) */
+	private static final int[] NOT_LFOS = { ENV1, ENV2, WHEEL, PRESS, VEL, KEY, TURING, AMP, RANDOM, GATE, FENV1, FENV2 };
+	private static final int[] ALL = { LFO1, LFO2, ENV1, ENV2, WHEEL, PRESS, VEL, KEY, TURING, AMP, RANDOM, GATE, FENV1, FENV2 };
+	/** the cutoff's additive part (Hz) and its factor */
+	private static final int[] CUT_ADD = { ENV1, ENV2, WHEEL, PRESS, VEL, KEY, AMP, RANDOM, GATE, FENV1, FENV2 };
+	private static final int[] CUT_MUL = { LFO1, LFO2, TURING };
+	/** what Excite reads at note-on (ExciterOscillator.trigger) */
+	private static final int[] EXCITE_SOURCES = { LFO1, LFO2, WHEEL, VEL, KEY, TURING, RANDOM };
+	/** the global sources (the FX) */
+	private static final int[] GLOBALS = { LFO1, LFO2, WHEEL, PRESS, TURING };
 
-	/** [source][column]: the depth's parameter, -1 = no such routing */
-	private static final int[][] DEPTH = {
-		{ -1, P.MOD_PITCH2_AMOUNT, P.MOD_PW1_AMOUNT, P.MOD_PW2_AMOUNT, P.MOD_WAVE1_AMOUNT, P.MOD_WAVE2_AMOUNT,
-			P.MOD_FILTER1_AMOUNT, P.MOD_FILTER2_AMOUNT, P.MOD_LFO_NOISE_AMOUNT, P.MOD_LFO_RING_AMOUNT, P.MOD_DELAY_TIME_AMOUNT,
-			-1, P.MOD_LFO_LFORATE_AMOUNT, P.MOD_LFO_OSC2VOL_AMOUNT, P.MOD_VOL_AMOUNT, P.MOD_LFO_LFO2AMT_AMOUNT, P.MOD_LFO_LFO2RATE_AMOUNT,
-			P.MOD_LFO_RES1_AMOUNT, P.MOD_LFO_RES2_AMOUNT },
-		{ -1, P.MOD_LFO2_PITCH2_AMOUNT, P.MOD_LFO2_PW1_AMOUNT, P.MOD_LFO2_PW2_AMOUNT, P.MOD_LFO2_WAVE1_AMOUNT, P.MOD_LFO2_WAVE2_AMOUNT,
-			P.MOD_LFO2_FILTER1_AMOUNT, P.MOD_LFO2_FILTER2_AMOUNT, P.MOD_LFO2_NOISE_AMOUNT, P.MOD_LFO2_RING_AMOUNT, P.MOD_LFO2_DELAY_AMOUNT,
-			P.MOD_LFO2_LFOAMT_AMOUNT, P.MOD_LFO2_LFORATE_AMOUNT, P.MOD_LFO2_OSC2VOL_AMOUNT, P.MOD_LFO2_VOL_AMOUNT, -1, P.MOD_LFO2_LFO2RATE_AMOUNT,
-			P.MOD_LFO2_RES1_AMOUNT, P.MOD_LFO2_RES2_AMOUNT },
-		{ -1, P.MOD_ENV1_PITCH2_AMOUNT, P.MOD_ENV1_PW1_AMOUNT, P.MOD_ENV1_PW2_AMOUNT, P.MOD_ENV1_WAVE_AMOUNT, P.MOD_ENV1_WAVE2_AMOUNT,
-			P.MOD_ENV1_FILTER1_AMOUNT, P.MOD_ENV1_FILTER2_AMOUNT, P.MOD_ENV1_NOISE_AMOUNT, P.MOD_ENV1_AM_AMOUNT, -1,
-			P.MOD_ENV1_LFOAMT_AMOUNT, P.MOD_ENV1_LFORATE_AMOUNT, P.MOD_ENV1_OSC2VOL_AMOUNT, -1, P.MOD_ENV1_LFO2AMT_AMOUNT, P.MOD_ENV1_LFO2RATE_AMOUNT,
-			P.MOD_ENV1_RES1_AMOUNT, P.MOD_ENV1_RES2_AMOUNT },
-		{ -1, P.MOD_ENV2_PITCH2_AMOUNT, P.MOD_ENV2_PW1_AMOUNT, P.MOD_ENV2_PW2_AMOUNT, P.MOD_ENV2_WAVE1_AMOUNT, P.MOD_ENV2_WAVE2_AMOUNT,
-			P.MOD_ENV2_FILTER_AMOUNT, P.MOD_ENV2_FILTER2_AMOUNT, P.MOD_ENV2_NOISE_AMOUNT, P.MOD_ENV2_RING_AMOUNT, -1,
-			P.MOD_ENV2_LFOAMT_AMOUNT, P.MOD_ENV2_LFORATE_AMOUNT, P.MOD_ENV2_OSC2_VOL_AMOUNT, -1, P.MOD_ENV2_LFO2AMT_AMOUNT, P.MOD_ENV2_LFO2RATE_AMOUNT,
-			P.MOD_ENV2_RES1_AMOUNT, P.MOD_ENV2_RES2_AMOUNT },
-		{ -1, P.MOD_WHEEL_PITCH2_AMOUNT, P.MOD_WHEEL_PW1_AMOUNT, P.MOD_WHEEL_PW2_AMOUNT, P.MOD_WHEEL_WAVE1_AMOUNT, P.MOD_WHEEL_WAVE2_AMOUNT,
-			P.MOD_WHEEL_FILTER1_AMOUNT, P.MOD_WHEEL_FILTER2_AMOUNT, P.MOD_WHEEL_NOISE_AMOUNT, P.MOD_WHEEL_RING_AMOUNT, P.MOD_WHEEL_DELAY_AMOUNT,
-			P.MOD_WHEEL_LFOAMT_AMOUNT, P.MOD_WHEEL_LFORATE_AMOUNT, P.MOD_WHEEL_OSC2VOL_AMOUNT, P.MOD_WHEEL_VOL_AMOUNT, P.MOD_WHEEL_LFO2AMT_AMOUNT, P.MOD_WHEEL_LFO2RATE_AMOUNT,
-			P.MOD_WHEEL_RES1_AMOUNT, P.MOD_WHEEL_RES2_AMOUNT },
-		{ -1, P.MOD_PRESS_PITCH2_AMOUNT, P.MOD_PRESS_PW1_AMOUNT, P.MOD_PRESS_PW2_AMOUNT, P.MOD_PRESS_WAVE1_AMOUNT, P.MOD_PRESS_WAVE2_AMOUNT,
-			P.MOD_PRESS_FILTER_AMOUNT, P.MOD_PRESS_FILTER2_AMOUNT, P.MOD_PRESS_NOISE_AMOUNT, P.MOD_PRESS_RING_AMOUNT, P.MOD_PRESS_DELAY_AMOUNT,
-			P.MOD_PRESS_LFOAMT_AMOUNT, P.MOD_PRESS_LFO_AMOUNT, P.MOD_PRESS_OSC2VOL_AMOUNT, -1, P.MOD_PRESS_LFO2AMT_AMOUNT, P.MOD_PRESS_LFO2RATE_AMOUNT,
-			P.MOD_PRESS_RES1_AMOUNT, P.MOD_PRESS_RES2_AMOUNT },
-		{ -1, -1, P.MOD_VEL_PW1_AMOUNT, P.MOD_VEL_PW2_AMOUNT, P.MOD_VEL_WAVE1_AMOUNT, P.MOD_VEL_WAVE2_AMOUNT,
-			P.MOD_VEL_FILTER1_AMOUNT, P.MOD_VEL_FILTER2_AMOUNT, P.MOD_VEL_NOISE_AMOUNT, P.MOD_VEL_RING_AMOUNT, -1,
-			P.MOD_VEL_LFOAMT_AMOUNT, -1, P.MOD_VEL_OSC2VOL_AMOUNT, -1, P.MOD_VEL_LFO2AMT_AMOUNT, -1,
-			P.MOD_VEL_RES1_AMOUNT, P.MOD_VEL_RES2_AMOUNT },
-		{ -1, P.MOD_KEY_PITCH2_AMOUNT, P.MOD_KEY_PW1_AMOUNT, P.MOD_KEY_PW2_AMOUNT, P.MOD_KEY_WAVE1_AMOUNT, P.MOD_KEY_WAVE2_AMOUNT,
-			P.MOD_KEY_FILTER1_AMOUNT, P.MOD_KEY_FILTER2_AMOUNT, P.MOD_KEY_NOISE_AMOUNT, P.MOD_KEY_RING_AMOUNT, -1,
-			P.MOD_KEY_LFOAMT_AMOUNT, P.MOD_KEY_LFORATE_AMOUNT, P.MOD_KEY_OSC2VOL_AMOUNT, -1, P.MOD_KEY_LFO2AMT_AMOUNT, P.MOD_KEY_LFO2RATE_AMOUNT,
-			P.MOD_KEY_RES1_AMOUNT, P.MOD_KEY_RES2_AMOUNT },
-		{ -1, P.MOD_TURING_PITCH2_AMOUNT, P.MOD_TURING_PW1_AMOUNT, P.MOD_TURING_PW2_AMOUNT, P.MOD_TURING_WAVE1_AMOUNT, P.MOD_TURING_WAVE2_AMOUNT,
-			P.MOD_TURING_FILTER1_AMOUNT, P.MOD_TURING_FILTER2_AMOUNT, P.MOD_TURING_NOISE_AMOUNT, P.MOD_TURING_RING_AMOUNT, P.MOD_TURING_DELAY_AMOUNT,
-			P.MOD_TURING_LFOAMT_AMOUNT, P.MOD_TURING_LFORATE_AMOUNT, P.MOD_TURING_OSC2VOL_AMOUNT, P.MOD_TURING_VOL_AMOUNT, P.MOD_TURING_LFO2AMT_AMOUNT, P.MOD_TURING_LFO2RATE_AMOUNT,
-			P.MOD_TURING_RES1_AMOUNT, P.MOD_TURING_RES2_AMOUNT },
-	};
+	/** rows: a voice's table rows (ModMatrix), and the delay's after them */
+	private static final int DELAY = ModMatrix.ROWS, ROWS = ModMatrix.ROWS + 1;
 
 	/** the additive controls of each oscillator, in AdditiveOscillator's order */
 	private static final int[][] ADD = {
 		{ P.OSC1_WAVE, P.OSC1_PULSE_WIDTH, P.ADD1_FORMANT, P.ADD1_FOCUS, P.ADD1_STRETCH, P.ADD1_COMB },
 		{ P.OSC2_WAVE, P.OSC2_PULSE_WIDTH, P.ADD2_FORMANT, P.ADD2_FOCUS, P.ADD2_STRETCH, P.ADD2_COMB },
 	};
-
-	private static boolean routed(final int source, final int column) {
-		final int ix = DEPTH[source][column];
-		return ix >= 0 && Math.abs(P.VAL[ix] - 0.5f) > NEUTRAL;
-	}
-
-	private static boolean routed(final int column) {
-		for (int s = 0; s < SOURCES; s++) if (routed(s, column)) return true;
-		return false;
-	}
-
-	/** a depth as the engine reads it: Env 1 / 2 on the PW columns and Env 1 on
-	 * the ring take the plain centred curve, everything else the quartic one */
-	private static float depth(final int source, final int column) {
-		final int ix = DEPTH[source][column];
-		if (ix < 0) return 0f;
-		final boolean plain = (column == PW1 || column == PW1 + 1) && (source == ENV1 || source == ENV2)
-				|| column == RING && source == ENV1;
-		return plain ? P.VALC[ix] : P.VALXC[ix];
-	}
-
-	/** One state of the sources (the LFOs and the Turing machine with their
-	 * amount), or the low and high end of each for the ranges. */
-	private static final class Sources {
-		final float[] lo = new float[SOURCES], hi = new float[SOURCES];
-		float amount1, amount2;
-
-		void set(final int s, final float v) {
-			lo[s] = hi[s] = v;
-		}
-
-		void set(final int s, final float l, final float h) {
-			lo[s] = l;
-			hi[s] = h;
-		}
-
-		/** lowest / highest sum of sources from..to in a column, in out */
-		void sum(final int column, final int from, final int to, final float[] out) {
-			float l = 0, h = 0;
-			for (int s = from; s <= to; s++) {
-				final float d = depth(s, column), a = lo[s] * d, b = hi[s] * d;
-				l += Math.min(a, b);
-				h += Math.max(a, b);
-			}
-			out[0] = l;
-			out[1] = h;
-		}
-	}
 
 	private static float clamp01(final float v) {
 		return v > 0 ? (v < 1 ? v : 1) : 0; // NaN: 0
@@ -146,6 +76,88 @@ public final class ModView {
 		return e == null ? null : e.newestVoice();
 	}
 
+	/** One state of the sources and of the slots' depths: each source's low and
+	 * high value (a value now, or its reach), each slot's depth times its via
+	 * (now, or over its reach) summed per source and row. */
+	private static final class Sources {
+		final float[] lo = new float[SOURCES], hi = new float[SOURCES];
+		/** the via's value now per source code (live); null: its reach 0..1 */
+		float[] via;
+		final float[][] dLo = new float[SOURCES][ROWS], dHi = new float[SOURCES][ROWS];
+		final boolean[] routed = new boolean[ROWS];
+		float amount1, amount2;
+
+		void set(final int s, final float v) {
+			lo[s] = hi[s] = v;
+		}
+
+		void set(final int s, final float l, final float h) {
+			lo[s] = l;
+			hi[s] = h;
+		}
+
+		/** the slots' depths: the stored slots, per row, the idle ones left out */
+		void slots() {
+			for (int sl = 0; sl < ModMatrix.SLOTS; sl++) {
+				final int src = ModMatrix.code(P.VAL[ModMatrix.param(sl, ModMatrix.F_SOURCE)]);
+				final int tgt = ModMatrix.code(P.VAL[ModMatrix.param(sl, ModMatrix.F_TARGET)]);
+				final int viaSrc = ModMatrix.code(P.VAL[ModMatrix.param(sl, ModMatrix.F_VIA)]);
+				final boolean inv = P.VAL[ModMatrix.param(sl, ModMatrix.F_INVERT)] >= .5f;
+				final float dv = P.VAL[ModMatrix.param(sl, ModMatrix.F_DEPTH)];
+				if (src <= NONE || src >= SOURCES || viaSrc >= SOURCES || Math.abs(dv - .5f) <= NEUTRAL) continue;
+				final float d = P.VALXC[ModMatrix.param(sl, ModMatrix.F_DEPTH)];
+				float vLo = 1, vHi = 1;
+				if (viaSrc != NONE) {
+					if (via != null) {
+						vLo = vHi = inv ? 1 - via[viaSrc] : via[viaSrc];
+					}
+					else {
+						vLo = 0;
+					}
+				}
+				final float a = d * vLo, b = d * vHi;
+				final int g = ModMatrix.globalRow(tgt);
+				if (g == ModMatrix.G_DELAY_TIME) {
+					if (ModMatrix.GLOBAL_SOURCE[src] && (viaSrc == NONE || ModMatrix.GLOBAL_SOURCE[viaSrc])) add(src, DELAY, a, b);
+					continue;
+				}
+				final int r = ModMatrix.voiceRow(tgt), r2 = ModMatrix.voiceRow2(tgt);
+				if (r != ModMatrix.R_SPARE) add(src, r, a, b);
+				if (r2 != ModMatrix.R_SPARE) add(src, r2, a, b);
+			}
+		}
+
+		private void add(final int src, final int row, final float a, final float b) {
+			dLo[src][row] += Math.min(a, b);
+			dHi[src][row] += Math.max(a, b);
+			routed[row] = true;
+		}
+
+		/** lowest / highest sum of these sources on a row, in out */
+		void sum(final int row, final int[] sources, final float[] out) {
+			float l = 0, h = 0;
+			for (final int s : sources) {
+				final float d0 = dLo[s][row], d1 = dHi[s][row];
+				if (d0 == 0 && d1 == 0) continue;
+				final float p0 = lo[s] * d0, p1 = lo[s] * d1, p2 = hi[s] * d0, p3 = hi[s] * d1;
+				l += Math.min(Math.min(p0, p1), Math.min(p2, p3));
+				h += Math.max(Math.max(p0, p1), Math.max(p2, p3));
+			}
+			out[0] = l;
+			out[1] = h;
+		}
+
+		/** the depth of one source on a row, at its far end (live: its value) */
+		float depth(final int s, final int row) {
+			return Math.abs(dHi[s][row]) > Math.abs(dLo[s][row]) ? dHi[s][row] : dLo[s][row];
+		}
+	}
+
+	/** a row of an oscillator's engine targets (ModMatrix), as table row numbers */
+	private static int oscRow(final int n, final int o) {
+		return ModMatrix.R_OSC + ModMatrix.OSC_ROWS * n + o;
+	}
+
 	/** the sources as they are now; fast LFOs in their middle */
 	private static void readLive(final Sources s, final AnalogSynthVoice v) {
 		final float l1 = v.lfo(1).viewHz() > FAST_HZ ? v.lfo(1).viewMiddle() : v.lfo(1).bufferedValueAt(0);
@@ -157,30 +169,49 @@ public final class ModView {
 		s.set(VEL, v.noteVelocity());
 		s.set(KEY, v.keyNorm());
 		s.set(TURING, v.turingValue());
-		// the LFOs' amounts (AnalogSynthVoice.process), each also by the other LFO
+		s.set(AMP, v.ampEnvValue());
+		s.set(RANDOM, v.randomValue());
+		s.set(GATE, v.gateValue());
+		s.set(FENV1, v.filter(1).viewEnv());
+		s.set(FENV2, v.filter(2).viewEnv());
+		// the vias now: (x + 1) / 2 for the bipolar ones, the LFOs as named, without their Depth
+		final float[] via = new float[SOURCES];
+		via[NONE] = 1;
+		for (final int src : ALL) via[src] = ModMatrix.BIPOLAR[src] ? (s.lo[src] + 1) * .5f : s.lo[src];
+		via[LFO1] = (1 - l1) * .5f;
+		via[LFO2] = (1 - l2) * .5f;
+		s.via = via;
+		s.slots();
+		// the LFOs' amounts (AnalogSynthVoice.process): the other sources first,
+		// then both LFOs on each Depth from those
 		final float[] sum = new float[2];
-		s.sum(DEPTH1, ENV1, TURING, sum);
+		s.sum(ModMatrix.R_LFO1_DEPTH, NOT_LFOS, sum);
 		final float a1 = P.VAL[P.MOD_AMOUNT_BASE] + sum[0];
-		s.sum(DEPTH2, ENV1, TURING, sum);
+		s.sum(ModMatrix.R_LFO2_DEPTH, NOT_LFOS, sum);
 		final float a2 = P.VAL[P.LFO2_AMOUNT_BASE] + sum[0];
-		s.amount1 = clamp01(a1 + l2 * clamp01(a2) * depth(LFO2, DEPTH1));
-		s.amount2 = clamp01(a2 + l1 * clamp01(a1) * depth(LFO1, DEPTH2));
-		s.set(LFO1, l1 * s.amount1);
-		s.set(LFO2, l2 * s.amount2);
+		// named: −raw
+		s.amount1 = clamp01(a1 - l2 * clamp01(a2) * s.depth(LFO2, ModMatrix.R_LFO1_DEPTH) - l1 * clamp01(a1) * s.depth(LFO1, ModMatrix.R_LFO1_DEPTH));
+		s.amount2 = clamp01(a2 - l1 * clamp01(a1) * s.depth(LFO1, ModMatrix.R_LFO2_DEPTH) - l2 * clamp01(a2) * s.depth(LFO2, ModMatrix.R_LFO2_DEPTH));
+		s.set(LFO1, -l1 * s.amount1);
+		s.set(LFO2, -l2 * s.amount2);
 	}
 
 	/** how far each source can go with the patch as it is */
 	private static void readReach(final Sources s) {
-		for (int i = ENV1; i <= VEL; i++) s.set(i, 0, 1);
+		for (final int src : ALL) s.set(src, 0, 1);
 		s.set(KEY, -1, 1);
 		s.set(TURING, -1, 1);
+		s.set(RANDOM, -1, 1);
+		s.via = null;
+		s.slots();
 		final float[] sum = new float[2];
-		s.sum(DEPTH1, ENV1, TURING, sum);
-		s.amount1 = clamp01(P.VAL[P.MOD_AMOUNT_BASE] + sum[1] + Math.abs(depth(LFO2, DEPTH1)));
-		s.sum(DEPTH2, ENV1, TURING, sum);
-		s.amount2 = clamp01(P.VAL[P.LFO2_AMOUNT_BASE] + sum[1] + Math.abs(depth(LFO1, DEPTH2)));
-		s.set(LFO1, LFO.viewLow(P.VAL[P.MOD_LFO_TYPE]) * s.amount1, s.amount1);
-		s.set(LFO2, LFO.viewLow(P.VAL[P.LFO2_TYPE]) * s.amount2, s.amount2);
+		s.sum(ModMatrix.R_LFO1_DEPTH, NOT_LFOS, sum);
+		s.amount1 = clamp01(P.VAL[P.MOD_AMOUNT_BASE] + sum[1] + Math.abs(s.depth(LFO2, ModMatrix.R_LFO1_DEPTH)) + Math.abs(s.depth(LFO1, ModMatrix.R_LFO1_DEPTH)));
+		s.sum(ModMatrix.R_LFO2_DEPTH, NOT_LFOS, sum);
+		s.amount2 = clamp01(P.VAL[P.LFO2_AMOUNT_BASE] + sum[1] + Math.abs(s.depth(LFO1, ModMatrix.R_LFO2_DEPTH)) + Math.abs(s.depth(LFO2, ModMatrix.R_LFO2_DEPTH)));
+		// named: −raw, raw from its shape's lowest to 1
+		s.set(LFO1, -s.amount1, -LFO.viewLow(P.VAL[P.MOD_LFO_TYPE]) * s.amount1);
+		s.set(LFO2, -s.amount2, -LFO.viewLow(P.VAL[P.LFO2_TYPE]) * s.amount2);
 	}
 
 	/** writes "path:pos" or "path:low:high" entries, positions as the faders' 0..1 */
@@ -213,81 +244,63 @@ public final class ModView {
 		}
 	}
 
-	/** fader + column, the law of most targets */
-	private static void plain(final Out out, final Sources s, final int column, final int param) {
-		if (!routed(column)) return;
+	/** fader + row, the law of most targets */
+	private static void plain(final Out out, final Sources s, final int row, final int param) {
+		if (!s.routed[row]) return;
 		final float[] sum = new float[2];
-		s.sum(column, LFO1, TURING, sum);
+		s.sum(row, ALL, sum);
 		out.put(param, P.VAL[param] + sum[0], P.VAL[param] + sum[1]);
 	}
 
 	/** ExciterOscillator.trigger: Excite is read at note-on, so it has a range
-	 * but no live mark. The global LFOs, the Turing machine, Wheel, Velocity
-	 * and Key move it (not the envelopes or pressure), on the centred scale
+	 * but no live mark. The global LFOs (at their Depth knobs), the Turing
+	 * machine, Wheel, Velocity, Key and Random move it, on the centred scale
 	 * (VALC): half their sum in fader travel. */
-	private static void excite(final Out out, final Sources s, final int column, final int param) {
-		float lo = 0, hi = 0;
-		boolean any = false;
-		for (final int src : EXCITE_SOURCES) {
-			if (!routed(src, column)) continue;
-			any = true;
-			final float d = depth(src, column), a = s.lo[src] * d, b = s.hi[src] * d;
-			lo += Math.min(a, b);
-			hi += Math.max(a, b);
-		}
-		if (any) out.put(param, P.VAL[param] + .5f * lo, P.VAL[param] + .5f * hi);
+	private static void excite(final Out out, final Sources s, final int row, final int param) {
+		if (!s.routed[row]) return;
+		final float[] lo = s.lo.clone(), hi = s.hi.clone();
+		s.set(LFO1, -P.VAL[P.MOD_AMOUNT_BASE], -LFO.viewLow(P.VAL[P.MOD_LFO_TYPE]) * P.VAL[P.MOD_AMOUNT_BASE]);
+		s.set(LFO2, -P.VAL[P.LFO2_AMOUNT_BASE], -LFO.viewLow(P.VAL[P.LFO2_TYPE]) * P.VAL[P.LFO2_AMOUNT_BASE]);
+		final float[] sum = new float[2];
+		s.sum(row, EXCITE_SOURCES, sum);
+		System.arraycopy(lo, 0, s.lo, 0, lo.length);
+		System.arraycopy(hi, 0, s.hi, 0, hi.length);
+		if (sum[0] != 0 || sum[1] != 0) out.put(param, P.VAL[param] + .5f * sum[0], P.VAL[param] + .5f * sum[1]);
 	}
 
-	/** the sources Excite reads (layout.js SHAPE_SOURCES) */
-	private static final int[] EXCITE_SOURCES = { LFO1, LFO2, WHEEL, VEL, KEY, TURING };
-
 	private static void oscillator(final Out out, final Sources s, final int n, final P.OscillatorMode mode) {
-		final int pw = PW1 + n, wave = WAVE1 + n;
 		switch (mode) {
 		case BLEP: {
-			if (!routed(pw)) return;
+			final int row = oscRow(n, ModMatrix.O_VA_SHAPE);
+			if (!s.routed[row]) return;
 			final int param = n == 0 ? P.OSC1_PULSE_WIDTH : P.OSC2_PULSE_WIDTH;
 			final float[] sum = new float[2];
-			s.sum(pw, LFO1, TURING, sum);
+			s.sum(row, ALL, sum);
 			out.put(param, Math.max(.05f, Math.min(.95f, P.VAL[param] + sum[0])), Math.max(.05f, Math.min(.95f, P.VAL[param] + sum[1])));
 			return;
 		}
 		case WAVETABLE:
-			plain(out, s, wave, n == 0 ? P.OSC1_WAVE : P.OSC2_WAVE);
+			plain(out, s, oscRow(n, ModMatrix.O_TABLE_WAVE), n == 0 ? P.OSC1_WAVE : P.OSC2_WAVE);
 			return;
 		case EXITER:
-			plain(out, s, pw, n == 0 ? P.EXC1_POSITION : P.EXC2_POSITION);
-			if (out.range) excite(out, s, wave, n == 0 ? P.OSC1_WAVE : P.EXC2_EXCITE);
+			plain(out, s, oscRow(n, ModMatrix.O_EXC_POSITION), n == 0 ? P.EXC1_POSITION : P.EXC2_POSITION);
+			if (out.range) excite(out, s, oscRow(n, ModMatrix.O_EXC_EXCITE), n == 0 ? P.OSC1_WAVE : P.EXC2_EXCITE);
 			return;
 		case FM:
-			plain(out, s, wave, n == 0 ? P.FM1_AMOUNT : P.FM2_AMOUNT);
-			plain(out, s, pw, n == 0 ? P.FM1_FEEDBACK : P.FM2_FEEDBACK);
+			plain(out, s, oscRow(n, ModMatrix.O_FM_AMOUNT), n == 0 ? P.FM1_AMOUNT : P.FM2_AMOUNT);
+			plain(out, s, oscRow(n, ModMatrix.O_FM_FEEDBACK), n == 0 ? P.FM1_FEEDBACK : P.FM2_FEEDBACK);
 			return;
-		case WEST: // WestOscillator: Wave n moves Timbre, PW n Index (as FM's Amount, Feedback)
-			plain(out, s, wave, n == 0 ? P.WEST1_TIMBRE : P.WEST2_TIMBRE);
-			plain(out, s, pw, n == 0 ? P.WEST1_INDEX : P.WEST2_INDEX);
+		case WEST:
+			plain(out, s, oscRow(n, ModMatrix.O_WEST_TIMBRE), n == 0 ? P.WEST1_TIMBRE : P.WEST2_TIMBRE);
+			plain(out, s, oscRow(n, ModMatrix.O_WEST_INDEX), n == 0 ? P.WEST1_INDEX : P.WEST2_INDEX);
 			return;
-		case GRANULAR: // GranularOscillator: Wave n moves Position, PW n Width (the playhead's run is not shown)
-			plain(out, s, wave, n == 0 ? P.GRAN1_POSITION : P.GRAN2_POSITION);
-			plain(out, s, pw, n == 0 ? P.GRAN1_WIDTH : P.GRAN2_WIDTH);
+		case GRANULAR: // the playhead's run is not shown
+			plain(out, s, oscRow(n, ModMatrix.O_GRAN_POSITION), n == 0 ? P.GRAN1_POSITION : P.GRAN2_POSITION);
+			plain(out, s, oscRow(n, ModMatrix.O_GRAN_WIDTH), n == 0 ? P.GRAN1_WIDTH : P.GRAN2_WIDTH);
 			return;
-		case ADDITIVE: {
-			final int last = ADD[n].length - 1;
-			final int waveDest = Math.round(P.VAL[n == 0 ? P.ADD1_WAVE_DEST : P.ADD2_WAVE_DEST] * last);
-			final int pwDest = Math.round(P.VAL[n == 0 ? P.ADD1_PW_DEST : P.ADD2_PW_DEST] * last);
-			if (waveDest != pwDest) {
-				plain(out, s, wave, ADD[n][waveDest]);
-				plain(out, s, pw, ADD[n][pwDest]);
-			}
-			else if (routed(wave) || routed(pw)) { // both columns move the same control
-				final float[] a = new float[2], b = new float[2];
-				s.sum(wave, LFO1, TURING, a);
-				s.sum(pw, LFO1, TURING, b);
-				final float base = P.VAL[ADD[n][waveDest]];
-				out.put(ADD[n][waveDest], base + a[0] + b[0], base + a[1] + b[1]);
-			}
+		case ADDITIVE:
+			for (int c = 0; c < ADD[n].length; c++) plain(out, s, oscRow(n, ModMatrix.O_ADD + c), ADD[n][c]);
 			return;
-		}
 		default:
 		}
 	}
@@ -297,31 +310,41 @@ public final class ModView {
 	private static void filter(final Out out, final Sources s, final int n, final float envLo, final float envHi, final float track) {
 		if (!P.IS[n == 0 ? P.FILTER1_ON : P.FILTER2_ON]) return;
 		final int freq = n == 0 ? P.FILTER1_FREQ : P.FILTER2_FREQ;
+		final int row = n == 0 ? ModMatrix.R_CUTOFF1 : ModMatrix.R_CUTOFF2;
 		final float envDepth = P.VALXC[n == 0 ? P.FILTER1_ENV_DEPTH : P.FILTER2_ENV_DEPTH];
 		final boolean tracks = P.IS[n == 0 ? P.FILTER1_TRACK_KEYBOARD : P.FILTER2_TRACK_KEYBOARD];
-		if (routed(CUT1 + n) || Math.abs(envDepth) > 1e-6f || tracks) {
-			final float[] add = new float[2], lfos = new float[2], tm = new float[2];
-			s.sum(CUT1 + n, ENV1, KEY, add);
-			s.sum(CUT1 + n, LFO1, LFO2, lfos);
-			s.sum(CUT1 + n, TURING, TURING, tm);
+		if (s.routed[row] || Math.abs(envDepth) > 1e-6f || tracks) {
+			final float[] add = new float[2], mul = new float[2];
+			s.sum(row, CUT_ADD, add);
+			s.sum(row, CUT_MUL, mul);
 			final float lo = (P.VALX[freq] + add[0] + Math.min(envLo * envDepth, envHi * envDepth)) * track;
 			final float hi = (P.VALX[freq] + add[1] + Math.max(envLo * envDepth, envHi * envDepth)) * track;
-			final float fLo = 1 - lfos[1] - tm[1], fHi = 1 - lfos[0] - tm[0];
+			final float fLo = 1 + mul[0], fHi = 1 + mul[1];
 			final float min = Math.min(Math.min(lo * fLo, lo * fHi), Math.min(hi * fLo, hi * fHi));
 			final float max = Math.max(Math.max(lo * fLo, lo * fHi), Math.max(hi * fLo, hi * fHi));
 			final float bottom = MultiModeFilter.MIN_STABLE_FREQUENCY / MultiModeFilter.MAX_STABLE_FREQUENCY;
 			out.put(freq, root4(Math.max(min, bottom)), root4(Math.max(max, bottom)));
 		}
-		plain(out, s, RES1 + n, n == 0 ? P.FILTER1_RESONANCE : P.FILTER2_RESONANCE);
+		plain(out, s, n == 0 ? ModMatrix.R_RESO1 : ModMatrix.R_RESO2, n == 0 ? P.FILTER1_RESONANCE : P.FILTER2_RESONANCE);
 	}
 
 	/** LFO.nextBufferSlice: the matrix adds Hz to the Rate fader's (synced: not at all) */
-	private static void rate(final Out out, final Sources s, final int column, final int param, final int sync) {
-		if (!routed(column) || P.IS[sync]) return;
+	private static void rate(final Out out, final Sources s, final int row, final int param, final int sync) {
+		if (!s.routed[row] || P.IS[sync]) return;
 		final float[] sum = new float[2];
-		s.sum(column, LFO1, TURING, sum);
+		s.sum(row, ALL, sum);
 		final float hz = LFO.rateHz(P.VAL[param]);
 		out.put(param, LFO.ratePosition(hz + sum[0] * LFO.FREQ_RANGE), LFO.ratePosition(hz + sum[1] * LFO.FREQ_RANGE));
+	}
+
+	/** Pitch, Pitch 1 / 2 (exponential, P.PITCH_OCTAVES): marks on the oscillator's Semi fader */
+	private static void pitch(final Out out, final Sources s, final int row, final int param) {
+		if (!s.routed[row]) return;
+		final float[] sum = new float[2];
+		s.sum(row, ALL, sum);
+		final float perOctave = 12f / 48f; // the Semi fader: ±24 semitones
+		final float base = P.VAL[param];
+		out.put(param, base + sum[0] * P.PITCH_OCTAVES * perOctave, base + sum[1] * P.PITCH_OCTAVES * perOctave);
 	}
 
 	/** everything that moves with the voice */
@@ -330,43 +353,32 @@ public final class ModView {
 		final float[] sum = new float[2];
 		oscillator(out, s, 0, P.VAL_OSC1_MODE);
 		oscillator(out, s, 1, P.VAL_OSC2_MODE);
-		if (routed(PITCH2)) {
-			// octaves; the LFOs and the Turing machine only push upwards: (value + 1) / 2
-			s.sum(PITCH2, ENV1, KEY, sum);
-			float lo = sum[0], hi = sum[1];
-			for (final int src : new int[] { LFO1, LFO2, TURING }) {
-				final float amount = src == LFO1 ? s.amount1 : src == LFO2 ? s.amount2 : 1f;
-				final float a = .5f * (s.lo[src] + amount) * depth(src, PITCH2), b = .5f * (s.hi[src] + amount) * depth(src, PITCH2);
-				lo += Math.min(a, b);
-				hi += Math.max(a, b);
-			}
-			final float perOctave = 12f / 48f; // the Semi fader: ±24 semitones
-			final float base = P.VAL[P.OSC2_TUNING];
-			out.put(P.OSC2_TUNING, base + lo * P.PITCH2_OCTAVES * perOctave, base + hi * P.PITCH2_OCTAVES * perOctave);
-		}
+		pitch(out, s, ModMatrix.R_PITCH1, P.OSC1_TUNING);
+		pitch(out, s, ModMatrix.R_PITCH2, P.OSC2_TUNING);
 		filter(out, s, 0, envLo1, envHi1, track1);
 		filter(out, s, 1, envLo2, envHi2, track2);
-		if (routed(NOISE)) {
-			s.sum(NOISE, LFO1, TURING, sum);
+		if (s.routed[ModMatrix.R_NOISE]) {
+			s.sum(ModMatrix.R_NOISE, ALL, sum);
 			out.put(P.OSC_NOISE_LEVEL, root4(P.VALX[P.OSC_NOISE_LEVEL] + sum[0]), root4(P.VALX[P.OSC_NOISE_LEVEL] + sum[1]));
 		}
-		plain(out, s, RING, P.OSC2_AM);
-		plain(out, s, MIX, P.OSC_1_2_MIX);
-		if (routed(VOL)) {
+		plain(out, s, ModMatrix.R_RING, P.OSC2_AM);
+		plain(out, s, ModMatrix.R_MIX, P.OSC_1_2_MIX);
+		if (s.routed[ModMatrix.R_LEVEL]) {
 			// a factor on the voice's level; the Volume fader is its fourth root
-			s.sum(VOL, LFO1, TURING, sum);
+			s.sum(ModMatrix.R_LEVEL, ALL, sum);
 			out.put(P.VOLUME, P.VAL[P.VOLUME] * root4(1 + sum[0]), P.VAL[P.VOLUME] * root4(1 + sum[1]));
 		}
-		rate(out, s, RATE1, P.MOD_RATE, P.LFO1_SYNC);
-		rate(out, s, RATE2, P.LFO2_RATE, P.LFO2_SYNC);
+		rate(out, s, ModMatrix.R_LFO1_RATE, P.MOD_RATE, P.LFO1_SYNC);
+		rate(out, s, ModMatrix.R_LFO2_RATE, P.LFO2_RATE, P.LFO2_SYNC);
 	}
 
-	/** Delay time, from the synth-wide LFOs: free only (synced, the fader picks
-	 * note values and has no place for a time between them) */
+	/** Delay time, from the synth-wide sources (the LFOs at their Depth knobs):
+	 * free only (synced, the fader picks note values and has no place for a
+	 * time between them) */
 	private static void delay(final Out out, final Sources s) {
-		if (!routed(DELAY) || P.IS[P.DELAY_SYNC]) return;
+		if (!s.routed[DELAY] || P.IS[P.DELAY_SYNC]) return;
 		final float[] sum = new float[2];
-		s.sum(DELAY, LFO1, TURING, sum);
+		s.sum(DELAY, GLOBALS, sum);
 		final float base = .001f + .999f * P.VALX[P.DELAY_RATE]; // DelayBase.baseRate
 		out.put(P.DELAY_RATE, root4((base * (1 + .5f * sum[0]) - .001f) / .999f), root4((base * (1 + .5f * sum[1]) - .001f) / .999f));
 	}
@@ -393,23 +405,36 @@ public final class ModView {
 	private static synchronized String viewNow(final boolean sounding) {
 		final Out out = new Out("/mod/view", false);
 		if (!ENABLED || engine == null) return out.toString(); // (before the engine: the LFOs' tables need the sample rate)
-		final Sources s = new Sources();
 		final AnalogSynthVoice v = shownVoice();
 		if (v != null) {
+			final Sources s = new Sources();
 			readLive(s, v);
 			final float e1 = v.filter(1).viewEnv(), e2 = v.filter(2).viewEnv();
 			track1 = v.filter(1).viewTrack();
 			track2 = v.filter(2).viewTrack();
 			voiceTargets(out, s, e1, e1, e2, e2, track1, track2);
-			if (routed(DEPTH1)) out.put(P.MOD_AMOUNT_BASE, s.amount1, s.amount1);
-			if (routed(DEPTH2)) out.put(P.LFO2_AMOUNT_BASE, s.amount2, s.amount2);
+			if (s.routed[ModMatrix.R_LFO1_DEPTH]) out.put(P.MOD_AMOUNT_BASE, s.amount1, s.amount1);
+			if (s.routed[ModMatrix.R_LFO2_DEPTH]) out.put(P.LFO2_AMOUNT_BASE, s.amount2, s.amount2);
 		}
 		if (sounding) {
+			// the global sources: the global LFOs at their Depth knobs (as named)
+			final Sources s = new Sources();
+			final float g1 = LFO.GLOBAL.viewHz() > FAST_HZ ? LFO.GLOBAL.viewMiddle() : LFO.GLOBAL.bufferedValueAt(0);
+			final float g2 = LFO.GLOBAL2.viewHz() > FAST_HZ ? LFO.GLOBAL2.viewMiddle() : LFO.GLOBAL2.bufferedValueAt(0);
 			s.set(WHEEL, P.VAL[P.MOD_WHEEL]);
 			s.set(PRESS, P.CHANNEL_PRESSURE);
-			s.set(LFO1, (LFO.GLOBAL.viewHz() > FAST_HZ ? LFO.GLOBAL.viewMiddle() : LFO.GLOBAL.bufferedValueAt(0)) * P.MOD_AMOUNT_COMBINED);
-			s.set(LFO2, (LFO.GLOBAL2.viewHz() > FAST_HZ ? LFO.GLOBAL2.viewMiddle() : LFO.GLOBAL2.bufferedValueAt(0)) * P.MOD2_AMOUNT_COMBINED);
+			s.set(LFO1, -g1 * P.VAL[P.MOD_AMOUNT_BASE]);
+			s.set(LFO2, -g2 * P.VAL[P.LFO2_AMOUNT_BASE]);
 			s.set(TURING, P.TURING_GLOBAL);
+			final float[] via = new float[SOURCES];
+			via[NONE] = 1;
+			via[LFO1] = (1 - g1) * .5f;
+			via[LFO2] = (1 - g2) * .5f;
+			via[WHEEL] = P.VAL[P.MOD_WHEEL];
+			via[PRESS] = P.CHANNEL_PRESSURE;
+			via[TURING] = (P.TURING_GLOBAL + 1) * .5f;
+			s.via = via;
+			s.slots();
 			delay(out, s);
 		}
 		return out.toString();
@@ -433,47 +458,44 @@ public final class ModView {
 		readReach(s);
 		voiceTargets(out, s, 0, 1, 0, 1, track1, track2);
 		final float[] sum = new float[2];
-		if (routed(DEPTH1)) {
-			s.sum(DEPTH1, LFO2, TURING, sum);
+		if (s.routed[ModMatrix.R_LFO1_DEPTH]) {
+			s.sum(ModMatrix.R_LFO1_DEPTH, ALL, sum);
 			out.put(P.MOD_AMOUNT_BASE, P.VAL[P.MOD_AMOUNT_BASE] + sum[0], P.VAL[P.MOD_AMOUNT_BASE] + sum[1]);
 		}
-		if (routed(DEPTH2)) {
-			s.sum(DEPTH2, LFO1, TURING, sum);
+		if (s.routed[ModMatrix.R_LFO2_DEPTH]) {
+			s.sum(ModMatrix.R_LFO2_DEPTH, ALL, sum);
 			out.put(P.LFO2_AMOUNT_BASE, P.VAL[P.LFO2_AMOUNT_BASE] + sum[0], P.VAL[P.LFO2_AMOUNT_BASE] + sum[1]);
 		}
 		ampEnv(out, s);
+		// the delay: the global LFOs at their Depth knobs
+		s.set(LFO1, -P.VAL[P.MOD_AMOUNT_BASE], -LFO.viewLow(P.VAL[P.MOD_LFO_TYPE]) * P.VAL[P.MOD_AMOUNT_BASE]);
+		s.set(LFO2, -P.VAL[P.LFO2_AMOUNT_BASE], -LFO.viewLow(P.VAL[P.LFO2_TYPE]) * P.VAL[P.LFO2_AMOUNT_BASE]);
 		delay(out, s);
 		return out.toString();
 	}
 
 	/** AnalogSynthVoice.scaleAmpEnv / EnvADSR.time: the Amp Env's Attack and
-	 * Time (Decay, Release) columns, read at note-on / off, scale the time by
+	 * Time (Decay, Release) targets, read at note-on / off, scale the time by
 	 * 2^(±6 octaves); time = fader⁴, so the fader by 2^(1.5 · sum). With Loop
 	 * and Sync, Decay is a note value and isn't scaled. */
 	private static void ampEnv(final Out out, final Sources s) {
 		final float[] sum = new float[2];
-		if (matrixRange(P.MOD_LFO_ATTACK_AMOUNT, s, sum)) envTime(out, P.AMP_ENV_A, sum);
-		if (matrixRange(P.MOD_LFO_TIME_AMOUNT, s, sum)) {
+		if (s.routed[ModMatrix.R_AMP_ATTACK]) {
+			s.sum(ModMatrix.R_AMP_ATTACK, ALL, sum);
+			clamp1(sum);
+			envTime(out, P.AMP_ENV_A, sum);
+		}
+		if (s.routed[ModMatrix.R_AMP_TIME]) {
+			s.sum(ModMatrix.R_AMP_TIME, ALL, sum);
+			clamp1(sum);
 			if (!(P.IS[P.AMP_ENV_LOOP] && P.IS[P.AMP_ENV_SYNC])) envTime(out, P.AMP_ENV_D, sum);
 			envTime(out, P.AMP_ENV_R, sum);
 		}
 	}
 
-	/** lowest / highest P.matrixSum of the nine depths from first (all on the quartic curve) */
-	private static boolean matrixRange(final int first, final Sources s, final float[] out) {
-		float l = 0, h = 0;
-		boolean routed = false;
-		for (int src = 0; src < SOURCES; src++) {
-			final int ix = first + src;
-			if (Math.abs(P.VAL[ix] - 0.5f) <= NEUTRAL) continue;
-			routed = true;
-			final float a = s.lo[src] * P.VALXC[ix], b = s.hi[src] * P.VALXC[ix];
-			l += Math.min(a, b);
-			h += Math.max(a, b);
-		}
-		out[0] = Math.max(-1f, Math.min(1f, l));
-		out[1] = Math.max(-1f, Math.min(1f, h));
-		return routed;
+	private static void clamp1(final float[] sum) {
+		sum[0] = Math.max(-1f, Math.min(1f, sum[0]));
+		sum[1] = Math.max(-1f, Math.min(1f, sum[1]));
 	}
 
 	private static void envTime(final Out out, final int param, final float[] sum) {
@@ -566,13 +588,4 @@ public final class ModView {
 		return String.valueOf(Math.round((v > 1 ? 1 : v < -1 ? -1 : v) * 50) / 50f);
 	}
 
-	/** tools: the depth table, to check it against matrix.js */
-	public static void main(final String[] args) {
-		P.setToDefaults();
-		for (final int[] row : DEPTH) {
-			final StringBuilder b = new StringBuilder();
-			for (int c = 0; c < COLUMNS; c++) b.append(c > 0 ? " " : "").append(row[c] < 0 ? "-" : P.OSC_PATH[row[c]]);
-			System.out.println(b);
-		}
-	}
 }

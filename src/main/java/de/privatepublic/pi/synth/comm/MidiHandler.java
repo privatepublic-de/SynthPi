@@ -615,13 +615,13 @@ public class MidiHandler {
 
 		P.MOD_RATE,
 		P.MOD_AMOUNT_BASE,
-		P.MOD_PITCH_AMOUNT,
-		P.MOD_PITCH2_AMOUNT,
-		P.MOD_WAVE1_AMOUNT,
-		P.MOD_WAVE2_AMOUNT,
-		P.MOD_FILTER1_AMOUNT,
-		P.MOD_FILTER2_AMOUNT,
-		P.MOD_VOL_AMOUNT,
+		P.SLOT1_DEPTH,
+		P.SLOT2_DEPTH,
+		P.SLOT_FIRST + 12,
+		P.SLOT_FIRST + 17,
+		P.SLOT_FIRST + 22,
+		P.SLOT_FIRST + 27,
+		P.SLOT_FIRST + 32,
 		P.MOD_LFO_TYPE,
 		P.MOD_LFO_RESET,
 		P.MOD_ENV1_A,
@@ -629,11 +629,11 @@ public class MidiHandler {
 		P.MOD_ENV1_S,
 		P.MOD_ENV1_R,
 		P.MOD_ENV1_LOOP,
-		P.MOD_ENV1_PITCH_AMOUNT,
-		P.MOD_ENV1_PITCH2_AMOUNT,
-		P.MOD_ENV1_WAVE_AMOUNT,
-		P.MOD_ENV1_NOISE_AMOUNT,
-		P.MOD_ENV1_AM_AMOUNT,
+		P.SLOT_FIRST + 37,
+		P.SLOT_FIRST + 42,
+		P.SLOT_FIRST + 47,
+		P.SLOT_FIRST + 52,
+		P.SLOT_FIRST + 57,
 
 		P.AMP_ENV_A,
 		P.AMP_ENV_D,
@@ -677,8 +677,9 @@ public class MidiHandler {
 		INDEX_OF_MIDI_CC[CC_OSC_RINGMOD] = P.OSC2_AM;
 		INDEX_OF_MIDI_CC[CC_OSC_PORTAMENTO_TIME] = P.OSC_GLIDE_RATE;
 		INDEX_OF_MIDI_CC[CC_MOD_RATE] = P.MOD_RATE;
-		INDEX_OF_MIDI_CC[CC_MOD_DEPTH_FILTER1] = P.MOD_FILTER1_AMOUNT;
-		INDEX_OF_MIDI_CC[CC_MOD_DEPTH_PITCH] = P.MOD_PITCH_AMOUNT;
+		// slots 1 and 2: LFO 1 → Cutoff 1 and LFO 1 → Pitch in the Inits and defaults
+		INDEX_OF_MIDI_CC[CC_MOD_DEPTH_FILTER1] = P.SLOT1_DEPTH;
+		INDEX_OF_MIDI_CC[CC_MOD_DEPTH_PITCH] = P.SLOT2_DEPTH;
 		INDEX_OF_MIDI_CC[CC_SET_OSC_SYNC] = P.OSC2_SYNC;
 		INDEX_OF_MIDI_CC[CC_SET_OSC_MONO] = P.OSC_MONO;
 		INDEX_OF_MIDI_CC[CC_SET_AMP_VEL] = P.AMP_ENV_VELOCITY_SENS;
@@ -742,6 +743,10 @@ public class MidiHandler {
 				paramIndex = i;
 				break;
 			}
+		}
+		if (paramIndex == 0) {
+			// a cell of the old matrix UI (MatrixCompat): its index, as learned before
+			paramIndex = Math.max(0, MatrixCompat.cellOf(path));
 		}
 		if (paramIndex > 0) {
 			learnParameterIndex = paramIndex;

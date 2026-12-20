@@ -10,6 +10,7 @@ import java.util.Locale;
 
 import javax.sound.midi.ShortMessage;
 
+import de.privatepublic.pi.synth.modules.mod.ModMatrix;
 import de.privatepublic.pi.synth.P;
 import de.privatepublic.pi.synth.modules.osc.GranularOscillator;
 import de.privatepublic.pi.synth.modules.AnalogSynth;
@@ -198,7 +199,11 @@ public final class GrainCheck {
 		for (float bad : new float[] { Float.NaN, -3, 7, Float.POSITIVE_INFINITY }) {
 			final float[] v = granular(SampleLibrary.BUNDLED[1], SampleLibrary.BUNDLED[0]);
 			for (int ix = P.GRAN1_POSITION; ix <= P.GRAN2_KEY; ix++) v[ix] = bad;
-			v[P.MOD_WAVE1_AMOUNT] = v[P.MOD_PW2_AMOUNT] = bad;
+			// LFO 1 on OSC 1's Position and OSC 2's Width at that depth
+			v[ModMatrix.param(2, ModMatrix.F_SOURCE)] = v[ModMatrix.param(3, ModMatrix.F_SOURCE)] = ModMatrix.value(ModMatrix.S_LFO1);
+			v[ModMatrix.param(2, ModMatrix.F_TARGET)] = ModMatrix.value(ModMatrix.oscTarget(1, P.OscillatorMode.GRANULAR, ModMatrix.K_GRAN_POSITION));
+			v[ModMatrix.param(3, ModMatrix.F_TARGET)] = ModMatrix.value(ModMatrix.oscTarget(2, P.OscillatorMode.GRANULAR, ModMatrix.K_GRAN_WIDTH));
+			v[ModMatrix.param(2, ModMatrix.F_DEPTH)] = v[ModMatrix.param(3, ModMatrix.F_DEPTH)] = bad;
 			check("every Granular value " + bad, render(v, new int[] { 48, 96 }, 1, 0));
 		}
 		{

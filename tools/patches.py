@@ -106,18 +106,36 @@ ENGINES_LATER = {"FM", "Granular", "West"}
 
 def osc_part():
     """Whether a parameter path is the OSC part (PatchParts.java): what an
-    engine's Init keeps under a style template in the Init picker."""
+    engine's Init keeps under a style template in the Init picker. The
+    modulation slots are the OSC part's by their target: osc_slot_target."""
     src = (SRC / "PatchParts.java").read_text()
     style_osc = set(_java_array(src, "STYLE_OSC_PATHS"))
-    targets = set(_java_array(src, "OSC_DEPTH_TARGETS"))
 
     def is_osc(path):
-        if not path:
-            return False
-        if path.startswith("/osc/"):
-            return path not in style_osc
-        return "/depth/" in path and path.split("/depth/", 1)[1] in targets
+        return bool(path) and path.startswith("/osc/") and path not in style_osc
     return is_osc
+
+
+SLOT_FIRST, SLOT_FIELDS, SLOTS_N, CODE_MAX = 391, 5, 12, 1023
+OSC1_BASE, GLOBAL_BASE = 128, 896
+
+
+def osc_slot_target():
+    """Whether a slot's target code is the OSC part's (PatchParts.isOscTarget)."""
+    src = (SRC / "PatchParts.java").read_text()
+    m = re.search(r"\bOSC_SLOT_TARGETS\s*=\s*\{([^}]*)\}", src)
+    codes = {int(x) for x in re.findall(r"\d+", m.group(1))} if m else set()
+    return lambda code: OSC1_BASE <= code < GLOBAL_BASE or code in codes
+
+
+def slots_of(vals):
+    """A patch's modulation slots (index -> value dict): (source, target, depth, via, invert) per slot."""
+    out = []
+    for s in range(SLOTS_N):
+        f = [vals.get(SLOT_FIRST + SLOT_FIELDS * s + k) for k in range(SLOT_FIELDS)]
+        out.append((round((f[0] or 0) * CODE_MAX), round((f[1] or 0) * CODE_MAX), f[2] if f[2] is not None else .5,
+                    round((f[3] or 0) * CODE_MAX), 1 if (f[4] or 0) >= .5 else 0))
+    return out
 
 
 STYLE_SLOTS = range(120, 128)  # style templates: their OSC part is Init VA's (slot 112)
@@ -126,7 +144,8 @@ STYLE_SLOTS = range(120, 128)  # style templates: their OSC part is Init VA's (s
 def osc_paths():
     src = (SRC / "P.java").read_text()
     consts = {n: int(i) for n, i in re.findall(r"public static final int (\w+)\s*=\s*(\d+);", src)}
-    return {consts[n]: p for n, p in re.findall(r'OSC_PATH\[(\w+)\]\s*=\s*"([^"]+)"', src) if n in consts}
+    return {(int(n) if n.isdigit() else consts[n]): p
+            for n, p in re.findall(r'OSC_PATH\[(\w+)\]\s*=\s*"([^"]+)"', src) if n.isdigit() or n in consts}
 
 
 # ---- bank files -----------------------------------------------------------
@@ -379,12 +398,16 @@ def static_problems(bank, release):
     # and the picker lays only the rest over the other engines' Inits
     init_va = next((p for p in bank if p.get("slot") == TEMPLATE_SLOTS.start), None)
     if init_va:
-        is_osc, paths = osc_part(), osc_paths()
+        is_osc, paths, osc_target = osc_part(), osc_paths(), osc_slot_target()
         va = {x["index"]: x["val"] for x in init_va.get("params", [])}
+        va_slots = sorted((s[0], s[1], round(s[2], 6), s[3], s[4]) for s in slots_of(va) if s[1] and osc_target(s[1]))
         for p in bank:
             if p.get("slot") in STYLE_SLOTS:
                 own = {x["index"]: x["val"] for x in p.get("params", [])}
                 off = [paths[i] for i in sorted(paths) if is_osc(paths[i]) and abs(own.get(i, -1) - va.get(i, -1)) > 1e-6]
+                own_slots = sorted((s[0], s[1], round(s[2], 6), s[3], s[4]) for s in slots_of(own) if s[1] and osc_target(s[1]))
+                if own_slots != va_slots:
+                    off.append("its slots on oscillator targets")
                 if off:
                     errors.append(f'"{p.get("name")}" ({p["_file"].name}): a style template keeps Init VA\'s OSC part;'
                                   f" differs at {', '.join(off[:4])}{' …' if len(off) > 4 else ''}")

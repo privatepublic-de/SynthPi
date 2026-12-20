@@ -7,6 +7,11 @@ import de.privatepublic.pi.synth.modules.mod.ModMatrix;
 
 public abstract class OscillatorBase implements IOscillator {
 
+	/** this oscillator's pitch row (× W): Pitch and Pitch 1, or Pitch and Pitch 2 */
+	protected final int pitchRow() {
+		return (isBase ? ModMatrix.R_PITCH1 : ModMatrix.R_PITCH2) * ModMatrix.W;
+	}
+
 	/** this oscillator's first row of engine targets (× W), as {@link ModMatrix#oscRow} */
 	protected int row(final int o) {
 		return ModMatrix.oscRow(isBase ? 1 : 2, o);

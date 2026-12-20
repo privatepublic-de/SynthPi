@@ -118,6 +118,18 @@ public class AnalogSynthVoice {
 	 * audio thread; and the note table, filled at note-on and note-off (on
 	 * the MIDI thread too): what is read then (Excite, Amp Env times). */
 	private final float[] dep = new float[ModMatrix.SIZE], noteDep = new float[ModMatrix.SIZE];
+	/** per source code, for each table: what a column is multiplied by, the
+	 * via's value 0..1 and inverted (ModMatrix.fill), and the cells written */
+	private final float[] scale = new float[ModMatrix.SOURCES], via = new float[ModMatrix.SOURCES],
+			viaInv = new float[ModMatrix.SOURCES];
+	private final float[] noteScale = new float[ModMatrix.SOURCES], noteVia = new float[ModMatrix.SOURCES],
+			noteViaInv = new float[ModMatrix.SOURCES];
+	private final int[] touched = new int[3 * ModMatrix.SLOTS], noteTouched = new int[3 * ModMatrix.SLOTS];
+	/** The Random source: one value per note, −1..1, drawn at note-on (kept
+	 * under legato). Repeatable in offline renders, but not from the Seeds
+	 * sequence: that would move every later seed (and older reports). */
+	private final java.util.SplittableRandom rng;
+	private float random = 0f;
 
 	/** OSC 1 in the given engine. */
 	private OscillatorBase osc1(final P.OscillatorMode mode) {
@@ -175,6 +187,7 @@ public class AnalogSynthVoice {
 			if (P.IS[P.TURING_KEY]) keyStep(false); // the voice was sounding
 			final float octs = (float)(Math.log(pendingFreq / 440.0) / Math.log(2.0)) / 4f;
 			keyNorm = octs < -1f ? -1f : (octs > 1f ? 1f : octs);
+			random = (float) (rng.nextDouble() * 2 - 1);
 			fillNoteDepths();
 			osc1.trigger(pendingFreq, pendingVelocity);
 			osc2.trigger(pendingFreq, pendingVelocity);
@@ -426,8 +439,14 @@ public class AnalogSynthVoice {
 		else if (fromRest) turingOut = turing.output();
 	}
 
-	public AnalogSynthVoice(final TuringMachine turing) {
+	public AnalogSynthVoice(final TuringMachine turing, final int index) {
 		this.turing = turing;
+		rng = de.privatepublic.pi.synth.util.Seeds.repeatable() ? new java.util.SplittableRandom(0x52A9D0L + index)
+				: new java.util.SplittableRandom();
+		for (int src = ModMatrix.S_LFO1; src <= ModMatrix.S_TURING; src++) {
+			scale[src] = 1f; // their read sites multiply by the signal
+			noteScale[src] = 1f;
+		}
 		envelope = new EnvADSR(P.ENV_CONF_AMP);
 		modEnvelope = new EnvADSR(P.ENV_CONF_MOD_ENV);
 		// OSC 1's cycle starts to the sample's fraction, for OSC 2's sync
@@ -469,6 +488,9 @@ public class AnalogSynthVoice {
 		}
 	}
 	float keyNorm() { return keyNorm; }
+	float ampEnvValue() { return envelope.outValue; }
+	float randomValue() { return random; }
+	float gateValue() { return lpgVactrol; }
 	float noteVelocity() { return noteVelocity; }
 	float turingValue() { return P.IS[P.TURING_KEY] ? turingOut : P.TURING_GLOBAL; }
 	LFO lfo(final int n) { return n == 1 ? lfo : lfo2; }
@@ -514,6 +536,7 @@ public class AnalogSynthVoice {
 			if (P.IS[P.TURING_KEY]) keyStep(true);
 			final OscillatorBase osc1 = osc1(P.VAL_OSC1_MODE);
 			final OscillatorBase osc2 = osc2(P.VAL_OSC2_MODE);
+			random = (float) (rng.nextDouble() * 2 - 1);
 			fillNoteDepths();
 			osc1.trigger(frequency, velocity);
 			osc2.trigger(frequency, velocity);
@@ -571,7 +594,41 @@ public class AnalogSynthVoice {
 
 	/** The note table now (note-on, note-off): what is read at those moments. */
 	private void fillNoteDepths() {
-		ModMatrix.fillFromGrid(noteDep, P.VAL_OSC1_MODE, P.VAL_OSC2_MODE); // STAGE A
+		sources(noteScale, noteVia, noteViaInv, lfo.bufferedValueAt(0), lfo2.bufferedValueAt(0), modEnvelope.outValue,
+				env2.outValue, P.IS[P.TURING_KEY] ? turingHeld : P.TURING_GLOBAL);
+		ModMatrix.fillVoice(noteDep, noteTouched, noteScale, noteVia, noteViaInv);
+	}
+
+	/** The sources' values for a fill (ModMatrix.fill): the five newer ones
+	 * as columns' factors, every one as a via (0..1, the bipolar ones as
+	 * (x + 1) / 2, the LFOs as their shapes are named, without their Depth). */
+	private void sources(final float[] sc, final float[] v, final float[] vi, final float lfoRaw, final float lfo2Raw,
+			final float env1, final float env2v, final float tm) {
+		final float amp = envelope.outValue, gate = lpgVactrol, fenv1 = filter1.viewEnv(), fenv2 = filter2.viewEnv();
+		sc[ModMatrix.S_AMP_ENV] = amp;
+		sc[ModMatrix.S_RANDOM] = random;
+		sc[ModMatrix.S_GATE] = gate;
+		sc[ModMatrix.S_FILTER_ENV1] = fenv1;
+		sc[ModMatrix.S_FILTER_ENV2] = fenv2;
+		v[ModMatrix.S_NONE] = 1f;
+		v[ModMatrix.S_LFO1] = (1f - lfoRaw) * .5f;
+		v[ModMatrix.S_LFO2] = (1f - lfo2Raw) * .5f;
+		v[ModMatrix.S_ENV1] = env1;
+		v[ModMatrix.S_ENV2] = env2v;
+		v[ModMatrix.S_WHEEL] = P.VAL[P.MOD_WHEEL];
+		v[ModMatrix.S_PRESS] = P.CHANNEL_PRESSURE;
+		v[ModMatrix.S_VEL] = noteVelocity;
+		v[ModMatrix.S_KEY] = (keyNorm + 1f) * .5f;
+		v[ModMatrix.S_TURING] = (tm + 1f) * .5f;
+		v[ModMatrix.S_AMP_ENV] = amp;
+		v[ModMatrix.S_RANDOM] = (random + 1f) * .5f;
+		v[ModMatrix.S_GATE] = gate;
+		v[ModMatrix.S_FILTER_ENV1] = fenv1;
+		v[ModMatrix.S_FILTER_ENV2] = fenv2;
+		vi[ModMatrix.S_NONE] = 1f;
+		for (int src = 1; src < ModMatrix.SOURCES; src++) {
+			vi[src] = 1f - v[src];
+		}
 	}
 
 	/** The Amp Env's Attack and Time factors from the matrix, sampled now
@@ -637,7 +694,9 @@ public class AnalogSynthVoice {
 		turingOut += (turingHeld - turingOut) * TuringMachine.lagCoef;
 		final float tm = P.IS[P.TURING_KEY] ? turingOut : P.TURING_GLOBAL;
 		P.TURING_VOICE = tm;
-		ModMatrix.fillFromGrid(dep, mode1, mode2); // STAGE A
+		// this chunk's depths from the slots
+		sources(scale, via, viaInv, lfoVal0, lfo2Val0, modEnvelope.outValue, env2OutForMix, tm);
+		ModMatrix.fillVoice(dep, touched, scale, via, viaInv);
 		final float[] d = dep;
 		// Per-voice effective LFO amounts: base knob + additive modulations (each
 		// LFO's amount also by both LFOs, from the amounts without those terms),
@@ -942,26 +1001,32 @@ public class AnalogSynthVoice {
 	/** the note's key was let go (isHeld: a strike rings on) */
 	private boolean released = false;
 
-	/** The vactrol over this buffer: the lowpass's coefficient per sample
-	 * (lpgG), and in LPG mode its level as the gain (envBuf). False in VCA
-	 * mode: no gate. */
+	/** The vactrol over this buffer: it follows the amp level in every Amp
+	 * mode (the matrix's Gate source); in LPG and LP the lowpass's
+	 * coefficient per sample (lpgG), and in LPG mode its level as the gain
+	 * (envBuf). False in VCA mode: no gate in the signal. */
 	private boolean lpgVactrol(final int n) {
 		final int mode = Math.round(P.VAL[P.LPG_MODE] * 2); // 0 VCA, 1 LPG, 2 LP
-		if (mode == 0) {
-			lpgVactrol = 0;
-			lpgLevel = 0;
-			return false;
-		}
 		final float sr = P.SAMPLE_RATE_HZ;
 		final float resp = P.VAL[P.LPG_RESPONSE];
 		final float kRise = 1f - (float) Math.exp(-1.0 / ((LPG_RISE_S + LPG_RISE_SPAN * resp) * sr));
 		final float fall = shed ? LPG_SHED_S : lpgFallSeconds(resp);
 		final float kFall = 1f - (float) Math.exp(-1.0 / (fall * sr));
+		float v = lpgVactrol;
+		if (mode == 0) {
+			// VCA: the vactrol alone, as a source
+			for (int i = 0; i < n; i++) {
+				final float e = envBuf[i];
+				v += (e - v) * (e > v ? kRise : kFall * (.5f + .5f * v));
+			}
+			lpgVactrol = v <= 4f && v >= 0 ? v : 0;
+			lpgLevel = 0;
+			return false;
+		}
 		final float topHz = lpgTopHz(P.VAL[P.LPG_COLOR]);
 		final float octaves = (float) (Math.log(topHz / LPG_CLOSED_HZ) / Math.log(2));
 		final float wPerHz = (float) Math.PI / sr;
 		final boolean gain = mode == 1;
-		float v = lpgVactrol;
 		for (int i = 0; i < n; i++) {
 			final float e = envBuf[i];
 			// rise fast, fall slowly, half as fast again near closed
