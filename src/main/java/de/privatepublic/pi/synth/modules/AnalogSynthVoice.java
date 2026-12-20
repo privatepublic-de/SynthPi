@@ -134,8 +134,7 @@ public class AnalogSynthVoice {
 	private float random = 0f;
 	/** The Drift source: a slow wander of this voice, −1..1, smooth segments
 	 * of 2–5 s from one random value to the next, eased (smoothstep). It runs
-	 * while the voice plays and goes on where it was at the next note, never
-	 * restarted. A generator of its own, so Random's draws stay as they were. */
+	 * all the time, the voice playing or not, never restarted at a note. A generator of its own, so Random's draws stay as they were. */
 	private final java.util.SplittableRandom driftRng;
 	private float drift, driftFrom, driftTo, driftT, driftInc;
 	/** Drift's segments: 0.2–0.5 per second */
@@ -718,6 +717,8 @@ public class AnalogSynthVoice {
 	private float noiseModAmount = 0;
 	
 	public void process(final float[][] outbuffers, final int startPos, final int nframes) {
+		// Drift runs on while the voice rests, so its next note is somewhere else
+		driftStep(nframes);
 		if (!isActive()) {
 			return;
 		}
@@ -746,7 +747,6 @@ public class AnalogSynthVoice {
 		turingOut += (turingHeld - turingOut) * TuringMachine.lagCoef;
 		final float tm = P.IS[P.TURING_KEY] ? turingOut : P.TURING_GLOBAL;
 		P.TURING_VOICE = tm;
-		driftStep(nframes);
 		// this chunk's depths from the slots
 		sources(scale, via, viaInv, lfoVal0, lfo2Val0, modEnvelope.outValue, env2OutForMix, tm);
 		ModMatrix.fillVoice(dep, touched, scale, via, viaInv);

@@ -92,7 +92,7 @@ Design and decisions: `patches/MODMATRIX.md`. Engine: `modules/mod/ModMatrix.jav
 | 11 | Random | −1..1, one per note (kept under legato) | note-on |
 | 12 | Gate | the lowpass gate's vactrol, 0..1, in every Amp mode (VCA too) | per chunk |
 | 13, 14 | Filter Env 1, 2 | 0..1 | per chunk |
-| 15 | Drift | −1..1, each voice its own slow wander: eased segments of 2–5 s (0.2–0.5 per second) between random values; goes on where it was at the next note | per chunk |
+| 15 | Drift | −1..1, each voice its own slow wander: eased segments of 2–5 s (0.2–0.5 per second) between random values; runs all the time, the voice playing or not, never restarted at a note | per chunk |
 
 Global sources (the only ones a global target takes): LFO 1, LFO 2, Wheel, Pressure, Turing.
 
