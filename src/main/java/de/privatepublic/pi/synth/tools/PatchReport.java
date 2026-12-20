@@ -67,6 +67,12 @@ public final class PatchReport {
 		return max;
 	}
 
+	/** --perform: the phrase also plays the controllers (wheel and pressure
+	 * ramps, varied velocity), so their matrix routings are heard in renders
+	 * (format migrations' before / after null tests); the gate's renders keep
+	 * them still. */
+	private static boolean perform = false;
+
 	public static void main(String[] args) throws Exception {
 		File wavDir = null;
 		boolean inits = false;
@@ -75,11 +81,12 @@ public final class PatchReport {
 		for (int i = 0; i < args.length; i++) {
 			if (args[i].equals("--wav")) wavDir = new File(args[++i]);
 			else if (args[i].equals("--inits")) inits = true;
+			else if (args[i].equals("--perform")) perform = true;
 			else if (args[i].equals("--name")) names.add(args[++i]);
 			else files.add(args[i]);
 		}
 		if (files.size() != (inits ? 1 : 2)) {
-			System.err.println("usage: PatchReport [--wav DIR] [--name NAME]... IN.json OUT.json\n"
+			System.err.println("usage: PatchReport [--wav DIR] [--perform] [--name NAME]... IN.json OUT.json\n"
 				+ "       PatchReport --inits [--wav DIR] [--name NAME]... OUT.json   (every engine × style of the Init picker,\n"
 				+ "       from the factory bank the synth would read: bundled, or ~/synthpi's override)");
 			System.exit(2);
@@ -153,6 +160,7 @@ public final class PatchReport {
 		final int n = P.SAMPLE_BUFFER_SIZE;
 		final FloatBuffer L = FloatBuffer.allocate(n), R = FloatBuffer.allocate(n);
 		final List<FloatBuffer> bufs = List.of(L, R);
+		P.CHANNEL_PRESSURE = P.CHANNEL_PRESSURE_TARGET = 0;
 		for (int i = 0; i < 8; i++) { L.rewind(); R.rewind(); P.interpolate(); s.process(bufs, n); }
 
 		// events: ms, note, on
@@ -183,7 +191,14 @@ public final class PatchReport {
 			}
 			while (k < ev.size() && ev.get(k)[0] <= ms) {
 				final int[] e = ev.get(k++);
-				s.onMidiNoteMessage(null, e[2] == 1 ? ShortMessage.NOTE_ON : ShortMessage.NOTE_OFF, e[1], e[2] == 1 ? 100 : 0, 0);
+				final int vel = perform ? 30 + (k * 37) % 97 : 100;
+				s.onMidiNoteMessage(null, e[2] == 1 ? ShortMessage.NOTE_ON : ShortMessage.NOTE_OFF, e[1], e[2] == 1 ? vel : 0, 0);
+			}
+			if (perform) {
+				// the wheel up and down twice over the phrase, pressure once
+				final double x = Math.min(1, ms / phraseEnd);
+				P.set(P.MOD_WHEEL, (float) Math.round(127 * (0.5 - 0.5 * Math.cos(4 * Math.PI * x))) / 127f);
+				P.CHANNEL_PRESSURE_TARGET = (float) Math.sin(Math.PI * x);
 			}
 			L.rewind(); R.rewind();
 			final long t0 = System.nanoTime();
