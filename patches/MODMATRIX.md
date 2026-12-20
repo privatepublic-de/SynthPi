@@ -1,6 +1,6 @@
 # Modulation slots
 
-Design, 2026-12-20. **Phases 1 and 2 are built** (phase 1: ba98e09, 2bec543, e86ca58, the engine core and patch format 23; phase 2: a25daa6, 6bcfc56, a9799b1, the slot UI); where the build departs from this text, "Phase 1 as built" and "Phase 2 as built" at the end say so. Phase 3 is not built. The user's decisions are settled and are not reopened here: 12 slots with a via source, global targets from global sources only, the grid replaced by patch format 23 that sounds the same, depth on today's curve, five new sources, the Pi's MTX page as a list of slots, idle slots on another engine's controls, and the fifteen answers in "Decisions" at the end. Everything else is the proposed design.
+Design, 2026-12-20. **Phases 1 and 2 are built** (phase 1: ba98e09, 2bec543, e86ca58, the engine core and patch format 23; phase 2: a25daa6, 6bcfc56, a9799b1, 943dbf2, the slot UI); where the build departs from this text, "Phase 1 as built" and "Phase 2 as built" at the end say so. Phase 3 is not built. The user's decisions are settled and are not reopened here: 12 slots with a via source, global targets from global sources only, the grid replaced by patch format 23 that sounds the same, depth on today's curve, five new sources, the Pi's MTX page as a list of slots, idle slots on another engine's controls, and the fifteen answers in "Decisions" at the end. Everything else is the proposed design.
 
 Line numbers are from 33968f9. Java paths are relative to `src/main/java/de/privatepublic/pi/synth/`, web paths to `src/main/resources/webresources/`.
 
