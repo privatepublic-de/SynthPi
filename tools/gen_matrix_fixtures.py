@@ -28,7 +28,7 @@ COLS = [
     [228, 220, 229, 230, 231, 232, None, 233, 264],    # 16 LFO 2 Rate
     list(range(288, 297)), list(range(297, 306)), list(range(306, 315)), list(range(315, 324)),
 ]
-ENGINES = ["Table", "Additive", "Exciter", "VA", "FM", "Granular", "West"]  # P.OscillatorMode order
+ENGINES = ["VA", "Table", "Additive", "Exciter", "FM", "Granular", "West"]  # P.OscillatorMode order
 DEPTHS = [0.8, 0.25, 0.7, 0.35, 0.9, 0.15, 0.65, 0.3, 0.75]  # per source row: both signs, mixed sizes
 
 def main():
@@ -73,10 +73,10 @@ def main():
                 extra = {picks[0]: 2 / 5, picks[1]: 5 / 5, picks[2]: 3 / 5, picks[3]: 4 / 5}
             patch(f"Fix {en} col {ci}", e, e, column(ci), extra)
     # Additive: both columns on one control
-    patch("Fix Additive same pick", 1, 1, column(2)[:5] + column(4)[:5],
+    patch("Fix Additive same pick", 2, 2, column(2)[:5] + column(4)[:5],
           {picks[0]: 1 / 5, picks[1]: 1 / 5, picks[2]: 0, picks[3]: 0})
     # the other columns, with a VA pair (OSC 2's short Pitch All) and an FM pair
-    for e in (3, 4):
+    for e in (0, 4):
         for ci in [0, 1] + list(range(6, 21)):
             cells = column(ci)
             extra = {}
@@ -88,11 +88,11 @@ def main():
                 cells = cells + [(211, 0.75)]  # LFO 2 -> Cutoff 1
             patch(f"Fix {ENGINES[e]} col {ci}", e, e, cells, extra)
     # mixed engines on the pitch and ring columns
-    for e1, e2 in ((0, 3), (3, 0), (2, 6), (6, 2), (5, 1)):
+    for e1, e2 in ((1, 0), (0, 1), (3, 6), (6, 3), (5, 2)):
         for ci in (0, 1, 9):
             patch(f"Fix {ENGINES[e1]}+{ENGINES[e2]} col {ci}", e1, e2, column(ci))
     # a few patches with no pitch cells at all, many columns at once
-    patch("Fix VA mix", 3, 3, [(20, 0.8), (78, 0.3), (107, 0.7), (166, 0.85), (174, 0.6), (306, 0.7), (315, 0.3), (118, 0.65)])
+    patch("Fix VA mix", 0, 0, [(20, 0.8), (78, 0.3), (107, 0.7), (166, 0.85), (174, 0.6), (306, 0.7), (315, 0.3), (118, 0.65)])
     patch("Fix FM mix", 4, 4, [(47, 0.8), (108, 0.3), (164, 0.75), (211, 0.2), (216, 0.7), (261, 0.8), (288, 0.7)])
     json.dump(out, open(os.path.join(ROOT, "patches/fixtures/matrix-v22.json"), "w"), indent=0)
     print(len(out), "fixture patches")
