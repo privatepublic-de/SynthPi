@@ -19,6 +19,7 @@ import de.privatepublic.pi.synth.modules.osc.GranularOscillator;
 import de.privatepublic.pi.synth.modules.osc.FmWaves;
 import de.privatepublic.pi.synth.modules.osc.WaveTables;
 import de.privatepublic.pi.synth.modules.osc.WestOscillator;
+import de.privatepublic.pi.synth.modules.osc.ModalOscillator;
 import de.privatepublic.pi.synth.sync.NoteValues;
 
 public class FancyParam {
@@ -121,6 +122,17 @@ public class FancyParam {
 			NAME[P.WEST1_CONTOUR + o] = "Osc " + (o + 1) + " West Contour";
 		}
 		NAME[P.WEST2_MODSRC] = "Osc 2 West Mod Source";
+		for (int o = 0; o < 2; o++) {
+			final String m = "Modal " + (o + 1) + " ";
+			NAME[P.MODAL1_GEOMETRY + o] = m + "Geometry";
+			NAME[P.MODAL1_BRIGHTNESS + o] = m + "Brightness";
+			NAME[P.MODAL1_DAMPING + o] = m + "Damping";
+			NAME[P.MODAL1_POSITION + o] = m + "Position";
+			NAME[P.MODAL1_EXCITER + o] = m + "Exciter";
+			NAME[P.MODAL1_TIMBRE + o] = m + "Timbre";
+			NAME[P.MODAL1_CONTOUR + o] = "Osc " + (o + 1) + " Modal Contour";
+			NAME[P.MODAL1_META + o] = m + "Exciter Control";
+		}
 		NAME[P.LPG_MODE] = "Amp Mode";
 		NAME[P.LPG_RESPONSE] = "Gate Response";
 		NAME[P.LPG_COLOR] = "Gate Color";
@@ -241,12 +253,14 @@ public class FancyParam {
 	/** Faders whose value text depends on {@code paramindex} (a sync or loop
 	 * switch): their labels are sent again when it changes. */
 	public static int[] labelPeers(final int paramindex) {
-		if (paramindex >= P.SLOT_FIRST && (paramindex - P.SLOT_FIRST) % ModMatrix.FIELDS == ModMatrix.F_TARGET) {
+		if (P.isSlotParam(paramindex) && (paramindex - P.SLOT_FIRST) % ModMatrix.FIELDS == ModMatrix.F_TARGET) {
 			// a slot's depth reads in semitones on a pitch target, in per cent elsewhere
 			return new int[] { paramindex - ModMatrix.F_TARGET + ModMatrix.F_DEPTH };
 		}
 		switch (paramindex) {
 		case P.LFO1_SYNC: return new int[] { P.MOD_RATE };
+		case P.MODAL1_EXCITER: return new int[] { P.MODAL1_META };
+		case P.MODAL2_EXCITER: return new int[] { P.MODAL2_META };
 		case P.LFO2_SYNC: return new int[] { P.LFO2_RATE };
 		case P.TURING_SYNC: return new int[] { P.TURING_RATE };
 		case P.DELAY_SYNC: return new int[] { P.DELAY_RATE, P.DELAY_RATE_RIGHT };
@@ -323,7 +337,7 @@ public class FancyParam {
 
 	public static String valueOf(int paramindex) {
 		final float value = P.TARGET_VAL[paramindex];
-		if (paramindex >= P.SLOT_FIRST) {
+		if (P.isSlotParam(paramindex)) {
 			return slotValue(paramindex, value);
 		}
 		float calculatedVal;
@@ -583,6 +597,40 @@ public class FancyParam {
 			break;
 		case P.WEST2_MODSRC:
 			result = value > 0 ? "OSC 1" : "Own";
+			break;
+		case P.MODAL1_GEOMETRY:
+		case P.MODAL2_GEOMETRY:
+			result = ModalOscillator.geometryName(value);
+			break;
+		case P.MODAL1_BRIGHTNESS:
+		case P.MODAL2_BRIGHTNESS:
+		case P.MODAL1_TIMBRE:
+		case P.MODAL2_TIMBRE:
+			result = FORMAT_INT.format(Math.round(value * 100));
+			break;
+		case P.MODAL1_POSITION:
+		case P.MODAL2_POSITION:
+			result = Math.abs(value - .5f) < .005f ? "½ Odd" : FORMAT_INT.format(Math.round(value * 100));
+			break;
+		case P.MODAL1_DAMPING:
+		case P.MODAL2_DAMPING:
+			// how long the fundamental rings (60 dB)
+			result = ms(ModalOscillator.ringSeconds(value) * 1000);
+			break;
+		case P.MODAL1_EXCITER:
+			result = ModalOscillator.EXCITER_NAMES[ModalOscillator.exciter(value, false)];
+			break;
+		case P.MODAL2_EXCITER:
+			result = ModalOscillator.EXCITER_NAMES[ModalOscillator.exciter(value, true)];
+			break;
+		case P.MODAL1_CONTOUR:
+		case P.MODAL2_CONTOUR:
+			// decay: Brightness's half-life
+			result = Contour.label(value, ModalOscillator.decaySeconds(value));
+			break;
+		case P.MODAL1_META:
+		case P.MODAL2_META:
+			result = ModalOscillator.metaText(value, ModalOscillator.exciter(P.TARGET_VAL[paramindex == P.MODAL1_META ? P.MODAL1_EXCITER : P.MODAL2_EXCITER], paramindex == P.MODAL2_META));
 			break;
 		case P.LPG_MODE:
 			result = AnalogSynthVoice.LPG_MODE_NAMES[Math.round(Math.max(0, Math.min(1, value)) * 2)];

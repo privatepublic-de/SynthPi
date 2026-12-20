@@ -12,6 +12,7 @@ import de.privatepublic.pi.synth.modules.mod.ModMatrix;
 import de.privatepublic.pi.synth.modules.AnalogSynth;
 import de.privatepublic.pi.synth.modules.mod.LFO;
 import de.privatepublic.pi.synth.modules.osc.WaveTables;
+import de.privatepublic.pi.synth.modules.osc.ModalOscillator;
 import de.privatepublic.pi.synth.sample.SampleLibrary;
 import de.privatepublic.pi.synth.util.Seeds;
 
@@ -49,7 +50,8 @@ public final class GrainBench {
 				"Granular, long, 8 grains, spray", "Granular, long, dense short", "Granular, long, Key off",
 				"West", "West, saw, deep", "West, OSC 2 on OSC 1", "Init VA, LPG", "West, LPG, Strike",
 				"Init VA, routed", "Additive, routed", "Exciter, routed", "FM, routed", "Granular, Voice, routed", "West, routed",
-				"Init VA, LPG, routed" };
+				"Init VA, LPG, routed", "Modal", "Modal, Pluck", "Modal, Rain", "Modal, Blow", "Modal, Bow",
+				"Modal, OSC 2 on OSC 1", "Modal, routed", "Modal, restruck", "Modal, Pluck, restruck", "Modal, Blow, restruck" };
 		for (String c : cases) {
 			if (!c.contains(only)) continue;
 			final float[] v = P.defaultValues().clone();
@@ -67,6 +69,19 @@ public final class GrainBench {
 				v[P.WEST1_AM] = v[P.WEST2_AM] = .5f;
 			}
 			if (c.contains("on OSC 1")) v[P.WEST2_MODSRC] = 1;
+			// played: the chord again every 250 ms, with vibrato (LFO 1 on Pitch, slot 2)
+			if (c.contains("restruck")) v[P.SLOT2_DEPTH] = .65f;
+			if (c.startsWith("Modal")) {
+				// OSC 2's alone: OSC 1 the defaults' VA beside it
+				v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.MODAL);
+				for (int e = 0; e < 5; e++) {
+					if (c.contains(ModalOscillator.EXCITER_NAMES[e])) v[P.MODAL2_EXCITER] = ModalOscillator.exciterValue(e, true);
+				}
+				if (c.contains("on OSC 1")) {
+					v[P.OSC_MODE] = P.modeValue(P.OscillatorMode.BLEP);
+					v[P.MODAL2_EXCITER] = ModalOscillator.exciterValue(ModalOscillator.EXT, true);
+				}
+			}
 			if (c.contains("LPG")) v[P.LPG_MODE] = .5f;
 			if (c.contains("Strike")) { v[P.AMP_ENV_STRIKE] = 1; v[P.AMP_ENV_D] = .6f; }
 			if (c.contains("long")) { s1 = longA; s2 = longB; }
@@ -88,7 +103,8 @@ public final class GrainBench {
 		final java.util.List<Integer> t = new java.util.ArrayList<>();
 		final int[][] eng = { { ModMatrix.K_VA_SUB }, {}, { ModMatrix.K_ADD_SHIMMER }, { ModMatrix.K_EXC_DAMPING, ModMatrix.K_EXC_DECAY },
 			{ ModMatrix.K_FM_FINE }, { ModMatrix.K_GRAN_DENSITY, ModMatrix.K_GRAN_MOVEMENT, ModMatrix.K_GRAN_SPRAY },
-			{ ModMatrix.K_WEST_SYMMETRY, ModMatrix.K_WEST_AM } };
+			{ ModMatrix.K_WEST_SYMMETRY, ModMatrix.K_WEST_AM },
+			{ ModMatrix.K_MODAL_GEOMETRY, ModMatrix.K_MODAL_BRIGHTNESS, ModMatrix.K_MODAL_DAMPING, ModMatrix.K_MODAL_POSITION } };
 		for (int osc = 1; osc <= 2; osc++) for (int k : eng[m.ordinal()]) t.add(ModMatrix.oscTarget(osc, m, k));
 		for (int c = ModMatrix.T_ENV_AMOUNT1; t.size() < ModMatrix.SLOTS - 1; c++) t.add(c);
 		t.add(ModMatrix.T_REVERB_AMOUNT);
@@ -114,8 +130,8 @@ public final class GrainBench {
 		final List<FloatBuffer> bufs = List.of(L, R);
 		final int warmBufs = (int) (warm * P.SAMPLE_RATE_HZ / BUF), measBufs = (int) (measure * P.SAMPLE_RATE_HZ / BUF);
 		final long[] t = new long[measBufs];
-		// notes again every 5 s: grains start, voices are retriggered
-		final int every = (int) (5 * P.SAMPLE_RATE_HZ / BUF);
+		// notes again every 5 s (restruck: every 250 ms): grains start, voices are retriggered
+		final int every = (int) ((name.contains("restruck") ? .25 : 5) * P.SAMPLE_RATE_HZ / BUF);
 		for (int b = 0; b < warmBufs + measBufs; b++) {
 			if (b % every == 0) for (int n : CHORD) s.onMidiNoteMessage(null, ShortMessage.NOTE_ON, n, 100, 0);
 			L.rewind(); R.rewind();

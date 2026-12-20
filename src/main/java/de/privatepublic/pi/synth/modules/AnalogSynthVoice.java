@@ -21,6 +21,7 @@ import de.privatepublic.pi.synth.modules.osc.IOscillator;
 import de.privatepublic.pi.synth.modules.osc.OscillatorBase;
 import de.privatepublic.pi.synth.modules.osc.WaveTableOscillator;
 import de.privatepublic.pi.synth.modules.osc.WestOscillator;
+import de.privatepublic.pi.synth.modules.osc.ModalOscillator;
 import de.privatepublic.pi.synth.util.FastCalc;
 
 public class AnalogSynthVoice {
@@ -73,6 +74,8 @@ public class AnalogSynthVoice {
 	private final GranularOscillator osc2_gran = new GranularOscillator(IOscillator.SECONDARY_OSC, lfo, lfo2);
 	private final WestOscillator osc1_west = new WestOscillator(IOscillator.PRIMARY_OSC, lfo, lfo2);
 	private final WestOscillator osc2_west = new WestOscillator(IOscillator.SECONDARY_OSC, lfo, lfo2);
+	// Modal is OSC 2's alone (P.osc1Plays): no OSC 1 instance
+	private final ModalOscillator osc2_modal = new ModalOscillator(IOscillator.SECONDARY_OSC, lfo, lfo2);
 	
 	private final MultiModeFilter filter1 = new MultiModeFilter(
 			P.FILTER1_FREQ, 
@@ -162,6 +165,7 @@ public class AnalogSynthVoice {
 		case FM:       return osc2_fm;
 		case GRANULAR: return osc2_gran;
 		case WEST:     return osc2_west;
+		case MODAL:    return osc2_modal;
 		case WAVETABLE: default: return osc2_va;
 		}
 	}
@@ -175,13 +179,16 @@ public class AnalogSynthVoice {
 	static int takeOversLeft = 0;
 
 	/** A legato note: FM, Granular and West take the new pitch only
-	 * (operators, grains and playhead, phases run on), the other engines (and
-	 * one new to this note) are triggered. */
+	 * (operators, grains and playhead, phases run on), Modal strikes its
+	 * ringing body again at the new pitch, the other engines (and one new to
+	 * this note) are triggered. */
 	private static void legato(final OscillatorBase osc, final OscillatorBase playing, final FmOscillator fm,
-			final GranularOscillator gran, final WestOscillator west, final float frequency, final float velocity) {
+			final GranularOscillator gran, final WestOscillator west, final ModalOscillator modal,
+			final float frequency, final float velocity) {
 		if (osc == fm && osc == playing) fm.legato(frequency, velocity);
 		else if (osc == gran && osc == playing) gran.legato(frequency, velocity);
 		else if (osc == west && osc == playing) west.legato(frequency, velocity);
+		else if (osc == modal && osc == playing) modal.legato(frequency, velocity);
 		else osc.trigger(frequency, velocity);
 	}
 
@@ -468,9 +475,11 @@ public class AnalogSynthVoice {
 		// OSC 1's cycle starts to the sample's fraction, for OSC 2's sync
 		OscillatorBase.shareSyncFrac(new float[P.SAMPLE_BUFFER_SIZE],
 				osc1_va, osc2_va, osc1_add, osc2_add, osc1_pluck, osc2_pluck,
-				osc1_blep, osc2_blep, osc1_fm, osc2_fm, osc1_gran, osc2_gran, osc1_west, osc2_west);
+				osc1_blep, osc2_blep, osc1_fm, osc2_fm, osc1_gran, osc2_gran, osc1_west, osc2_west,
+				osc2_modal);
 		for (final OscillatorBase o : new OscillatorBase[] { osc1_va, osc2_va, osc1_add, osc2_add, osc1_pluck,
-				osc2_pluck, osc1_blep, osc2_blep, osc1_fm, osc2_fm, osc1_gran, osc2_gran, osc1_west, osc2_west }) {
+				osc2_pluck, osc1_blep, osc2_blep, osc1_fm, osc2_fm, osc1_gran, osc2_gran, osc1_west, osc2_west,
+				osc2_modal }) {
 			o.dep = dep;
 			o.noteDep = noteDep;
 			o.src = src;
@@ -547,7 +556,10 @@ public class AnalogSynthVoice {
 		lastTriggered = timestamp;
 		noteVelocity = velocity;
 		shed = false;
+		shedF = 0f;
+		shedI = 0;
 		released = false;
+		releasedI = 0;
 		final float octaves = (float)(Math.log(frequency / 440.0) / Math.log(2.0)) / 4f;
 		keyNorm = octaves < -1f ? -1f : (octaves > 1f ? 1f : octaves);
 		if (envelope.state==State.REST) {
@@ -583,8 +595,8 @@ public class AnalogSynthVoice {
 		if (P.IS[P.TURING_KEY]) keyStep(false); // legato: a new note, a new step
 		final OscillatorBase osc1 = osc1(P.VAL_OSC1_MODE);
 		final OscillatorBase osc2 = osc2(P.VAL_OSC2_MODE);
-		legato(osc1, playing1, osc1_fm, osc1_gran, osc1_west, frequency, velocity);
-		legato(osc2, playing2, osc2_fm, osc2_gran, osc2_west, frequency, velocity);
+		legato(osc1, playing1, osc1_fm, osc1_gran, osc1_west, osc2_modal, frequency, velocity); // OSC 1 has no Modal
+		legato(osc2, playing2, osc2_fm, osc2_gran, osc2_west, osc2_modal, frequency, velocity);
 		playing1 = osc1;
 		playing2 = osc2;
 		AnalogSynth.lastTriggeredFrequency = frequency;
@@ -593,10 +605,17 @@ public class AnalogSynthVoice {
 	/** Set by {@link #shed()}, cleared by the next trigger: keeps the overload
 	 * guard from picking a voice that is already fading out. */
 	boolean shed = false;
+	/** {@link #shed} as 0 or 1, for the audio code: a fade-out the warm-up
+	 * never sees must not be a branch C2 dropped (a shed threw the compiled
+	 * voice away and caused more overload, Pi 4B 2026-12-21) */
+	private float shedF = 0f;
+	private int shedI = 0;
 
 	/** Overload guard: fade this voice out within a few ms, held or not. */
 	void shed() {
 		shed = true;
+		shedF = 1f;
+		shedI = 1;
 		envelope.kill();
 		modEnvelope.noteOff();
 		env2.noteOff();
@@ -698,6 +717,7 @@ public class AnalogSynthVoice {
 
 	public void noteOff() {
 		released = true;
+		releasedI = 1;
 		final boolean strike = envelope.isStriking();
 		fillNoteDepths();
 		scaleAmpEnv(noteVelocity);
@@ -979,6 +999,13 @@ public class AnalogSynthVoice {
 				osc2_west.extGain = 1f / carrierTrim;
 				osc2_west.processBuffer2nd(nframes, osc2Vol, syncBuffer, am_buffer, modEnvBuf, osc2OutBuf);
 				break;
+			case MODAL:
+				// OSC 1's signal as exciter: at its own level, not the Exciter's trim
+				osc2_modal.env2Val = env2Snap;
+				osc2_modal.gateOff = releasedI | shedI;
+				osc2_modal.extGain = 1f / carrierTrim;
+				osc2_modal.processBuffer2nd(nframes, osc2Vol, syncBuffer, am_buffer, modEnvBuf, osc2OutBuf);
+				break;
 			case WAVETABLE:
 			default:
 				osc2_va.env2Val = env2Snap;
@@ -1074,6 +1101,8 @@ public class AnalogSynthVoice {
 	private final float[] lpgG = new float[P.SAMPLE_BUFFER_SIZE];
 	/** the note's key was let go (isHeld: a strike rings on) */
 	private boolean released = false;
+	/** {@link #released} as 0 / 1: handed to Modal's gate without a branch */
+	private int releasedI = 0;
 
 	/** The vactrol over this buffer: it follows the amp level in every Amp
 	 * mode (the matrix's Gate source); in LPG and LP the lowpass's
@@ -1084,7 +1113,7 @@ public class AnalogSynthVoice {
 		final float sr = P.SAMPLE_RATE_HZ;
 		final float resp = lpgResponse;
 		final float kRise = 1f - (float) Math.exp(-1.0 / ((LPG_RISE_S + LPG_RISE_SPAN * resp) * sr));
-		final float fall = shed ? LPG_SHED_S : lpgFallSeconds(resp);
+		final float fall = LPG_SHED_S * shedF + lpgFallSeconds(resp) * (1f - shedF);
 		final float kFall = 1f - (float) Math.exp(-1.0 / (fall * sr));
 		float v = lpgVactrol;
 		if (mode == 0) {

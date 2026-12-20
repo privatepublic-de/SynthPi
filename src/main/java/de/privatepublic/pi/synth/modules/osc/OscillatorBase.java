@@ -189,6 +189,12 @@ public abstract class OscillatorBase implements IOscillator {
 		handover = null;
 	}
 
+	/** In {@link #trigger}: the note is taken over from another engine
+	 * ({@link #takeOver}), not struck afresh. */
+	protected final boolean takingOver() {
+		return handover != null;
+	}
+
 	public void trigger(final float frequency, final float velocity) {
 		this.frequency = frequency;
 		this.noteVelocity = velocity;

@@ -233,7 +233,7 @@ public final class PatchReport {
 		r.put("tags", new JSONArray(Arrays.asList(PatchTags.of(patch)))); // old category -> Type tag, as loaded
 		final String[] auto = PresetHandler.autoTagsOf(patch);
 		r.put("auto", new JSONArray(Arrays.asList(auto)));
-		final P.OscillatorMode m1 = P.selectedOscillatorMode(v[P.OSC_MODE]), m2 = P.selectedOscillatorMode(v[P.OSC2_MODE]);
+		final P.OscillatorMode m1 = P.osc1Mode(v[P.OSC_MODE]), m2 = P.selectedOscillatorMode(v[P.OSC2_MODE]);
 		r.put("engine", m1 == m2 ? m1.label() : m1.label() + "+" + m2.label());
 		final List<String> sets = new ArrayList<>();
 		if (m1 == P.OscillatorMode.WAVETABLE) sets.add(WaveTables.WAVE_SET_NAMES[WaveTables.setIndex(v[P.OSC1_WAVE_SET])]);

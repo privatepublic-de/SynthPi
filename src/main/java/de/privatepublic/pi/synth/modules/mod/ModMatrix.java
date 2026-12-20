@@ -76,12 +76,15 @@ public final class ModMatrix {
 	private static final String[] GLOBAL_TARGET_NAMES = { "Delay Time", "Delay Feedback", "Delay Amount", "Chorus Amount",
 			"Chorus Rate", "Chorus Depth", "Chorus Feedback", "Reverb Amount", "Overdrive", "Out Volume", "Turing Rate",
 			"Turing Chance", "Turing Jitter" };
-	// k of each engine's targets (P.OscillatorMode order: VA 0, Table 1, Additive 2, Exciter 3, FM 4, Granular 5, West 6)
+	// k of each engine's targets (P.OscillatorMode order: VA 0, Table 1, Additive 2, Exciter 3, FM 4, Granular 5, West 6, Modal 7)
 	public static final int K_VA_SHAPE = 0, K_TABLE_WAVE = 0, K_ADD_BRIGHT = 0, K_EXC_EXCITE = 0, K_EXC_POSITION = 1,
 			K_FM_AMOUNT = 0, K_FM_FEEDBACK = 1, K_GRAN_POSITION = 0, K_GRAN_WIDTH = 1, K_WEST_TIMBRE = 0, K_WEST_INDEX = 1;
 	/** phase 3's engine targets */
 	public static final int K_VA_SUB = 1, K_ADD_SHIMMER = 6, K_EXC_DAMPING = 2, K_EXC_DECAY = 3, K_FM_FINE = 2,
 			K_GRAN_DENSITY = 2, K_GRAN_MOVEMENT = 3, K_GRAN_SPRAY = 4, K_WEST_SYMMETRY = 2, K_WEST_AM = 3;
+	/** Modal's targets */
+	public static final int K_MODAL_GEOMETRY = 0, K_MODAL_BRIGHTNESS = 1, K_MODAL_DAMPING = 2, K_MODAL_POSITION = 3,
+			K_MODAL_TIMBRE = 4;
 	/** Additive's six targets in order: Bright, Odd/Even, Formant, Focus, Stretch, Comb (k 0–5) */
 	public static final int ADD_TARGETS = 6;
 
@@ -94,7 +97,8 @@ public final class ModMatrix {
 	private static final String[][] ENGINE_TARGET_NAMES = {
 		{ "Shape", "Sub" }, { "Wave" }, { "Bright", "Odd/Even", "Formant", "Focus", "Stretch", "Comb", "Shimmer" },
 		{ "Excite", "Position", "Damping", "Decay" }, { "Amount", "Feedback", "Fine" },
-		{ "Position", "Width", "Density", "Movement", "Spray" }, { "Timbre", "Index", "Symmetry", "AM" } };
+		{ "Position", "Width", "Density", "Movement", "Spray" }, { "Timbre", "Index", "Symmetry", "AM" },
+		{ "Geometry", "Brightness", "Damping", "Position", "Timbre" } };
 	static {
 		final String[] n = VOICE_TARGET_NAMES;
 		n[T_PITCH] = "Pitch";
@@ -166,11 +170,12 @@ public final class ModMatrix {
 			R_ENV_AMOUNT1 = 17, R_ENV_AMOUNT2 = 18, R_DRIVE1 = 19, R_DRIVE2 = 20, R_FILTER_MIX = 21, R_SPREAD = 22,
 			R_COLOR = 23, R_RESPONSE = 24, R_ENV1_TIME = 25, R_ENV2_TIME = 26;
 	/** the first oscillator row; each oscillator has OSC_ROWS from R_OSC + OSC_ROWS · (osc − 1) */
-	public static final int R_OSC = 27, OSC_ROWS = 27;
+	public static final int R_OSC = 27, OSC_ROWS = 31;
 	public static final int O_VA_SHAPE = 0, O_TABLE_WAVE = 1, O_ADD = 2, O_EXC_EXCITE = 8, O_EXC_POSITION = 9,
 			O_FM_AMOUNT = 10, O_FM_FEEDBACK = 11, O_GRAN_POSITION = 12, O_GRAN_WIDTH = 13, O_WEST_TIMBRE = 14,
 			O_WEST_INDEX = 15, O_VA_SUB = 16, O_ADD_SHIMMER = 17, O_EXC_DAMPING = 18, O_EXC_DECAY = 19, O_FM_FINE = 20,
-			O_GRAN_DENSITY = 21, O_GRAN_MOVEMENT = 22, O_GRAN_SPRAY = 23, O_WEST_SYMMETRY = 24, O_WEST_AM = 25;
+			O_GRAN_DENSITY = 21, O_GRAN_MOVEMENT = 22, O_GRAN_SPRAY = 23, O_WEST_SYMMETRY = 24, O_WEST_AM = 25,
+			O_MODAL = 26; // Modal's five, O_MODAL + K_MODAL_*
 	public static final int ROWS = R_OSC + 2 * OSC_ROWS;
 	/** a per-voice table's size */
 	public static final int SIZE = ROWS * W;
@@ -260,6 +265,9 @@ public final class ModMatrix {
 			ROW_A[oscTarget(osc, P.OscillatorMode.GRANULAR, K_GRAN_SPRAY)] = r + O_GRAN_SPRAY;
 			ROW_A[oscTarget(osc, P.OscillatorMode.WEST, K_WEST_SYMMETRY)] = r + O_WEST_SYMMETRY;
 			ROW_A[oscTarget(osc, P.OscillatorMode.WEST, K_WEST_AM)] = r + O_WEST_AM;
+			for (int k = K_MODAL_GEOMETRY; k <= K_MODAL_TIMBRE; k++) {
+				ROW_A[oscTarget(osc, P.OscillatorMode.MODAL, k)] = r + O_MODAL + k;
+			}
 		}
 		for (int t = T_DELAY_TIME; t <= T_TURING_JITTER; t++) {
 			ROW_G[t] = G_DELAY_TIME + (t - T_DELAY_TIME);

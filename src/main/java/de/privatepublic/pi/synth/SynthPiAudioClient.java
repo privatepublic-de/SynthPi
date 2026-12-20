@@ -35,6 +35,7 @@ import de.privatepublic.pi.synth.modules.osc.WaveTables;
 import de.privatepublic.pi.synth.modules.osc.FmOscillator;
 import de.privatepublic.pi.synth.modules.osc.FmWaves;
 import de.privatepublic.pi.synth.modules.osc.WestOscillator;
+import de.privatepublic.pi.synth.modules.osc.ModalOscillator;
 
 public class SynthPiAudioClient implements AudioClient {
 	
@@ -254,6 +255,7 @@ public class SynthPiAudioClient implements AudioClient {
 		warmupFm(warm, buffers, wL, wR, chord);
 		warmupGranular(warm, buffers, wL, wR, chord);
 		warmupWest(warm, buffers, wL, wR, chord);
+		warmupModal(warm, buffers, wL, wR, chord);
 		warmupGate(warm, buffers, wL, wR, chord);
 		warmupLfo2(warm, buffers, wL, wR, chord);
 		warmupTuring(warm, buffers, wL, wR, chord);
@@ -352,6 +354,8 @@ public class SynthPiAudioClient implements AudioClient {
 				P.setDirectly(P.OSC2_SYNC, fx);
 				// West on OSC 2: its own modulator on one pair, OSC 1's on the other
 				P.setDirectly(P.WEST2_MODSRC, fx);
+				// Modal (OSC 2 only): another exciter each segment; driven by OSC 1 on one pair
+				P.setDirectly(P.MODAL2_EXCITER, ModalOscillator.exciterValue(fx == 1 ? ModalOscillator.EXT : (segment + 2) % 5, true));
 				// the lowpass gate on one pair (LPG), the plain VCA on the other
 				P.setDirectly(P.LPG_MODE, fx * .5f);
 				P.setDirectly(P.CHORUS_DEPTH, .5f);
@@ -363,7 +367,7 @@ public class SynthPiAudioClient implements AudioClient {
 				P.setDirectly(P.CHORUS_TYPE, P.ChorusType.values()[segment % P.ChorusType.values().length].value());
 				P.setDirectly(P.CHORUS_FEEDBACK, .8f);
 				P.setDirectly(P.DELAY_TYPE, fx);
-				final P.OscillatorMode m1 = mode, m2 = modes[(mode.ordinal() + fx) % modes.length];
+				final P.OscillatorMode m1 = P.osc1Mode(P.modeValue(mode)), m2 = modes[(mode.ordinal() + fx) % modes.length]; // Modal: OSC 1 plays VA
 				slotTour(segment, m1, m2);
 				// every VA wave on both oscillators within a VA segment: code compiled
 				// before a wave first played (VA OSC 2's sine, 2026-12-20) is thrown
@@ -399,7 +403,7 @@ public class SynthPiAudioClient implements AudioClient {
 		ModMatrix.T_SPREAD, ModMatrix.T_COLOR, ModMatrix.T_RESPONSE, ModMatrix.T_ENV1_TIME, ModMatrix.T_ENV2_TIME };
 	/** each engine's targets (k of ModMatrix.oscTarget), P.OscillatorMode order */
 	private static final int[][] SLOT_TOUR_ENGINE = { { 0, 1 }, { 0 }, { 0, 1, 2, 3, 4, 5, 6 }, { 0, 1, 2, 3 }, { 0, 1, 2 },
-		{ 0, 1, 2, 3, 4 }, { 0, 1, 2, 3 } };
+		{ 0, 1, 2, 3, 4 }, { 0, 1, 2, 3 }, { 0, 1, 2, 3, 4 } };
 	/** an oscillator's engine targets per segment at most (Additive's seven go round) */
 	private static final int SLOT_TOUR_PER_OSC = 5;
 	private static final int[] SLOT_TOUR_GLOBAL_SOURCES = { ModMatrix.S_LFO1, ModMatrix.S_LFO2, ModMatrix.S_WHEEL,
@@ -823,6 +827,96 @@ public class SynthPiAudioClient implements AudioClient {
 	}
 
 	/**
+	 * Modal (ModalOscillator, OSC 2's alone): every exciter (OSC 1's signal
+	 * too) beside another OSC 1 engine each time, struck, held and released
+	 * (the mallet's mute, the sustained exciters' ramps), Geometry from
+	 * squeezed to glass, Damping, Brightness, Position, Timbre and the
+	 * exciter's own control at their ends, Contour's decay, swell and floor,
+	 * its targets on the matrix, high notes (few modes) and low ones (all),
+	 * ring mod, glide and legato (a ringing body struck again), a struck chord
+	 * left to die away (coefficients kept, died-away modes left out), and OSC
+	 * 2 driven by OSC 1 in every engine. Same reason as {@link #warmupAdditive}.
+	 */
+	private static void warmupModal(AnalogSynth warm, List<FloatBuffer> buffers, FloatBuffer wL, FloatBuffer wR, int[] chord) {
+		final int[] high = {96, 103, 108, 115, 120, 127};
+		final int[] low = {0, 7, 12, 19, 24, 28};
+		final P.OscillatorMode[] others = java.util.Arrays.stream(P.OscillatorMode.values()).filter(P::osc1Plays)
+				.toArray(P.OscillatorMode[]::new);
+		final int exciters = ModalOscillator.exciterSteps(true);
+		final float[][] steps = new float[exciters + 6][];
+		int k = 0;
+		for (int e = 0; e < exciters; e++) {
+			// every exciter, the body from one end to the other
+			steps[k++] = new float[] {P.MODAL2_EXCITER, ModalOscillator.exciterValue(e, true),
+				P.MODAL2_GEOMETRY, e / (exciters - 1f), P.MODAL2_DAMPING, (e & 1) == 0 ? 0f : .9f,
+				P.MODAL2_META, (e & 1) == 0 ? 0f : 1f, P.MODAL2_TIMBRE, 1 - e / (exciters - 1f)};
+		}
+		steps[k++] = new float[] {P.MODAL2_BRIGHTNESS, 0f, P.MODAL2_POSITION, 1f, P.MODAL2_DAMPING, 1f};
+		steps[k++] = new float[] {P.MODAL2_CONTOUR, .8f, P.MODAL2_BRIGHTNESS, .9f, P.MODAL2_POSITION, .5f};
+		steps[k++] = new float[] {P.MODAL2_CONTOUR, .3f, P.MODAL2_POSITION, .3f};
+		steps[k++] = new float[] {P.MODAL2_CONTOUR, .5f, P.MOD_AMOUNT_BASE, .6f, P.MOD_PITCH_AMOUNT, .8f,
+			P.MOD_WAVE1_AMOUNT, 1f, P.MOD_PW2_AMOUNT, 0f, P.MOD_ENV1_WAVE2_AMOUNT, .9f, P.MOD_ENV1_PW1_AMOUNT, .8f};
+		steps[k++] = new float[] {P.OSC2_SYNC, 1f, P.OSC2_TUNING, .7f, P.OSC2_AM, .6f};
+		steps[k++] = new float[] {P.OSC2_SYNC, 0f, P.OSC2_AM, 0f, P.OSC_GLIDE_RATE, .3f, P.OSC_MONO, 1f};
+		for (int pass = 0; pass < 2; pass++) {
+			P.setToDefaults();
+			P.setModes(P.OscillatorMode.BLEP, P.OscillatorMode.MODAL);
+			P.setDirectly(P.AMP_ENV_S, 1f);
+			noteAll(warm, chord, ShortMessage.NOTE_ON);
+			renderBuffers(warm, buffers, wL, wR, 16);
+			int s = pass;
+			for (final float[] step : steps) {
+				for (int i = 0; i < step.length; i += 2) P.set((int) step[i], step[i + 1]);
+				P.set(P.OSC_MODE, P.modeValue(others[s++ % others.length]));
+				// (the grid's Wave / PW columns land on Brightness and Position: GridSlots)
+				renderBuffers(warm, buffers, wL, wR, 16);
+				for (final int[] notes : new int[][] {high, low, chord}) {
+					noteAll(warm, chord, ShortMessage.NOTE_OFF);
+					noteAll(warm, notes, ShortMessage.NOTE_ON);
+					renderBuffers(warm, buffers, wL, wR, 8);
+					noteAll(warm, notes, ShortMessage.NOTE_OFF);
+					renderBuffers(warm, buffers, wL, wR, 4);
+				}
+				noteAll(warm, chord, ShortMessage.NOTE_ON);
+				renderBuffers(warm, buffers, wL, wR, 8);
+			}
+			noteAll(warm, chord, ShortMessage.NOTE_OFF);
+			renderBuffers(warm, buffers, wL, wR, 30);
+			// the shortest Contour held until Brightness's decay has reached its
+			// floor; then a struck chord, no pitch modulation, left to die away:
+			// the coefficients kept from block to block, the died-away modes left out
+			P.setToDefaults();
+			P.setModes(P.OscillatorMode.BLEP, P.OscillatorMode.MODAL);
+			P.setDirectly(P.AMP_ENV_S, 1f);
+			P.set(P.MODAL2_CONTOUR, 0f);
+			noteAll(warm, chord, ShortMessage.NOTE_ON);
+			renderBuffers(warm, buffers, wL, wR, fmDecayFloorBuffers());
+			noteAll(warm, chord, ShortMessage.NOTE_OFF);
+			P.set(P.MODAL2_CONTOUR, .5f);
+			P.set(P.MODAL2_DAMPING, .3f);
+			P.set(P.SLOT2_DEPTH, .5f); // no vibrato
+			for (final int[] notes : new int[][] {chord, low, high}) {
+				noteAll(warm, notes, ShortMessage.NOTE_ON);
+				renderBuffers(warm, buffers, wL, wR, 600);
+				noteAll(warm, notes, ShortMessage.NOTE_OFF);
+				renderBuffers(warm, buffers, wL, wR, 8);
+			}
+			// OSC 2 driven by OSC 1, every engine there (an Exciter's trim undone)
+			P.setToDefaults();
+			P.setDirectly(P.AMP_ENV_S, 1f);
+			P.setDirectly(P.MODAL2_EXCITER, ModalOscillator.exciterValue(ModalOscillator.EXT, true));
+			P.setDirectly(P.MODAL2_META, pass == 0 ? 0f : 1f);
+			for (final P.OscillatorMode mode : others) {
+				P.setModes(mode, P.OscillatorMode.MODAL);
+				noteAll(warm, chord, ShortMessage.NOTE_ON);
+				renderBuffers(warm, buffers, wL, wR, 24);
+				noteAll(warm, chord, ShortMessage.NOTE_OFF);
+				renderBuffers(warm, buffers, wL, wR, 8);
+			}
+		}
+	}
+
+	/**
 	 * The lowpass gate (AnalogSynthVoice.lpg) and the Amp Env's Strike: LPG
 	 * and LP mode, the vactrol's Response and Color at their ends, struck
 	 * notes tapped and held (a strike ends by itself, its note-off is
@@ -1117,7 +1211,7 @@ public class SynthPiAudioClient implements AudioClient {
 	 * "JIT warmup sections done" log line when the warm-up changes (its
 	 * buffers less the patches, less the timed part below).
 	 */
-	private static final int WARMUP_FIXED_BUFFERS = 16057; // measured 2026-12-20, with the slot tour: the sections before the settle tours, less the patches and the timed part
+	private static final int WARMUP_FIXED_BUFFERS = 22616; // measured 2026-12-20, with Modal: the sections before the settle tours, less the patches and the timed part
 	/** The part of those sections that renders a fixed time, not a fixed
 	 * count: twice the buffers at 64 frames (644 at 128, 2026-12-20) */
 	private static final int WARMUP_TIMED_BUFFERS_128 = 644;

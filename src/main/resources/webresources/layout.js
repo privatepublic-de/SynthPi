@@ -123,6 +123,8 @@ export const OSC_ENGINES = [
 	{ key: "fm", name: "FM" },
 	{ key: "gran", name: "Granular" },
 	{ key: "west", name: "West" },
+	// OSC 2's alone (P.osc1Plays): two modal bodies in a voice are more than the Pi carries
+	{ key: "modal", name: "Modal", osc2Only: true },
 ];
 const OSC_MODES = OSC_ENGINES.map((e) => e.key);
 /** each oscillator's engine parameter (OSC 1's path is older than OSC 2's) */
@@ -131,6 +133,8 @@ export const ENGINE_PATHS = { 1: "/osc/mode", 2: "/osc/2/mode" };
 export const modeKeyOf = (v) => OSC_MODES[Math.round(v * (OSC_MODES.length - 1))] ?? OSC_MODES[0];
 /** an engine parameter's value as the engine's name */
 export const engineNameOf = (v) => OSC_ENGINES.find((e) => e.key === modeKeyOf(v)).name;
+/** the engines oscillator n can't play, as their indices in OSC_ENGINES (OSC 1: Modal) */
+export const hiddenEngines = (n) => (n === 1 ? OSC_ENGINES.flatMap((e, i) => (e.osc2Only ? [i] : [])) : []);
 /** the engine key oscillator n has now (fader.js wireOscBlocks) */
 export const engineOf = (n) => document.body.dataset[`osc${n}`] || OSC_MODES[0];
 
@@ -308,6 +312,28 @@ function westOsc(n) {
 		],
 	};
 }
+// Modal: a modal resonator after Mutable Instruments Elements
+// (ModalOscillator). The body on the left and in the middle: how its
+// partials are spaced (Geometry: plate, harmonic string, bar, bell, glass),
+// how long it rings (Damping), how dull its high partials are (Brightness),
+// where it's struck (Position; the middle: odd partials only, a tube). On
+// the right what strikes it (Exciter, a stepped fader: Mallet, Pluck, Rain,
+// Blow, Bow, and on OSC 2 OSC 1's signal) and how bright that is (Timbre).
+const MODAL_EXCITERS = { 2: 6 }; // OSC 2's alone
+function modalOsc(n) {
+	const p = (k) => `/osc/${n}/modal/${k}`;
+	return {
+		id: `modal${n}`, engine: "modal", title: null, header: false, span: 3, scope: n,
+		controls: [
+			{ kind: "fader", path: p("geometry"), label: "Geometry", serverLabel: true, col: 1, mod: oscTarget(n, "modal", 0) },
+			{ kind: "fader", path: p("damping"), label: "Damping", serverLabel: true, col: 2, mod: oscTarget(n, "modal", 2) },
+			{ kind: "fader", path: p("exciter"), label: "Exciter", steps: MODAL_EXCITERS[n], serverLabel: true, col: 3 },
+			{ kind: "fader", path: p("brightness"), label: "Brightness", serverLabel: true, col: 1, row: 2, mod: oscTarget(n, "modal", 1) },
+			{ kind: "fader", path: p("position"), label: "Position", serverLabel: true, col: 2, row: 2, mod: oscTarget(n, "modal", 3) },
+			{ kind: "fader", path: p("timbre"), label: "Timbre", serverLabel: true, col: 3, row: 2, mod: oscTarget(n, "modal", 4) },
+		],
+	};
+}
 // Granular: grains read from a sample. Display (the sample's outline), then
 // where grains start (Position: the matrix's Wave n column), how long they
 // last (Width: PW n) and how many start a second (Density); the playhead's
@@ -402,6 +428,22 @@ const westFold = (n) => ({
 		}] : []),
 	],
 });
+// Modal: Brightness over the note (Contour: left the high partials die
+// away, right they bloom in), and the exciter's own control, its name
+// following the Exciter fader (nameBy): the mallet's Mute on release, the
+// pluck's Pick (how long it drags), the rain's Density, how much breath goes
+// through the Tube, the bow's Pressure, the Width of the modes OSC 1 drives
+const MODAL_META = ["Mute", "Pick", "Density", "Tube", "Pressure", "Width"];
+const modalBody = (n) => ({
+	id: `modalbody${n}`, engine: "modal", title: "Body", span: 2, side: true,
+	controls: [
+		{ kind: "fader", path: `/osc/${n}/modal/contour`, label: "Contour", bipolar: true, serverLabel: true, col: 1 },
+		{
+			kind: "fader", path: `/osc/${n}/modal/meta`, label: MODAL_META[0], serverLabel: true, col: 2,
+			nameBy: { path: `/osc/${n}/modal/exciter`, names: MODAL_META.slice(0, MODAL_EXCITERS[n]) },
+		},
+	],
+});
 // everything that goes into the filters: the oscillators' balance, ring
 // modulation, noise and the input gain (2×2)
 const OSC_MIX = {
@@ -426,9 +468,9 @@ const oscBlock = (n) => ({
 	// targets and depths (modsheet.js); in the wide header only
 	header: [{ kind: "view", engine: "add", view: addOsc(n).view }],
 	parts: [
-		...[vaOsc(n), tableOsc(n), addOsc(n), excOsc(n), fmOsc(n), granOsc(n), westOsc(n)].map((m) => ({ ...m, inner: m.span < 3 ? m.span : undefined })),
+		...[vaOsc(n), tableOsc(n), addOsc(n), excOsc(n), fmOsc(n), granOsc(n), westOsc(n), ...(n === 2 ? [modalOsc(n)] : [])].map((m) => ({ ...m, inner: m.span < 3 ? m.span : undefined })),
 		tune(n),
-		vaSub(n), waveSet(n), partials(n), ring(n), fmDepth(n), sample(n), westFold(n),
+		vaSub(n), waveSet(n), partials(n), ring(n), fmDepth(n), sample(n), westFold(n), ...(n === 2 ? [modalBody(n)] : []),
 	],
 });
 

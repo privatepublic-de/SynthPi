@@ -217,6 +217,7 @@ public class JettyWebServerInterface {
 			"modview.js",
 			"fm-wave.js",
 			"west-wave.js",
+			"modal-modes.js",
 			"samples.js",
 			"grainview.js",
 			"learn.js",

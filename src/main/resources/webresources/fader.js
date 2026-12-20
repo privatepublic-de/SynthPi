@@ -254,6 +254,11 @@ class TouchFader {
 		this.labelEl = el.querySelector("label");
 		this.labelEl.textContent = el.dataset.label || "";
 		if (el.dataset.label) el.setAttribute("aria-label", el.dataset.label);
+		// a name that follows another parameter's steps (layout.js nameBy)
+		if (el.dataset.nameBy) {
+			const names = el.dataset.names.split(",");
+			socket.onParam(el.dataset.nameBy, (v) => this.setLabel(names[Math.round(clamp01(v) * (names.length - 1))] ?? names[0]));
+		}
 		this._set(this.bipolar ? 0.5 : 0);
 
 		el.addEventListener("pointerdown", (e) => this._down(e));
@@ -805,7 +810,10 @@ class PickChip {
 		this.button.ariaExpanded = "false";
 		this.menu = document.createElement("div");
 		this.menu.className = "pick-menu";
+		// data-hide: options this one can't take (OSC 1: Modal); the values keep their places
+		const hide = new Set((el.dataset.hide || "").split(",").filter((x) => x !== "").map(Number));
 		this.options.forEach((opt, i) => {
+			if (hide.has(i)) return;
 			const b = document.createElement("button");
 			b.textContent = opt;
 			b.dataset.value = i;
@@ -827,7 +835,7 @@ class PickChip {
 		this.index = i;
 		this.button.innerHTML = `${this.options[i]}<span class="caret">▾</span>`;
 		if (this.el.dataset.name) this.button.ariaLabel = `${this.el.dataset.name}: ${this.options[i]}`;
-		this.menu.querySelectorAll("button").forEach((b, j) => b.classList.toggle("on", j === i));
+		this.menu.querySelectorAll("button").forEach((b) => b.classList.toggle("on", Number(b.dataset.value) === i));
 	}
 	_toggle() {
 		const willOpen = !this.el.classList.contains("open");

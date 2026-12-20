@@ -28,6 +28,9 @@
 //    Decay and Key scaling that change it while a note plays.
 //  - West: calculated here too (west-wave.js) from Ratio, Index, Mod Wave,
 //    Timbre, Symmetry and AM, without the Contour.
+//  - Modal: the body's partials (modal-modes.js) from Geometry, Brightness
+//    and Position, as lines over a log frequency axis (the fundamental at
+//    the left edge, 64 × it at the right), each as high as it sounds.
 //
 //  - Live (the desktop only, from modview.js): each display also draws, in a
 //    thin white line, the shape modulation gives it now: VA's Width, the
@@ -49,6 +52,7 @@ import { socket } from "./socket.js";
 import { EXC_PATHS, ENGINE_PATHS, engineOf, modeKeyOf } from "./layout.js";
 import { fmCycle } from "./fm-wave.js";
 import { westCycle } from "./west-wave.js";
+import { modalModes, SPAN as MODAL_SPAN } from "./modal-modes.js";
 import { INSET } from "./fader-pads.js";
 import { onLive } from "./modview.js";
 import { onSample, sampleOf } from "./samples.js";
@@ -468,6 +472,10 @@ const west = {
 	1: { ratio: 10 / 27, index: 0.2, modwave: 0, timbre: 0.3, symmetry: 0.5, am: 0, modsrc: 0 },
 	2: { ratio: 10 / 27, index: 0.2, modwave: 0, timbre: 0.3, symmetry: 0.5, am: 0, modsrc: 0 },
 };
+// Modal: each oscillator's body (ModalOscillator defaults until the synth sends them)
+const modal = {
+	2: { geometry: 0.6, brightness: 0.6, position: 0.3 }, // OSC 2's alone
+};
 let pending = false;
 
 /** every display of oscillator `num` (one per engine, only one of them shown) */
@@ -605,7 +613,26 @@ function draw(canvas, num) {
 		}
 	}
 	else if (m === "gran") drawGrains(ctx, W, H, color, num);
+	else if (m === "modal") drawModes(ctx, W, H, color, num);
 	// Wavetable / Additive before the engine's first push: stays empty
+}
+
+/** Modal: each partial a line at its frequency (log, 1 … MODAL_SPAN × the
+ * fundamental), as high as it sounds, the faint ones dimmer */
+function drawModes(ctx, W, H, color, num) {
+	const span = Math.log2(MODAL_SPAN), x0 = 3, w = W - 6;
+	ctx.strokeStyle = color;
+	ctx.lineWidth = 1.5;
+	for (const { ratio, level } of modalModes(modal[num])) {
+		const x = x0 + (Math.log2(ratio) / span) * w;
+		const h = Math.max(1, level * (H - 6));
+		ctx.globalAlpha = 0.35 + 0.65 * level;
+		ctx.beginPath();
+		ctx.moveTo(x, H - 3);
+		ctx.lineTo(x, H - 3 - h);
+		ctx.stroke();
+	}
+	ctx.globalAlpha = 1;
 }
 
 /** Granular: Position, Width, Spray of each oscillator (0..1 values) */
@@ -749,6 +776,14 @@ export function initFaderScopes() {
 			socket.onParam(`/osc/${num}/west/${key}`, (v) => {
 				west[num][key] = v;
 				if (engineOf(num) === "west") scheduleRender();
+			});
+		}
+	}
+	for (const num of [2]) {
+		for (const key of Object.keys(modal[num])) {
+			socket.onParam(`/osc/${num}/modal/${key}`, (v) => {
+				modal[num][key] = v;
+				if (engineOf(num) === "modal") scheduleRender();
 			});
 		}
 	}

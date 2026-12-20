@@ -21,6 +21,7 @@ import org.json.JSONArray;
 import de.privatepublic.pi.synth.modules.osc.FmOscillator;
 import de.privatepublic.pi.synth.modules.osc.FmWaves;
 import de.privatepublic.pi.synth.modules.osc.WestOscillator;
+import de.privatepublic.pi.synth.modules.osc.ModalOscillator;
 import de.privatepublic.pi.synth.P;
 import de.privatepublic.pi.synth.PresetHandler;
 import de.privatepublic.pi.synth.comm.MidiHandler;
@@ -322,6 +323,29 @@ public final class ParamFuzz {
 			v[P.WEST2_CONTOUR] = .8f;
 			v[P.WEST2_MODSRC] = 1;
 			m.put(P.OscillatorMode.WEST.name() + " deep", v);
+		}
+		// Modal (OSC 2's alone): a long ring and a bright body, bowed, beside
+		// an FM OSC 1; and one driven by OSC 1 at its narrowest Width (the
+		// highest Q it allows)
+		{
+			final float[] v = P.defaultValues().clone();
+			v[P.OSC_MODE] = P.modeValue(P.OscillatorMode.FM);
+			v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.MODAL);
+			v[P.AMP_ENV_S] = 1;
+			v[P.MODAL2_EXCITER] = ModalOscillator.exciterValue(ModalOscillator.BOW, true);
+			v[P.MODAL2_DAMPING] = .95f;
+			v[P.MODAL2_BRIGHTNESS] = 1;
+			v[P.MODAL2_GEOMETRY] = .27f;
+			v[P.MODAL2_META] = 1;
+			v[P.MODAL2_CONTOUR] = .8f;
+			m.put(P.OscillatorMode.MODAL.name() + " deep", v);
+			final float[] w = v.clone();
+			w[P.OSC_MODE] = P.modeValue(P.OscillatorMode.BLEP);
+			w[P.MODAL2_EXCITER] = ModalOscillator.exciterValue(ModalOscillator.EXT, true);
+			w[P.MODAL2_GEOMETRY] = .8f;
+			w[P.MODAL2_META] = 0;
+			w[P.MODAL2_CONTOUR] = .25f;
+			m.put(P.OscillatorMode.MODAL.name() + " driven", w);
 		}
 		return m;
 	}

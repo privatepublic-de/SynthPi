@@ -59,8 +59,7 @@ The last 16 slots of F1 hold starting points, not finished sounds. The sounds fi
 
 | Slots | Contents |
 |---|---|
-| 112–118 | Init VA, Init Table, Init Additive, Init Exciter, Init FM, Init Granular, Init West, in the order of `P.OscillatorMode` |
-| 119 | free, for a future engine |
+| 112–119 | Init VA, Init Table, Init Additive, Init Exciter, Init FM, Init Granular, Init West, Init Modal, in the order of `P.OscillatorMode` |
 | 120–127 | style templates |
 
 **Style templates work with any engine.** Each one sets everything except the oscillator part (see below):

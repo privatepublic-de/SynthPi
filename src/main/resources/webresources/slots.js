@@ -59,6 +59,7 @@ const ENGINE_TARGETS = {
 	fm: ["Amount", "Feedback", "Fine"],
 	gran: ["Position", "Width", "Density", "Movement", "Spray"],
 	west: ["Timbre", "Index", "Symmetry", "AM"],
+	modal: ["Geometry", "Brightness", "Damping", "Position", "Timbre"],
 };
 const ENGINE_KEYS = OSC_ENGINES.map((e) => e.key);
 
@@ -114,7 +115,8 @@ const VOICE_GROUPS = [
 export function targetGroups() {
 	const osc = (n) => {
 		const now = engineOf(n);
-		const keys = [now, ...ENGINE_KEYS.filter((k) => k !== now)];
+		// OSC 1 never plays an OSC 2-only engine (Modal): no targets of it there
+		const keys = [now, ...ENGINE_KEYS.filter((k) => k !== now && !(n === 1 && OSC_ENGINES.find((e) => e.key === k).osc2Only))];
 		return keys.map((key) => ({ title: `OSC ${n}`, engine: key, now: key === now, codes: ENGINE_TARGETS[key].map((_t, k) => oscTarget(n, key, k)) }));
 	};
 	return [

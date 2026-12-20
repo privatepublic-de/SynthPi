@@ -6,7 +6,7 @@
   "hint": "hold low notes and let it sputter; the wheel makes it spit faster and hiss",
   "showcases": "pulses two octaves apart under an S&H band of a driven ladder, a looping envelope throwing in noise and speeding the S&H",
   "origin": "Bank batch 4: Electric Mayhem",
-  "version": 23,
+  "version": 24,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -99,10 +99,6 @@
     {"index": 186, "val": 0.5, "path": "/osc/2/add/stretch"},
     {"index": 187, "val": 0.0, "path": "/osc/1/add/comb"},
     {"index": 188, "val": 0.0, "path": "/osc/2/add/comb"},
-    {"index": 189, "val": 0.0, "path": "/osc/1/add/wavedest"},
-    {"index": 190, "val": 0.0, "path": "/osc/2/add/wavedest"},
-    {"index": 191, "val": 0.2, "path": "/osc/1/add/pwdest"},
-    {"index": 192, "val": 0.2, "path": "/osc/2/add/pwdest"},
     {"index": 194, "val": 0.0, "path": "/osc/1/add/shimmer"},
     {"index": 195, "val": 0.333333, "path": "/osc/2/exc/excite"},
     {"index": 196, "val": 0.5, "path": "/osc/2/exc/damping"},
@@ -276,6 +272,22 @@
     {"index": 447, "val": 0.0, "path": "/mtx/12/target"},
     {"index": 448, "val": 0.5, "path": "/mtx/12/depth"},
     {"index": 449, "val": 0.0, "path": "/mtx/12/via"},
-    {"index": 450, "val": 0.0, "path": "/mtx/12/invert"}
+    {"index": 450, "val": 0.0, "path": "/mtx/12/invert"},
+    {"index": 451, "val": 0.6},
+    {"index": 452, "val": 0.6},
+    {"index": 453, "val": 0.6},
+    {"index": 454, "val": 0.6},
+    {"index": 455, "val": 0.7},
+    {"index": 456, "val": 0.7},
+    {"index": 457, "val": 0.3},
+    {"index": 458, "val": 0.3},
+    {"index": 459, "val": 0.0},
+    {"index": 460, "val": 0.0},
+    {"index": 461, "val": 0.6},
+    {"index": 462, "val": 0.6},
+    {"index": 463, "val": 0.5},
+    {"index": 464, "val": 0.5},
+    {"index": 465, "val": 0.5},
+    {"index": 466, "val": 0.5}
   ]
 }

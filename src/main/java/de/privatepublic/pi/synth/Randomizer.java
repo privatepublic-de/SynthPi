@@ -11,6 +11,7 @@ import de.privatepublic.pi.synth.modules.osc.Contour;
 import de.privatepublic.pi.synth.modules.osc.FmOscillator;
 import de.privatepublic.pi.synth.modules.osc.FmWaves;
 import de.privatepublic.pi.synth.modules.osc.WestOscillator;
+import de.privatepublic.pi.synth.modules.osc.ModalOscillator;
 import de.privatepublic.pi.synth.modules.osc.GranularOscillator;
 import de.privatepublic.pi.synth.sample.SampleLibrary;
 
@@ -65,28 +66,34 @@ public class Randomizer {
 
 	/** A random patch in random engines, the same for both oscillators or two. */
 	public static void randomize() {
-		final P.OscillatorMode osc1 = pickEngine();
+		P.OscillatorMode osc1 = pickEngine();
 		P.OscillatorMode osc2 = osc1;
-		if (enable(MIXED_SHARE)) {
+		if (!P.osc1Plays(osc1)) {
+			// Modal is OSC 2's alone: OSC 1 another engine beside it
+			while (!P.osc1Plays(osc1)) osc1 = pickEngine();
+		}
+		else if (enable(MIXED_SHARE)) {
 			while (osc2 == osc1) osc2 = pickEngine();
 		}
 		randomize(osc1, osc2);
 	}
 
-	/** An engine, weighted toward VA and Table; Granular and West about one roll in sixteen each. */
+	/** An engine, weighted toward VA and Table; Granular, West and Modal about one roll in sixteen each. */
 	private static P.OscillatorMode pickEngine() {
 		final float roll = fullRange();
-		if (roll < 0.31f) return P.OscillatorMode.BLEP;
-		if (roll < 0.55f) return P.OscillatorMode.WAVETABLE;
-		if (roll < 0.68f) return P.OscillatorMode.ADDITIVE;
-		if (roll < 0.79f) return P.OscillatorMode.EXITER;
-		if (roll < 0.88f) return P.OscillatorMode.FM;
-		if (roll < 0.94f) return P.OscillatorMode.GRANULAR;
-		return P.OscillatorMode.WEST;
+		if (roll < 0.29f) return P.OscillatorMode.BLEP;
+		if (roll < 0.51f) return P.OscillatorMode.WAVETABLE;
+		if (roll < 0.63f) return P.OscillatorMode.ADDITIVE;
+		if (roll < 0.73f) return P.OscillatorMode.EXITER;
+		if (roll < 0.82f) return P.OscillatorMode.FM;
+		if (roll < 0.88f) return P.OscillatorMode.GRANULAR;
+		if (roll < 0.94f) return P.OscillatorMode.WEST;
+		return P.OscillatorMode.MODAL;
 	}
 
 	/** A random patch with these engines. */
 	public static void randomize(P.OscillatorMode osc1, P.OscillatorMode osc2) {
+		if (!P.osc1Plays(osc1)) osc1 = P.OscillatorMode.BLEP; // Modal is OSC 2's alone
 		P.setToDefaults();
 
 		// ── Archetype — drives envelope, filter sweep, motion and space ────────
@@ -240,6 +247,31 @@ public class Randomizer {
 				else if (enable(swells ? .35f : .08f)) P.setDirectly(P.WEST1_CONTOUR + i, range(.6f, wild ? 1 : .85f));
 			}
 			if (osc2 == P.OscillatorMode.WEST && osc1 != P.OscillatorMode.WEST && enable(wild ? .4f : .25f)) P.setDirectly(P.WEST2_MODSRC, 1);
+		}
+
+		// Modal: struck or plucked for the short archetypes, rained on, blown
+		// or bowed for pads and drones; any body, ringing a while, struck off
+		// its centre (now and then in it: a tube); OSC 2 now and then driven
+		// by OSC 1
+		if (osc2 == P.OscillatorMode.MODAL) { // OSC 2's alone
+			final boolean struck = archetype == Archetype.PLUCK || archetype == Archetype.KEYS || archetype == Archetype.BASS;
+			final int[] strikes = { ModalOscillator.MALLET, ModalOscillator.MALLET, ModalOscillator.PLUCK };
+			final int[] long_ = { ModalOscillator.RAIN, ModalOscillator.BLOW, ModalOscillator.BOW, ModalOscillator.BOW };
+			for (int i = 1; i < 2; i++) {
+				final int e = wild ? RANDOM.nextInt(5) : struck ? strikes[RANDOM.nextInt(strikes.length)] : long_[RANDOM.nextInt(long_.length)];
+				P.setDirectly(P.MODAL1_EXCITER + i, ModalOscillator.exciterValue(e, i == 1));
+				P.setDirectly(P.MODAL1_GEOMETRY + i, wild ? fullRange() : enable(.3f) ? range(.25f, .3f) : range(.05f, .9f));
+				P.setDirectly(P.MODAL1_DAMPING + i, wild ? fullRange() : range(struck ? .45f : .6f, .9f));
+				P.setDirectly(P.MODAL1_BRIGHTNESS + i, wild ? fullRange() : range(.3f, .85f));
+				P.setDirectly(P.MODAL1_POSITION + i, enable(.15f) ? .5f : range(.08f, .45f));
+				P.setDirectly(P.MODAL1_TIMBRE + i, wild ? fullRange() : range(.35f, .85f));
+				P.setDirectly(P.MODAL1_META + i, range(.2f, .8f));
+				if (struck ? enable(.4f) : enable(.1f)) P.setDirectly(P.MODAL1_CONTOUR + i, Contour.fromDecay(range(.2f, .7f)));
+				else if (enable(swells ? .3f : .05f)) P.setDirectly(P.MODAL1_CONTOUR + i, range(.6f, .85f));
+			}
+			if (enable(wild ? .4f : .2f)) {
+				P.setDirectly(P.MODAL2_EXCITER, ModalOscillator.exciterValue(ModalOscillator.EXT, true));
+			}
 		}
 
 		// Granular: any sample there is (the folder's too), its own root key;
@@ -814,6 +846,11 @@ public class Randomizer {
 			if (xEnable(.3f)) route(lfo2 ? ModMatrix.S_LFO2 : ModMatrix.S_DRIFT, ModMatrix.oscTarget(osc, m, ModMatrix.K_WEST_SYMMETRY),
 					xSigned(xRange(.1f, .3f)));
 			else if (P.VAL[P.WEST1_AM + i] > 0 && xEnable(.2f)) route(ModMatrix.S_VEL, ModMatrix.oscTarget(osc, m, ModMatrix.K_WEST_AM), xRange(.2f, .5f));
+			break;
+		case MODAL:
+			// harder notes brighter; a strike that lands somewhere else each note
+			if (xEnable(.3f)) route(ModMatrix.S_VEL, ModMatrix.oscTarget(osc, m, ModMatrix.K_MODAL_BRIGHTNESS), xRange(.1f, .3f));
+			else if (xEnable(.25f)) route(ModMatrix.S_RANDOM, ModMatrix.oscTarget(osc, m, ModMatrix.K_MODAL_POSITION), xSigned(xRange(.05f, .15f)));
 			break;
 		default:
 			break;

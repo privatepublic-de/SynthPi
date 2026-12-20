@@ -127,6 +127,7 @@ public final class GridSlots {
 			case FM: return ModMatrix.oscTarget(osc, m, pw ? ModMatrix.K_FM_FEEDBACK : ModMatrix.K_FM_AMOUNT);
 			case GRANULAR: return ModMatrix.oscTarget(osc, m, pw ? ModMatrix.K_GRAN_WIDTH : ModMatrix.K_GRAN_POSITION);
 			case WEST: return ModMatrix.oscTarget(osc, m, pw ? ModMatrix.K_WEST_INDEX : ModMatrix.K_WEST_TIMBRE);
+			case MODAL: return ModMatrix.oscTarget(osc, m, pw ? ModMatrix.K_MODAL_POSITION : ModMatrix.K_MODAL_BRIGHTNESS);
 			default: return -1;
 			}
 		}
@@ -301,7 +302,7 @@ public final class GridSlots {
 	 */
 	public static Report toSlots(final float[] v) {
 		final Report rep = new Report();
-		final OscillatorMode m1 = P.selectedOscillatorMode(v[P.OSC_MODE]), m2 = P.selectedOscillatorMode(v[P.OSC2_MODE]);
+		final OscillatorMode m1 = P.osc1Mode(v[P.OSC_MODE]), m2 = P.selectedOscillatorMode(v[P.OSC2_MODE]);
 		final java.util.List<Route> routes = new java.util.ArrayList<>();
 		// Turing on a fixed line, feeding Pitch All alone: its steps take the law
 		boolean turingLine = v[P.TURING_CHANCE] <= 0f && effect(GRID[COL_PITCH_ALL][ROW_TURING], v[GRID[COL_PITCH_ALL][ROW_TURING]]) != 0f;

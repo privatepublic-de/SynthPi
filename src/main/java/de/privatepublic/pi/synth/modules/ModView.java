@@ -318,6 +318,13 @@ public final class ModView {
 			plain(out, s, oscRow(n, ModMatrix.O_WEST_SYMMETRY), n == 0 ? P.WEST1_SYM : P.WEST2_SYM);
 			plain(out, s, oscRow(n, ModMatrix.O_WEST_AM), n == 0 ? P.WEST1_AM : P.WEST2_AM);
 			return;
+		case MODAL:
+			plain(out, s, oscRow(n, ModMatrix.O_MODAL + ModMatrix.K_MODAL_GEOMETRY), P.MODAL1_GEOMETRY + n);
+			plain(out, s, oscRow(n, ModMatrix.O_MODAL + ModMatrix.K_MODAL_BRIGHTNESS), P.MODAL1_BRIGHTNESS + n);
+			plain(out, s, oscRow(n, ModMatrix.O_MODAL + ModMatrix.K_MODAL_DAMPING), P.MODAL1_DAMPING + n);
+			plain(out, s, oscRow(n, ModMatrix.O_MODAL + ModMatrix.K_MODAL_POSITION), P.MODAL1_POSITION + n);
+			plain(out, s, oscRow(n, ModMatrix.O_MODAL + ModMatrix.K_MODAL_TIMBRE), P.MODAL1_TIMBRE + n);
+			return;
 		case GRANULAR: // the playhead's run is not shown
 			plain(out, s, oscRow(n, ModMatrix.O_GRAN_POSITION), n == 0 ? P.GRAN1_POSITION : P.GRAN2_POSITION);
 			plain(out, s, oscRow(n, ModMatrix.O_GRAN_WIDTH), n == 0 ? P.GRAN1_WIDTH : P.GRAN2_WIDTH);

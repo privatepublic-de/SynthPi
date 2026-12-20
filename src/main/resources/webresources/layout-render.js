@@ -16,7 +16,7 @@
 // controls get ghost classes. The control classes are attached by fader.js
 // afterwards.
 
-import { ENGINE_PATHS, OSC_ENGINES, PAGES } from "./layout.js";
+import { ENGINE_PATHS, OSC_ENGINES, PAGES, hiddenEngines } from "./layout.js";
 
 const GHOST_CLASS = { split: "split-only", digital: "digital-only", flanger: "flanger-only", lpg: "lpg-only" };
 // what an inactive (ghost) fader shows in its empty track
@@ -76,6 +76,9 @@ function fader(ctl, n, path = ctl.path, label = ctl.label, col = ctl.col) {
 		["data-idle-on", ctl.idleOn ? fill(ctl.idleOn, n) : undefined],
 		["data-idle-when-on", !!ctl.idleWhenOn],
 		["data-mtx", mtxCol(ctl.mod, n)],
+		// a name that follows another parameter's steps (Modal's exciter control)
+		["data-name-by", ctl.nameBy ? fill(ctl.nameBy.path, n) : undefined],
+		["data-names", ctl.nameBy ? ctl.nameBy.names.join(",") : undefined],
 	])}></div>`;
 }
 
@@ -251,7 +254,7 @@ function block(mod) {
 	const n = mod.osc;
 	return `<div${attrs([["class", "mod oscblock"], ["data-mod", mod.id], ["data-osc-n", n]])}>` +
 		`<header><button type="button" class="oscname" title="Select ${esc(mod.title)}: shows what belongs to it" aria-label="${esc(mod.title)}">${n}</button>` +
-		`<div${attrs([["class", "pick enginepick"], ["data-osc", ENGINE_PATHS[n]], ["data-list", OSC_ENGINES.map((e) => e.name).join(",")], ["data-stay", true], ["data-name", `${mod.title} engine`]])}></div>` +
+		`<div${attrs([["class", "pick enginepick"], ["data-osc", ENGINE_PATHS[n]], ["data-list", OSC_ENGINES.map((e) => e.name).join(",")], ["data-hide", hiddenEngines(n).join(",") || undefined], ["data-stay", true], ["data-name", `${mod.title} engine`]])}></div>` +
 		`<span class="tuneval" title="${esc(mod.title)} tuning"></span>` +
 		`<span class="sp"></span>${headerItems(mod.header, mod)}</header>` +
 		mod.parts.map((m) => module(m, m.side ? "part side" : "part")).join("") +

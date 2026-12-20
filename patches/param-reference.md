@@ -426,6 +426,28 @@ A complex oscillator after the Buchla 259, one per oscillator: an internal modul
 - **Levels:** Init West −22 dB RMS at Volume .6724 (Init FM's .7082 played it 1.8 dB hot).
 - **Scope:** drawn in the browser from the parameters (`west-wave.js`): a free rate is drawn with the modulator at its peak, OSC 1 as a sine at the note.
 
+## 10c. Modal (ModalOscillator.java; since patch format v24)
+
+**OSC 2 only**: `n` below is 2 (OSC 1's Modal indices 451, 453, … are free and have no path; an OSC 1 engine value for Modal plays as VA). The Exciter fader has six steps, `round(v·5)`.
+
+A modal resonator after Mutable Instruments Elements (design and measurements: `patches/MODAL.md`): an exciter, through its lowpass (Timbre), into 32 band-pass modes (stmlib's SVF, coefficients per block of 16 samples, controls interpolated over the buffer), summed. Mode i sits at f·(i+1)·stretch, stretch growing by Elements' stiffness step per mode; modes at or above 0.45·fs are dropped (no aliasing; high notes use fewer). Mix, Ring, OSC 2 Tune / Fine / Pitch 2 and glide work as in the other engines; Sync does nothing on it (OSC 1 marks its cycles for an OSC 2 of another engine). A note clears the body, a legato note strikes it again at its new pitch, an engine change takes the note over silent.
+
+| path | law | default |
+|---|---|---|
+| `/osc/n/modal/geometry` | Elements' `lut_stiffness`: below .25 the partials squeeze (plate, gong), .25–.3 harmonic (string, tube), .3–.9 stretched 0.01·10^(2.005·(g−.3)/.6) − .01 (stiff string, bar), above .9 up to 2 (bell, glass). Partials at .6: 1, 2.18, 3.54, 5.07; .75: 1, 2.62, 4.84, 7.63. Label: a name and the value | .6 |
+| `/osc/n/modal/brightness` | Q loss per mode: (b(2−b)·.85 + .15), b reduced by up to 20 % near Geometry 0; × the Contour | .6 |
+| `/osc/n/modal/damping` | Q = 1 + f·q, q = 750·10^(3.2·v) (every mode the same bandwidth): the fundamental rings 34 ms (0) … 6 s (.7) … 54 s (1) to −60 dB (the label) | .7 |
+| `/osc/n/modal/position` | mode i weighted ½ + ½·cos(2π·pos·i): .5 = odd partials only (label "½ Odd") | .3 |
+| `/osc/n/modal/exciter` | OSC 1: `round(v·4)` Mallet, Pluck, Rain, Blow, Bow; OSC 2: `round(v·5)`, the same and OSC 1 (its signal, an Exciter's ×4 undone, clamped ±2) | 0 (Mallet) |
+| `/osc/n/modal/timbre` | the exciter's lowpass: 32 Hz · 10^(2.7·t) × √(note / 261.63 Hz) (half key tracking); Bow × (.4 + .6·Brightness) | .6 |
+| `/osc/n/modal/contour` | as FM's Contour, on Brightness | .5 |
+| `/osc/n/modal/meta` | the exciter's own control: Mallet **Mute** (Damping lowered by up to .25 after note-off), Pluck **Pick** (the pick's drag (4096v² + 64)/32 ms), Rain **Density** (Elements' particle decay 1 − v), Blow **Tube** (the tube's level and brightness), Bow **Pressure** (Flow density, p = .3 + .7v), OSC 1 **Width** (no mode narrower than 10·20^v cents) | .5 |
+
+- **OSC 1 as exciter:** each mode's output × 1/Q (unity gain at resonance), Q capped by Width: a held in-tune saw stays −4 dB under Init VA at every Damping, detuned by 5 ¢ or with ±20 ¢ vibrato alike (ModalCheck). Without the cap 5 ¢ off lost ~50 dB at Damping 1 (prototype).
+- **Levels:** output × 2, trims Pluck .8, Rain .8, Blow 1.4, Bow 1.4, OSC 1 .7, up to +4 dB for Geometry above .6 (`ModalCheck`: Mallet on the harmonic body at C3 −11 dB against Init VA, peaks to −1 dBFS at C1). Init Modal −25.9 dB RMS, peak .76 at Volume .95, as Init Exciter (a struck sound below the level window).
+- **Safety:** a govern holds the output under 4 (recovers in ~1 s); states are flushed below 1e-15 each block (no subnormals); a non-finite body starts over.
+- **Display:** the partials as lines over a log frequency axis (1 … 64 × the fundamental), each as high as its weight times √ of its Q against the fundamental's (`modal-modes.js`).
+
 ## 11. Levels: landing near −22 dB RMS
 
 **Per voice (estimate):**

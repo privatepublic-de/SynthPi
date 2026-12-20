@@ -100,8 +100,10 @@ MODES_BEFORE_11 = MODES[:4]
 MODES_BEFORE_18 = MODES[:5]
 # patch format 22 appended West: formats 18-21 store it in six steps (n/5)
 MODES_BEFORE_22 = MODES[:6]
+# patch format 24 appended Modal: formats 22-23 store it in seven steps (n/6)
+MODES_BEFORE_24 = MODES[:7]
 # engines the bank is voiced for later (no warning while it has none)
-ENGINES_LATER = {"FM", "Granular", "West"}
+ENGINES_LATER = {"FM", "Granular", "West", "Modal"}
 
 
 def osc_part():
@@ -594,7 +596,7 @@ def engine_of(p, paths):
     the patch's own format (a Pi with an older jar still saves its own)."""
     values = {paths.get(q["index"]): q["val"] for q in p["params"]}
     version = p.get("version", 1)
-    names = (MODES if version >= 22 else MODES_BEFORE_22 if version >= 18
+    names = (MODES if version >= 24 else MODES_BEFORE_24 if version >= 22 else MODES_BEFORE_22 if version >= 18
              else MODES_BEFORE_18 if version >= 11 else MODES_BEFORE_11)
     osc1 = values.get("/osc/mode", 0)
     # one engine for both before format 16

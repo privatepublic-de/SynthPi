@@ -52,7 +52,7 @@ public class PresetHandler {
 	}
 	
 	/** F1 slots of the templates: engine Inits from 112 in P.OscillatorMode
-	 * order (West 118, 119 free), the eight style templates from 120 (patches/BANKING.md). */
+	 * order (West 118, Modal 119), the eight style templates from 120 (patches/BANKING.md). */
 	public static final int INIT_SLOT = 112, STYLE_SLOT = 120, STYLE_COUNT = 8;
 
 	/** /command/initpatch without a choice: the current engine, Plain. */
@@ -229,9 +229,12 @@ public class PresetHandler {
 	 *       (linear) and Pitch 2's LFOs and Turing (unipolar) on the
 	 *       exponential pitch law, their constant half a shift of OSC 2's
 	 *       Tune ({@link GridSlots#toSlots}).</li>
+	 *   <li>24 — an eighth engine, Modal, appended: {@code OSC_MODE} and
+	 *       {@code OSC2_MODE} step in sevenths (n/7, were n/6); older loads
+	 *       keep their engines ({@link #modeFrom23}).</li>
 	 * </ul>
 	 */
-	public static final int CURRENT_PATCH_VERSION = 23;
+	public static final int CURRENT_PATCH_VERSION = 24;
 
 	/** What the last format 23 conversion did (the load's notice, the audit). */
 	public static volatile GridSlots.Report lastMigration = null;
@@ -345,9 +348,14 @@ public class PresetHandler {
 			v[P.OSC_MODE] = modeFrom21(v[P.OSC_MODE]);
 			v[P.OSC2_MODE] = modeFrom21(v[P.OSC2_MODE]);
 		}
+		if (version < 24) {
+			// before the format 23 step: it reads the engines with today's count
+			v[P.OSC_MODE] = modeFrom23(v[P.OSC_MODE]);
+			v[P.OSC2_MODE] = modeFrom23(v[P.OSC2_MODE]);
+		}
 		lastMigration = null;
 		if (version < 23) {
-			// last: reads the grid and the engines as format 22 has them
+			// last: reads the grid as format 22 has it (the engines as today's)
 			final GridSlots.Report r = GridSlots.toSlots(v);
 			lastMigration = r;
 			if (r.dropped > 0) {
@@ -479,6 +487,11 @@ public class PresetHandler {
 	/** A format-18-to-21 engine value (six engines, n/5) as today's (n/6, West appended). */
 	static float modeFrom21(final float oldVal) {
 		return Math.round(Math.max(0, Math.min(1, oldVal)) * 5) / 6f;
+	}
+
+	/** A format-22-or-23 engine value (seven engines, n/6) as today's (n/7, Modal appended). */
+	static float modeFrom23(final float oldVal) {
+		return Math.round(Math.max(0, Math.min(1, oldVal)) * 6) / 7f;
 	}
 
 	/** The engine of a format-11-to-17 engine value (five engines, n/4):

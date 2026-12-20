@@ -32,7 +32,7 @@ public class P {
 	 * (selectedOscillatorMode, modeValue), with the names the synth shows.
 	 * Append new engines at the end: patches store the value, and adding an
 	 * engine needs a patch format step (PresetHandler, version 11 for FM, 18 for
-	 * Granular, 22 for West). */
+	 * Granular, 22 for West, 24 for Modal). */
 	public static enum OscillatorMode {
 		BLEP("VA"),
 		WAVETABLE("Table"),
@@ -40,7 +40,8 @@ public class P {
 		EXITER("Exciter"),
 		FM("FM"),
 		GRANULAR("Granular"),
-		WEST("West");
+		WEST("West"),
+		MODAL("Modal");
 
 		private final String label;
 		OscillatorMode(String label) { this.label = label; }
@@ -240,13 +241,18 @@ public class P {
 	/** The modulation slots' first parameter (ModMatrix): slot n (1–12) at
 	 * SLOT_FIRST + 5 · (n − 1), its source, target, depth, via, invert. */
 	public static final int SLOT_FIRST = 391;
+
+	/** Whether a parameter is a modulation slot's field (391–450; Modal's follow them). */
+	public static boolean isSlotParam(final int index) {
+		return index >= SLOT_FIRST && index < SLOT_FIRST + ModMatrix.SLOTS * ModMatrix.FIELDS;
+	}
 	/** Slot 1's and slot 2's depth: what the default CC map moves (the Inits
 	 * and the defaults hold LFO 1 → Cutoff 1 and LFO 1 → Pitch there) */
 	public static final int SLOT1_DEPTH = 393;
 	public static final int SLOT2_DEPTH = 398;
 
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 451;
+	public static final int PARAM_STORE_SIZE = 467;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -1010,6 +1016,34 @@ public class P {
 	/** the Amp Env plays attack and decay to zero on every note: note-off and Sustain ignored (not with Loop) */
 	public static final int AMP_ENV_STRIKE = 390;
 
+	// Modal (ModalOscillator, indices 451-466, patches/MODAL.md): a modal
+	// resonator after Mutable Instruments Elements, 32 band-pass modes struck,
+	// plucked, rained on, blown or bowed, or (OSC 2) driven by OSC 1's signal.
+	// Geometry spaces the partials (plate … string at .27 … bar … glass),
+	// Brightness damps the high modes, Damping sets the ring, Position the
+	// pickup (.5: odd partials only, a closed tube); Exciter is a stepped
+	// fader, Timbre the exciter's brightness, Contour moves Brightness over the
+	// note, Meta is the exciter's own control (Mute, Pick, Density, Tube,
+	// Pressure, Width). Only the Modal engine reads them; patch format 24.
+	// Modal is OSC 2's alone (osc1Plays): the MODAL1_* indices are kept
+	// free, without a path.
+	public static final int MODAL1_GEOMETRY = 451;
+	public static final int MODAL2_GEOMETRY = 452;
+	public static final int MODAL1_BRIGHTNESS = 453;
+	public static final int MODAL2_BRIGHTNESS = 454;
+	public static final int MODAL1_DAMPING = 455;
+	public static final int MODAL2_DAMPING = 456;
+	public static final int MODAL1_POSITION = 457;
+	public static final int MODAL2_POSITION = 458;
+	public static final int MODAL1_EXCITER = 459;
+	public static final int MODAL2_EXCITER = 460;
+	public static final int MODAL1_TIMBRE = 461;
+	public static final int MODAL2_TIMBRE = 462;
+	public static final int MODAL1_CONTOUR = 463;
+	public static final int MODAL2_CONTOUR = 464;
+	public static final int MODAL1_META = 465;
+	public static final int MODAL2_META = 466;
+
 
 	// Mod wheel as independent matrix source (indices 160-173).
 	// Wheel signal = VAL[MOD_WHEEL] (0..1). Depth knobs are bipolar (0.5 = no mod).
@@ -1080,6 +1114,16 @@ public class P {
 		WEST2_SYM,
 		WEST1_AM,
 		WEST2_AM,
+		MODAL1_GEOMETRY,
+		MODAL2_GEOMETRY,
+		MODAL1_BRIGHTNESS,
+		MODAL2_BRIGHTNESS,
+		MODAL1_DAMPING,
+		MODAL2_DAMPING,
+		MODAL1_POSITION,
+		MODAL2_POSITION,
+		MODAL1_TIMBRE,
+		MODAL2_TIMBRE,
 		LPG_COLOR,
 		// the slots' depths: an edit ramps, a patch load doesn't (setAll)
 		SLOT_FIRST + 2, SLOT_FIRST + 7, SLOT_FIRST + 12, SLOT_FIRST + 17, SLOT_FIRST + 22, SLOT_FIRST + 27,
@@ -1286,6 +1330,17 @@ public class P {
 		OSC_PATH[WEST1_CONTOUR] = "/osc/1/west/contour";
 		OSC_PATH[WEST2_CONTOUR] = "/osc/2/west/contour";
 		OSC_PATH[WEST2_MODSRC] = "/osc/2/west/modsrc";
+		for (int o = 1; o < 2; o++) { // OSC 2's alone: OSC 1's Modal indices have no path (patches don't carry them)
+			final String m = "/osc/" + (o + 1) + "/modal/";
+			OSC_PATH[MODAL1_GEOMETRY + o] = m + "geometry";
+			OSC_PATH[MODAL1_BRIGHTNESS + o] = m + "brightness";
+			OSC_PATH[MODAL1_DAMPING + o] = m + "damping";
+			OSC_PATH[MODAL1_POSITION + o] = m + "position";
+			OSC_PATH[MODAL1_EXCITER + o] = m + "exciter";
+			OSC_PATH[MODAL1_TIMBRE + o] = m + "timbre";
+			OSC_PATH[MODAL1_CONTOUR + o] = m + "contour";
+			OSC_PATH[MODAL1_META + o] = m + "meta";
+		}
 		OSC_PATH[LPG_MODE] = "/amp/lpg/mode";
 		OSC_PATH[LPG_RESPONSE] = "/amp/lpg/response";
 		OSC_PATH[LPG_COLOR] = "/amp/lpg/color";
@@ -1702,6 +1757,18 @@ public class P {
 				d[WEST1_SYM + o] = .5f;
 				d[WEST1_CONTOUR + o] = .5f;
 			}
+			// Modal: a stiff bar struck by a mallet, ringing a few seconds,
+			// struck off-centre; Contour static, every exciter's own control
+			// in its middle
+			for (int o = 0; o < 2; o++) {
+				d[MODAL1_GEOMETRY + o] = .6f;
+				d[MODAL1_BRIGHTNESS + o] = .6f;
+				d[MODAL1_DAMPING + o] = .7f;
+				d[MODAL1_POSITION + o] = .3f;
+				d[MODAL1_TIMBRE + o] = .6f;
+				d[MODAL1_CONTOUR + o] = .5f;
+				d[MODAL1_META + o] = .5f;
+			}
 			// the lowpass gate: VCA (off); a medium vactrol, opening to ~5 kHz
 			d[LPG_RESPONSE] = .4f;
 			d[LPG_COLOR] = .7f;
@@ -1857,7 +1924,7 @@ public class P {
 	 * the warm-up): a slot's codes are taken without the fade. */
 	public static void setNow(final int index, final float val) {
 		setDirectly(index, val);
-		if (index >= SLOT_FIRST) ModMatrix.snap();
+		if (isSlotParam(index)) ModMatrix.snap();
 	}
 
 	private static final AtomicReference<float[]> PENDING_PATCH = new AtomicReference<>();
@@ -1951,6 +2018,8 @@ public class P {
 	}
 	
 	private static void setDirectly(int index, float val, boolean setTarget) {
+		// Modal is OSC 2's alone: OSC 1 asked for it plays VA, and says so
+		val = index == OSC_MODE ? osc1Value(val) : val;
 		if (setTarget) {
 			TARGET_VAL[index] = val;
 		}
@@ -2048,6 +2117,24 @@ public class P {
 	
 	public static OscillatorMode selectedOscillatorMode(float val) {
 		return OscillatorMode.values()[(int)Math.round(val * (OscillatorMode.values().length-1))];
+	}
+
+	/** Whether OSC 1 may play this engine: every one but Modal, which is OSC
+	 * 2's alone (two modal bodies in each voice are more than the Pi 4B's
+	 * audio core carries, patches/MODAL.md). */
+	public static boolean osc1Plays(final OscillatorMode mode) {
+		return mode != OscillatorMode.MODAL;
+	}
+
+	/** OSC 1's engine for an engine value: Modal reads as VA. */
+	public static OscillatorMode osc1Mode(final float val) {
+		final OscillatorMode m = selectedOscillatorMode(val);
+		return osc1Plays(m) ? m : OscillatorMode.BLEP;
+	}
+
+	/** An OSC 1 engine value as OSC 1 plays it (Modal's as VA's). */
+	public static float osc1Value(final float val) {
+		return osc1Plays(selectedOscillatorMode(val)) ? val : modeValue(OscillatorMode.BLEP);
 	}
 
 	/** the parameter value that selects mode (the inverse of selectedOscillatorMode) */
