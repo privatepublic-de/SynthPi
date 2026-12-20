@@ -983,9 +983,9 @@ public class P {
 	/** OSC 2's modulator: 0 its own, on = OSC 1's signal */
 	public static final int WEST2_MODSRC = 386;
 
-	// The lowpass gate (AnalogSynthVoice.lpg): a vactrol follows the amp
-	// envelope and opens a lowpass on each oscillator's signal (before the
-	// filters) and, in LPG mode, the level too. 0 in older patches: VCA, as
+	// The lowpass gate (AnalogSynthVoice.lpgVactrol), the voice's last stage:
+	// a vactrol follows the amp envelope and opens a lowpass on the voice's
+	// output after the filters and, in LPG mode, the level too. 0 in older patches: VCA, as
 	// before.
 	/** 0 VCA (the amp envelope alone), ½ LPG (gain and lowpass), 1 LP (lowpass only) */
 	public static final int LPG_MODE = 387;

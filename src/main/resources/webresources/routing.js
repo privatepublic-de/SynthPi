@@ -14,22 +14,28 @@
 // ends in the middle. Line weights follow Filter 1·2 (its power shares, the
 // "76/24" the fader shows; not on a dry path). A filter box opens that
 // filter on the FLT page.
+// The voice's last stage, across both lanes above the stereo bar: the
+// amp (the Amp module, AnalogSynthVoice.lpgVactrol): VCA in grey (the amp
+// envelope alone), lit as LPG or LP when the lowpass gate is on.
 // Redrawn only when one of its parameters changes (no animation: the Pi).
 
 import { socket } from "./socket.js";
 import { FILTER_TYPES as TYPES } from "./layout.js";
 const W = 160;
-const H = 250;
+const H = 280;
 const X1 = 42; // left lane: OSC 1, Filter 1, L
 const X2 = 118; // right lane
 const XM = W / 2;
 const Y_SRC = 18;
 const Y_SUM = 58;
-const Y_OUT = 234;
+const Y_GATE = 224; // the amp / gate stage
+const Y_OUT = 264;
 const BAR_L = 30; // the stereo bar's ends
 const BAR_R = W - 30;
 
-const state = { routing: 0, on1: 1, on2: 1, mix: 0.5, spread: 0, type1: 0, type2: 0 };
+const state = { routing: 0, on1: 1, on2: 1, mix: 0.5, spread: 0, type1: 0, type2: 0, gate: 0 };
+const GATE_MODES = ["VCA", "LPG", "LP"];
+const GATE_SUBS = ["Amp Env", "Lowpass Gate", "Gate Lowpass"];
 
 /** a line from (ax, ay) down to (bx, by), a smooth S where the lanes differ */
 function line(ax, ay, bx, by, w = 1, cls = "") {
@@ -55,6 +61,13 @@ function stereoBar(xs) {
 function filterBox(n, x, y, w, on) {
 	const type = TYPES[n === 1 ? state.type1 : state.type2] || "";
 	return `<g class="rt-filter${on ? "" : " off"}" data-filter="${n}" role="button" tabindex="0"><title>Filter ${n}${on ? "" : " (off)"}: open it on the FLT page</title><rect x="${x - w / 2}" y="${y - 19}" width="${w}" height="38" rx="7"/><text x="${x}" y="${y - 2}">Filter ${n}</text><text class="rt-sub" x="${x}" y="${y + 12}">${on ? type : "Off"}</text></g>`;
+}
+
+/** the amp stage across both lanes: the lines run under it */
+function gateBox() {
+	const g = state.gate, on = g > 0;
+	const w = W - 28;
+	return `<g class="rt-gate${on ? "" : " off"}"><title>${on ? "Lowpass gate" : "VCA"}: the voice's last stage (the Amp module)</title><rect x="${(W - w) / 2}" y="${Y_GATE - 15}" width="${w}" height="30" rx="7"/><text x="${XM}" y="${Y_GATE - 1}">${GATE_MODES[g]}</text><text class="rt-sub" x="${XM}" y="${Y_GATE + 11}">${GATE_SUBS[g]}</text></g>`;
 }
 
 function draw() {
@@ -99,6 +112,7 @@ function draw() {
 		boxes += filterBox(1, X1, yf, 64, on1) + filterBox(2, X2, yf, 64, on2);
 		boxes += stereoBar([out1, out2]);
 	}
+	boxes += gateBox();
 	boxes += pill(X1, Y_SRC, "OSC 1") + pill(X2, Y_SRC, "OSC 2");
 	return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="false" role="img" aria-label="Filter routing">${lines}${boxes}</svg>`;
 }
@@ -142,6 +156,7 @@ export function initRouting() {
 	watch("/fx/spread", "spread");
 	watch("/filter/1/type", "type1", (v) => Math.round(v * (TYPES.length - 1)));
 	watch("/filter/2/type", "type2", (v) => Math.round(v * (TYPES.length - 1)));
+	watch("/amp/lpg/mode", "gate", (v) => Math.round(Math.max(0, Math.min(1, v)) * 2));
 	for (const el of els) {
 		const go = (ev) => {
 			const box = ev.target.closest?.("[data-filter]");

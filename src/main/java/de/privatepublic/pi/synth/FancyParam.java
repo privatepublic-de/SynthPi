@@ -124,7 +124,7 @@ public class FancyParam {
 			NAME[P.WEST1_CONTOUR + o] = "Osc " + (o + 1) + " West Contour";
 		}
 		NAME[P.WEST2_MODSRC] = "Osc 2 West Mod Source";
-		NAME[P.LPG_MODE] = "Gate Mode";
+		NAME[P.LPG_MODE] = "Amp Mode";
 		NAME[P.LPG_RESPONSE] = "Gate Response";
 		NAME[P.LPG_COLOR] = "Gate Color";
 		NAME[P.AMP_ENV_STRIKE] = "Amp Env Strike";

@@ -245,7 +245,7 @@ const STRIKE_TIP = "Every note plays attack and decay to zero, however long the 
 
 /** ADSR envelope control: paths base/1..4, its switches as chips in the graph;
  * mods: the matrix column of each fader (A, D, S, R), where it has one;
- * strike: the Amp Env's Strike path (its switch is the Gate's), the graph draws it */
+ * strike: the Amp Env's Strike path (its switch is the Amp module's), the graph draws it */
 function envelope(base, col, velocity, mods, strike) {
 	const chips = [
 		{ path: velocity, label: "Velocity" },
@@ -493,7 +493,7 @@ export const PAGES = [
 	{
 		// the voice's output stage, after the filters: how they combine,
 		// their stereo spread (per voice, so only with two filter paths),
-		// then the amp
+		// then the amp (VCA or lowpass gate) and its envelope
 		id: "amp", tab: "AMP", tint: "cat4", cols: 11,
 		modules: [
 			{
@@ -506,16 +506,14 @@ export const PAGES = [
 				],
 			},
 			{
-				id: "ampenv", title: "Amp Env", span: 4, core: true,
-				// Decay and Release share the Time column
-				controls: [envelope("/amp/env", 1, "/amp/velocity", [19, 20, undefined, 20], "/amp/env/strike")],
-			},
-			{
-				// the lowpass gate (AnalogSynthVoice.lpg): a vactrol after the
-				// amp envelope opens a lowpass on the oscillators (before the
-				// filters) and, as LPG, the level too; Response: how slowly it
-				// falls, Color: how far it opens
-				id: "gate", title: "Gate", span: 3,
+				// the amp, the voice's last stage after the filters, in signal
+				// order before the envelope that drives it (as the routing
+				// drawing shows it under the filters): Mode VCA (the amp
+				// envelope alone) or the lowpass gate (AnalogSynthVoice.
+				// lpgVactrol: a vactrol after the envelope opens a lowpass on
+				// the voice's output and, as LPG, the level too); Response:
+				// how slowly it falls, Color: how far it opens
+				id: "gate", title: "Amp", span: 3,
 				controls: [
 					{
 						kind: "select", path: "/amp/lpg/mode", label: "Mode", options: ["VCA", "LPG", "LP"], col: 1,
@@ -524,6 +522,11 @@ export const PAGES = [
 					{ kind: "fader", path: "/amp/lpg/response", label: "Response", serverLabel: true, idleOn: "/amp/lpg/mode", col: 2 },
 					{ kind: "fader", path: "/amp/lpg/color", label: "Color", serverLabel: true, idleOn: "/amp/lpg/mode", col: 3 },
 				],
+			},
+			{
+				id: "ampenv", title: "Amp Env", span: 4, core: true,
+				// Decay and Release share the Time column
+				controls: [envelope("/amp/env", 1, "/amp/velocity", [19, 20, undefined, 20], "/amp/env/strike")],
 			},
 		],
 	},

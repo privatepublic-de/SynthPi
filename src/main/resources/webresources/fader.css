@@ -4469,6 +4469,22 @@ body.connecting #idle-screen {
 .routing-flow .rt-filter:focus-visible rect {
   stroke-width: 3;
 }
+/* the amp stage: grey as VCA, lit as the lowpass gate */
+.routing-flow .rt-gate rect {
+  fill: var(--surface-hi);
+  stroke: var(--color);
+  stroke-width: 1.5;
+}
+.routing-flow .rt-gate .rt-sub {
+  fill: var(--ink-dim);
+  font-size: 10px;
+}
+.routing-flow .rt-gate.off rect {
+  stroke: var(--unlit);
+}
+.routing-flow .rt-gate.off text {
+  fill: var(--ink-dim);
+}
 
 /* ---- banks (banks.js): the browser's Banks view, the save dialog's slots --
    One page of 32 slots, four columns of eight (1-8 down the first), sized

@@ -1,5 +1,7 @@
 package de.privatepublic.pi.synth.modules;
 
+import java.util.Arrays;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -847,8 +849,17 @@ public class AnalogSynthVoice {
 						+ P.VAL[P.MOD_WHEEL] * P.VALXC[P.MOD_WHEEL_VOL_AMOUNT]
 						+ lfo2Vol);
 			}
-			lpg(nframes);
-			filterRoute.processBuffer(nframes, osc1MixBuf, osc2MixBuf, envBuf, width, startPos, outL, outR);
+			if (lpgVactrol(nframes)) {
+				// the gate after the filters: the routing into the voice's own
+				// pair, through the gate's lowpass into the mix
+				Arrays.fill(lpgL, 0, nframes, 0f);
+				Arrays.fill(lpgR, 0, nframes, 0f);
+				filterRoute.processBuffer(nframes, osc1MixBuf, osc2MixBuf, envBuf, width, 0, lpgL, lpgR);
+				lpgLowpass(nframes, startPos, outL, outR);
+			}
+			else {
+				filterRoute.processBuffer(nframes, osc1MixBuf, osc2MixBuf, envBuf, width, startPos, outL, outR);
+			}
 			// am_buffer is fully overwritten by OSC1 each buffer, no per-sample reset needed.
 		}
 		else {
@@ -885,15 +896,15 @@ public class AnalogSynthVoice {
 	}
 	
 	
-	// The lowpass gate (P.LPG_MODE): a vactrol follows the amp level (the
-	// envelope with its LFO and wheel terms): it rises fast and falls slowly,
-	// slower still as it closes, as a vactrol's cell does. Its level opens a
-	// two-pole lowpass on each oscillator's signal, before the filters (20 Hz
-	// closed … Color's top open), and in LPG mode it is the voice's gain too,
-	// in place of the envelope: the note rings on as the vactrol falls, after
-	// the envelope has ended (isActive). LP mode keeps the envelope's gain.
-	// VCA: nothing here, the voice as before. The buffer path only (the
-	// per-sample fallback plays VCA).
+	// The lowpass gate (P.LPG_MODE), the voice's last stage, after the
+	// filters: a vactrol follows the amp level (the envelope with its LFO and
+	// wheel terms): it rises fast and falls slowly, slower still as it closes,
+	// as a vactrol's cell does. Its level opens a two-pole lowpass on the
+	// voice's stereo output (20 Hz closed … Color's top open), and in LPG
+	// mode it is the voice's gain too, in place of the envelope: the note
+	// rings on as the vactrol falls, after the envelope has ended (isActive).
+	// LP mode keeps the envelope's gain. VCA: nothing here, the voice as
+	// before. The buffer path only (the per-sample fallback plays VCA).
 	/** below this the gate counts as closed (−70 dB; a resting envelope still reads 1e-4) */
 	private static final float LPG_END = 3e-4f;
 	/** the lowpass's cutoff when closed, and its lowest top (Color 0) */
@@ -902,7 +913,7 @@ public class AnalogSynthVoice {
 	private static final float LPG_RISE_S = .0005f, LPG_RISE_SPAN = .0045f, LPG_FALL_S = .02f, LPG_FALL_SPAN = 30f;
 	/** the overload guard's fade (shed): the vactrol falls with it */
 	private static final float LPG_SHED_S = .003f;
-	/** the Gate's Mode names (P.LPG_MODE at 0, ½, 1) */
+	/** the Amp module's Mode names (P.LPG_MODE at 0, ½, 1) */
 	public static final String[] LPG_MODE_NAMES = { "VCA", "LPG", "LP" };
 
 	/** the vactrol's fall time constant (open) at Response r, in seconds */
@@ -919,17 +930,23 @@ public class AnalogSynthVoice {
 	private float lpgVactrol = 0;
 	/** the voice's level the gate holds after its envelope (LPG mode: the vactrol; else 0) */
 	private float lpgLevel = 0;
-	/** the lowpass's states: two one-pole stages per oscillator */
-	private float lpg1a = 0, lpg1b = 0, lpg2a = 0, lpg2b = 0;
+	/** the lowpass's states: two one-pole stages per channel */
+	private float lpgLa = 0, lpgLb = 0, lpgRa = 0, lpgRb = 0;
+	/** the voice's output before the gate's lowpass, and the lowpass's coefficient per sample */
+	private final float[] lpgL = new float[P.SAMPLE_BUFFER_SIZE], lpgR = new float[P.SAMPLE_BUFFER_SIZE];
+	private final float[] lpgG = new float[P.SAMPLE_BUFFER_SIZE];
 	/** the note's key was let go (isHeld: a strike rings on) */
 	private boolean released = false;
 
-	private void lpg(final int n) {
+	/** The vactrol over this buffer: the lowpass's coefficient per sample
+	 * (lpgG), and in LPG mode its level as the gain (envBuf). False in VCA
+	 * mode: no gate. */
+	private boolean lpgVactrol(final int n) {
 		final int mode = Math.round(P.VAL[P.LPG_MODE] * 2); // 0 VCA, 1 LPG, 2 LP
 		if (mode == 0) {
 			lpgVactrol = 0;
 			lpgLevel = 0;
-			return;
+			return false;
 		}
 		final float sr = P.SAMPLE_RATE_HZ;
 		final float resp = P.VAL[P.LPG_RESPONSE];
@@ -940,7 +957,7 @@ public class AnalogSynthVoice {
 		final float octaves = (float) (Math.log(topHz / LPG_CLOSED_HZ) / Math.log(2));
 		final float wPerHz = (float) Math.PI / sr;
 		final boolean gain = mode == 1;
-		float v = lpgVactrol, s1a = lpg1a, s1b = lpg1b, s2a = lpg2a, s2b = lpg2b;
+		float v = lpgVactrol;
 		for (int i = 0; i < n; i++) {
 			final float e = envBuf[i];
 			// rise fast, fall slowly, half as fast again near closed
@@ -949,31 +966,40 @@ public class AnalogSynthVoice {
 			final float wc = Math.min(LPG_CLOSED_HZ * FastCalc.exp2(v * octaves) * wPerHz, 1.4f);
 			final float wc2 = wc * wc;
 			final float g = wc * (15f - wc2) / (15f - 6f * wc2);
-			final float G = g / (1f + g);
-			// two one-pole stages (zero-delay feedback, trapezoidal) per oscillator
-			float t = (osc1MixBuf[i] - s1a) * G;
-			float y = t + s1a;
-			s1a = y + t;
-			t = (y - s1b) * G;
-			y = t + s1b;
-			s1b = y + t;
-			osc1MixBuf[i] = y;
-			t = (osc2MixBuf[i] - s2a) * G;
-			y = t + s2a;
-			s2a = y + t;
-			t = (y - s2b) * G;
-			y = t + s2b;
-			s2b = y + t;
-			osc2MixBuf[i] = y;
+			lpgG[i] = g / (1f + g);
 			if (gain) envBuf[i] = v;
 		}
 		// NaN never stays; LP mode's voice ends with its envelope
 		lpgVactrol = v <= 4f && v >= 0 ? v : 0;
 		lpgLevel = gain ? lpgVactrol : 0;
-		lpg1a = s1a <= 1e3f && s1a >= -1e3f ? s1a : 0;
-		lpg1b = s1b <= 1e3f && s1b >= -1e3f ? s1b : 0;
-		lpg2a = s2a <= 1e3f && s2a >= -1e3f ? s2a : 0;
-		lpg2b = s2b <= 1e3f && s2b >= -1e3f ? s2b : 0;
+		return true;
+	}
+
+	/** The gate's lowpass on the voice's pair (lpgL, lpgR), added into the mix. */
+	private void lpgLowpass(final int n, final int startPos, final float[] outL, final float[] outR) {
+		float la = lpgLa, lb = lpgLb, ra = lpgRa, rb = lpgRb;
+		for (int i = 0; i < n; i++) {
+			final float G = lpgG[i];
+			// two one-pole stages (zero-delay feedback, trapezoidal) per channel
+			float t = (lpgL[i] - la) * G;
+			float y = t + la;
+			la = y + t;
+			t = (y - lb) * G;
+			y = t + lb;
+			lb = y + t;
+			outL[startPos + i] += y;
+			t = (lpgR[i] - ra) * G;
+			y = t + ra;
+			ra = y + t;
+			t = (y - rb) * G;
+			y = t + rb;
+			rb = y + t;
+			outR[startPos + i] += y;
+		}
+		lpgLa = la <= 1e3f && la >= -1e3f ? la : 0;
+		lpgLb = lb <= 1e3f && lb >= -1e3f ? lb : 0;
+		lpgRa = ra <= 1e3f && ra >= -1e3f ? ra : 0;
+		lpgRb = rb <= 1e3f && rb >= -1e3f ? rb : 0;
 	}
 
 	@SuppressWarnings("unused")
