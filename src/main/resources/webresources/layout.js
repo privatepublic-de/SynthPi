@@ -281,7 +281,7 @@ function fmOsc(n) {
 			{ kind: "fader", path: p("ratio"), label: "Ratio", steps: 20, rest: 2, col: 1 },
 			{ kind: "fader", path: p("amount"), label: "Amount", col: 2, mod: oscTarget(n, "fm", 0) },
 			{ kind: "fader", path: p("modwave"), label: "Mod Wave", steps: 8, col: 3 },
-			{ kind: "fader", path: p("fine"), label: "Fine", bipolar: true, serverLabel: true, col: 1, row: 2, mod: oscTarget(n, "fm", 2) },
+			{ kind: "fader", path: p("fine"), label: "Fine ¢", bipolar: true, serverLabel: true, cents: true, col: 1, row: 2, mod: oscTarget(n, "fm", 2) },
 			{ kind: "fader", path: p("feedback"), label: "Feedback", col: 2, row: 2, mod: oscTarget(n, "fm", 1) },
 			{ kind: "fader", path: p("carwave"), label: "Car Wave", steps: 8, col: 3, row: 2 },
 		],
