@@ -36,6 +36,7 @@ function buildPicker() {
 	el.setAttribute("role", "dialog");
 	el.innerHTML =
 		'<div class="slotpick-box"><div class="slotpick-head"><span class="slotpick-t"></span>' +
+		'<button type="button" class="slotpick-more" hidden></button>' +
 		'<button type="button" class="slotpick-x" aria-label="Close">×</button></div><div class="slotpick-body"></div></div>';
 	el.addEventListener("pointerdown", (e) => e.stopPropagation()); // not the routing sheet's outside tap
 	el.addEventListener("click", (e) => {
@@ -43,7 +44,8 @@ function buildPicker() {
 	});
 	el.querySelector(".slotpick-x").addEventListener("click", () => done(null));
 	document.body.appendChild(el);
-	Object.assign(picker, { el, body: el.querySelector(".slotpick-body"), title: el.querySelector(".slotpick-t") });
+	Object.assign(picker, { el, body: el.querySelector(".slotpick-body"), title: el.querySelector(".slotpick-t"), more: el.querySelector(".slotpick-more") });
+	picker.more.addEventListener("click", () => picker.showOthers?.(!picker.others));
 }
 
 function done(value) {
@@ -84,7 +86,7 @@ function fillSources(current, { via, globalOnly }) {
 		chip(s.name, s.code, {
 			on: s.code === current,
 			off: globalOnly && !s.global,
-			why: "The FX take global sources only: LFO 1, LFO 2, Wheel, Pressure, Turing",
+			why: "Synth-wide targets (FX, Out Volume, Turing) take global sources only: LFO 1, LFO 2, Wheel, Pressure, Turing",
 		}),
 	);
 	if (via) chips.unshift(chip("None", 0, { on: current === 0 }));
@@ -99,42 +101,54 @@ function fillTargets(current, source) {
 	const out = [];
 	let otherBox = null;
 	const others = new Map(); // engine key → its controls on both oscillators (one row each)
+	const nowRows = new Map(); // engine key → the row of the engine an oscillator plays (one row for both when they share it)
 	for (const g of groups) {
 		const key = g.engine;
 		const other = key && !g.now;
 		const chips = g.codes.map((c) =>
-			chip(key && !other ? targetName(c).replace(/ \d$/, "") : targetName(c), c, {
+			chip(key ? targetName(c) : targetName(c), c, {
 				on: c === current,
 				engine: key || undefined,
 				dim: other,
 				off: voiceOnly && isGlobalTarget(c),
-				why: `${sourceName(source)} is per voice: the FX take global sources only`,
+				why: `${sourceName(source)} is per voice: synth-wide targets take global sources only`,
 			}),
 		);
 		if (other) {
 			if (!others.has(key)) others.set(key, []);
 			others.get(key).push(...chips);
 		}
-		else out.push(group(key ? `${g.title} ${OSC_ENGINES.find((e) => e.key === key).name}` : g.title, chips));
+		else if (key && nowRows.has(key)) {
+			// both oscillators play this engine: one row, named for both
+			const row = nowRows.get(key);
+			row.querySelector(".slotpick-cs").append(...chips);
+			row.querySelector(".slotpick-gt").textContent = `OSC 1·2 ${OSC_ENGINES.find((e) => e.key === key).name}`;
+		}
+		else {
+			const row = group(key ? `${g.title} ${OSC_ENGINES.find((e) => e.key === key).name}` : g.title, chips);
+			if (key) nowRows.set(key, row);
+			out.push(row);
+		}
 	}
 	for (const [key, chips] of others) {
 		otherBox ??= Object.assign(document.createElement("div"), { className: "slotpick-others" });
 		otherBox.appendChild(group(OSC_ENGINES.find((e) => e.key === key).name, chips, "other"));
 	}
+	const more = picker.more;
+	more.hidden = !otherBox;
+	picker.showOthers = null;
 	if (otherBox) {
-		const b = document.createElement("button");
-		b.type = "button";
-		b.className = "slotpick-more";
-		const show = (on) => {
+		picker.showOthers = (on) => {
 			picker.others = on;
 			otherBox.hidden = !on;
-			b.textContent = on ? "Hide the other engines" : "The other engines' controls…";
+			more.textContent = on ? "Hide Other Engines" : "Other Engines…";
+			more.setAttribute("aria-expanded", String(on));
+			more.title = "The controls of the engines the oscillators don't play now";
 		};
-		b.addEventListener("click", () => show(!picker.others));
 		// a current target on another engine than its oscillator plays: shown at once
 		const idleNow = groups.some((g) => g.engine && !g.now && g.codes.includes(current));
-		show(picker.others || idleNow);
-		out.push(b, otherBox);
+		picker.showOthers(picker.others || idleNow);
+		out.push(otherBox);
 	}
 	picker.body.replaceChildren(...out);
 }
@@ -147,6 +161,7 @@ export function pick(kind, current, { source = 0, target = 0 } = {}) {
 	if (!picker.el) buildPicker();
 	picker.resolve?.(null);
 	picker.title.textContent = kind === "target" ? "Target" : kind === "via" ? "Via" : "Source";
+	picker.more.hidden = true;
 	if (kind === "target") fillTargets(current, source);
 	else fillSources(current, { via: kind === "via", globalOnly: target && isGlobalTarget(target) });
 	picker.el.classList.add("shown");

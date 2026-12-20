@@ -99,7 +99,7 @@ function sourceChips(code, folded) {
 		b.textContent = src.name;
 		if (global && !src.global) {
 			b.disabled = true;
-			b.title = "The FX take global sources only: LFO 1, LFO 2, Wheel, Pressure, Turing";
+			b.title = "Synth-wide targets (FX, Out Volume, Turing) take global sources only: LFO 1, LFO 2, Wheel, Pressure, Turing";
 		}
 		b.addEventListener("click", () => addRouting(src.code, code, newDepth(code)));
 		box.appendChild(b);

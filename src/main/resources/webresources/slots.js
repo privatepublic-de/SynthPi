@@ -51,13 +51,13 @@ const OSC1_BASE = 128, OSC2_BASE = 512, ENGINE_SPAN = 32, GLOBAL_BASE = 896;
 
 /** each engine's targets in phase 1, by k (ModMatrix K_*), in P.OscillatorMode order */
 const ENGINE_TARGETS = {
-	blep: ["Shape"],
+	blep: ["Shape", "Sub"],
 	wt: ["Wave"],
-	add: ["Bright", "Odd/Even", "Formant", "Focus", "Stretch", "Comb"],
-	exc: ["Excite", "Position"],
-	fm: ["Amount", "Feedback"],
-	gran: ["Position", "Width"],
-	west: ["Timbre", "Index"],
+	add: ["Bright", "Odd/Even", "Formant", "Focus", "Stretch", "Comb", "Shimmer"],
+	exc: ["Excite", "Position", "Damping", "Decay"],
+	fm: ["Amount", "Feedback", "Fine"],
+	gran: ["Position", "Width", "Density", "Movement", "Spray"],
+	west: ["Timbre", "Index", "Symmetry", "AM"],
 };
 const ENGINE_KEYS = OSC_ENGINES.map((e) => e.key);
 
@@ -75,6 +75,13 @@ const VOICE_NAMES = {
 	[T.NOISE]: "Noise", [T.CUTOFF1]: "Cutoff 1", [T.CUTOFF2]: "Cutoff 2", [T.RESO1]: "Reso 1", [T.RESO2]: "Reso 2",
 	[T.LFO1_DEPTH]: "LFO 1 Depth", [T.LFO1_RATE]: "LFO 1 Rate", [T.LFO2_DEPTH]: "LFO 2 Depth", [T.LFO2_RATE]: "LFO 2 Rate",
 	[T.LEVEL]: "Level", [T.AMP_ATTACK]: "Amp Attack", [T.AMP_TIME]: "Amp Time", [T.DELAY_TIME]: "Delay Time",
+	[T.ENV_AMOUNT1]: "Env Amount 1", [T.ENV_AMOUNT2]: "Env Amount 2", [T.DRIVE1]: "Drive 1", [T.DRIVE2]: "Drive 2",
+	[T.FILTER_MIX]: "Filter 1·2", [T.SPREAD]: "Spread", [T.COLOR]: "Color", [T.RESPONSE]: "Response",
+	[T.ENV1_TIME]: "Env 1 Time", [T.ENV2_TIME]: "Env 2 Time",
+	[T.DELAY_FEEDBACK]: "Delay Feedback", [T.DELAY_MIX]: "Delay Amount", [T.CHORUS_MIX]: "Chorus Amount",
+	[T.CHORUS_RATE]: "Chorus Rate", [T.CHORUS_DEPTH]: "Chorus Depth", [T.CHORUS_FEEDBACK]: "Chorus Feedback",
+	[T.REVERB_AMOUNT]: "Reverb Amount", [T.OVERDRIVE]: "Overdrive", [T.OUT_VOLUME]: "Out Volume",
+	[T.TURING_RATE]: "Turing Rate", [T.TURING_CHANCE]: "Turing Chance", [T.TURING_JITTER]: "Turing Jitter",
 };
 
 /** a target's name: "Cutoff 1", "Formant 1"; withEngine: "Formant 1 · Additive" */
@@ -92,11 +99,12 @@ export function targetName(code, withEngine = false) {
  * groups are built from their engines (targetGroups) */
 const VOICE_GROUPS = [
 	["Pitch", [T.PITCH, T.PITCH1, T.PITCH2]],
-	["Filter", [T.CUTOFF1, T.CUTOFF2, T.RESO1, T.RESO2]],
-	["Level", [T.MIX, T.RING, T.NOISE, T.LEVEL]],
-	["Mod", [T.LFO1_DEPTH, T.LFO1_RATE, T.LFO2_DEPTH, T.LFO2_RATE]],
-	["Amp Env", [T.AMP_ATTACK, T.AMP_TIME]],
-	["FX", [T.DELAY_TIME]],
+	["Filter", [T.CUTOFF1, T.CUTOFF2, T.RESO1, T.RESO2, T.ENV_AMOUNT1, T.ENV_AMOUNT2, T.DRIVE1, T.DRIVE2]],
+	["Level", [T.MIX, T.RING, T.NOISE, T.LEVEL, T.FILTER_MIX, T.SPREAD, T.COLOR, T.RESPONSE]],
+	["Mod", [T.LFO1_DEPTH, T.LFO1_RATE, T.LFO2_DEPTH, T.LFO2_RATE, T.TURING_RATE, T.TURING_CHANCE, T.TURING_JITTER]],
+	["Envelopes", [T.AMP_ATTACK, T.AMP_TIME, T.ENV1_TIME, T.ENV2_TIME]],
+	["FX", [T.DELAY_TIME, T.DELAY_FEEDBACK, T.DELAY_MIX, T.CHORUS_MIX, T.CHORUS_RATE, T.CHORUS_DEPTH, T.CHORUS_FEEDBACK,
+		T.REVERB_AMOUNT, T.OVERDRIVE, T.OUT_VOLUME]],
 ];
 
 /** every target group: Pitch, OSC 1, OSC 2 (each engine's targets, the
@@ -137,7 +145,7 @@ export function idleWhy(source, target) {
 		if (key === "exc" && kOf(target) === 0 && source && !EXCITE_READS.has(source)) return "Excite is read at note-on from LFOs, Turing, Wheel, Velocity, Key and Random";
 		return "";
 	}
-	if (isGlobalTarget(target) && source && !isGlobalSource(source)) return "the FX take global sources only";
+	if (isGlobalTarget(target) && source && !isGlobalSource(source)) return "synth-wide targets (FX, Out Volume, Turing) take global sources only";
 	return "";
 }
 

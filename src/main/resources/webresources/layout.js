@@ -140,6 +140,10 @@ export const MT = {
 	PITCH: 1, PITCH2: 2, MIX: 3, RING: 4, NOISE: 5, CUTOFF1: 6, CUTOFF2: 7, RESO1: 8, RESO2: 9,
 	LFO1_DEPTH: 10, LFO1_RATE: 11, LFO2_DEPTH: 12, LFO2_RATE: 13, LEVEL: 14, AMP_ATTACK: 15, AMP_TIME: 16,
 	PITCH1: 27, DELAY_TIME: 896,
+	ENV_AMOUNT1: 17, ENV_AMOUNT2: 18, DRIVE1: 19, DRIVE2: 20, FILTER_MIX: 21, SPREAD: 22, COLOR: 23, RESPONSE: 24,
+	ENV1_TIME: 25, ENV2_TIME: 26,
+	DELAY_FEEDBACK: 897, DELAY_MIX: 898, CHORUS_MIX: 899, CHORUS_RATE: 900, CHORUS_DEPTH: 901, CHORUS_FEEDBACK: 902,
+	REVERB_AMOUNT: 903, OVERDRIVE: 904, OUT_VOLUME: 905, TURING_RATE: 906, TURING_CHANCE: 907, TURING_JITTER: 908,
 };
 /** the code of oscillator n's (1, 2) control k of engine key: 128 + 32 · engine + k for
  * OSC 1, from 512 for OSC 2 (k: ModMatrix K_*, each engine's targets in order) */
@@ -253,8 +257,8 @@ function excOsc(n) {
 		id: `exc${n}`, engine: "exc", title: null, header: false, span: 2, scope: n,
 		controls: [
 			{ kind: "fader", path: EXC_PATHS[n].excite, label: "Excite", col: 1, mod: oscTarget(n, "exc", 0) },
-			{ kind: "fader", path: EXC_PATHS[n].damping, label: "Damp", col: 2 },
-			{ kind: "fader", path: EXC_PATHS[n].decay, label: "Decay", col: 1, row: 2 },
+			{ kind: "fader", path: EXC_PATHS[n].damping, label: "Damp", col: 2, mod: oscTarget(n, "exc", 2) },
+			{ kind: "fader", path: EXC_PATHS[n].decay, label: "Decay", col: 1, row: 2, mod: oscTarget(n, "exc", 3) },
 			{ kind: "fader", path: EXC_PATHS[n].position, label: "Position", col: 2, row: 2, mod: oscTarget(n, "exc", 1) },
 		],
 	};
@@ -272,7 +276,7 @@ function fmOsc(n) {
 			{ kind: "fader", path: p("ratio"), label: "Ratio", steps: 20, rest: 2, col: 1 },
 			{ kind: "fader", path: p("amount"), label: "Amount", col: 2, mod: oscTarget(n, "fm", 0) },
 			{ kind: "fader", path: p("modwave"), label: "Mod Wave", steps: 8, col: 3 },
-			{ kind: "fader", path: p("fine"), label: "Fine", bipolar: true, serverLabel: true, col: 1, row: 2 },
+			{ kind: "fader", path: p("fine"), label: "Fine", bipolar: true, serverLabel: true, col: 1, row: 2, mod: oscTarget(n, "fm", 2) },
 			{ kind: "fader", path: p("feedback"), label: "Feedback", col: 2, row: 2, mod: oscTarget(n, "fm", 1) },
 			{ kind: "fader", path: p("carwave"), label: "Car Wave", steps: 8, col: 3, row: 2 },
 		],
@@ -294,8 +298,8 @@ function westOsc(n) {
 			{ kind: "fader", path: p("index"), label: "Index", serverLabel: true, col: 2, mod: oscTarget(n, "west", 1) },
 			{ kind: "fader", path: p("timbre"), label: "Timbre", serverLabel: true, col: 3, mod: oscTarget(n, "west", 0) },
 			{ kind: "fader", path: p("modwave"), label: "Mod Wave", steps: 3, glyphs: "wave", col: 1, row: 2, ...ownMod },
-			{ kind: "fader", path: p("am"), label: "AM", serverLabel: true, col: 2, row: 2 },
-			{ kind: "fader", path: p("symmetry"), label: "Symmetry", bipolar: true, serverLabel: true, col: 3, row: 2 },
+			{ kind: "fader", path: p("am"), label: "AM", serverLabel: true, col: 2, row: 2, mod: oscTarget(n, "west", 3) },
+			{ kind: "fader", path: p("symmetry"), label: "Symmetry", bipolar: true, serverLabel: true, col: 3, row: 2, mod: oscTarget(n, "west", 2) },
 		],
 	};
 }
@@ -314,9 +318,9 @@ function granOsc(n) {
 		controls: [
 			{ kind: "fader", path: p("position"), label: "Position", serverLabel: true, col: 1, mod: oscTarget(n, "gran", 0) },
 			{ kind: "fader", path: p("width"), label: "Width", serverLabel: true, col: 2, mod: oscTarget(n, "gran", 1) },
-			{ kind: "fader", path: p("density"), label: "Density", serverLabel: true, col: 3 },
-			{ kind: "fader", path: p("movement"), label: "Movement", bipolar: true, serverLabel: true, col: 1, row: 2 },
-			{ kind: "fader", path: p("spray"), label: "Spray", serverLabel: true, col: 2, row: 2 },
+			{ kind: "fader", path: p("density"), label: "Density", serverLabel: true, col: 3, mod: oscTarget(n, "gran", 2) },
+			{ kind: "fader", path: p("movement"), label: "Movement", bipolar: true, serverLabel: true, col: 1, row: 2, mod: oscTarget(n, "gran", 3) },
+			{ kind: "fader", path: p("spray"), label: "Spray", serverLabel: true, col: 2, row: 2, mod: oscTarget(n, "gran", 4) },
 			{ kind: "fader", path: p("window"), label: "Window", steps: 4, glyphs: "window", col: 3, row: 2 },
 		],
 	};
@@ -330,12 +334,14 @@ function granOsc(n) {
 // down), both stepped faders (lists get too thin to touch there), its level.
 // Three columns in the extra's two (inner).
 const SUB_PATHS = { 1: "/osc/sub", 2: "/osc/2/sub" };
+/** Env 1 / 2 Time: the slot target on each envelope's Decay and Release */
+const ENV_TIME = { 1: 25, 2: 26 };
 const vaSub = (n) => ({
 	id: `sub${n}`, engine: "blep", title: "Sub", span: 2, side: true, inner: 3,
 	controls: [
 		{ kind: "fader", path: `${SUB_PATHS[n]}/wave`, label: "Wave", steps: 3, glyphs: "wave", col: 1 },
 		{ kind: "fader", path: `${SUB_PATHS[n]}/divide`, label: "Divide", steps: 4, col: 2 },
-		{ kind: "fader", path: `${SUB_PATHS[n]}/volume`, label: "Level", col: 3 },
+		{ kind: "fader", path: `${SUB_PATHS[n]}/volume`, label: "Level", col: 3, mod: oscTarget(n, "blep", 1) },
 	],
 });
 // Table: every wave of the set, the one Wave stands at lit
@@ -348,7 +354,7 @@ const partials = (n) => ({
 	id: `partials${n}`, engine: "add", title: "Partials", span: 2, side: true,
 	controls: [
 		{ kind: "fader", path: `/osc/${n}/add/contour`, label: "Contour", bipolar: true, serverLabel: true, col: 1 },
-		{ kind: "fader", path: `/osc/${n}/add/shimmer`, label: "Shimmer", col: 2 },
+		{ kind: "fader", path: `/osc/${n}/add/shimmer`, label: "Shimmer", col: 2, mod: oscTarget(n, "add", 6) },
 	],
 });
 // Granular: the oscillator's sample (picked on its display), the key that
@@ -443,9 +449,9 @@ export const PAGES = [
 					},
 					{ kind: "fader", path: "/filter/{n}/freq", label: "Cutoff", col: 2, row: 2, mod: { 1: MT.CUTOFF1, 2: MT.CUTOFF2 } },
 					{ kind: "fader", path: "/filter/{n}/res", label: "Reso", col: 3, row: 2, mod: { 1: MT.RESO1, 2: MT.RESO2 } },
-					{ kind: "fader", path: "/filter/{n}/overload", label: "Drive", col: 4, row: 2 },
+					{ kind: "fader", path: "/filter/{n}/overload", label: "Drive", col: 4, row: 2, mod: { 1: MT.DRIVE1, 2: MT.DRIVE2 } },
 					{ kind: "fader", path: "/filter/{n}/kbdtracking", label: "Key Follow", tip: "Keytracking: the cutoff follows the played key", col: 5, row: 2 },
-					{ kind: "fader", path: "/filter/{n}/env/amount", label: "Env Amount", bipolar: true, col: 6, row: 2 },
+					{ kind: "fader", path: "/filter/{n}/env/amount", label: "Env Amount", bipolar: true, col: 6, row: 2, mod: { 1: MT.ENV_AMOUNT1, 2: MT.ENV_AMOUNT2 } },
 					envelope("/filter/{n}/env", 7, "/filter/{n}/velocity"),
 				],
 			},
@@ -462,8 +468,8 @@ export const PAGES = [
 				controls: [
 					// the three options over a drawing of the signal flow (routing.js)
 					{ kind: "routing", path: "/filter/parallel", label: "Routing", options: ["Serial", "Parallel", "Per OSC"], col: "1 / span 2" },
-					{ kind: "fader", path: "/filter/parallelmix", label: "Filter 1·2", mix: true, ghost: "split", col: 3 },
-					{ kind: "fader", path: "/fx/spread", label: "Spread", ghost: "split", col: 4 },
+					{ kind: "fader", path: "/filter/parallelmix", label: "Filter 1·2", mix: true, ghost: "split", col: 3, mod: MT.FILTER_MIX },
+					{ kind: "fader", path: "/fx/spread", label: "Spread", ghost: "split", col: 4, mod: MT.SPREAD },
 				],
 			},
 			{
@@ -480,8 +486,8 @@ export const PAGES = [
 						kind: "select", path: "/amp/lpg/mode", label: "Mode", options: ["VCA", "LPG", "LP"], col: 1,
 						foot: [{ path: "/amp/env/strike", label: "Strike", tip: STRIKE_TIP }],
 					},
-					{ kind: "fader", path: "/amp/lpg/response", label: "Response", serverLabel: true, idleOn: "/amp/lpg/mode", col: 2 },
-					{ kind: "fader", path: "/amp/lpg/color", label: "Color", serverLabel: true, idleOn: "/amp/lpg/mode", col: 3 },
+					{ kind: "fader", path: "/amp/lpg/response", label: "Response", serverLabel: true, idleOn: "/amp/lpg/mode", col: 2, mod: MT.RESPONSE },
+					{ kind: "fader", path: "/amp/lpg/color", label: "Color", serverLabel: true, idleOn: "/amp/lpg/mode", col: 3, mod: MT.COLOR },
 				],
 			},
 			{
@@ -504,7 +510,7 @@ export const PAGES = [
 				// their width: an own four-column grid, the outer two empty
 				id: "color", title: "Color", span: 2, piRow: 1, piCol: "1 / span 4", inner: 4,
 				controls: [
-					{ kind: "fader", path: "/fx/overdrive", label: "Drive", col: 2 },
+					{ kind: "fader", path: "/fx/overdrive", label: "Drive", col: 2, mod: MT.OVERDRIVE },
 					{ kind: "fader", path: "/amp/bassboost", label: "Bass", col: 3 },
 				],
 			},
@@ -513,10 +519,10 @@ export const PAGES = [
 				id: "chorus", title: "Chorus", span: 5, piRow: 2, piCol: "1 / span 5",
 				controls: [
 					{ kind: "select", path: "/fx/chorus/ensemble", label: "Type", options: ["Sweep", "Ensemble", "Flanger"], col: 1 },
-					{ kind: "fader", path: "/fx/chorus/drywet", label: "Amount", col: 2 },
-					{ kind: "fader", path: "/fx/chorus/rate", label: "Rate", bipolar: true, serverLabel: true, col: 3 },
-					{ kind: "fader", path: "/fx/chorus/depth", label: "Depth", bipolar: true, serverLabel: true, col: 4 },
-					{ kind: "fader", path: "/fx/chorus/feedback", label: "Feedback", bipolar: true, serverLabel: true, ghost: "flanger", col: 5 },
+					{ kind: "fader", path: "/fx/chorus/drywet", label: "Amount", col: 2, mod: MT.CHORUS_MIX },
+					{ kind: "fader", path: "/fx/chorus/rate", label: "Rate", bipolar: true, serverLabel: true, col: 3, mod: MT.CHORUS_RATE },
+					{ kind: "fader", path: "/fx/chorus/depth", label: "Depth", bipolar: true, serverLabel: true, col: 4, mod: MT.CHORUS_DEPTH },
+					{ kind: "fader", path: "/fx/chorus/feedback", label: "Feedback", bipolar: true, serverLabel: true, ghost: "flanger", col: 5, mod: MT.CHORUS_FEEDBACK },
 				],
 			},
 			{
@@ -527,10 +533,10 @@ export const PAGES = [
 						kind: "select", path: "/fx/delay/type", label: "Type", options: ["Tape", "Digital"], col: 1,
 						foot: [{ path: "/fx/delay/sync", label: "Sync", tip: "Time and Time R in note values of the MIDI clock" }],
 					},
-					{ kind: "fader", path: "/fx/delay/wet", label: "Amount", col: 2 },
+					{ kind: "fader", path: "/fx/delay/wet", label: "Amount", col: 2, mod: MT.DELAY_MIX },
 					{ kind: "fader", path: "/fx/delay/rate", label: "Time", col: 3, mod: MT.DELAY_TIME },
 					{ kind: "fader", path: "/fx/delay/rateright", label: "Time R", ghost: "digital", col: 4 },
-					{ kind: "fader", path: "/fx/delay/feedback", label: "Feedback", col: 5 },
+					{ kind: "fader", path: "/fx/delay/feedback", label: "Feedback", col: 5, mod: MT.DELAY_FEEDBACK },
 				],
 			},
 			{
@@ -538,7 +544,7 @@ export const PAGES = [
 				id: "reverb", title: "Reverb", span: 6, piRow: 2, piCol: "6 / span 6",
 				controls: [
 					{ kind: "select", path: "/fx/reverb/type", label: "Type", options: ["Room", "Plate"], col: 1 },
-					{ kind: "fader", path: "/fx/reverb/oneknob", label: "Amount", col: 2 },
+					{ kind: "fader", path: "/fx/reverb/oneknob", label: "Amount", col: 2, mod: MT.REVERB_AMOUNT },
 					{ kind: "fader", path: "/fx/reverb/size", label: "Size", col: 3 },
 					{ kind: "fader", path: "/fx/reverb/damp", label: "Damp", col: 4 },
 					{ kind: "fader", path: "/fx/reverb/width", label: "Width", col: 5 },
@@ -571,7 +577,7 @@ export const PAGES = [
 			{
 				id: "modenv", title: "Env", span: 4, instances: [1, 2], switch: "env",
 				header: [{ kind: "switch", mod: "Env {n}", left: true }],
-				controls: [envelope("/mod/env{/n}", 1, "/mod/env{/n}/velsens")],
+				controls: [envelope("/mod/env{/n}", 1, "/mod/env{/n}/velsens", [undefined, ENV_TIME, undefined, ENV_TIME])],
 			},
 			{
 				// a looping line of step values (TuringMachine.java)
@@ -587,10 +593,10 @@ export const PAGES = [
 					},
 					// under the switches, level with the Env faders beside it (fader.css)
 					{ kind: "fader", path: "/turing/lag", label: "Lag", serverLabel: true, col: 1, under: true },
-					{ kind: "fader", path: "/turing/rate", label: "Rate", serverLabel: true, idleOn: "/turing/key", idleWhenOn: true, col: 2 },
+					{ kind: "fader", path: "/turing/rate", label: "Rate", serverLabel: true, idleOn: "/turing/key", idleWhenOn: true, col: 2, mod: MT.TURING_RATE },
 					{ kind: "fader", path: "/turing/length", label: "Length", serverLabel: true, col: 3 },
-					{ kind: "fader", path: "/turing/chance", label: "Chance", col: 4 },
-					{ kind: "fader", path: "/turing/jitter", label: "Jitter", idleOn: "/turing/chance", col: 5 },
+					{ kind: "fader", path: "/turing/chance", label: "Chance", col: 4, mod: MT.TURING_CHANCE },
+					{ kind: "fader", path: "/turing/jitter", label: "Jitter", idleOn: "/turing/chance", col: 5, mod: MT.TURING_JITTER },
 				],
 			},
 		],
