@@ -24,6 +24,8 @@ import { onLive } from "./modview.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
+// an axis name a slot can aim at (layout.js xmod / ymod): its routing sheet's pill (modsources.js)
+const mtx = (codes) => (codes ? ` data-mtx="${codes}"` : "");
 export const INSET = 13; // px, = half the XY dot (see fader.css)
 
 /** /label/<path> -> callback(text); one shared prefix subscription */
@@ -118,7 +120,7 @@ class XYPad {
 				${back}
 				<div class="xy-h"></div><div class="xy-v"></div><div class="xy-dot"></div>
 			</div>
-			<div class="xy-values"><span><b>${el.dataset.xlabel}</b> <span class="xy-xv"></span></span><span><b>${el.dataset.ylabel}</b> <span class="xy-yv"></span></span></div>`;
+			<div class="xy-values"><span${mtx(el.dataset.xmtx)}><b>${el.dataset.xlabel}</b> <span class="xy-xv"></span></span><span${mtx(el.dataset.ymtx)}><b>${el.dataset.ylabel}</b> <span class="xy-yv"></span></span></div>`;
 		this.field = el.querySelector(".xy-field");
 		this.svg = el.querySelector(".xy-curve");
 		this.gridEl = el.querySelector(".xy-grid");

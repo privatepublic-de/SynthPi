@@ -12,8 +12,8 @@ import { Toggle, Select, GLYPHS } from "./controls.js";
 import { initPatches } from "./patches.js";
 import { initSettings } from "./settings.js";
 import { initTempo } from "./tempo.js";
-import { PATHS, isDepth, depthText, depthLabel, curvedText } from "./matrix.js";
-import { MATRIX, ADD_DESTS, ADD_MTX_COLUMNS, SHAPE_COLUMNS, ENGINE_PATHS, engineOf, modeKeyOf, shapeColumnName, cellRead } from "./layout.js";
+import { isDepth, depthText, depthLabel, curvedText } from "./matrix.js";
+import { ENGINE_PATHS, engineOf, modeKeyOf } from "./layout.js";
 import { buildFaderPages, buildDeskPanes } from "./layout-render.js";
 import { initLearn } from "./learn.js";
 import { initKeyboard } from "./keyboard.js";
@@ -25,8 +25,8 @@ import { initOnScreenKeyboard } from "./osk.js";
 import { initFaderScopes } from "./fader-scope.js";
 import { initEnvGraphs } from "./envgraph.js";
 import { initPads } from "./fader-pads.js";
-import { initAddMods } from "./addmods.js";
-import { initModSources, routedColumns, watchSource } from "./modsources.js";
+import { initModSources } from "./modsources.js";
+import { initSlotList } from "./slotlist.js";
 import { initModSheet } from "./modsheet.js";
 import { initRouting } from "./routing.js";
 import { initTuringSteps } from "./turing.js";
@@ -39,9 +39,6 @@ const PAGE_KEY = "synthpi.fader.page";
 const DESK_PANES_KEY = "synthpi.desk.panes";
 // window height from which the desktop stacks two rows of panes
 const DESK_TWO_ROWS_H = 940;
-// Matrix sources and target groups come from layout.js (MATRIX).
-const MTX_GROUPS = MATRIX.groups;
-const MTX_SOURCES = MATRIX.sources;
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 // Fader detents, in px of finger travel. The touch panel reports a last move
@@ -548,6 +545,11 @@ class TouchFader {
 		this._valueText();
 	}
 
+	/** draws its value again: a slot's depth reads in other units on another target */
+	redraw() {
+		if (!this.active) this._set(this.value);
+	}
+
 	_valueText() {
 		this.el.setAttribute("aria-valuetext", this.capValue());
 		if (this.bubble) dragBubble.text(this.capValue());
@@ -672,10 +674,8 @@ function fitLabels() {
 	fitQueued = true;
 	requestAnimationFrame(() => {
 		fitQueued = false;
-		// the desktop matrix's column heads too: a word wider than its
-		// ~23 px column in a narrow pane ("Amount", "Stretch") steps down;
 		// and an option list's words ("Ensemble" in a two-column desktop pane)
-		document.querySelectorAll(".page.shown:not(.mtx) .tf > label, .page.shown .mtx-map > .mtx-col, .page.shown .select > .option:not(:has(svg))").forEach((l) => {
+		document.querySelectorAll(".page.shown:not(.mtx) .tf > label, .page.shown .select > .option:not(:has(svg))").forEach((l) => {
 			if (!l.clientWidth) return;
 			l.classList.remove("fit-1", "fit-2");
 			if (!tooWide(l)) return;
@@ -930,327 +930,6 @@ function initOutStrip() {
 	});
 }
 
-/** MTX page: source segment + one module per target group, per source;
- * the desktop adds the overview (matrixMap) between them. */
-function buildMatrix(isDesk) {
-	const page = document.querySelector('.page[data-page="mtx"]');
-	const seg = page.querySelector(".sources");
-	const srcTabs = [];
-	MTX_SOURCES.forEach((name, r) => {
-		const b = document.createElement("button");
-		b.dataset.sub = String(r);
-		b.dataset.modSrc = name; // its count badge (modsources.js)
-		b.innerHTML = `${name}<span class="mc">0</span>`;
-		srcTabs.push(b);
-		seg.appendChild(b);
-	});
-	const map = isDesk ? matrixMap(page, seg) : null;
-	wireLfoMute(page, srcTabs, map);
-	for (const [title, targets] of MTX_GROUPS) {
-		const mod = document.createElement("div");
-		mod.className = "mod";
-		mod.style.setProperty("--span", targets.length);
-		mod.dataset.half = String(halfOf(MTX_GROUPS.findIndex(([t]) => t === title)));
-		mod.innerHTML = `<header><span class="t">${title}</span></header>`;
-		targets.forEach(([c, label], col) => {
-			MTX_SOURCES.forEach((_name, r) => {
-				const path = PATHS[r][c];
-				const el = document.createElement("div");
-				el.className = path ? "tf narrow sub" : "na sub";
-				el.dataset.sub = String(r);
-				el.style.gridColumn = String(col + 1);
-				if (path) {
-					el.dataset.osc = path;
-					el.dataset.label = label;
-					el.dataset.mtxCol = String(c);
-					el.dataset.bipolar = "";
-				} else {
-					el.innerHTML = `<span>${label}</span>`;
-				}
-				mod.appendChild(el);
-			});
-		});
-		page.appendChild(mod);
-	}
-	initSegment(seg, page);
-	map?.select("0");
-	if (!isDesk) matrixHalves(page);
-	layoutMatrix();
-}
-
-/** the Pi's matrix half (MATRIX.halves) of group g */
-function halfOf(g) {
-	let end = 0;
-	for (const [h, [, n]] of MATRIX.halves.entries()) if (g < (end += n)) return h;
-	return MATRIX.halves.length - 1;
-}
-
-const mtx = { half: null, dead: new Set() }; // half: null on the desktop (all groups)
-
-/** the MTX page's grid columns: the shown groups' targets, a dead column
- * (named "—" with this engine) at half width, its room to the live ones (the
- * modules and the desktop overview are subgrids of these columns) */
-function layoutMatrix() {
-	const page = document.querySelector('.page[data-page="mtx"]');
-	if (!page) return;
-	const cols = MTX_GROUPS.filter((_g, i) => mtx.half === null || halfOf(i) === mtx.half)
-		.flatMap(([, targets]) => targets)
-		.map(([c]) => (mtx.dead.has(String(c)) ? "minmax(0, 0.5fr)" : "minmax(0, 1fr)"));
-	page.style.gridTemplateColumns = cols.join(" ");
-}
-
-/** Pi: a row of two tabs under the source tabs shows one half of the
- * target groups each (the source row needs its full width for its nine tabs
- * and their badges): pick a source, then its targets; showInMatrix shows
- * the half of a column (an mtx-column event). Each tab's badge counts the
- * picked source's routings in its half, so a hidden one is never a guess. */
-function matrixHalves(page) {
-	const sw = document.createElement("div");
-	sw.className = "mtx-halves seg";
-	sw.setAttribute("role", "tablist");
-	sw.setAttribute("aria-label", "Matrix targets");
-	MATRIX.halves.forEach(([label], h) => {
-		const b = document.createElement("button");
-		b.type = "button";
-		b.setAttribute("role", "tab");
-		b.dataset.half = String(h);
-		b.innerHTML = `${label}<span class="mc">0</span>`;
-		sw.appendChild(b);
-	});
-	// matrix column → its half
-	const halfOfCol = new Map();
-	MTX_GROUPS.forEach(([, targets], g) => targets.forEach(([c]) => halfOfCol.set(Number(c), halfOf(g))));
-	const counts = () => {
-		const r = Number(page.querySelector(".sources button.on")?.dataset.sub ?? 0);
-		const n = MATRIX.halves.map(() => 0);
-		for (const c of routedColumns(r)) n[halfOfCol.get(c) ?? 0]++;
-		sw.querySelectorAll("button").forEach((b, h) => {
-			const mc = b.querySelector(".mc");
-			const t = String(n[h]);
-			if (mc.textContent !== t) mc.textContent = t; // touch only what changed: Pi repaints
-			b.classList.toggle("mod-live", n[h] > 0);
-		});
-	};
-	page.querySelector(".sources").addEventListener("click", counts); // after the tab's own handler
-	MTX_SOURCES.forEach((_n, r) => watchSource(r, counts));
-	page.querySelector(".sources").after(sw);
-	page.classList.add("halves");
-	const show = (h) => {
-		mtx.half = h;
-		sw.querySelectorAll("button").forEach((b) => {
-			const on = Number(b.dataset.half) === h;
-			b.classList.toggle("on", on);
-			b.ariaSelected = String(on);
-		});
-		page.querySelectorAll(".mod[data-half]").forEach((m) => m.classList.toggle("hidden", Number(m.dataset.half) !== h));
-		layoutMatrix();
-	};
-	sw.addEventListener("click", (e) => {
-		const b = e.target.closest("button");
-		if (b) show(Number(b.dataset.half));
-	});
-	counts();
-	page.addEventListener("mtx-column", (e) => {
-		const m = page.querySelector(`.tf[data-mtx-col="${e.detail}"]`)?.closest(".mod");
-		if (m) show(Number(m.dataset.half));
-	});
-	show(0);
-}
-
-/** column names too wide for a narrow pane's 21 columns, with a soft hyphen
- * where they may break ("Ring-" "mod") */
-// soft hyphens for the words too wide for a narrow pane's ~23 px column
-const HEAD_BREAKS = {
-	Feedback: "Feed\u00adback", Ringmod: "Ring\u00admod", Volume: "Vol\u00adume",
-	Formant: "For\u00admant", Position: "Posi\u00adtion", Amount: "A\u00admount",
-};
-const headText = (name) => name.replace(/[A-Za-z]+/g, (w) => HEAD_BREAKS[w] ?? w);
-
-/**
- * Desktop MTX page: every source × target at once, read as a table. The
- * target groups and names head the columns, one row per source below
- * (its name on the left picks it: the source tabs are hidden), the faders of
- * the picked source under the table in the same columns. A cell draws its
- * amount like a tiny bipolar fader (up from the middle for positive, down
- * for negative); a click on a cell picks its source and points at its fader.
- */
-function matrixMap(page, seg) {
-	const map = document.createElement("div");
-	map.className = "mtx-map";
-	const cols = MTX_GROUPS.flatMap(([, targets]) => targets.map(([c, label]) => ({ c, label })));
-	const tab = (r) => seg.querySelector(`button[data-sub="${r}"]`);
-	const ROW0 = 3; // rows 1-2: group titles, target names
-	// column heads: group titles over their columns, then the target names
-	// (wireMatrixTargets names the Shape columns, as the faders)
-	const heads = {};
-	let k0 = 1;
-	for (const [title, targets] of MTX_GROUPS) {
-		const g = document.createElement("div");
-		g.className = "mtx-group";
-		g.textContent = title;
-		g.style.gridArea = `1 / ${k0} / 2 / span ${targets.length}`;
-		map.appendChild(g);
-		targets.forEach(([c, label], i) => {
-			const h = document.createElement("div");
-			h.className = "mtx-col";
-			h.dataset.c = String(c);
-			h.dataset.label = label;
-			h.textContent = headText(label);
-			h.style.gridArea = `2 / ${k0 + i}`;
-			map.appendChild(h);
-			heads[c] = h;
-		});
-		k0 += targets.length;
-	}
-	const rows = [];
-	MTX_SOURCES.forEach((name, r) => {
-		const row = [];
-		// the picked row's band, under its name and cells
-		const band = document.createElement("span");
-		band.className = "mtx-band";
-		band.dataset.r = String(r);
-		band.style.gridArea = `${r + ROW0} / 1 / ${r + ROW0 + 1} / -1`;
-		map.appendChild(band);
-		row.push(band);
-		const src = document.createElement("button");
-		src.type = "button";
-		src.className = "mtx-map-src";
-		src.dataset.r = String(r);
-		src.dataset.modSrc = name; // its count badge (modsources.js)
-		src.innerHTML = `${name}<span class="mc">0</span>`;
-		src.style.gridArea = `${r + ROW0} / 1`;
-		src.addEventListener("click", () => tab(r).click());
-		map.appendChild(src);
-		row.push(src);
-		cols.forEach(({ c, label: colLabel }, k) => {
-			const path = PATHS[r][c];
-			const cell = document.createElement(path ? "button" : "span");
-			cell.className = path ? "mtx-cell" : "mtx-cell off";
-			cell.dataset.r = String(r);
-			cell.dataset.c = String(c);
-			cell.style.gridArea = `${r + ROW0} / ${k + 1}`;
-			row.push(cell);
-			map.appendChild(cell);
-			if (!path) return;
-			cell.type = "button";
-			cell.innerHTML = "<i></i>";
-			cell.setAttribute("aria-label", `${name} to ${colLabel}`);
-			const fill = cell.firstChild;
-			let value = 0.5;
-			socket.onParam(path, (v) => {
-				value = v;
-				const d = v - 0.5;
-				cell.classList.toggle("set", Math.abs(d) > 0.004);
-				fill.style.top = d > 0 ? `${50 - d * 100}%` : "50%";
-				fill.style.height = `${Math.abs(d) * 100}%`;
-			});
-			// the fader's label: what the column modulates now
-			const fader = () => page.querySelector(`.tf[data-osc="${path}"]`);
-			const amount = () => depthLabel(path, value);
-			cell.addEventListener("focus", () => cell.setAttribute("aria-label", `${name} to ${fader()?.ariaLabel} ${amount()}`));
-			cell.addEventListener("pointerenter", () => {
-				cell.title = `${name} → ${fader()?.ariaLabel} ${amount()}`;
-				heads[c].classList.add("hint");
-				src.classList.add("hint");
-			});
-			cell.addEventListener("pointerleave", () => {
-				heads[c].classList.remove("hint");
-				src.classList.remove("hint");
-			});
-			cell.addEventListener("click", () => {
-				tab(r).click();
-				const f = fader();
-				f.classList.remove("pointed");
-				void f.offsetWidth; // restart the animation
-				f.classList.add("pointed");
-			});
-		});
-		rows.push(row);
-	});
-	seg.after(map);
-	// beside the faders: whose they are
-	const who = document.createElement("div");
-	who.className = "mtx-who";
-	page.appendChild(who);
-	const select = (sub) => {
-		rows.forEach((row, r) => row.forEach((el) => el.classList.toggle("cur", String(r) === sub)));
-		who.textContent = `${MTX_SOURCES[Number(sub)]} to`;
-		who.dataset.r = sub;
-	};
-	seg.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => select(b.dataset.sub)));
-	return { select, el: map };
-}
-
-/**
- * Names the matrix Shape columns after what they move in each oscillator's
- * engine ("Shape 1", "Amount 2"; additive: its picks, "Formant 1";
- * layout.js shapeColumnName). A column the engine doesn't read is named "—"
- * and drawn dimmed (.dead), its overview cells too; so is a source the
- * engine doesn't read in a column it reads (layout.js cellRead: Excite).
- */
-function wireMatrixTargets(faders) {
-	const dest = {};
-	let drawn = null; // engines and picks last named: a patch load of the same engines changes nothing
-	const relabel = () => {
-		const state = `${engineOf(1)} ${engineOf(2)} ${JSON.stringify(dest)}`;
-		if (state === drawn) return;
-		drawn = state;
-		mtx.dead.clear();
-		for (const col of Object.keys(SHAPE_COLUMNS)) {
-			// may break after "/" ("Odd/" + "Even 1"): matrix columns are narrow
-			const name = shapeColumnName(col, dest[col])?.replace("/", "/\u200b") ?? "—";
-			const dead = name === "—";
-			if (dead) mtx.dead.add(col);
-			for (const f of faders) {
-				if (f.el.dataset.mtxCol !== col) continue;
-				f.setLabel(name);
-				// a source this engine doesn't read in the column (Excite) too
-				f.el.classList.toggle("dead", dead || !cellRead(col, f.el.dataset.sub));
-			}
-			document.querySelectorAll(`.mtx-col[data-c="${col}"]`).forEach((h) => {
-				h.textContent = headText(name);
-				h.classList.toggle("dead", dead);
-			});
-			document.querySelectorAll(`.mtx-cell[data-c="${col}"]`).forEach((c) => c.classList.toggle("dead", dead || !cellRead(col, c.dataset.r)));
-		}
-		layoutMatrix();
-		fitLabels(); // the heads' names changed
-	};
-	const soon = socket.batched(relabel);
-	// a depth left in a column the engine doesn't read keeps its fader
-	// (dimmed) so it can be seen and set back; an unused one shows its name alone
-	for (const f of faders) {
-		if (!(f.el.dataset.mtxCol in SHAPE_COLUMNS) || !f.el.dataset.osc) continue;
-		socket.onParam(f.el.dataset.osc, (v) => f.el.classList.toggle("set", Math.abs(v - 0.5) > 0.004));
-	}
-	for (const [col, [path]] of Object.entries(ADD_MTX_COLUMNS)) {
-		socket.onParam(path, (v) => {
-			dest[col] = Math.round(v * (ADD_DESTS.length - 1));
-			soon();
-		});
-	}
-	for (const path of Object.values(ENGINE_PATHS)) socket.onParam(path, soon);
-	relabel();
-}
-
-/**
- * MTX: an LFO's routings only move anything while its Depth (MOD page) is
- * up, or something modulates that Depth (the matrix "LFO n Depth" column).
- * Otherwise its source tab, its faders and its overview row are dimmed
- * (modsources.js works out the state and its badges and pills).
- */
-function wireLfoMute(page, tabs, map) {
-	[0, 1].forEach((r) =>
-		watchSource(r, ({ muted }) => {
-			const tab = tabs[r];
-			tab.classList.toggle("muted", muted);
-			tab.title = muted ? `${MTX_SOURCES[r]} Depth is 0 (MOD page): its routings do nothing` : "";
-			page.classList.toggle(`mute-${r}`, muted);
-			map?.el.classList.toggle(`mute-${r}`, muted);
-		}),
-	);
-}
-
 /**
  * Controls the engine is ignoring right now, drawn as such:
  *  - modules with an on/off path (layout.js `off`, the filters): each
@@ -1373,8 +1052,8 @@ document.addEventListener("DOMContentLoaded", () => {
 	const isDesk = document.body.classList.contains("desk");
 	if (isDesk) buildDeskPanes(document.getElementById("main"), 6);
 	else buildFaderPages(document.getElementById("tabs"), document.getElementById("main"), document.getElementById("outstrip"));
-	buildMatrix(isDesk);
-	const faders = [...document.querySelectorAll(".tf")].map((el) => new TouchFader(el));
+	[...document.querySelectorAll(".tf")].forEach((el) => new TouchFader(el));
+	initSlotList(isDesk, (el) => new TouchFader(el)); // the MTX page
 	document.querySelectorAll(".toggle").forEach((el) => new Toggle(el));
 	document.querySelectorAll(".select").forEach((el) => new Select(el));
 	document.querySelectorAll(".pick").forEach((el) => new PickChip(el));
@@ -1403,13 +1082,11 @@ document.addEventListener("DOMContentLoaded", () => {
 	initGrainView();
 	initEnvGraphs();
 	wireUnderFaders();
-	initAddMods();
 	initModSources(tabs);
 	initModSheet((el) => new TouchFader(el));
 	initRouting();
 	wireOscBlocks();
 	wireGhosts();
-	wireMatrixTargets(faders);
 	wireInactive();
 	// faders that do nothing while another parameter is 0 (Formant at Focus 0): dimmed, still usable
 	document.querySelectorAll(".tf[data-idle-on], .toggle[data-idle-on]").forEach((el) => {

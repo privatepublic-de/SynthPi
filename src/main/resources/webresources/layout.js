@@ -92,13 +92,13 @@
 //             then shows as a pill, a button to its routings
 //             (modsources.js). Additive's spectrum
 //             faders get theirs from their picks (addmods.js)
-// Header items: { kind: toggle | pick | segselect | view | switch | steps | lfoview | modbtn, ... }
+// Header items: { kind: toggle | pick | segselect | view | switch | steps | lfoview, ... }
 //   steps: the Turing machine's line, one bar per step
 //   lfoview: path "/mod/{n}/...": LFO n's value now, a bar (lfoview.js)
 //   toggle: a lamp chip in the header, the last resort for a module's
 //   switch;
 //   idleOn path = drawn dimmed while that parameter is 0; tip = hover text
-//   pick: options, tip; modbtn: { osc } the additive "Mod" button
+//   pick: options, tip
 //   left: true = next to the title (otherwise pushed to the right edge);
 //   switch = the instance switch, drawn as tabs "<title> 1" / "<title> 2"
 //   in place of the title: onPath = each tab's name dims while that instance is
@@ -134,55 +134,16 @@ const WAVES = ["Sine", "Tri", "Saw", "Pulse"];
 const WAVESETS = ["Sync", "Reso", "Bits", "Glass", "Scan", "Vowels", "Keys", "Fold"];
 export const FILTER_TYPES = ["LP24", "LP12", "BP", "HP", "Notch", "Allpass"];
 const ADSR = ["Attack", "Decay", "Sustain", "Release"];
-// Additive: what each oscillator's two "Shape" matrix columns (Wave n,
-// PW n) modulate, picked in their OSC module (AdditiveOscillator order). The
-// matrix then names those columns after their target, e.g. "Formant 1".
-export const ADD_DESTS = ["Bright", "Odd/Even", "Formant", "Focus", "Stretch", "Comb"];
-/** The matrix's Shape columns (matrix.js TARGETS index): whose they are and
- * which of the oscillator's two they are. Each is named after what it moves
- * in that oscillator's engine, with its number ("Shape 1", "Amount 2"). */
-export const SHAPE_COLUMNS = { 4: [1, "wave"], 2: [1, "pw"], 5: [2, "wave"], 3: [2, "pw"] };
-/** …per engine. null: the engine doesn't read that column ("—"): VA has no
- * wave to sweep, Table no pulse width. The Exciter takes Excite at note
- * start, Position all the time. FM: Amount is the index. Granular reads both
- * when a grain starts. West: Timbre is the fold, Index the FM. Additive names them after their
- * picks (ADD_MTX_COLUMNS). */
-const SHAPE_NAMES = {
-	blep: { wave: null, pw: "Shape" },
-	wt: { wave: "Wave", pw: null },
-	exc: { wave: "Excite", pw: "Position" },
-	fm: { wave: "Amount", pw: "Feedback" },
-	gran: { wave: "Position", pw: "Width" },
-	west: { wave: "Timbre", pw: "Index" },
+/** The modulation slots' target codes (ModMatrix.java, fixed: never
+ * renumbered), for the controls' `mod`: what a slot aims at to move them. */
+export const MT = {
+	PITCH: 1, PITCH2: 2, MIX: 3, RING: 4, NOISE: 5, CUTOFF1: 6, CUTOFF2: 7, RESO1: 8, RESO2: 9,
+	LFO1_DEPTH: 10, LFO1_RATE: 11, LFO2_DEPTH: 12, LFO2_RATE: 13, LEVEL: 14, AMP_ATTACK: 15, AMP_TIME: 16,
+	PITCH1: 27, DELAY_TIME: 896,
 };
-/** the name of Shape column c now, null if its oscillator's engine doesn't
- * read it; pick: the additive column's target (index into ADD_DESTS) */
-export function shapeColumnName(c, pick) {
-	const [osc, which] = SHAPE_COLUMNS[c];
-	const key = engineOf(osc);
-	const name = key === "add" ? ADD_DESTS[pick ?? ADD_MTX_COLUMNS[c][2]] : SHAPE_NAMES[key][which];
-	return name && `${name} ${osc}`;
-}
-/** …and, where an engine reads a Shape column from some sources only, those
- * (matrix rows): the Exciter's Excite is read at note start, from the
- * synth-wide LFOs, Wheel, Velocity, Key and the Turing machine, not the
- * envelopes or pressure (ExciterOscillator.trigger, ModView.excite) */
-const SHAPE_SOURCES = { exc: { wave: [0, 1, 4, 6, 7, 8] } };
-/** whether source r (matrix row) moves anything through matrix column c now;
- * false for a Shape column its engine doesn't read at all, too */
-export function cellRead(c, r) {
-	if (!(c in SHAPE_COLUMNS)) return true;
-	if (shapeColumnName(c) === null) return false;
-	const [osc, which] = SHAPE_COLUMNS[c];
-	return SHAPE_SOURCES[engineOf(osc)]?.[which]?.includes(Number(r)) ?? true;
-}
-/** matrix column (matrix.js TARGETS index) → [its destination pick, oscillator, default] */
-export const ADD_MTX_COLUMNS = {
-	2: ["/osc/1/add/pwdest", 1, 1],
-	3: ["/osc/2/add/pwdest", 2, 1],
-	4: ["/osc/1/add/wavedest", 1, 0],
-	5: ["/osc/2/add/wavedest", 2, 0],
-};
+/** the code of oscillator n's (1, 2) control k of engine key: 128 + 32 · engine + k for
+ * OSC 1, from 512 for OSC 2 (k: ModMatrix K_*, each engine's targets in order) */
+export const oscTarget = (n, key, k) => (n === 1 ? 128 : 512) + 32 * OSC_MODES.indexOf(key) + k;
 
 /** an additive oscillator: title, the targets of
  * its two matrix columns, spectrum display, then two rows of faders: the
@@ -197,20 +158,20 @@ function addOsc(n) {
 		controls: [
 			{
 				kind: "pad", col: "1 / span 3", spectrum: n,
-				x: `/osc/${n}/add/formant`, y: `/osc/${n}/add/focus`, xlabel: "Formant", ylabel: "Focus",
+				x: `/osc/${n}/add/formant`, y: `/osc/${n}/add/focus`, xlabel: "Formant", ylabel: "Focus", xmod: oscTarget(n, "add", 2), ymod: oscTarget(n, "add", 3),
 				faders: [
-					{ path: `/osc/${n}/wave`, label: "Bright" },
-					{ path: `/osc/${n}/pw`, label: "Odd/Even", bipolar: true }, // fitLabels steps it down in the four equal columns
-					{ path: `/osc/${n}/add/comb`, label: "Comb" },
-					{ path: `/osc/${n}/add/stretch`, label: "Stretch", bipolar: true },
+					{ path: `/osc/${n}/wave`, label: "Bright", mod: oscTarget(n, "add", 0) },
+					{ path: `/osc/${n}/pw`, label: "Odd/Even", mod: oscTarget(n, "add", 1), bipolar: true }, // fitLabels steps it down in the four equal columns
+					{ path: `/osc/${n}/add/comb`, label: "Comb", mod: oscTarget(n, "add", 5) },
+					{ path: `/osc/${n}/add/stretch`, label: "Stretch", mod: oscTarget(n, "add", 4), bipolar: true },
 				],
 			},
-			{ kind: "fader", path: `/osc/${n}/wave`, label: "Bright", col: 1 },
-			{ kind: "fader", path: `/osc/${n}/pw`, label: "Odd/Even", bipolar: true, col: 2 },
-			{ kind: "fader", path: `/osc/${n}/add/comb`, label: "Comb", col: 3 },
-			{ kind: "fader", path: `/osc/${n}/add/formant`, label: "Formant", col: 1, row: 2, idleOn: `/osc/${n}/add/focus` },
-			{ kind: "fader", path: `/osc/${n}/add/focus`, label: "Focus", col: 2, row: 2 },
-			{ kind: "fader", path: `/osc/${n}/add/stretch`, label: "Stretch", bipolar: true, col: 3, row: 2 },
+			{ kind: "fader", path: `/osc/${n}/wave`, label: "Bright", mod: oscTarget(n, "add", 0), col: 1 },
+			{ kind: "fader", path: `/osc/${n}/pw`, label: "Odd/Even", mod: oscTarget(n, "add", 1), bipolar: true, col: 2 },
+			{ kind: "fader", path: `/osc/${n}/add/comb`, label: "Comb", mod: oscTarget(n, "add", 5), col: 3 },
+			{ kind: "fader", path: `/osc/${n}/add/formant`, label: "Formant", mod: oscTarget(n, "add", 2), col: 1, row: 2, idleOn: `/osc/${n}/add/focus` },
+			{ kind: "fader", path: `/osc/${n}/add/focus`, label: "Focus", mod: oscTarget(n, "add", 3), col: 2, row: 2 },
+			{ kind: "fader", path: `/osc/${n}/add/stretch`, label: "Stretch", mod: oscTarget(n, "add", 4), bipolar: true, col: 3, row: 2 },
 		],
 	};
 }
@@ -220,7 +181,7 @@ function addOsc(n) {
 const tune = (n) => ({
 	id: `osc${n}tune`, title: "Tune", span: 2, side: true,
 	controls: [
-		{ kind: "fader", path: `/osc/${n}/tuning`, label: "Semi", bipolar: true, serverLabel: true, col: 1, ...(n === 2 ? { mod: 1 } : {}) },
+		{ kind: "fader", path: `/osc/${n}/tuning`, label: "Semi", bipolar: true, serverLabel: true, col: 1, mod: [MT.PITCH, n === 1 ? MT.PITCH1 : MT.PITCH2] },
 		{ kind: "fader", path: `/osc/${n}/tuning/fine`, label: "Fine", bipolar: true, serverLabel: true, col: 2 },
 	],
 });
@@ -244,7 +205,7 @@ const SYNC_LOOP_TIP = "With Loop on: one loop lasts the Decay fader's note value
 const STRIKE_TIP = "Every note plays attack and decay to zero, however long the key is held: Sustain and Release do nothing (not with Loop)";
 
 /** ADSR envelope control: paths base/1..4, its switches as chips in the graph;
- * mods: the matrix column of each fader (A, D, S, R), where it has one;
+ * mods: the slot target code of each fader (A, D, S, R), where it has one;
  * strike: the Amp Env's Strike path (its switch is the Amp module's), the graph draws it */
 function envelope(base, col, velocity, mods, strike) {
 	const chips = [
@@ -265,7 +226,7 @@ function vaOsc(n) {
 				// only the VA oscillator reads OSC 2 keytracking (BlepOscillator)
 				foot: n === 2 ? [{ path: "/osc/2/keytrack", label: "Key Follow", tip: "Keytracking (off: OSC 2 keeps one pitch on every key)" }] : undefined,
 			},
-			{ kind: "fader", path: `/osc/${n}/pw`, label: "Shape", bipolar: true, col: 2, mod: n === 1 ? 2 : 3 },
+			{ kind: "fader", path: `/osc/${n}/pw`, label: "Shape", bipolar: true, col: 2, mod: oscTarget(n, "blep", 0) },
 		],
 	};
 }
@@ -274,7 +235,7 @@ function tableOsc(n) {
 	return {
 		id: `wt${n}`, engine: "wt", title: null, header: false, span: 2, scope: n,
 		controls: [
-			{ kind: "fader", path: `/osc/${n}/wave`, label: "Wave", col: 1, mod: n === 1 ? 4 : 5 },
+			{ kind: "fader", path: `/osc/${n}/wave`, label: "Wave", col: 1, mod: oscTarget(n, "wt", 0) },
 			{ kind: "select", path: `/osc/${n}/waveset`, label: "Set", options: WAVESETS, stepFloor: true, col: 2 },
 		],
 	};
@@ -291,10 +252,10 @@ function excOsc(n) {
 	return {
 		id: `exc${n}`, engine: "exc", title: null, header: false, span: 2, scope: n,
 		controls: [
-			{ kind: "fader", path: EXC_PATHS[n].excite, label: "Excite", col: 1, mod: n === 1 ? 4 : 5 },
+			{ kind: "fader", path: EXC_PATHS[n].excite, label: "Excite", col: 1, mod: oscTarget(n, "exc", 0) },
 			{ kind: "fader", path: EXC_PATHS[n].damping, label: "Damp", col: 2 },
 			{ kind: "fader", path: EXC_PATHS[n].decay, label: "Decay", col: 1, row: 2 },
-			{ kind: "fader", path: EXC_PATHS[n].position, label: "Position", col: 2, row: 2, mod: n === 1 ? 2 : 3 },
+			{ kind: "fader", path: EXC_PATHS[n].position, label: "Position", col: 2, row: 2, mod: oscTarget(n, "exc", 1) },
 		],
 	};
 }
@@ -309,10 +270,10 @@ function fmOsc(n) {
 		id: `fm${n}`, engine: "fm", title: null, header: false, span: 3, scope: n,
 		controls: [
 			{ kind: "fader", path: p("ratio"), label: "Ratio", steps: 20, rest: 2, col: 1 },
-			{ kind: "fader", path: p("amount"), label: "Amount", col: 2, mod: n === 1 ? 4 : 5 },
+			{ kind: "fader", path: p("amount"), label: "Amount", col: 2, mod: oscTarget(n, "fm", 0) },
 			{ kind: "fader", path: p("modwave"), label: "Mod Wave", steps: 8, col: 3 },
 			{ kind: "fader", path: p("fine"), label: "Fine", bipolar: true, serverLabel: true, col: 1, row: 2 },
-			{ kind: "fader", path: p("feedback"), label: "Feedback", col: 2, row: 2, mod: n === 1 ? 2 : 3 },
+			{ kind: "fader", path: p("feedback"), label: "Feedback", col: 2, row: 2, mod: oscTarget(n, "fm", 1) },
 			{ kind: "fader", path: p("carwave"), label: "Car Wave", steps: 8, col: 3, row: 2 },
 		],
 	};
@@ -330,8 +291,8 @@ function westOsc(n) {
 		id: `west${n}`, engine: "west", title: null, header: false, span: 3, scope: n,
 		controls: [
 			{ kind: "fader", path: p("ratio"), label: "Ratio", steps: WEST_RATIO_STEPS, rest: WEST_RATIO_X1, serverLabel: true, col: 1, ...ownMod },
-			{ kind: "fader", path: p("index"), label: "Index", serverLabel: true, col: 2, mod: n === 1 ? 2 : 3 },
-			{ kind: "fader", path: p("timbre"), label: "Timbre", serverLabel: true, col: 3, mod: n === 1 ? 4 : 5 },
+			{ kind: "fader", path: p("index"), label: "Index", serverLabel: true, col: 2, mod: oscTarget(n, "west", 1) },
+			{ kind: "fader", path: p("timbre"), label: "Timbre", serverLabel: true, col: 3, mod: oscTarget(n, "west", 0) },
 			{ kind: "fader", path: p("modwave"), label: "Mod Wave", steps: 3, glyphs: "wave", col: 1, row: 2, ...ownMod },
 			{ kind: "fader", path: p("am"), label: "AM", serverLabel: true, col: 2, row: 2 },
 			{ kind: "fader", path: p("symmetry"), label: "Symmetry", bipolar: true, serverLabel: true, col: 3, row: 2 },
@@ -351,8 +312,8 @@ function granOsc(n) {
 	return {
 		id: `gran${n}`, engine: "gran", title: null, header: false, span: 3, scope: n, samplePick: true,
 		controls: [
-			{ kind: "fader", path: p("position"), label: "Position", serverLabel: true, col: 1, mod: n === 1 ? 4 : 5 },
-			{ kind: "fader", path: p("width"), label: "Width", serverLabel: true, col: 2, mod: n === 1 ? 2 : 3 },
+			{ kind: "fader", path: p("position"), label: "Position", serverLabel: true, col: 1, mod: oscTarget(n, "gran", 0) },
+			{ kind: "fader", path: p("width"), label: "Width", serverLabel: true, col: 2, mod: oscTarget(n, "gran", 1) },
 			{ kind: "fader", path: p("density"), label: "Density", serverLabel: true, col: 3 },
 			{ kind: "fader", path: p("movement"), label: "Movement", bipolar: true, serverLabel: true, col: 1, row: 2 },
 			{ kind: "fader", path: p("spray"), label: "Spray", serverLabel: true, col: 2, row: 2 },
@@ -433,9 +394,9 @@ const westFold = (n) => ({
 const OSC_MIX = {
 	id: "oscmix", title: "Mix", span: 2, piCol: "10 / span 2",
 	controls: [
-		{ kind: "fader", path: "/osc/mix", label: "OSC 1·2", mix: true, col: 1, mod: 13 },
-		{ kind: "fader", path: "/osc/2/am", label: "Ringmod", col: 2, mod: 9 },
-		{ kind: "fader", path: "/osc/noiselevel", label: "Noise", col: 1, row: 2, mod: 8 },
+		{ kind: "fader", path: "/osc/mix", label: "OSC 1·2", mix: true, col: 1, mod: MT.MIX },
+		{ kind: "fader", path: "/osc/2/am", label: "Ringmod", col: 2, mod: MT.RING },
+		{ kind: "fader", path: "/osc/noiselevel", label: "Noise", col: 1, row: 2, mod: MT.NOISE },
 		{ kind: "fader", path: "/osc/gain", label: "Gain", col: 2, row: 2 },
 	],
 };
@@ -450,7 +411,7 @@ const oscBlock = (n) => ({
 	id: `osc${n}`, osc: n, title: `OSC ${n}`, span: 3,
 	// Additive's: its spectrum view, and its two matrix columns, their
 	// targets and depths (modsheet.js); in the wide header only
-	header: [{ kind: "view", engine: "add", view: addOsc(n).view }, { kind: "modbtn", engine: "add", osc: n }],
+	header: [{ kind: "view", engine: "add", view: addOsc(n).view }],
 	parts: [
 		...[vaOsc(n), tableOsc(n), addOsc(n), excOsc(n), fmOsc(n), granOsc(n), westOsc(n)].map((m) => ({ ...m, inner: m.span < 3 ? m.span : undefined })),
 		tune(n),
@@ -478,10 +439,10 @@ export const PAGES = [
 					},
 					{
 						kind: "pad", col: "2 / span 5", type: "/filter/{n}/type",
-						x: "/filter/{n}/freq", y: "/filter/{n}/res", xlabel: "Cutoff", ylabel: "Reso",
+						x: "/filter/{n}/freq", y: "/filter/{n}/res", xlabel: "Cutoff", ylabel: "Reso", xmod: { 1: MT.CUTOFF1, 2: MT.CUTOFF2 }, ymod: { 1: MT.RESO1, 2: MT.RESO2 },
 					},
-					{ kind: "fader", path: "/filter/{n}/freq", label: "Cutoff", col: 2, row: 2, mod: { 1: 6, 2: 7 } },
-					{ kind: "fader", path: "/filter/{n}/res", label: "Reso", col: 3, row: 2, mod: { 1: 17, 2: 18 } },
+					{ kind: "fader", path: "/filter/{n}/freq", label: "Cutoff", col: 2, row: 2, mod: { 1: MT.CUTOFF1, 2: MT.CUTOFF2 } },
+					{ kind: "fader", path: "/filter/{n}/res", label: "Reso", col: 3, row: 2, mod: { 1: MT.RESO1, 2: MT.RESO2 } },
 					{ kind: "fader", path: "/filter/{n}/overload", label: "Drive", col: 4, row: 2 },
 					{ kind: "fader", path: "/filter/{n}/kbdtracking", label: "Key Follow", tip: "Keytracking: the cutoff follows the played key", col: 5, row: 2 },
 					{ kind: "fader", path: "/filter/{n}/env/amount", label: "Env Amount", bipolar: true, col: 6, row: 2 },
@@ -526,7 +487,7 @@ export const PAGES = [
 			{
 				id: "ampenv", title: "Amp Env", span: 4, core: true,
 				// Decay and Release share the Time column
-				controls: [envelope("/amp/env", 1, "/amp/velocity", [19, 20, undefined, 20], "/amp/env/strike")],
+				controls: [envelope("/amp/env", 1, "/amp/velocity", [MT.AMP_ATTACK, MT.AMP_TIME, undefined, MT.AMP_TIME], "/amp/env/strike")],
 			},
 		],
 	},
@@ -567,7 +528,7 @@ export const PAGES = [
 						foot: [{ path: "/fx/delay/sync", label: "Sync", tip: "Time and Time R in note values of the MIDI clock" }],
 					},
 					{ kind: "fader", path: "/fx/delay/wet", label: "Amount", col: 2 },
-					{ kind: "fader", path: "/fx/delay/rate", label: "Time", col: 3, mod: 10 },
+					{ kind: "fader", path: "/fx/delay/rate", label: "Time", col: 3, mod: MT.DELAY_TIME },
 					{ kind: "fader", path: "/fx/delay/rateright", label: "Time R", ghost: "digital", col: 4 },
 					{ kind: "fader", path: "/fx/delay/feedback", label: "Feedback", col: 5 },
 				],
@@ -603,8 +564,8 @@ export const PAGES = [
 							{ path: "/mod/{n}/reset", label: "Retrig", tip: "Restart the LFO on each note" },
 						],
 					},
-					{ kind: "fader", path: "/mod/{n}/rate", label: "Rate", col: 2, mod: { 1: 12, 2: 16 } },
-					{ kind: "fader", path: "/mod/{n}/amount", label: "Depth", col: 3, mod: { 1: 11, 2: 15 } },
+					{ kind: "fader", path: "/mod/{n}/rate", label: "Rate", col: 2, mod: { 1: MT.LFO1_RATE, 2: MT.LFO2_RATE } },
+					{ kind: "fader", path: "/mod/{n}/amount", label: "Depth", col: 3, mod: { 1: MT.LFO1_DEPTH, 2: MT.LFO2_DEPTH } },
 				],
 			},
 			{
@@ -634,28 +595,7 @@ export const PAGES = [
 			},
 		],
 	},
-	// MTX: built from MATRIX below (one module per target group)
-	{ id: "mtx", tab: "MTX", tint: "catv", cols: 21, matrix: true, modules: [] },
+	// MTX: the 12 modulation slots (slotlist.js), the desktop with an overview
+	{ id: "mtx", tab: "MTX", tint: "catv", cols: 10, matrix: true, modules: [] },
 ];
 
-/** Modulation matrix: sources (rows of matrix.js PATHS) and target groups,
- * [target index into matrix.js TARGETS / PATHS columns, label].
- * A column's label is its target control's
- * label (with the instance where there are two), so the matrix, the marks
- * and the routing sheet use the names the pages show. The
- * Shape columns are named after each oscillator's engine (shapeColumnName). */
-export const MATRIX = {
-	sources: ["LFO 1", "LFO 2", "Env 1", "Env 2", "Wheel", "Pressure", "Velocity", "Key", "Turing"],
-	groups: [
-		["Pitch", [[0, "All"], [1, "OSC 2"]]],
-		// two per oscillator, named by shapeColumnName
-		["Shape", [[4, "Wave 1"], [2, "PW 1"], [5, "Wave 2"], [3, "PW 2"]]],
-		["Filter", [[6, "Cutoff 1"], [7, "Cutoff 2"], [17, "Reso 1"], [18, "Reso 2"]]],
-		["Level", [[8, "Noise"], [9, "Ringmod"], [13, "OSC 1·2"], [14, "Volume"]]],
-		["Mod", [[10, "Delay Time"], [11, "LFO 1 Depth"], [12, "LFO 1 Rate"], [15, "LFO 2 Depth"], [16, "LFO 2 Rate"]]],
-		["Amp Env", [[19, "Attack"], [20, "Time"]]],
-	],
-	// the Pi shows the matrix in two halves (too narrow for 21 columns):
-	// [switch label, number of groups], left to right; the desktop shows all
-	halves: [["Tone", 3], ["Level · Time", 3]],
-};

@@ -52,8 +52,9 @@ function common(ctl, base, n) {
 	];
 }
 
-// a matrix target's column (matrix.js TARGETS index): a number, or one per instance ({ 1: 6, 2: 7 })
-const mtxCol = (m, n) => (m === undefined ? undefined : String(typeof m === "object" ? m[n] : m));
+// a control's slot target codes (layout.js MT, oscTarget): a code, a list
+// of codes (the Semi faders: Pitch and its own), or one per instance ({ 1: 6, 2: 7 })
+const mtxCol = (m, n) => (m === undefined ? undefined : Array.isArray(m) ? m.join(" ") : String(typeof m === "object" ? m[n] : m));
 
 const gridCol = (col) => (col === undefined ? "" : `grid-column: ${col}`);
 
@@ -133,9 +134,11 @@ function control(ctl, n) {
 					["data-spectrum", ctl.spectrum],
 					["data-xlabel", ctl.xlabel],
 					["data-ylabel", ctl.ylabel],
+					["data-xmtx", mtxCol(ctl.xmod, n)],
+					["data-ymtx", mtxCol(ctl.ymod, n)],
 				])}></div>` +
 				(!ctl.faders ? "" : `<div class="pad-faders vert">${ctl.faders
-					.map((f) => `<div${attrs([["class", "tf"], ["data-osc", fill(f.path, n)], ["data-label", f.label], ["data-bipolar", !!f.bipolar]])}></div>`)
+					.map((f) => `<div${attrs([["class", "tf"], ["data-osc", fill(f.path, n)], ["data-label", f.label], ["data-bipolar", !!f.bipolar], ["data-mtx", mtxCol(f.mod, n)]])}></div>`)
 					.join("")}</div>`) +
 				"</div>"
 			);
@@ -187,8 +190,6 @@ function headerItem(item, mod, n) {
 			return `<div class="lfo-live sub" data-sub="${n}" data-lfo="${n}" title="LFO ${n} now, as it moves pitch and cutoff" aria-hidden="true"><b></b><i></i></div>`;
 		case "pick":
 			return `<div${attrs([["class", "pick chip"], ["data-osc", item.path], ["data-list", item.options.join(",")], ["title", item.tip]])}></div>`;
-		case "modbtn":
-			return `<button class="chip modbtn" type="button" data-for-engine="${item.engine}" data-mod-osc="${item.osc}" title="OSC ${item.osc} modulation: its two matrix columns, their targets and depths">Mod</button>`;
 		case "segselect":
 			return `<div${attrs([["class", "select seg-select"], ["data-osc", item.path], ["data-list", item.options.join(",")]])}></div>`;
 		case "view":
@@ -301,10 +302,10 @@ function module(mod, role) {
 }
 
 function page(p) {
-	let style = `grid-template-columns: repeat(${p.cols}, minmax(0, 1fr))`;
+	let style = p.matrix ? "" : `grid-template-columns: repeat(${p.cols}, minmax(0, 1fr))`;
 	if (p.piRows) style += `; grid-template-rows: ${p.piRows}`;
 	else if (p.rows) style += `; grid-template-rows: repeat(${p.rows}, minmax(0, 1fr))`;
-	const body = p.matrix ? '<div class="sources seg" data-group="mtx"></div>' : p.modules.map((m) => module(m)).join("");
+	const body = p.matrix ? "" : p.modules.map((m) => module(m)).join("");
 	return `<section${attrs([
 		// has-core: the page's other modules step back (fader.css .mod.core)
 		["class", `page ${p.tint}${p.matrix ? " mtx" : ""}${p.rows ? " rows" : ""}${p.modules.some((m) => m.core || m.parts) ? " has-core" : ""}`],

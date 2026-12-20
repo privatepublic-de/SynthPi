@@ -1,135 +1,101 @@
-// Modulation sources: which matrix sources move something, and what.
+// Modulation marks, from the slots (slots.js).
 //
-// Every element naming a source ([data-mod-src]: the MTX source names and
-// tabs, the LFO and Env tabs, the Turing title) carries a count badge (.mc):
-// how many targets it drives; filled (.mod-live) while that moves
-// something, outlined (.mod-dim) while it is routed but silent (an LFO at
-// Depth 0 that nothing modulates), a faint 0 while it routes nowhere. The
-// on/off lamp is a different mark.
+// Every element naming a source ([data-mod-src]: the LFO and Env tabs, the
+// Turing title, the desktop overview's rows) carries a count badge (.mc):
+// how many slots it feeds; filled (.mod-live) while one of them moves
+// something, outlined (.mod-dim) while all are silent (an LFO at Depth 0
+// that nothing modulates, a slot on another engine's control, a depth at
+// 0), a faint 0 while it feeds none. The on/off lamp is a different mark.
 //
-// A tap on an LFO or Env tab's badge, a second tap on the shown tab or a
-// tap on the Turing title
-// opens the source's routing sheet (modsheet.js).
-//
-// The other end: every control a matrix column modulates (layout.js `mod`,
-// data-mtx; the Out Volume) shows its label as a
-// pill (.modable): grey while nothing routes there, dashed in colour
-// (.modtarget) while only silent sources do, filled (.modactive) while it
-// is modulated. Its title lists the sources and their depths. Additive's
-// spectrum faders: addmods.js.
+// The other end: every control a slot can modulate (layout.js `mod` →
+// data-mtx, its target codes; the Out Volume: Level; Additive's pad axes)
+// shows its label as a pill (.modable): grey while no slot aims at it,
+// dashed in colour (.modtarget) while only silent ones do, filled
+// (.modactive) while it is modulated. Its title lists the sources and their
+// depths. A tap on it opens its routing sheet (modsheet.js).
 
 import { socket } from "./socket.js";
-import { PATHS, depthLabel } from "./matrix.js";
-import { MATRIX, ENGINE_PATHS, cellRead } from "./layout.js";
+import { pointAt } from "./slotlist.js";
+import { SOURCES, slots, isUsed, isRouted, idleWhy, sourceName, depthLabel, onSlots, T } from "./slots.js";
 
-const NEUTRAL = 0.004; // matrix depths are bipolar around 0.5
-// LFO n: its Depth (MOD page) and the matrix column modulating that Depth
-const LFO_DEPTH = { 0: ["/mod/1/amount", 11], 1: ["/mod/2/amount", 15] };
+/** LFO n: its Depth knob and the slot target of that Depth */
+const LFO_DEPTH = { 1: ["/mod/1/amount", T.LFO1_DEPTH], 2: ["/mod/2/amount", T.LFO2_DEPTH] };
+const base = { 1: 1, 2: 1 };
 
-const sources = MATRIX.sources.map((name, r) => ({ name, r, depths: new Map(), base: 1, depthMods: new Map(), watchers: [] }));
-
-const routedPaths = (s) => [...s.depths].filter(([, v]) => Math.abs(v - 0.5) > NEUTRAL);
-const isMuted = (s) => s.r in LFO_DEPTH && s.base <= 0 && ![...s.depthMods.values()].some((d) => Math.abs(d - 0.5) > 1e-4);
-
-/** cb({ routed, muted }) now and on every change of source r */
-export function watchSource(r, cb) {
-	sources[r].watchers.push(cb);
-	cb(info(sources[r]));
+/** an LFO at Depth 0 that no slot modulates: its routings do nothing */
+export function isMuted(code) {
+	const d = LFO_DEPTH[code];
+	if (!d || base[code] > 0) return false;
+	return !slots.some((s) => s.target === d[1] && isRouted(s) && !idleWhy(s.source, s.target));
 }
 
-const info = (s) => ({ routed: routedPaths(s).length > 0, muted: isMuted(s) });
+/** a slot that moves something now */
+export const isLive = (s) => isRouted(s) && !idleWhy(s.source, s.target) && !isMuted(s.source);
 
-/** sources whose depths changed: their badges and the target marks are
- * redrawn once per update (a patch load sets ~200 depths) */
-const dirty = new Set();
-const redraw = socket.batched(() => {
-	const list = [...dirty];
-	dirty.clear();
-	list.forEach(refresh);
-	markTargets();
-});
-
-function update(s) {
-	dirty.add(s);
-	redraw();
+const watchers = new Map(); // source code → [cb]
+/** cb({ routed, muted }) now and on every change of source code */
+export function watchSource(code, cb) {
+	if (!watchers.has(code)) watchers.set(code, []);
+	watchers.get(code).push(cb);
+	cb(info(code));
 }
 
-function refresh(s) {
-	const { routed, muted } = info(s);
-	const n = String(routedPaths(s).length);
-	document.querySelectorAll(`[data-mod-src="${s.name}"]`).forEach((el) => {
-		el.classList.toggle("mod-live", routed && !muted);
-		el.classList.toggle("mod-dim", routed && muted);
-		const mc = el.querySelector(".mc");
-		if (mc && mc.textContent !== n) mc.textContent = n;
-	});
-	s.watchers.forEach((cb) => cb({ routed, muted }));
+const info = (code) => {
+	const mine = slots.filter((s) => isUsed(s) && s.source === code);
+	return { count: mine.length, routed: mine.length > 0, live: mine.some(isLive), muted: isMuted(code) };
+};
+
+function refreshSources() {
+	for (const src of SOURCES) {
+		const { count, routed, live, muted } = info(src.code);
+		const n = String(count);
+		document.querySelectorAll(`[data-mod-src="${src.name}"]`).forEach((el) => {
+			el.classList.toggle("mod-live", live);
+			el.classList.toggle("mod-dim", routed && !live);
+			const mc = el.querySelector(".mc");
+			if (mc && mc.textContent !== n) mc.textContent = n;
+		});
+		watchers.get(src.code)?.forEach((cb) => cb({ routed, muted }));
+	}
 }
 
-// ---- target marks ------------------------------------------------------------
+// ---- target marks ----------------------------------------------------------------
 
-const targets = []; // { el, c: matrix column, key: last drawn state }
+const targets = []; // { el, codes, key: last drawn state }
+
+/** the target codes of an element's data-mtx ("6", "27 1") */
+export const codesOf = (el) => (el.dataset.mtx ?? "").split(/\s+/).filter(Boolean).map(Number);
 
 function collectTargets() {
-	document.querySelectorAll(".tf[data-mtx]").forEach((el) => targets.push({ el, c: Number(el.dataset.mtx), key: "" }));
-	// every target carries a faint wave, routed or not: its label opens its routings
+	document.querySelectorAll("[data-mtx]").forEach((el) => targets.push({ el, codes: codesOf(el), key: "" }));
 	for (const t of targets) t.el.classList.add("modable");
-}
-
-/** the sources routed to matrix column c, with their depths; live = one of
- * them moves something (not an LFO at Depth 0). A source the engine doesn't
- * read there (layout.js cellRead: Excite) isn't one. */
-function column(c) {
-	const from = [];
-	let live = false;
-	for (const s of sources) {
-		if (!cellRead(c, s.r)) continue;
-		const path = PATHS[s.r][c];
-		const v = path ? s.depths.get(path) ?? 0.5 : 0.5;
-		if (Math.abs(v - 0.5) <= NEUTRAL) continue;
-		from.push(`${s.name} ${depthLabel(path, v)}`);
-		if (!isMuted(s)) live = true;
-	}
-	return { from, live };
-}
-
-/** the matrix columns source r has a depth for */
-export function routedColumns(r) {
-	const out = [];
-	PATHS[r].forEach((path, c) => {
-		if (path && Math.abs((sources[r].depths.get(path) ?? 0.5) - 0.5) > NEUTRAL) out.push(c);
-	});
-	return out;
-}
-
-/** the sources (matrix rows) with a depth for matrix column c */
-export function routedTo(c) {
-	return sources.filter((s) => {
-		const path = PATHS[s.r][c];
-		return path && Math.abs((s.depths.get(path) ?? 0.5) - 0.5) > NEUTRAL;
-	}).map((s) => s.r);
 }
 
 /** only touches an element whose state changed: the Pi repaints nothing else */
 function markTargets() {
-	const cols = new Map();
 	for (const t of targets) {
-		if (!cols.has(t.c)) cols.set(t.c, column(t.c));
-		const { from, live } = cols.get(t.c);
+		const mine = slots.filter((s) => isUsed(s) && t.codes.includes(s.target));
+		const live = mine.some(isLive);
+		const from = mine.map((s) => `${sourceName(s.source)} ${depthLabel(s.target, s.depth)}${s.via ? ` via ${sourceName(s.via)}` : ""}`);
 		const key = `${live}:${from.join(",")}`;
 		if (key === t.key) continue;
 		t.key = key;
-		t.el.classList.toggle("modtarget", from.length > 0);
+		t.el.classList.toggle("modtarget", mine.length > 0);
 		t.el.classList.toggle("modactive", live);
-		t.el.title = !from.length ? "" : `Modulated by ${from.join(", ")}` + (live ? "" : ". Silent: the LFO's Depth is 0");
+		t.el.title = !from.length ? "" : `Modulated by ${from.join(", ")}` + (live ? "" : ". Silent now");
 	}
 }
 
+const redraw = socket.batched(() => {
+	refreshSources();
+	markTargets();
+});
+
 let tabsRef = null; // fader.js initTabs: the panes
 
-/** the MTX page with source r selected: in the pane that shows it, else in
- * another pane than the one tapped in (the Pi: its only one) */
-export function showInMatrix(r, from, c) {
+/** the MTX page: in the pane that shows it, else in another pane than the
+ * one tapped in (the Pi: its only one); flash: slot numbers to point at */
+export function showInMatrix(from, flash = []) {
 	const panes = tabsRef.panes;
 	let pane = panes.find((p) => p.page === "mtx");
 	if (!pane) {
@@ -137,38 +103,20 @@ export function showInMatrix(r, from, c) {
 		pane = panes.find((p) => p !== here) ?? here;
 		tabsRef.show(pane, "mtx");
 	}
-	const page = document.querySelector('.page[data-page="mtx"]');
-	page?.querySelector(`.sources button[data-sub="${r}"]`)?.click();
-	// the Pi shows one half of the targets: the one with this column
-	if (c !== undefined) page?.dispatchEvent(new CustomEvent("mtx-column", { detail: String(c) }));
+	pointAt(flash);
 }
 
 export function initModSources(tabs) {
 	tabsRef = tabs;
 	collectTargets();
-	sources.forEach((s) => {
-		PATHS[s.r].forEach((path) => {
-			if (!path) return;
-			socket.onParam(path, (v) => {
-				s.depths.set(path, v);
-				update(s);
-			});
+	onSlots(redraw);
+	for (const n of [1, 2]) {
+		socket.onParam(LFO_DEPTH[n][0], (v) => {
+			base[n] = v;
+			redraw();
 		});
-		const lfo = LFO_DEPTH[s.r];
-		if (!lfo) return;
-		socket.onParam(lfo[0], (v) => {
-			s.base = v;
-			update(s);
-		});
-		PATHS.forEach((row) => {
-			if (!row[lfo[1]]) return;
-			socket.onParam(row[lfo[1]], (v) => {
-				s.depthMods.set(row[lfo[1]], v);
-				update(s);
-			});
-		});
-	});
-	// what the engines read: the Shape columns' marks
-	for (const path of Object.values(ENGINE_PATHS)) socket.onParam(path, () => redraw());
-	sources.forEach(update);
+	}
+	// the desktop overview rebuilt its source names: their badges
+	document.addEventListener("mod-sources-redraw", redraw);
+	redraw();
 }

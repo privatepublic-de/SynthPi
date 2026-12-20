@@ -297,9 +297,6 @@ body.fui {
   display: grid;
 }
 /* column counts per page: layout.js (inline style) */
-.page.mtx {
-  grid-template-rows: 36px minmax(0, 1fr);
-}
 .hidden {
   display: none !important;
 }
@@ -682,121 +679,6 @@ body.fui {
   font-size: 26px;
   line-height: 1;
   cursor: pointer;
-}
-.modsheet-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.modsheet-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 30px;
-}
-.modsheet-src {
-  flex: 0 0 64px;
-  font-size: 14px;
-}
-.modsheet-row .tf.horiz {
-  flex: 1;
-}
-.modsheet-row[hidden] {
-  display: none;
-}
-/* source view: a row per target, in columns top to bottom (matrix order) */
-.modsheet-rows.cols {
-  display: grid;
-  grid-auto-flow: column; /* rows and columns set by modsheet.js */
-  column-gap: 20px;
-  row-gap: 6px;
-}
-.modsheet.by-src .modsheet-src {
-  flex-basis: 84px;
-}
-/* additive: the oscillator's two matrix columns, then the shown one's target */
-.modsheet-pre:empty {
-  display: none;
-}
-.modsheet-pre {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-bottom: 4px;
-}
-.modsheet-pick-l {
-  font-size: 13px;
-  color: var(--ink-dim);
-}
-.modsheet-seg {
-  display: grid;
-  gap: 4px;
-}
-.modsheet-seg.cols2 {
-  grid-template-columns: repeat(2, 1fr);
-}
-.modsheet-seg.picks {
-  grid-template-columns: repeat(6, 1fr);
-}
-.modsheet-seg button {
-  height: 36px;
-  padding: 0 6px;
-  color: var(--ink);
-  background: var(--surface);
-  border: 0;
-  border-radius: 4px;
-  font: inherit;
-  font-size: 14px;
-  cursor: pointer;
-}
-.modsheet-seg button.on {
-  color: #1a1715;
-  background: var(--color);
-}
-.modsheet-row .tf.horiz label {
-  display: none;
-}
-.modsheet-row .tf.horiz .tf-track {
-  height: 26px;
-}
-.modsheet-row .tf.horiz .tf-cap {
-  line-height: 34px;
-}
-/* bipolar: the centre line across a horizontal track */
-.modsheet-row .tf.horiz .tf-mid {
-  left: 50%;
-  right: auto;
-  top: -3px;
-  bottom: -3px;
-  width: 2px;
-  height: auto;
-  margin: 0 0 0 -1px;
-}
-.modsheet-row.none {
-  color: var(--ink-off);
-}
-.modsheet-none {
-  flex: 1;
-  margin: 0 var(--tf-cap);
-  height: 24px;
-  line-height: 24px;
-  padding-left: 10px;
-  font-size: 13px;
-  border: 1px dashed var(--line);
-  border-radius: 6px;
-}
-/* an LFO at Depth 0: its depth does nothing (as on the MTX page) */
-.modsheet.mute-0 .modsheet-row[data-r="0"],
-.modsheet.mute-1 .modsheet-row[data-r="1"],
-.modsheet.mute-all .modsheet-row {
-  opacity: 0.4;
-}
-.modsheet-note {
-  color: var(--ink-dim);
-  font-size: 13px;
-}
-.modsheet-note:empty {
-  display: none;
 }
 /* a label that opens the routing sheet */
 .modlink {
@@ -1629,103 +1511,6 @@ body.notestrip-open .page[data-page="fx"] .mod {
   padding: 0 3px;
 }
 
-/* MTX columns are too narrow for "Wave 1" or "LFO rate" on one line, and an
-   ellipsis would cut off the number that tells the targets apart. Give every
-   matrix label a two-line slot instead: it wraps at the space, and one-line
-   labels sit on the lower line, right above their track. */
-.mtx .tf label,
-.mtx .na > span {
-  box-sizing: border-box;
-  height: 30px;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  text-align: center;
-  white-space: normal;
-  overflow-wrap: normal;
-  text-overflow: clip;
-  overflow: visible;
-  line-height: 15px;
-}
-
-/* matrix cells a source can't reach */
-.na {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 5px;
-  color: var(--ink-off);
-  font-size: 13px;
-}
-.na > span {
-  order: -1;
-}
-.na::before {
-  content: "";
-  flex: 1;
-  width: 70%;
-  border: 1px dashed var(--line);
-  border-radius: 6px;
-}
-
-/* MTX source row */
-.mtx .sources {
-  grid-column: 1 / -1;
-  display: flex;
-  gap: 4px;
-  align-self: center;
-}
-/* the Pi: the target halves' switch (fader.js matrixHalves), a row of two
-   tabs under the source tabs, the faders below */
-.page.mtx.halves {
-  grid-template-rows: 36px 28px minmax(0, 1fr);
-}
-.fui .mtx-halves {
-  grid-column: 1 / -1;
-  display: flex;
-  gap: 4px;
-  min-width: 0;
-}
-.fui .mtx-halves button {
-  flex: 1;
-  min-width: 0;
-  height: 28px;
-  padding: 0;
-  font-size: 13px;
-  white-space: nowrap;
-  justify-content: center;
-  color: var(--ink);
-  background: var(--surface-hi);
-  border-color: transparent;
-  border-radius: 6px;
-  margin: 0;
-}
-.fui .mtx-halves button + button {
-  margin-left: 0;
-}
-.fui .mtx-halves button {
-  gap: 6px;
-}
-.fui .mtx-halves button.on {
-  background: var(--color);
-  border-color: var(--color);
-  color: #1a1715;
-}
-.mtx .sources button {
-  /* sized by its name and badge, the rest shared out: on the Pi's font the
-     nine need ~680 of the row's ~700 px, so equal widths cut Pressure off */
-  flex: 1 1 auto;
-  height: 32px;
-  font-size: 13px;
-  justify-content: center;
-  color: var(--ink);
-  border-color: transparent;
-  background: var(--surface-hi);
-  margin-left: 0;
-}
-
-
 /* ---- conditional controls (body data-* set by fader.js) ------------- */
 /* keep the column, show the control as an inactive ghost */
 /* serial routing is mono: filter 1·2 mix and stereo spread need Parallel or Per OSC;
@@ -1812,29 +1597,355 @@ body:not([data-chorus-type="flanger"]) .flanger-only .tf-why {
 .fui .toggle.idle {
   opacity: 0.4;
 }
-/* MTX: a matrix column the engine doesn't read ("—"): its name alone, no
-   fader to touch (the room is half a column, layoutMatrix); with a depth
-   left in it (.set, from another engine) its fader stays, dimmed, to be
-   seen and set back */
-.mtx .tf.dead:not(.set) {
-  pointer-events: none;
+/* ---- MTX: the 12 modulation slots (slotlist.js) ----------------------------
+   The Pi: two columns of six rows, slots 1–6 left. A row, two lines: its
+   number, Source → Target and ✕; the Depth, the Via and ↕ (Invert). An
+   empty slot is "+ Route" across it; a slot that plays nothing now (another
+   engine's control) is dimmed, still editable. No transitions. */
+.page.mtx {
+  --slot-h: 30px; /* a chip's height: the touch size */
+  grid-template-columns: minmax(0, 1fr);
 }
-.mtx .tf.dead:not(.set) > :not(label) {
-  visibility: hidden;
+.slotlist {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(6, minmax(0, 1fr));
+  grid-auto-flow: column;
+  gap: var(--gap);
+  min-height: 0;
 }
-.mtx .tf.dead > label {
+.mslot {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 6px;
+  background: var(--surface);
+  border-radius: 8px;
+  outline: 2px solid transparent;
+}
+.slot-l1,
+.slot-l2 {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.slot-n {
+  flex: 0 0 18px;
+  color: var(--ink-dim);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.fui .slot-chip {
+  flex: 1 1 0;
+  min-width: 0;
+  height: var(--slot-h);
+  margin: 0;
+  padding: 0 8px;
+  color: var(--ink);
+  background: var(--surface-hi);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.fui .slot-tgt {
+  flex-grow: 1.2;
+}
+.fui .slot-tgt[data-engine] {
+  color: var(--eng);
+  border-color: color-mix(in srgb, var(--eng) 55%, transparent);
+}
+.slot-to {
+  flex: none;
+  color: var(--ink-off);
+  font-size: 13px;
+}
+.fui .slot-x,
+.fui .slot-inv {
+  flex: 0 0 34px;
+  height: var(--slot-h);
+  margin: 0;
+  padding: 0;
+  color: var(--ink-dim);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.fui .slot-inv {
+  font-size: 16px;
+  border-color: var(--line);
+}
+.fui .slot-inv.on {
+  color: #1a1715;
+  background: var(--color);
+  border-color: var(--color);
+}
+.fui .slot-inv:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.fui .slot-via {
+  flex: 0 0 34%;
+  font-size: 13px;
+}
+.fui .slot-via.none {
   color: var(--ink-off);
 }
-.mtx .tf.dead.set {
-  opacity: 0.4;
+/* the depth: a horizontal fader, its value on the cap, no name */
+.mslot .tf.horiz {
+  flex: 1 1 auto;
+  min-width: 0;
 }
-/* and the routings of an LFO whose Amount is 0 (wireLfoMute) */
-.page.mtx.mute-0 .mod > .sub[data-sub="0"],
-.page.mtx.mute-1 .mod > .sub[data-sub="1"] {
-  opacity: 0.4;
+.mslot .tf.horiz label {
+  display: none;
 }
-.mtx .sources button.muted:not(.on) {
+.mslot .tf.horiz .tf-track {
+  height: calc(var(--slot-h) - 6px);
+}
+.mslot .tf.horiz .tf-cap {
+  line-height: calc(var(--slot-h) + 2px);
+  font-size: 13px;
+}
+.mslot .tf.horiz .tf-mid,
+.modsheet .tf.horiz .tf-mid {
+  left: 50%;
+  right: auto;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  height: auto;
+  margin: 0 0 0 -1px;
+}
+.fui .slot-add {
+  display: none;
+  height: calc(var(--slot-h) + 8px);
+  margin: 0;
+  color: var(--ink-dim);
+  background: transparent;
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.mslot.empty > .slot-l1,
+.mslot.empty > .slot-l2 {
+  display: none;
+}
+.fui .mslot.empty > .slot-add {
+  display: block;
+}
+.mslot.empty {
+  background: transparent;
+  border: 1px solid var(--surface);
+}
+/* plays nothing now (another engine's control): dimmed, still editable */
+.mslot.idle > .slot-l1,
+.mslot.idle > .slot-l2,
+.mslot.muted > .slot-l1,
+.mslot.muted > .slot-l2 {
+  opacity: 0.45;
+}
+/* pointed at from the overview or a routing sheet's Open Matrix */
+.mslot.pointed {
+  outline-color: var(--color);
+}
+/* the Pi with the note strip open: the rows lose ~106 px */
+body.notestrip-open .page.mtx {
+  --slot-h: 26px;
+}
+body.notestrip-open .mslot {
+  gap: 2px;
+}
+
+/* the routing sheet's rows are slot rows: the end it was opened from left out */
+.modsheet-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.modsheet .mslot {
+  --slot-h: 30px;
+  padding: 5px 6px;
+}
+.modsheet:not(.by-src) .slot-tgt,
+.modsheet:not(.by-src) .slot-to,
+.modsheet.by-src .slot-src,
+.modsheet.by-src .slot-to {
+  display: none;
+}
+.modsheet-sec {
+  margin-top: 4px;
+  color: var(--color);
+  font-size: 14px;
+}
+.modsheet-none {
   color: var(--ink-off);
+  font-size: 13px;
+  padding: 4px 2px;
+}
+.modsheet-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.modsheet-chips-l {
+  flex: 0 0 100%;
+  color: var(--ink-dim);
+  font-size: 13px;
+}
+.fui .modsheet-chips button,
+.fui .modsheet-plus {
+  height: 32px;
+  margin: 0;
+  padding: 0 10px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.fui .modsheet-chips button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.modsheet-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.modsheet-full {
+  color: var(--ink-dim);
+  font-size: 13px;
+}
+
+/* the picker: a source, a target or a via (slotlist.js pick) */
+.slotpick {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 200; /* over the routing sheet */
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.5);
+}
+.slotpick.shown {
+  display: flex;
+}
+.slotpick-box {
+  box-sizing: border-box;
+  width: min(780px, 98vw);
+  max-height: 96vh;
+  overflow-y: auto;
+  padding: 0 10px 10px;
+  background: var(--plate);
+  border: 2px solid var(--line);
+  border-radius: 8px;
+}
+.slotpick-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  margin: 0 -10px 6px;
+  padding: 0 4px 0 12px;
+  background: var(--surface-hi);
+}
+.slotpick-t {
+  flex: 1;
+  font-size: 16px;
+}
+.fui .slotpick-x {
+  width: 44px;
+  height: 40px;
+  margin: 0;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  font-size: 26px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.slotpick-g {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.slotpick-gt {
+  flex: 0 0 112px;
+  color: var(--ink-dim);
+  font-size: 13px;
+}
+.slotpick-cs {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.slotpick-g.wide .slotpick-cs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+}
+.fui .slotpick-c {
+  height: 38px;
+  margin: 0;
+  padding: 0 12px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fui .slotpick-c[data-engine] {
+  color: var(--eng);
+  border-color: color-mix(in srgb, var(--eng) 45%, transparent);
+}
+.fui .slotpick-c.dim {
+  opacity: 0.6;
+}
+.fui .slotpick-c.on {
+  color: #1a1715;
+  background: var(--ink);
+}
+.fui .slotpick-c[data-engine].on {
+  background: var(--eng);
+}
+.fui .slotpick-c:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.fui .slotpick-more {
+  height: 32px;
+  margin: 2px 0 6px;
+  padding: 0 10px;
+  color: var(--ink-dim);
+  background: transparent;
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
 }
 
 /* ---- dialogs: larger touch targets ---------------------------------------- */
@@ -1992,7 +2103,7 @@ body.desk #patchlistwindow[data-view="banks"] {
   font-size: 11px;
 }
 /* bank and slot at the row's end, one column: U = yours (bright), F = factory */
-.fui .modal .patch-entry .slot {
+.fui .modal .patch-entry .mslot {
   flex: none;
   min-width: 42px;
   text-align: right;
@@ -2000,12 +2111,12 @@ body.desk #patchlistwindow[data-view="banks"] {
   font-variant-numeric: tabular-nums;
   color: var(--ink-dim);
 }
-.fui .modal .patch-entry .slot.user {
+.fui .modal .patch-entry .mslot.user {
   color: var(--ink);
   font-weight: 600;
 }
 .fui #patchlistwindow .patch-entry.current .meta,
-.fui #patchlistwindow .patch-entry.current .slot {
+.fui #patchlistwindow .patch-entry.current .mslot {
   color: #1a1715;
 }
 /* ---- tag chips: list filter and save dialog (patches.js) -----------------

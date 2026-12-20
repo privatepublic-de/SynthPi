@@ -1,0 +1,230 @@
+// The modulation slots (ModMatrix.java, patches/MODMATRIX.md): 12 routings,
+// each a source, a target, a depth, a via source that scales the depth, and
+// an Invert switch for the via. Parameters /mtx/<n>/source|target|depth|via|
+// invert (n 1–12); source, target and via are fixed codes stored as
+// code / 1023. A whole slot is set in one message, /command/slot, so no
+// half-built slot plays.
+//
+// This module keeps the slots as the synth has them and knows every code's
+// name, group and law (keep it in step with ModMatrix.java). The MTX page
+// (slotlist.js), the routing sheet (modsheet.js) and the marks
+// (modsources.js) read it.
+
+import { socket } from "./socket.js";
+import { OSC_ENGINES, engineOf, MT, oscTarget } from "./layout.js";
+
+export const SLOTS = 12;
+export const CODE_MAX = 1023;
+const FIELDS = ["source", "target", "depth", "via", "invert"];
+export const slotPath = (n, f) => `/mtx/${n}/${f}`;
+
+// ---- sources -----------------------------------------------------------------
+
+/** the sources by code (0 none); bipolar ones scale a via as (x + 1) / 2;
+ * global ones are the only ones a global target (the FX) takes */
+export const SOURCES = [
+	{ code: 1, name: "LFO 1", bipolar: true, global: true },
+	{ code: 2, name: "LFO 2", bipolar: true, global: true },
+	{ code: 3, name: "Env 1" },
+	{ code: 4, name: "Env 2" },
+	{ code: 5, name: "Wheel", global: true },
+	{ code: 6, name: "Pressure", global: true },
+	{ code: 7, name: "Velocity" },
+	{ code: 8, name: "Key", bipolar: true },
+	{ code: 9, name: "Turing", bipolar: true, global: true },
+	{ code: 10, name: "Amp Env" },
+	{ code: 11, name: "Random", bipolar: true },
+	{ code: 12, name: "Gate" },
+	{ code: 13, name: "Filter Env 1" },
+	{ code: 14, name: "Filter Env 2" },
+];
+const SOURCE_BY_CODE = new Map(SOURCES.map((s) => [s.code, s]));
+export const sourceName = (code) => (code ? SOURCE_BY_CODE.get(code)?.name ?? `Source ${code}` : "None");
+export const sourceCode = (name) => SOURCES.find((s) => s.name === name)?.code ?? 0;
+export const isGlobalSource = (code) => !!SOURCE_BY_CODE.get(code)?.global;
+
+// ---- targets -----------------------------------------------------------------
+
+export const T = MT;
+export { oscTarget };
+const OSC1_BASE = 128, OSC2_BASE = 512, ENGINE_SPAN = 32, GLOBAL_BASE = 896;
+
+/** each engine's targets in phase 1, by k (ModMatrix K_*), in P.OscillatorMode order */
+const ENGINE_TARGETS = {
+	blep: ["Shape"],
+	wt: ["Wave"],
+	add: ["Bright", "Odd/Even", "Formant", "Focus", "Stretch", "Comb"],
+	exc: ["Excite", "Position"],
+	fm: ["Amount", "Feedback"],
+	gran: ["Position", "Width"],
+	west: ["Timbre", "Index"],
+};
+const ENGINE_KEYS = OSC_ENGINES.map((e) => e.key);
+
+/** an engine target's oscillator (1, 2), 0 for any other code */
+export const oscOf = (code) => (code >= OSC1_BASE && code < OSC2_BASE ? 1 : code >= OSC2_BASE && code < GLOBAL_BASE ? 2 : 0);
+/** an engine target's engine key, null for any other code */
+export function engineKeyOf(code) {
+	if (!oscOf(code)) return null;
+	return ENGINE_KEYS[Math.floor(((code - OSC1_BASE) % (OSC2_BASE - OSC1_BASE)) / ENGINE_SPAN)] ?? null;
+}
+const kOf = (code) => ((code - OSC1_BASE) % (OSC2_BASE - OSC1_BASE)) % ENGINE_SPAN;
+
+const VOICE_NAMES = {
+	[T.PITCH]: "Pitch", [T.PITCH1]: "Pitch 1", [T.PITCH2]: "Pitch 2", [T.MIX]: "OSC 1·2", [T.RING]: "Ringmod",
+	[T.NOISE]: "Noise", [T.CUTOFF1]: "Cutoff 1", [T.CUTOFF2]: "Cutoff 2", [T.RESO1]: "Reso 1", [T.RESO2]: "Reso 2",
+	[T.LFO1_DEPTH]: "LFO 1 Depth", [T.LFO1_RATE]: "LFO 1 Rate", [T.LFO2_DEPTH]: "LFO 2 Depth", [T.LFO2_RATE]: "LFO 2 Rate",
+	[T.LEVEL]: "Level", [T.AMP_ATTACK]: "Amp Attack", [T.AMP_TIME]: "Amp Time", [T.DELAY_TIME]: "Delay Time",
+};
+
+/** a target's name: "Cutoff 1", "Formant 1"; withEngine: "Formant 1 · Additive" */
+export function targetName(code, withEngine = false) {
+	if (!code) return "None";
+	if (VOICE_NAMES[code]) return VOICE_NAMES[code];
+	const key = engineKeyOf(code);
+	const name = key && ENGINE_TARGETS[key][kOf(code)];
+	if (!name) return `Target ${code}`;
+	const osc = oscOf(code);
+	return withEngine ? `${name} ${osc} · ${OSC_ENGINES.find((e) => e.key === key).name}` : `${name} ${osc}`;
+}
+
+/** the picker's groups, left to right: [title, codes]; the oscillators'
+ * groups are built from their engines (targetGroups) */
+const VOICE_GROUPS = [
+	["Pitch", [T.PITCH, T.PITCH1, T.PITCH2]],
+	["Filter", [T.CUTOFF1, T.CUTOFF2, T.RESO1, T.RESO2]],
+	["Level", [T.MIX, T.RING, T.NOISE, T.LEVEL]],
+	["Mod", [T.LFO1_DEPTH, T.LFO1_RATE, T.LFO2_DEPTH, T.LFO2_RATE]],
+	["Amp Env", [T.AMP_ATTACK, T.AMP_TIME]],
+	["FX", [T.DELAY_TIME]],
+];
+
+/** every target group: Pitch, OSC 1, OSC 2 (each engine's targets, the
+ * engine it plays now first, now: true), Filter, Level, Mod, Amp Env, FX.
+ * [{ title, codes, engine?, now? }] */
+export function targetGroups() {
+	const osc = (n) => {
+		const now = engineOf(n);
+		const keys = [now, ...ENGINE_KEYS.filter((k) => k !== now)];
+		return keys.map((key) => ({ title: `OSC ${n}`, engine: key, now: key === now, codes: ENGINE_TARGETS[key].map((_t, k) => oscTarget(n, key, k)) }));
+	};
+	return [
+		{ title: VOICE_GROUPS[0][0], codes: VOICE_GROUPS[0][1] },
+		...osc(1),
+		...osc(2),
+		...VOICE_GROUPS.slice(1).map(([title, codes]) => ({ title, codes })),
+	];
+}
+
+export const isGlobalTarget = (code) => code >= GLOBAL_BASE;
+export const isPitchTarget = (code) => code === T.PITCH || code === T.PITCH1 || code === T.PITCH2;
+
+/** what Excite reads at note-on (ExciterOscillator.trigger): the global LFOs, Turing, Wheel, Velocity, Key, Random */
+const EXCITE_READS = new Set([1, 2, 5, 7, 8, 9, 11]);
+
+/**
+ * Why a slot plays nothing now, or "" when it plays: another engine's
+ * control, Excite from a source it doesn't read,
+ * a global target from a per-voice source. The slot stays in the patch and
+ * plays again when that changes.
+ */
+export function idleWhy(source, target) {
+	const key = engineKeyOf(target);
+	if (key) {
+		const osc = oscOf(target);
+		const now = engineOf(osc);
+		if (key !== now) return `OSC ${osc} plays ${OSC_ENGINES.find((e) => e.key === now).name} now`;
+		if (key === "exc" && kOf(target) === 0 && source && !EXCITE_READS.has(source)) return "Excite is read at note-on from LFOs, Turing, Wheel, Velocity, Key and Random";
+		return "";
+	}
+	if (isGlobalTarget(target) && source && !isGlobalSource(source)) return "the FX take global sources only";
+	return "";
+}
+
+// ---- depths --------------------------------------------------------------------
+
+/** a signed number: one decimal below 10, no sign on 0 */
+function signed(x, minus) {
+	const a = Math.abs(x);
+	const t = a < 9.95 ? a.toFixed(1) : String(Math.round(a));
+	if (t === "0.0") return "0";
+	return `${x > 0 ? "+" : minus}${t}`;
+}
+const quartic = (v) => {
+	const c = (v - 0.5) * 2;
+	return Math.sign(c) * c * c * c * c;
+};
+
+/** a slot's depth on a target as a cap shows it: semitones (cents below one)
+ * on the pitch targets (P.PITCH_OCTAVES = 4 at full depth), per cent of full
+ * depth elsewhere, bare */
+export function depthText(target, v, minus = "-") {
+	if (isPitchTarget(target)) {
+		const st = quartic(v) * 48;
+		if (Math.abs(st) < 0.995) {
+			const ct = Math.round(st * 100);
+			return ct === 0 ? "0" : `${ct > 0 ? "+" : minus}${Math.abs(ct)} ¢`;
+		}
+		return `${signed(st, minus)} st`;
+	}
+	return signed(quartic(v) * 100, minus);
+}
+/** …as words: titles, the drag bubble, aria ("+50 %", "+12 st") */
+export function depthLabel(target, v, minus = "−") {
+	const t = depthText(target, v, minus);
+	return isPitchTarget(target) || t === "0" ? t : `${t} %`;
+}
+/** a new routing's depth: small, so nothing jumps: +6 % of the travel, +½ st on a pitch target */
+export const newDepth = (target) => (isPitchTarget(target) ? 0.66 : 0.75);
+
+// ---- the slots as the synth has them --------------------------------------------
+
+const code = (v) => Math.max(0, Math.min(CODE_MAX, Math.round((v ?? 0) * CODE_MAX)));
+
+/** slot n (1–12): { n, source, target, depth (0..1), via, invert (bool) } */
+export const slots = Array.from({ length: SLOTS }, (_x, i) => ({ n: i + 1, source: 0, target: 0, depth: 0.5, via: 0, invert: false }));
+
+/** a slot that does something: a target, a source, a depth off the centre */
+export const isRouted = (s) => s.target !== 0 && s.source !== 0 && Math.abs(s.depth - 0.5) > 0.004;
+/** a slot that is in use (its target set): the list shows it as a routing */
+export const isUsed = (s) => s.target !== 0;
+/** the first free slot (1–12), 0 for none */
+export const freeSlot = () => slots.find((s) => !isUsed(s))?.n ?? 0;
+
+const watchers = [];
+const changed = socket.batched(() => watchers.forEach((cb) => cb()));
+/** cb() after the slots changed (once per update: a patch load sets all 60) */
+export function onSlots(cb) {
+	watchers.push(cb);
+}
+
+/** the depth's own subscribers (faders) get its value from the synth; the rest here */
+for (const s of slots) {
+	FIELDS.forEach((f) =>
+		socket.onParam(slotPath(s.n, f), (v) => {
+			if (f === "depth") s.depth = v;
+			else if (f === "invert") s.invert = v >= 0.5;
+			else s[f] = code(v);
+			changed();
+		}),
+	);
+	// a slot's engine targets change their meaning with the engines: marks too
+}
+// the engines decide which slots are idle
+socket.onParam("/osc/mode", () => changed());
+socket.onParam("/osc/2/mode", () => changed());
+
+/** Sets a whole slot in one message (missing fields keep theirs). */
+export function setSlot(n, fields) {
+	const s = { ...slots[n - 1], ...fields };
+	socket.send("/command/slot", `${n} ${s.source} ${s.target} ${s.depth} ${s.via} ${s.invert ? 1 : 0}`);
+}
+/** Empties slot n. */
+export const clearSlot = (n) => setSlot(n, { source: 0, target: 0, depth: 0.5, via: 0, invert: false });
+
+/** A new routing in the first free slot; returns its number, 0 when all are used. */
+export function addRouting(source, target, depth = newDepth(target)) {
+	const n = freeSlot();
+	if (n) setSlot(n, { source, target, depth, via: 0, invert: false });
+	return n;
+}

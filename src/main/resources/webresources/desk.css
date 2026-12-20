@@ -104,236 +104,128 @@ body.fui.desk {
 }
 
 
-/* ---- MTX page: a table of every source × target, its faders below ------ */
-/* The target groups and names head the columns; one row per source, its
-   name in the page's left margin (the name picks it: the source tabs are
-   hidden); the picked source's faders under the table, in the same columns
-   (the table is a subgrid of the faders' columns), so the heads name them
-   too and the modules drop their headers and labels. */
+/* ---- MTX page: the slot list, the overview beside it (slotlist.js) ------ */
+/* The list in one column of twelve rows that scrolls; the overview: rows
+   the 14 sources, columns the targets in use, a cell a small depth bar. */
 .desk .page.mtx {
-  position: relative; /* .mtx-who sits in the faders' grid row */
-  grid-template-rows: auto minmax(0, 1fr);
-  padding-left: 64px;
+  --slot-h: 28px;
+  grid-template-columns: minmax(330px, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
 }
-.desk .page.mtx > .sources {
-  display: none;
+.desk .slotlist {
+  grid-row: 1 / span 2;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: none;
+  grid-auto-rows: 64px;
+  grid-auto-flow: row;
+  overflow-y: auto;
+  padding-right: 2px;
 }
-.mtx-map {
-  grid-column: 1 / -1;
+.slot-over {
+  grid-row: 1;
+  grid-column: 2;
+  align-self: start;
   display: grid;
-  grid-template-columns: subgrid;
-  grid-template-rows: auto auto;
-  grid-auto-rows: 15px;
+  column-gap: 3px;
   row-gap: 3px;
-  padding: 2px 0 10px;
+  align-items: end;
+  min-width: 0;
+  max-height: 100%;
+  overflow: auto;
+  padding-bottom: 4px;
 }
-.mtx-map > * {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  font: inherit;
-}
-/* group titles: a rule over their columns */
-.mtx-map > .mtx-group {
-  align-self: end;
-  padding: 0 2px 3px;
-  border-bottom: 2px solid color-mix(in srgb, var(--color) 55%, transparent);
-  color: var(--color);
-  font-size: 14px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* target names: two-line slot, one-line names sit on the lower line */
-.mtx-map > .mtx-col {
-  align-self: end;
-  min-height: 30px;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding-bottom: 3px;
+.slot-over-col {
+  min-width: 0;
+  padding-bottom: 2px;
+  color: var(--ink-dim);
+  font-size: 11px;
+  line-height: 13px;
   text-align: center;
-  font-size: 12px;
-  line-height: 14px;
-  color: var(--ink);
-  overflow-wrap: normal;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
 }
-/* a name wider than its column (fader.js fitLabels) */
-.mtx-map > .mtx-col.fit-1 {
-  font-size: 10px;
+.slot-over-col[data-engine] {
+  color: var(--eng);
 }
-.mtx-map > .mtx-col.fit-2 {
-  font-size: 9px;
-  letter-spacing: -0.02em;
+.slot-over-empty {
+  grid-column: 2 / -1;
+  color: var(--ink-off);
+  font-size: 13px;
+  padding: 6px;
 }
-.mtx-map > .mtx-col.hint {
-  color: var(--color);
-}
-.mtx-map > .mtx-col.dead {
-  opacity: 0.35;
-}
-/* the picked row: a band from its name across every cell */
-.mtx-map > .mtx-band {
-  margin: -2px -1px -2px -62px;
-  border-radius: 4px;
-  pointer-events: none;
-}
-.mtx-map > .mtx-band.cur {
-  background: color-mix(in srgb, var(--color) 16%, transparent);
-}
-.mtx-map-src {
-  justify-self: end;
+.fui .slot-over-src {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 3px;
-  width: 58px;
-  margin-right: calc(100% + 4px) !important;
-  white-space: nowrap;
+  justify-content: space-between;
+  gap: 6px;
+  height: 20px;
+  margin: 0;
+  padding: 0 4px 0 2px;
+  color: var(--ink-dim);
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
   font-size: 12px;
-  line-height: 15px;
-  color: var(--ink-off);
-  background: none;
+  text-align: left;
+  white-space: nowrap;
   cursor: pointer;
 }
-.mtx-map-src > .mc {
+.fui .slot-over-src > .mc {
   min-width: 15px;
   height: 15px;
   font-size: 10px;
 }
-:where(html:not(.touch-input)) .mtx-map-src:hover,
-.mtx-map-src.hint {
-  color: var(--color);
-}
-.mtx-map-src.cur {
+:where(html:not(.touch-input)) .slot-over-src:hover {
   color: var(--ink);
+  background: var(--surface);
 }
-/* the faders: no module headers or labels (the table heads name them) */
-.desk .mtx .mod {
-  grid-template-rows: minmax(0, 1fr);
-  padding-top: 8px;
-}
-.desk .mtx .mod > header {
-  display: none;
-}
-.desk .mtx .mod > :not(header) {
-  grid-row: 1;
-}
-.desk .mtx .tf > label,
-.desk .mtx .na > span {
-  display: none;
-}
-/* a cap wider than its ~23 px column ("+12 st", "+0.9") grows to its text,
-   centred on the track and over its neighbours', instead of being cut */
-.desk .mtx .tf.narrow .tf-cap {
-  left: 50%;
-  right: auto;
-  min-width: calc(100% + 2 * var(--tf-cap));
-  width: max-content;
-  padding: 0 3px;
-  box-sizing: border-box;
-  translate: -50% 0;
-  z-index: 2;
-}
-/* whose faders: in the left margin beside them */
-.mtx-who {
-  position: absolute;
-  grid-area: 2 / 1;
-  top: 50%;
-  right: calc(100% + 6px);
-  width: 58px;
-  transform: translateY(-50%);
-  text-align: right;
-  font-size: 12px;
-  line-height: 15px;
-  color: var(--ink);
-}
-/* a narrow pane (two columns on a ~1200 px window): 21 columns get about
-   23 px each, too few for "Volume" at 12 px. Smaller names on up to three
-   lines (Ringmod and Volume break at a soft hyphen, fader.js HEAD_BREAKS),
-   a slimmer source margin and gaps. */
-@container (max-width: 680px) {
-  .desk .page.mtx {
-    padding-left: 48px;
-    column-gap: 4px;
-  }
-  .desk .mtx-map-src,
-  .mtx-who {
-    width: 44px;
-    font-size: 11px;
-  }
-  .mtx-map > .mtx-band {
-    margin-left: -46px;
-  }
-  .mtx-map > .mtx-group {
-    font-size: 12px;
-  }
-  .mtx-map > .mtx-col {
-    min-height: 36px;
-    font-size: 11px;
-    line-height: 12px;
-  }
-  /* FLT's header (two filter tabs, On, the view toggle, routing) needs a
-     few pixels more than the Pi gives it */
-  .desk .mod > header {
-    gap: 2px;
-    padding: 0 3px 0 5px;
-  }
-}
-.mtx-cell {
+.slot-over-cell {
   position: relative;
-  width: min(var(--tf-w), 70%);
-  justify-self: center;
-  background: color-mix(in srgb, var(--track) 45%, var(--page-bg));
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+  border: 0;
   border-radius: 3px;
-  overflow: hidden;
+}
+.slot-over-cell {
   cursor: pointer;
 }
-.mtx-cell.off {
-  background: none;
-  cursor: default;
+.slot-over-cell.free {
+  background: transparent;
 }
-:where(html:not(.touch-input)) .mtx-cell:not(.off):hover {
-  box-shadow: inset 0 0 0 1px var(--color);
+.slot-over-full {
+  grid-column: 2;
+  align-self: end;
+  color: var(--ink-dim);
+  font-size: 13px;
 }
-.mtx-cell.cur:not(.off) {
-  background: var(--track);
+.slot-over-full[hidden] {
+  display: none;
 }
-/* the amount: up from the middle (positive) or down (negative) */
-.mtx-cell > i {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: 0;
-  background: var(--color);
-}
-.mtx-cell.set::after {
+.slot-over-cell::before {
   content: "";
   position: absolute;
   left: 0;
   right: 0;
   top: 50%;
   height: 1px;
-  background: color-mix(in srgb, var(--color) 60%, transparent);
+  background: var(--line);
 }
-/* a cell's fader, after a click on the cell */
-.tf.pointed .tf-track {
-  animation: pointed 0.9s ease-out;
+/* the depth: up from the middle (positive) or down (negative) */
+.slot-over-cell > i {
+  position: absolute;
+  left: 25%;
+  right: 25%;
+  background: var(--color);
+  border-radius: 1px;
 }
-@keyframes pointed {
-  from {
-    box-shadow: 0 0 0 3px var(--color);
-  }
-  to {
-    box-shadow: 0 0 0 3px transparent;
-  }
+.slot-over-cell.idle > i {
+  opacity: 0.4;
 }
-@media (prefers-reduced-motion: reduce) {
-  .tf.pointed .tf-track {
-    animation: none;
-    box-shadow: 0 0 0 2px var(--color);
-  }
+:where(html:not(.touch-input)) .slot-over-cell:hover {
+  outline: 1px solid var(--color);
 }
 
 /* keyboard row: in the page's flow under the panes, its colours */
@@ -376,15 +268,6 @@ body.fui.desk {
 /* MIDI learn (learn.js): hovered control outlined */
 body.desk.learnmode #topbar {
   box-shadow: inset 0 -2px 0 var(--tint-1);
-}
-
-/* overview: columns the engine doesn't read, rows of an LFO whose Amount is 0 */
-.mtx-cell.dead,
-.mtx-map.mute-0 > [data-r="0"]:not(.mtx-band),
-.mtx-map.mute-1 > [data-r="1"]:not(.mtx-band),
-.page.mtx.mute-0 > .mtx-who[data-r="0"],
-.page.mtx.mute-1 > .mtx-who[data-r="1"] {
-  opacity: 0.35;
 }
 
 /* the keyboard's Pedal: a slide switch like those in the columns */
