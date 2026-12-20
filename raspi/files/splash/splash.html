@@ -32,14 +32,42 @@
            which floods vc4 "binner memory -12" errors (CMA nearly full)
            and takes CPU from the synth */
       }
+      /* the warm-up's progress: a row of cells lit up to it, as in the
+         synth page's box (socket.js). Changed once a second, no transition */
+      #bar {
+        display: flex;
+        gap: 3px;
+        width: 240px;
+        height: 12px;
+        padding: 3px;
+        margin-top: -12px;
+        background: #1a1816;
+        border-radius: 4px;
+      }
+      #bar[hidden] {
+        display: none;
+      }
+      #bar i {
+        flex: 1;
+        border-radius: 1px;
+        background: #3a3530;
+      }
+      #bar i.on {
+        background: #8c8c94;
+      }
     </style>
   </head>
   <body>
     <img src="logo.png" alt="" />
     <div id="msg">starting …</div>
+    <div id="bar" hidden></div>
     <script>
       const next = new URLSearchParams(location.search).get("next") || "http://localhost:31415/fader.html?kiosk";
       const msg = document.getElementById("msg");
+      const bar = document.getElementById("bar");
+      const CELLS = 24;
+      bar.innerHTML = "<i></i>".repeat(CELLS);
+      const cells = bar.querySelectorAll("i");
       const started = Date.now();
       // The synth's /status says when it can play: its web server answers
       // early, then the JIT warm-up runs for half a minute on the Pi (input
@@ -54,9 +82,11 @@
             location.replace(next);
             return;
           }
-          msg.textContent = st.state === "warming"
-            ? "warming up … " + Math.round(st.progress * 100) + " %"
-            : "starting …";
+          const warming = st.state === "warming";
+          msg.textContent = warming ? "warming up … " + Math.round(st.progress * 100) + " %" : "starting …";
+          bar.hidden = !warming;
+          const lit = warming ? Math.round(st.progress * CELLS) : 0;
+          cells.forEach((c, i) => c.classList.toggle("on", i < lit));
         } catch (e) {
           if (e.message === "no status") {
             location.replace(next);
