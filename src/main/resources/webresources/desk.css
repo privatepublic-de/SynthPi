@@ -147,13 +147,18 @@ body.fui.desk {
 .slot-over-col[data-engine] {
   color: var(--eng);
 }
+/* no routings: beside the sources, from their top */
 .slot-over-empty {
-  grid-column: 2 / -1;
+  grid-column: 2;
+  grid-row: 2 / span 15;
+  align-self: start;
+  padding: 2px 6px 0 14px;
   color: var(--ink-off);
   font-size: 13px;
-  padding: 6px;
+  line-height: 1.4;
 }
 .fui .slot-over-src {
+  grid-column: 1; /* each source its own row, with or without targets */
   display: flex;
   align-items: center;
   justify-content: space-between;

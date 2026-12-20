@@ -172,7 +172,8 @@ const quartic = (v) => {
 
 /** a slot's depth on a target as a cap shows it: semitones (cents below one)
  * on the pitch targets (P.PITCH_OCTAVES = 4 at full depth), per cent of full
- * depth elsewhere, bare */
+ * depth elsewhere, each with its unit (a bare "+2.6" on a time read like a
+ * factor) */
 export function depthText(target, v, minus = "-") {
 	if (isPitchTarget(target)) {
 		const st = quartic(v) * 48;
@@ -182,13 +183,11 @@ export function depthText(target, v, minus = "-") {
 		}
 		return `${signed(st, minus)} st`;
 	}
-	return signed(quartic(v) * 100, minus);
+	const t = signed(quartic(v) * 100, minus);
+	return t === "0" ? t : `${t} %`;
 }
 /** …as words: titles, the drag bubble, aria ("+50 %", "+12 st") */
-export function depthLabel(target, v, minus = "−") {
-	const t = depthText(target, v, minus);
-	return isPitchTarget(target) || t === "0" ? t : `${t} %`;
-}
+export const depthLabel = (target, v, minus = "−") => depthText(target, v, minus);
 /** a new routing's depth: small, so nothing jumps: +6 % of the travel, +½ st on a pitch target */
 export const newDepth = (target) => (isPitchTarget(target) ? 0.66 : 0.75);
 

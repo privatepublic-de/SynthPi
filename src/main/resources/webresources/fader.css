@@ -939,6 +939,12 @@ body[data-osc-sel="1"] .oscblock[data-osc-n="2"] { grid-column: 6 / span 3; }
 .page.has-core .mod.side > header .t {
   font-size: 14px;
 }
+/* one caption per column (layout.js title as an array) */
+.page.has-core .mod.side > header.percol {
+  display: grid;
+  grid-template-columns: repeat(var(--span), minmax(0, 1fr));
+  justify-items: center;
+}
 .mod.side > header .sp,
 body:not(.same-engine) .both {
   display: none;
@@ -1812,12 +1818,25 @@ body:not([data-amp-mode="lpg"], [data-amp-mode="lp"]) .lpg-only .tf-why {
   background: transparent;
   border: 1px solid var(--surface);
 }
-/* plays nothing now (another engine's control): dimmed, still editable */
-.mslot.idle > .slot-l1 > :not(.slot-n),
-.mslot.idle > .slot-l2,
-.mslot.muted > .slot-l1 > :not(.slot-n),
-.mslot.muted > .slot-l2 {
-  opacity: 0.45;
+/* plays nothing now (another engine's control, an LFO at Depth 0): its
+   colour goes out, as a filter's that is off (--unlit), and its chips are
+   dashed outlines, as a label only silent sources reach. No fading: the
+   Pi's panel turned faded names into a blur, these stay legible. */
+.fui :is(.mslot.idle, .mslot.muted) {
+  --color: var(--unlit);
+  --on-color: var(--ink);
+}
+.fui :is(.mslot.idle, .mslot.muted) .slot-chip {
+  color: var(--ink-dim);
+  background: transparent;
+  border: 1px dashed var(--line);
+}
+.fui :is(.mslot.idle, .mslot.muted) .slot-tgt[data-engine] {
+  color: color-mix(in srgb, var(--eng) 75%, var(--ink-dim));
+  border-color: color-mix(in srgb, var(--eng) 45%, transparent);
+}
+.fui :is(.mslot.idle, .mslot.muted) :is(.slot-to, .slot-x, .slot-inv) {
+  color: var(--ink-off);
 }
 /* pointed at from the overview or a routing sheet's Open Matrix */
 .mslot.pointed {

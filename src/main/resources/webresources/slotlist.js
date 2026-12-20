@@ -327,7 +327,8 @@ function overview(page) {
 	const build = (used, targets) => {
 		map.replaceChildren();
 		cells = [];
-		map.style.gridTemplateColumns = `max-content repeat(${Math.max(1, targets.length)}, minmax(28px, 64px))`;
+		// no routings: the sources in one column, the hint beside them
+		map.style.gridTemplateColumns = targets.length ? `max-content repeat(${targets.length}, minmax(28px, 64px))` : "max-content minmax(0, 260px)";
 		map.appendChild(Object.assign(document.createElement("span"), { className: "slot-over-corner" }));
 		targets.forEach((t) => {
 			const h = document.createElement("span");
@@ -340,7 +341,7 @@ function overview(page) {
 		if (!targets.length) {
 			const e = document.createElement("span");
 			e.className = "slot-over-empty";
-			e.textContent = "No routings yet: + Route in a slot, or a source's name for + Target";
+			e.textContent = "No routings yet. Tap + Route in a slot, or a source's name here to give it a target.";
 			map.appendChild(e);
 		}
 		for (const src of SOURCES) {

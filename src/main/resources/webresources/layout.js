@@ -60,6 +60,8 @@
 //             idleWhenOn: dimmed while it is on instead (the Turing Rate
 //             with Key)
 //   row       2: a second row of controls under the first
+//   title     a module's caption; an array: one per column (a side
+//             module whose two columns do different jobs)
 //   tall      true: in a module with a second row, the control spans both
 //             (a select, the routing drawing beside stacked faders)
 //   under     fader: a short one under the column's switches (a stack),
@@ -387,8 +389,10 @@ const fmDepth = (n) => ({
 });
 // West: the fold depth over the note (Contour: left it falls, right it rises
 // from none, the centre static); OSC 2: its modulator, its own or OSC 1
+// West: Contour moves the fold over the note; on OSC 2 the OSC 1 switch
+// picks its modulator, so it has its own caption, Mod
 const westFold = (n) => ({
-	id: `westfold${n}`, engine: "west", title: "Fold", span: 2, side: true,
+	id: `westfold${n}`, engine: "west", title: n === 2 ? ["Fold", "Mod"] : "Fold", span: 2, side: true,
 	controls: [
 		{ kind: "fader", path: `/osc/${n}/west/contour`, label: "Contour", bipolar: true, serverLabel: true, col: 1 },
 		...(n === 2 ? [{

@@ -10,8 +10,8 @@ const targetOf = (path) => slots[Number(DEPTH.exec(path)[1]) - 1]?.target ?? 0;
 /** is path a slot's depth */
 export const isDepth = (path) => DEPTH.test(path ?? "");
 
-/** a slot's depth as a fader's cap shows it, by its target: +50 (per cent of
- * full depth, bare: caps are narrow), +12 st, +30 ¢ */
+/** a slot's depth as a fader's cap shows it, by its target: +50 % (of full
+ * depth), +12 st, +30 ¢ */
 export const depthText = (path, v, minus = "-") => slotDepthText(targetOf(path), v, minus);
 
 /** …as words: titles, the drag bubble, aria ("+50 %", "+12 st") */

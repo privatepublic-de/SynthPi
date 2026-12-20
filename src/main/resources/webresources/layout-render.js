@@ -230,6 +230,8 @@ function titles(mod) {
 		return mod.instances.map((n) => `<span class="t sub" data-sub="${n}">${esc(fill(mod.title, n))}</span>`).join("");
 	}
 	// a matrix source (Turing): the title takes the count badge and opens its routing sheet on a tap
+	// one caption per column (a side module whose columns do different jobs)
+	if (Array.isArray(mod.title)) return mod.title.map((t) => `<span class="t">${esc(t)}</span>`).join("");
 	if (mod.modSource) return `<button type="button" class="t modsrc" data-mod-src="${esc(mod.modSource)}">${esc(mod.title)}<span class="mc">0</span></button>`;
 	return `<span class="t">${esc(mod.title)}${mod.shared ? '<span class="both"> 1+2</span>' : ""}</span>`;
 }
@@ -277,7 +279,7 @@ function module(mod, role) {
 	const untitled = mod.title === null;
 	const tabbed = header.some((h) => h.kind === "switch"); // the tabs are the title
 	const head = mod.header === false ? "" :
-		`<header${untitled ? ' class="untitled"' : tabbed ? ' class="tabbed"' : ""}>` +
+		`<header${untitled ? ' class="untitled"' : tabbed ? ' class="tabbed"' : Array.isArray(mod.title) ? ' class="percol"' : ""}>` +
 		(tabbed ? "" : titles(mod)) +
 		headerItems(left, mod) +
 		(untitled ? "" : '<span class="sp"></span>') +
