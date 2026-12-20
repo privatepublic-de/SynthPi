@@ -1,5 +1,7 @@
 package de.privatepublic.pi.synth.modules.fx;
 
+import de.privatepublic.pi.synth.modules.mod.ModMatrix;
+
 import de.privatepublic.pi.synth.P;
 import de.privatepublic.pi.synth.P.ChorusType;
 import de.privatepublic.pi.synth.P.FilterType;
@@ -126,12 +128,13 @@ public class Chorus implements IProcessor, Clearable {
 	float[] bufL, bufR;
 	
 	public void process(final int bufferLen, final float[][] buffers) {
-		wet = P.VAL[P.CHORUS_DEPTH] * P.VAL[P.CHORUS_DEPTH]; // v² (format 10; was v)
+		final float mix = ModMatrix.global01(P.VAL[P.CHORUS_DEPTH], ModMatrix.G_CHORUS_MIX);
+		wet = mix * mix; // v² (format 10; was v)
 		dry = 1-wet*.5f;
 		bufL = buffers[0];
 		bufR = buffers[1];
-		final float rate = rateFactor(P.VAL[P.CHORUS_RATE]);
-		final float k = depthFactor(P.VAL[P.CHORUS_MOD_DEPTH]);
+		final float rate = rateFactor(ModMatrix.global01(P.VAL[P.CHORUS_RATE], ModMatrix.G_CHORUS_RATE));
+		final float k = depthFactor(ModMatrix.global01(P.VAL[P.CHORUS_MOD_DEPTH], ModMatrix.G_CHORUS_DEPTH));
 		lfo.rateScale = rate;
 		switch (P.VAL_CHORUS_TYPE) {
 		case ENSEMBLE:
@@ -239,7 +242,7 @@ public class Chorus implements IProcessor, Clearable {
 	}
 
 	private void flanger(final int bufferLen, final float rate, final float k) {
-		final float fb = flangerFeedback(P.VAL[P.CHORUS_FEEDBACK]);
+		final float fb = flangerFeedback(ModMatrix.global01(P.VAL[P.CHORUS_FEEDBACK], ModMatrix.G_CHORUS_FEEDBACK));
 		final float g = wet * (1 - .5f * Math.abs(fb));
 		// the delays at the buffer's start and end (pow per buffer, not per
 		// sample), straight between: the sweep's corner is a buffer's blur

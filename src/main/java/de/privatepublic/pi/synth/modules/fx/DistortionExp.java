@@ -1,5 +1,7 @@
 package de.privatepublic.pi.synth.modules.fx;
 
+import de.privatepublic.pi.synth.modules.mod.ModMatrix;
+
 import de.privatepublic.pi.synth.P;
 
 public class DistortionExp implements IProcessor {
@@ -31,11 +33,16 @@ public class DistortionExp implements IProcessor {
 
 	@Override
 	public final void process(final int bufferLen, final float[][] buffers) {
-		gain    = 1f + MAX_GAIN * P.VAL[P.OVERDRIVE];
-		gainDry = P.VALMIXHIGH[P.OVERDRIVE];
-		gainWet = P.VALMIXLOW[P.OVERDRIVE];
+		// with its matrix row (Overdrive), the knob's curves as P.setDirectly
+		final float od = ModMatrix.global01(P.VAL[P.OVERDRIVE], ModMatrix.G_OVERDRIVE);
+		final float oc = (od - .5f) * 2f;
+		final float x2 = Math.abs(oc) - 1;
+		final float cv = Math.signum(oc) * (-(x2 * x2 * x2 * x2) + 1);
+		gain    = 1f + MAX_GAIN * od;
+		gainDry = (float) Math.sqrt(0.5 * (1 - cv));
+		gainWet = (float) Math.sqrt(0.5 * (1 + cv));
 
-		if (!P.IS[P.OVERDRIVE]) {
+		if (!(od > 0f)) {
 			wasActive = false;
 			return;
 		}

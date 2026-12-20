@@ -289,7 +289,8 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		final float sampleRate = P.SAMPLE_RATE_HZ;
 		final float[] d = dly;
 
-		final float damping = Math.min(P.VAL[dampingIndex], MAX_DAMPING);
+		// Damping with its matrix row, for the chunk
+		final float damping = Math.min(ModMatrix.sum01(P.VAL[dampingIndex], dep, row(ModMatrix.O_EXC_DAMPING), src), MAX_DAMPING);
 		final float lpIn = 1 - damping;
 
 		// Position: the fader plus its matrix column. LFO 1 and Env 1 change per
@@ -327,7 +328,7 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		final float om = (float) (2 * Math.PI) * baseFreq / sampleRate;
 		final float apK = om * om / 6;
 		// Decay: gain per trip round the string, −60 dB after decaySeconds at this pitch
-		final float decayV = P.VAL[decayIndex];
+		final float decayV = ModMatrix.sum01(P.VAL[decayIndex], dep, row(ModMatrix.O_EXC_DECAY), src); // with its row
 		if (decayV != decayForV || baseFreq != decayForFreq) {
 			decayForV = decayV;
 			decayForFreq = baseFreq;

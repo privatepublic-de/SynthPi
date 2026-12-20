@@ -39,6 +39,8 @@ public class MultiModeFilter {
 	private int p_overload = 0;
 	/** its Cutoff and Reso rows in the voice's modulation table (× W) */
 	private final int rowCutoff, rowReso;
+	/** its Env Amount and Drive rows (× W) */
+	private final int rowEnvAmount, rowDrive;
 
 	private final EnvADSR filterEnv; // new EnvADSR(new short[] {P.FILTER1_ENV_A, P.FILTER1_ENV_D, P.FILTER1_ENV_S, P.FILTER1_ENV_R}, P.FILTER1_ENV_VELOCITY_SENS);
 
@@ -53,6 +55,8 @@ public class MultiModeFilter {
 		filterEnv = new EnvADSR(envelopeConfig);
 		rowCutoff = (type == 0 ? ModMatrix.R_CUTOFF1 : ModMatrix.R_CUTOFF2) * ModMatrix.W;
 		rowReso = (type == 0 ? ModMatrix.R_RESO1 : ModMatrix.R_RESO2) * ModMatrix.W;
+		rowEnvAmount = (type == 0 ? ModMatrix.R_ENV_AMOUNT1 : ModMatrix.R_ENV_AMOUNT2) * ModMatrix.W;
+		rowDrive = (type == 0 ? ModMatrix.R_DRIVE1 : ModMatrix.R_DRIVE2) * ModMatrix.W;
 	}
 	
 	
@@ -79,18 +83,30 @@ public class MultiModeFilter {
 	private float damp, a1, a2, a3, ic1eq, ic2eq;
 	private static final float DC_OFFSET = 1.0E-25f;
 	float drive, dsquare, inValue;
+	/** this chunk's Drive: the gain into the shaper and the dry / shaped blend (as P's VALX and VALMIX pair) */
+	private float driveGain = 1f, driveDry = 1f, driveWet = 0f;
 	FilterType type;
 	
 	/** Cutoff and resonance for the next chunk, from the voice's modulation
 	 * table {@code d} and its sources now. LFO 1 (sample 0 of the chunk), LFO
 	 * 2 and Turing scale the cutoff, the others add to it in Hz. */
-	public void updateFreqResponse(float[] d, float modEnv1Val, float env2Val, float keyNorm, float velocity, float lfoVal, float lfo2Val, float turingVal) {
+	public void updateFreqResponse(float[] d, float[] src, float modEnv1Val, float env2Val, float keyNorm, float velocity, float lfoVal, float lfo2Val, float turingVal) {
 		type = P.VAL_FILTER_TYPE_FOR[p_type];
 		final int r = rowCutoff;
+		// Env Amount: added to the centred quartic amount, −1..1
+		final float envAmount = Math.max(-1f, Math.min(1f, ModMatrix.sum(P.VALXC[p_env_depth], d, rowEnvAmount, src)));
+		// Drive: added to the knob, 0..1, then the knob's curves (P.setDirectly), for the chunk
+		final float dv = ModMatrix.sum01(P.VAL[p_overload], d, rowDrive, src);
+		final float dc = (dv - .5f) * 2f;
+		final float x2 = Math.abs(dc) - 1;
+		final float cv = Math.signum(dc) * (-(x2 * x2 * x2 * x2) + 1);
+		driveGain = 1f + 4f * (dv * dv * dv * dv);
+		driveWet = (float) Math.sqrt(0.5 * (1 + cv));
+		driveDry = (float) Math.sqrt(0.5 * (1 - cv));
 		frq = FastCalc.ensureRange(
 				(
 					MAX_STABLE_FREQUENCY*P.VALX[p_freq]
-					+ MAX_STABLE_FREQUENCY * filterEnv.outValue * P.VALXC[p_env_depth]
+					+ MAX_STABLE_FREQUENCY * filterEnv.outValue * envAmount
 					+ MAX_STABLE_FREQUENCY * modEnv1Val * d[r + ModMatrix.C_ENV1]
 					+ MAX_STABLE_FREQUENCY * env2Val    * d[r + ModMatrix.C_ENV2]
 					+ MAX_STABLE_FREQUENCY * P.CHANNEL_PRESSURE * d[r + ModMatrix.C_PRESS]
@@ -136,10 +152,10 @@ public class MultiModeFilter {
 	public float processSample(final float sampleValue, final int i) {
 		filterEnv.nextValue();
 		// apply drive
-		drive = sampleValue*(1f + 4f*P.VALX[p_overload]);
+		drive = sampleValue*driveGain;
 		dsquare = drive*drive;
 		drive = drive * ( 27 + dsquare ) / ( 27 + 9 * dsquare );
-		inValue = sampleValue*P.VALMIXHIGH[p_overload] + drive*P.VALMIXLOW[p_overload];
+		inValue = sampleValue*driveDry + drive*driveWet;
 
 		if (type==FilterType.LOWPASS24) {
 			float G2 = G * G;

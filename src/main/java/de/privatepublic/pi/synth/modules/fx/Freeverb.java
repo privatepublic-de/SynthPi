@@ -1,5 +1,7 @@
 package de.privatepublic.pi.synth.modules.fx;
 
+import de.privatepublic.pi.synth.modules.mod.ModMatrix;
+
 
 import java.util.Arrays;
 
@@ -289,6 +291,13 @@ public final class Freeverb implements IProcessor, Clearable {
 //    }
     
     public void process(final int buffersize, final float[][] buffers) {
+        // Amount with its matrix row, every buffer (updateSettings' law; the rest waits for a change)
+        final float a = ModMatrix.global01(P.VAL[P.REVERB_ONE_KNOB], ModMatrix.G_REVERB_AMOUNT);
+        final float w = a * a;
+        wet = w * scalewet;
+        dry = (1.0f - w * 0.5f) * scaledry;
+        wet1 = wet * (width / 2 + 0.5f);
+        wet2 = wet * ((1 - width) / 2);
         if (dirty) {
             update();
             dirty = false;

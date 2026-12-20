@@ -64,7 +64,7 @@ public class TapeDelay extends DelayBase {
 		// the line shrinks when Sync goes off (2.5 s → 2 s): a read head still
 		// further back than the new line went below index 0 (crashed the audio thread)
 		if (!(lastrate <= under)) lastrate = under;
-		final float feedback = P.VAL[P.DELAY_FEEDBACK];
+		final float feedback = ModMatrix.global01(P.VAL[P.DELAY_FEEDBACK], ModMatrix.G_DELAY_FEEDBACK);
 		final float baseRate = baseRate(P.DELAY_RATE, freeUnder, under);
 		final float targetRate = Math.max(1f, Math.min(rateLimit(freeUnder, under),
 				baseRate + baseRate*0.5f*(LFO.GLOBAL.bufferedValueAt(0) * P.VAL[P.MOD_AMOUNT_BASE] * ModMatrix.G[DT + ModMatrix.C_LFO1]
@@ -72,7 +72,8 @@ public class TapeDelay extends DelayBase {
 					+ P.TURING_GLOBAL * ModMatrix.G[DT + ModMatrix.C_TURING])
 				+ baseRate*0.5f*P.CHANNEL_PRESSURE*ModMatrix.G[DT + ModMatrix.C_PRESS]
 				+ baseRate*0.5f*P.VAL[P.MOD_WHEEL]*ModMatrix.G[DT + ModMatrix.C_WHEEL]));
-		final float wet = P.VAL[P.DELAY_WET] * P.VAL[P.DELAY_WET]; // v² (format 10; was v)
+		final float mix = ModMatrix.global01(P.VAL[P.DELAY_WET], ModMatrix.G_DELAY_MIX);
+		final float wet = mix * mix; // v² (format 10; was v)
 		final float wetInv = 1-wet;
 		final float[] bufL = buffers[0];
 		final float[] bufR = buffers[1];

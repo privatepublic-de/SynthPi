@@ -288,7 +288,8 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		// 0 dBFS. (Limiting before the volume squashed the internal mix as soon
 		// as it exceeded 1.0 — at typical volume ~7 dB below full scale — and
 		// its fast gain riding on bass-heavy patches sounded like distortion.)
-		final float gain = P.VALX[P.VOLUME] * FINAL_GAIN
+		final float vol = ModMatrix.global01(P.VAL[P.VOLUME], ModMatrix.G_OUT_VOLUME); // with its row (Out Volume)
+		final float gain = vol * vol * vol * vol * FINAL_GAIN
 			* (P.BUFFER_OSC1_MODE == P.OscillatorMode.EXITER && P.BUFFER_OSC2_MODE == P.OscillatorMode.EXITER
 				? P.EXCITER_OUTPUT_TRIM : 1f); // one string next to another engine: trimmed in the voice
 		for (int i=0;i<nframes;i++) {

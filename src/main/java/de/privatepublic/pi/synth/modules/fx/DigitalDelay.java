@@ -65,7 +65,7 @@ public class DigitalDelay extends DelayBase {
 		// further back than the new line went below index 0 (crashed the audio thread)
 		if (!(lastrateL <= under)) lastrateL = under;
 		if (!(lastrateR <= under)) lastrateR = under;
-		final float feedback = P.VAL[P.DELAY_FEEDBACK];
+		final float feedback = ModMatrix.global01(P.VAL[P.DELAY_FEEDBACK], ModMatrix.G_DELAY_FEEDBACK);
 		final float lfoAdd = LFO.GLOBAL.bufferedValueAt(0) * P.VAL[P.MOD_AMOUNT_BASE] * ModMatrix.G[DT + ModMatrix.C_LFO1]
 				+ LFO.GLOBAL2.bufferedValueAt(0) * P.VAL[P.LFO2_AMOUNT_BASE] * ModMatrix.G[DT + ModMatrix.C_LFO2]
 					+ P.TURING_GLOBAL * ModMatrix.G[DT + ModMatrix.C_TURING];
@@ -85,7 +85,8 @@ public class DigitalDelay extends DelayBase {
 		final float feedbackR = (float) Math.pow(feedback, rateR / refRate);
 		final float deltaL = (rateL - lastrateL) / bufferLen;
 		final float deltaR = (rateR - lastrateR) / bufferLen;
-		final float wet = P.VAL[P.DELAY_WET] * P.VAL[P.DELAY_WET]; // v² (format 10; was v)
+		final float mix = ModMatrix.global01(P.VAL[P.DELAY_WET], ModMatrix.G_DELAY_MIX);
+		final float wet = mix * mix; // v² (format 10; was v)
 		final float wetInv = 1-wet;
 		final float[] bufL = buffers[0];
 		final float[] bufR = buffers[1];

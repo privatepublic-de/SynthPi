@@ -246,8 +246,9 @@ public class WestOscillator extends OscillatorBase implements IPitchBendReceiver
 		final float iLfo = d[ri + ModMatrix.C_LFO1] * modAmount;
 		final float iEnv1 = d[ri + ModMatrix.C_ENV1];
 		final float indexCtl = chunkSum(P.VAL[indexIx], ri, lfo2Val, mod2Amount, tmv, env2v, pressure, kn, nv, wh);
-		final float symCtl = SYM_MAX * P.VALC[symIx];
-		final float amCtl = P.VAL[amIx];
+		// Symmetry and AM with their matrix rows, ramped like Timbre
+		final float symCtl = SYM_MAX * ((ModMatrix.sum01(P.VAL[symIx], dep, row(ModMatrix.O_WEST_SYMMETRY), src) - .5f) * 2f);
+		final float amCtl = ModMatrix.sum01(P.VAL[amIx], dep, row(ModMatrix.O_WEST_AM), src);
 
 		// Contour: a decay (the fold gain's extra halves every decaySec) or a
 		// swell (it rises from none); static: full

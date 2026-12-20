@@ -64,12 +64,24 @@ public final class ModMatrix {
 	public static final int T_NONE = 0, T_PITCH = 1, T_PITCH2 = 2, T_MIX = 3, T_RING = 4, T_NOISE = 5,
 			T_CUTOFF1 = 6, T_CUTOFF2 = 7, T_RESO1 = 8, T_RESO2 = 9, T_LFO1_DEPTH = 10, T_LFO1_RATE = 11,
 			T_LFO2_DEPTH = 12, T_LFO2_RATE = 13, T_LEVEL = 14, T_AMP_ATTACK = 15, T_AMP_TIME = 16, T_PITCH1 = 27;
+	/** phase 3's voice targets */
+	public static final int T_ENV_AMOUNT1 = 17, T_ENV_AMOUNT2 = 18, T_DRIVE1 = 19, T_DRIVE2 = 20, T_FILTER_MIX = 21,
+			T_SPREAD = 22, T_COLOR = 23, T_RESPONSE = 24, T_ENV1_TIME = 25, T_ENV2_TIME = 26;
 	/** an oscillator's engine targets: OSC_BASE[osc] + ENGINE_SPAN · engine + k */
 	public static final int OSC1_BASE = 128, OSC2_BASE = 512, ENGINE_SPAN = 32, GLOBAL_BASE = 896;
-	public static final int T_DELAY_TIME = 896;
+	public static final int T_DELAY_TIME = 896, T_DELAY_FEEDBACK = 897, T_DELAY_MIX = 898, T_CHORUS_MIX = 899,
+			T_CHORUS_RATE = 900, T_CHORUS_DEPTH = 901, T_CHORUS_FEEDBACK = 902, T_REVERB_AMOUNT = 903, T_OVERDRIVE = 904,
+			T_OUT_VOLUME = 905, T_TURING_RATE = 906, T_TURING_CHANCE = 907, T_TURING_JITTER = 908;
+	/** the global targets' names, from T_DELAY_TIME on */
+	private static final String[] GLOBAL_TARGET_NAMES = { "Delay Time", "Delay Feedback", "Delay Amount", "Chorus Amount",
+			"Chorus Rate", "Chorus Depth", "Chorus Feedback", "Reverb Amount", "Overdrive", "Out Volume", "Turing Rate",
+			"Turing Chance", "Turing Jitter" };
 	// k of each engine's targets (P.OscillatorMode order: VA 0, Table 1, Additive 2, Exciter 3, FM 4, Granular 5, West 6)
 	public static final int K_VA_SHAPE = 0, K_TABLE_WAVE = 0, K_ADD_BRIGHT = 0, K_EXC_EXCITE = 0, K_EXC_POSITION = 1,
 			K_FM_AMOUNT = 0, K_FM_FEEDBACK = 1, K_GRAN_POSITION = 0, K_GRAN_WIDTH = 1, K_WEST_TIMBRE = 0, K_WEST_INDEX = 1;
+	/** phase 3's engine targets */
+	public static final int K_VA_SUB = 1, K_ADD_SHIMMER = 6, K_EXC_DAMPING = 2, K_EXC_DECAY = 3, K_FM_FINE = 2,
+			K_GRAN_DENSITY = 2, K_GRAN_MOVEMENT = 3, K_GRAN_SPRAY = 4, K_WEST_SYMMETRY = 2, K_WEST_AM = 3;
 	/** Additive's six targets in order: Bright, Odd/Even, Formant, Focus, Stretch, Comb (k 0–5) */
 	public static final int ADD_TARGETS = 6;
 
@@ -80,8 +92,9 @@ public final class ModMatrix {
 
 	private static final String[] VOICE_TARGET_NAMES = new String[GLOBAL_BASE];
 	private static final String[][] ENGINE_TARGET_NAMES = {
-		{ "Shape" }, { "Wave" }, { "Bright", "Odd/Even", "Formant", "Focus", "Stretch", "Comb" },
-		{ "Excite", "Position" }, { "Amount", "Feedback" }, { "Position", "Width" }, { "Timbre", "Index" } };
+		{ "Shape", "Sub" }, { "Wave" }, { "Bright", "Odd/Even", "Formant", "Focus", "Stretch", "Comb", "Shimmer" },
+		{ "Excite", "Position", "Damping", "Decay" }, { "Amount", "Feedback", "Fine" },
+		{ "Position", "Width", "Density", "Movement", "Spray" }, { "Timbre", "Index", "Symmetry", "AM" } };
 	static {
 		final String[] n = VOICE_TARGET_NAMES;
 		n[T_PITCH] = "Pitch";
@@ -101,12 +114,22 @@ public final class ModMatrix {
 		n[T_LEVEL] = "Level";
 		n[T_AMP_ATTACK] = "Amp Attack";
 		n[T_AMP_TIME] = "Amp Time";
+		n[T_ENV_AMOUNT1] = "Env Amount 1";
+		n[T_ENV_AMOUNT2] = "Env Amount 2";
+		n[T_DRIVE1] = "Drive 1";
+		n[T_DRIVE2] = "Drive 2";
+		n[T_FILTER_MIX] = "Filter 1·2";
+		n[T_SPREAD] = "Spread";
+		n[T_COLOR] = "Color";
+		n[T_RESPONSE] = "Response";
+		n[T_ENV1_TIME] = "Env 1 Time";
+		n[T_ENV2_TIME] = "Env 2 Time";
 	}
 
 	/** A target's name as the UI shows it ("Cutoff 1", "Formant 2 · Additive"), "None" for 0. */
 	public static String targetName(final int code) {
 		if (code == T_NONE) return "None";
-		if (code == T_DELAY_TIME) return "Delay Time";
+		if (code >= T_DELAY_TIME && code < T_DELAY_TIME + GLOBAL_TARGET_NAMES.length) return GLOBAL_TARGET_NAMES[code - T_DELAY_TIME];
 		final int osc = oscOf(code);
 		if (osc > 0) {
 			final int e = engineOf(code), k = (code - OSC1_BASE) % (OSC2_BASE - OSC1_BASE) % ENGINE_SPAN;
@@ -139,12 +162,15 @@ public final class ModMatrix {
 
 	public static final int R_SPARE = 0, R_PITCH1 = 1, R_PITCH2 = 2, R_MIX = 3, R_RING = 4, R_NOISE = 5,
 			R_CUTOFF1 = 6, R_CUTOFF2 = 7, R_RESO1 = 8, R_RESO2 = 9, R_LFO1_DEPTH = 10, R_LFO1_RATE = 11,
-			R_LFO2_DEPTH = 12, R_LFO2_RATE = 13, R_LEVEL = 14, R_AMP_ATTACK = 15, R_AMP_TIME = 16;
+			R_LFO2_DEPTH = 12, R_LFO2_RATE = 13, R_LEVEL = 14, R_AMP_ATTACK = 15, R_AMP_TIME = 16,
+			R_ENV_AMOUNT1 = 17, R_ENV_AMOUNT2 = 18, R_DRIVE1 = 19, R_DRIVE2 = 20, R_FILTER_MIX = 21, R_SPREAD = 22,
+			R_COLOR = 23, R_RESPONSE = 24, R_ENV1_TIME = 25, R_ENV2_TIME = 26;
 	/** the first oscillator row; each oscillator has OSC_ROWS from R_OSC + OSC_ROWS · (osc − 1) */
-	public static final int R_OSC = 17, OSC_ROWS = 16;
+	public static final int R_OSC = 27, OSC_ROWS = 27;
 	public static final int O_VA_SHAPE = 0, O_TABLE_WAVE = 1, O_ADD = 2, O_EXC_EXCITE = 8, O_EXC_POSITION = 9,
 			O_FM_AMOUNT = 10, O_FM_FEEDBACK = 11, O_GRAN_POSITION = 12, O_GRAN_WIDTH = 13, O_WEST_TIMBRE = 14,
-			O_WEST_INDEX = 15;
+			O_WEST_INDEX = 15, O_VA_SUB = 16, O_ADD_SHIMMER = 17, O_EXC_DAMPING = 18, O_EXC_DECAY = 19, O_FM_FINE = 20,
+			O_GRAN_DENSITY = 21, O_GRAN_MOVEMENT = 22, O_GRAN_SPRAY = 23, O_WEST_SYMMETRY = 24, O_WEST_AM = 25;
 	public static final int ROWS = R_OSC + 2 * OSC_ROWS;
 	/** a per-voice table's size */
 	public static final int SIZE = ROWS * W;
@@ -155,7 +181,9 @@ public final class ModMatrix {
 	}
 
 	/** the global table's rows */
-	public static final int G_SPARE = 0, G_DELAY_TIME = 1, G_ROWS = 2;
+	public static final int G_SPARE = 0, G_DELAY_TIME = 1, G_DELAY_FEEDBACK = 2, G_DELAY_MIX = 3, G_CHORUS_MIX = 4,
+			G_CHORUS_RATE = 5, G_CHORUS_DEPTH = 6, G_CHORUS_FEEDBACK = 7, G_REVERB_AMOUNT = 8, G_OVERDRIVE = 9,
+			G_OUT_VOLUME = 10, G_TURING_RATE = 11, G_TURING_CHANCE = 12, G_TURING_JITTER = 13, G_ROWS = 14;
 
 	/** the global table (the FX's targets), filled by {@link #fillGlobal} once per audio buffer */
 	public static final float[] G = new float[G_ROWS * W];
@@ -202,6 +230,9 @@ public final class ModMatrix {
 		ROW_A[T_LEVEL] = R_LEVEL;
 		ROW_A[T_AMP_ATTACK] = R_AMP_ATTACK;
 		ROW_A[T_AMP_TIME] = R_AMP_TIME;
+		for (int t = T_ENV_AMOUNT1; t <= T_ENV2_TIME; t++) {
+			ROW_A[t] = R_ENV_AMOUNT1 + (t - T_ENV_AMOUNT1);
+		}
 		for (int osc = 1; osc <= 2; osc++) {
 			final int r = R_OSC + OSC_ROWS * (osc - 1);
 			ROW_A[oscTarget(osc, P.OscillatorMode.BLEP, K_VA_SHAPE)] = r + O_VA_SHAPE;
@@ -217,8 +248,20 @@ public final class ModMatrix {
 			ROW_A[oscTarget(osc, P.OscillatorMode.GRANULAR, K_GRAN_WIDTH)] = r + O_GRAN_WIDTH;
 			ROW_A[oscTarget(osc, P.OscillatorMode.WEST, K_WEST_TIMBRE)] = r + O_WEST_TIMBRE;
 			ROW_A[oscTarget(osc, P.OscillatorMode.WEST, K_WEST_INDEX)] = r + O_WEST_INDEX;
+			ROW_A[oscTarget(osc, P.OscillatorMode.BLEP, K_VA_SUB)] = r + O_VA_SUB;
+			ROW_A[oscTarget(osc, P.OscillatorMode.ADDITIVE, K_ADD_SHIMMER)] = r + O_ADD_SHIMMER;
+			ROW_A[oscTarget(osc, P.OscillatorMode.EXITER, K_EXC_DAMPING)] = r + O_EXC_DAMPING;
+			ROW_A[oscTarget(osc, P.OscillatorMode.EXITER, K_EXC_DECAY)] = r + O_EXC_DECAY;
+			ROW_A[oscTarget(osc, P.OscillatorMode.FM, K_FM_FINE)] = r + O_FM_FINE;
+			ROW_A[oscTarget(osc, P.OscillatorMode.GRANULAR, K_GRAN_DENSITY)] = r + O_GRAN_DENSITY;
+			ROW_A[oscTarget(osc, P.OscillatorMode.GRANULAR, K_GRAN_MOVEMENT)] = r + O_GRAN_MOVEMENT;
+			ROW_A[oscTarget(osc, P.OscillatorMode.GRANULAR, K_GRAN_SPRAY)] = r + O_GRAN_SPRAY;
+			ROW_A[oscTarget(osc, P.OscillatorMode.WEST, K_WEST_SYMMETRY)] = r + O_WEST_SYMMETRY;
+			ROW_A[oscTarget(osc, P.OscillatorMode.WEST, K_WEST_AM)] = r + O_WEST_AM;
 		}
-		ROW_G[T_DELAY_TIME] = G_DELAY_TIME;
+		for (int t = T_DELAY_TIME; t <= T_TURING_JITTER; t++) {
+			ROW_G[t] = G_DELAY_TIME + (t - T_DELAY_TIME);
+		}
 	}
 
 	/** a target's row in a voice's table (R_SPARE for none), and its second one (Pitch: OSC 2's) */
@@ -233,7 +276,7 @@ public final class ModMatrix {
 		return code >= 0 && code <= CODE_MAX ? ROW_G[code] : G_SPARE;
 	}
 
-	/** Whether the engine reads target {@code code} in phase 1 (a voice or global row). */
+	/** Whether the engine reads target {@code code} (a voice or global row). */
 	public static boolean isKnownTarget(final int code) {
 		return code >= 0 && code <= CODE_MAX && (ROW_A[code] != R_SPARE || ROW_G[code] != G_SPARE);
 	}
@@ -354,6 +397,25 @@ public final class ModMatrix {
 			+ d[r + C_NEW];
 	}
 
+	/** The chunk's sources as the read sites multiply the columns (C_LFO1 …
+	 * C_TURING: the LFOs with their Depths), filled by the voice once per
+	 * chunk and shared with its oscillators. */
+	public static final int SRC = 9;
+
+	/** {@code base} plus row {@code r} (× W) at control rate, every source at
+	 * the chunk's value: the phase 3 targets, read once per chunk. */
+	public static float sum(final float base, final float[] d, final int r, final float[] src) {
+		return base + src[C_LFO1] * d[r + C_LFO1] + src[C_LFO2] * d[r + C_LFO2] + src[C_ENV1] * d[r + C_ENV1]
+				+ src[C_ENV2] * d[r + C_ENV2] + src[C_WHEEL] * d[r + C_WHEEL] + src[C_PRESS] * d[r + C_PRESS]
+				+ src[C_VEL] * d[r + C_VEL] + src[C_KEY] * d[r + C_KEY] + src[C_TURING] * d[r + C_TURING]
+				+ d[r + C_NEW];
+	}
+
+	/** {@link #sum} clamped to 0..1 */
+	public static float sum01(final float base, final float[] d, final int r, final float[] src) {
+		return Math.max(0f, Math.min(1f, sum(base, d, r, src)));
+	}
+
 	/** A voice's table from the slots (see {@link #fill}). */
 	public static void fillVoice(final float[] d, final int[] touched, final float[] scale, final float[] via,
 			final float[] viaInv) {
@@ -382,6 +444,22 @@ public final class ModMatrix {
 		vi[S_PRESS] = 1f - v[S_PRESS];
 		vi[S_TURING] = 1f - v[S_TURING];
 		fill(G, TOUCHED_G, SCALE_G, v, vi, ROW_G, ROW_G_B);
+		// the global sources as the columns multiply them (the LFOs at their Depth knobs)
+		final float[] sg = SRC_G;
+		sg[C_LFO1] = LFO.GLOBAL.bufferedValueAt(0) * P.VAL[P.MOD_AMOUNT_BASE];
+		sg[C_LFO2] = LFO.GLOBAL2.bufferedValueAt(0) * P.VAL[P.LFO2_AMOUNT_BASE];
+		sg[C_WHEEL] = P.VAL[P.MOD_WHEEL];
+		sg[C_PRESS] = P.CHANNEL_PRESSURE;
+		sg[C_TURING] = P.TURING_GLOBAL;
+	}
+
+	/** the global sources this buffer (C_LFO1 … C_TURING; the per-voice ones stay 0) */
+	private static final float[] SRC_G = new float[SRC];
+
+	/** A global target's control this buffer: {@code base} plus its row of the
+	 * global table, clamped to 0..1 (the FX, Out Volume, Turing). */
+	public static float global01(final float base, final int gRow) {
+		return sum01(base, G, gRow * W, SRC_G);
 	}
 	/** global targets have one row each */
 	private static final int[] ROW_G_B = new int[CODE_MAX + 1];

@@ -133,7 +133,7 @@ public final class TuringMachine {
 				syncedStep();
 			} else {
 				syncedIndex = Long.MIN_VALUE;
-				phase += nframes * rateHz(P.VAL[P.TURING_RATE]) / P.SAMPLE_RATE_HZ;
+				phase += nframes * rateHz(ModMatrix.global01(P.VAL[P.TURING_RATE], ModMatrix.G_TURING_RATE)) / P.SAMPLE_RATE_HZ;
 				if (phase >= 1) {
 					phase -= Math.floor(phase);
 					advance();
@@ -179,9 +179,9 @@ public final class TuringMachine {
 		step = next;
 		final int ix = P.TURING_STEP_FIRST + next;
 		float v = P.VALC[ix];
-		if (rng.nextFloat() < P.VAL[P.TURING_CHANCE]) {
+		if (rng.nextFloat() < ModMatrix.global01(P.VAL[P.TURING_CHANCE], ModMatrix.G_TURING_CHANCE)) {
 			final float fresh = (float) (rng.nextDouble() * 2 - 1);
-			v += (fresh - v) * P.VAL[P.TURING_JITTER];
+			v += (fresh - v) * ModMatrix.global01(P.VAL[P.TURING_JITTER], ModMatrix.G_TURING_JITTER);
 			final float raw = Math.max(0f, Math.min(1f, (v + 1) * .5f));
 			// as P.setDirectly would, for the fields that are read (no messages)
 			P.VAL[ix] = P.TARGET_VAL[ix] = raw;

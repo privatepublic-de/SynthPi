@@ -118,6 +118,8 @@ public class AnalogSynthVoice {
 	 * audio thread; and the note table, filled at note-on and note-off (on
 	 * the MIDI thread too): what is read then (Excite, Amp Env times). */
 	private final float[] dep = new float[ModMatrix.SIZE], noteDep = new float[ModMatrix.SIZE];
+	/** this chunk's sources as the columns multiply them (ModMatrix.sum), shared with the oscillators */
+	private final float[] src = new float[ModMatrix.SRC];
 	/** per source code, for each table: what a column is multiplied by, the
 	 * via's value 0..1 and inverted (ModMatrix.fill), and the cells written */
 	private final float[] scale = new float[ModMatrix.SOURCES], via = new float[ModMatrix.SOURCES],
@@ -295,13 +297,13 @@ public class AnalogSynthVoice {
 		public void process(final float in1, final float in2, final float env, final float width, final int sampleNo, final int startPos, final float[] outL, final float[] outR) {
 			filter2.processSample(in2, sampleNo);
 			final float val = in1+in2;
-			final float filtered1 = filter1.processSample(val, sampleNo)*P.VALMIXHIGH[P.FILTER_PARALLEL_MIX];
+			final float filtered1 = filter1.processSample(val, sampleNo)*filterMixHigh;
 			outL[startPos+sampleNo] += (filtered1 + in2*width)*env;
 			outR[startPos+sampleNo] += (filtered1*width + in2)*env;
 		}
 		@Override
 		public void processBuffer(final int chunkLen, final float[] in1, final float[] in2, final float[] envBuf, final float width, final int startPos, final float[] outL, final float[] outR) {
-			final float mixHigh = P.VALMIXHIGH[P.FILTER_PARALLEL_MIX];
+			final float mixHigh = filterMixHigh;
 			for (int sampleNo=0; sampleNo<chunkLen; sampleNo++) {
 				final float a = in1[sampleNo];
 				final float b = in2[sampleNo];
@@ -318,15 +320,15 @@ public class AnalogSynthVoice {
 		@Override
 		public void process(final float in1, final float in2, final float env, final float width, final int sampleNo, final int startPos, final float[] outL, final float[] outR) {
 			final float val = in1+in2;
-			final float filtered1 = filter1.processSample(val, sampleNo)*P.VALMIXHIGH[P.FILTER_PARALLEL_MIX];
-			final float filtered2 = filter2.processSample(val, sampleNo)*P.VALMIXLOW[P.FILTER_PARALLEL_MIX];
+			final float filtered1 = filter1.processSample(val, sampleNo)*filterMixHigh;
+			final float filtered2 = filter2.processSample(val, sampleNo)*filterMixLow;
 			outL[startPos+sampleNo] += (filtered1 + filtered2*width)*env;
 			outR[startPos+sampleNo] += (filtered1*width + filtered2)*env;
 		}
 		@Override
 		public void processBuffer(final int chunkLen, final float[] in1, final float[] in2, final float[] envBuf, final float width, final int startPos, final float[] outL, final float[] outR) {
-			final float mixHigh = P.VALMIXHIGH[P.FILTER_PARALLEL_MIX];
-			final float mixLow = P.VALMIXLOW[P.FILTER_PARALLEL_MIX];
+			final float mixHigh = filterMixHigh;
+			final float mixLow = filterMixLow;
 			for (int sampleNo=0; sampleNo<chunkLen; sampleNo++) {
 				final float val = in1[sampleNo] + in2[sampleNo];
 				final float filtered1 = filter1.processSample(val, sampleNo) * mixHigh;
@@ -343,13 +345,13 @@ public class AnalogSynthVoice {
 		public void process(final float in1, final float in2, final float env, final float width, final int sampleNo, final int startPos, final float[] outL, final float[] outR) {
 			filter1.processSample(in1, sampleNo);
 			final float val = in1+in2;
-			final float filtered2 = filter2.processSample(val, sampleNo)*P.VALMIXLOW[P.FILTER_PARALLEL_MIX];
+			final float filtered2 = filter2.processSample(val, sampleNo)*filterMixLow;
 			outL[startPos+sampleNo] += (in1 + filtered2*width)*env;
 			outR[startPos+sampleNo] += (in1*width + filtered2)*env;
 		}
 		@Override
 		public void processBuffer(final int chunkLen, final float[] in1, final float[] in2, final float[] envBuf, final float width, final int startPos, final float[] outL, final float[] outR) {
-			final float mixLow = P.VALMIXLOW[P.FILTER_PARALLEL_MIX];
+			final float mixLow = filterMixLow;
 			for (int sampleNo=0; sampleNo<chunkLen; sampleNo++) {
 				final float a = in1[sampleNo];
 				final float b = in2[sampleNo];
@@ -366,13 +368,13 @@ public class AnalogSynthVoice {
 		@Override
 		public void process(final float in1, final float in2, final float env, final float width, final int sampleNo, final int startPos, final float[] outL, final float[] outR) {
 			filter2.processSample(in2, sampleNo);
-			final float filtered1 = filter1.processSample(in1, sampleNo)*P.VALMIXHIGH[P.FILTER_PARALLEL_MIX];
+			final float filtered1 = filter1.processSample(in1, sampleNo)*filterMixHigh;
 			outL[startPos+sampleNo] += (filtered1 + in2*width)*env;
 			outR[startPos+sampleNo] += (filtered1*width + in2)*env;
 		}
 		@Override
 		public void processBuffer(final int chunkLen, final float[] in1, final float[] in2, final float[] envBuf, final float width, final int startPos, final float[] outL, final float[] outR) {
-			final float mixHigh = P.VALMIXHIGH[P.FILTER_PARALLEL_MIX];
+			final float mixHigh = filterMixHigh;
 			for (int sampleNo=0; sampleNo<chunkLen; sampleNo++) {
 				final float a = in1[sampleNo];
 				final float b = in2[sampleNo];
@@ -388,15 +390,15 @@ public class AnalogSynthVoice {
 	private RouteFilters filtersPerOsc1On2On = new RouteFilters(filter1, filter2) {
 		@Override
 		public void process(final float in1, final float in2, final float env, final float width, final int sampleNo, final int startPos, final float[] outL, final float[] outR) {
-			final float filtered1 = filter1.processSample(in1, sampleNo)*P.VALMIXHIGH[P.FILTER_PARALLEL_MIX];
-			final float filtered2 = filter2.processSample(in2, sampleNo)*P.VALMIXLOW[P.FILTER_PARALLEL_MIX];
+			final float filtered1 = filter1.processSample(in1, sampleNo)*filterMixHigh;
+			final float filtered2 = filter2.processSample(in2, sampleNo)*filterMixLow;
 			outL[startPos+sampleNo] += (filtered1 + filtered2*width)*env;
 			outR[startPos+sampleNo] += (filtered1*width + filtered2)*env;
 		}
 		@Override
 		public void processBuffer(final int chunkLen, final float[] in1, final float[] in2, final float[] envBuf, final float width, final int startPos, final float[] outL, final float[] outR) {
-			final float mixHigh = P.VALMIXHIGH[P.FILTER_PARALLEL_MIX];
-			final float mixLow = P.VALMIXLOW[P.FILTER_PARALLEL_MIX];
+			final float mixHigh = filterMixHigh;
+			final float mixLow = filterMixLow;
 			for (int sampleNo=0; sampleNo<chunkLen; sampleNo++) {
 				final float filtered1 = filter1.processSample(in1[sampleNo], sampleNo) * mixHigh;
 				final float filtered2 = filter2.processSample(in2[sampleNo], sampleNo) * mixLow;
@@ -411,13 +413,13 @@ public class AnalogSynthVoice {
 		@Override
 		public void process(final float in1, final float in2, final float env, final float width, final int sampleNo, final int startPos, final float[] outL, final float[] outR) {
 			filter1.processSample(in1, sampleNo);
-			final float filtered2 = filter2.processSample(in2, sampleNo)*P.VALMIXLOW[P.FILTER_PARALLEL_MIX];
+			final float filtered2 = filter2.processSample(in2, sampleNo)*filterMixLow;
 			outL[startPos+sampleNo] += (in1 + filtered2*width)*env;
 			outR[startPos+sampleNo] += (in1*width + filtered2)*env;
 		}
 		@Override
 		public void processBuffer(final int chunkLen, final float[] in1, final float[] in2, final float[] envBuf, final float width, final int startPos, final float[] outL, final float[] outR) {
-			final float mixLow = P.VALMIXLOW[P.FILTER_PARALLEL_MIX];
+			final float mixLow = filterMixLow;
 			for (int sampleNo=0; sampleNo<chunkLen; sampleNo++) {
 				final float a = in1[sampleNo];
 				filter1.processSample(a, sampleNo);
@@ -457,6 +459,7 @@ public class AnalogSynthVoice {
 				osc2_pluck, osc1_blep, osc2_blep, osc1_fm, osc2_fm, osc1_gran, osc2_gran, osc1_west, osc2_west }) {
 			o.dep = dep;
 			o.noteDep = noteDep;
+			o.src = src;
 		}
 	}
 	
@@ -641,6 +644,11 @@ public class AnalogSynthVoice {
 				modEnvelope.outValue, env2.outValue, velocity, keyNorm, tm));
 		envelope.timeScale = timeFactor(ModMatrix.rowSum(noteDep, ModMatrix.R_AMP_TIME * ModMatrix.W, lfoLast, lfo2Last,
 				modEnvelope.outValue, env2.outValue, velocity, keyNorm, tm));
+		// Env 1 and 2 Time: their Decay and Release, as Amp Time
+		modEnvelope.timeScale = timeFactor(ModMatrix.rowSum(noteDep, ModMatrix.R_ENV1_TIME * ModMatrix.W, lfoLast, lfo2Last,
+				modEnvelope.outValue, env2.outValue, velocity, keyNorm, tm));
+		env2.timeScale = timeFactor(ModMatrix.rowSum(noteDep, ModMatrix.R_ENV2_TIME * ModMatrix.W, lfoLast, lfo2Last,
+				modEnvelope.outValue, env2.outValue, velocity, keyNorm, tm));
 	}
 
 	/** 2^(±6 octaves); no shortcut for 0: a branch the warm-up never takes
@@ -663,6 +671,8 @@ public class AnalogSynthVoice {
 	}
 	
 	private float noiseLevel = 0;
+	/** this chunk's Filter 1·2 gains (P.mixGain of the modulated fader), the gate's Color and Response */
+	private float filterMixLow = .7071f, filterMixHigh = .7071f, lpgColor = 0f, lpgResponse = 0f;
 	private float noiseModAmount = 0;
 	
 	public void process(final float[][] outbuffers, final int startPos, final int nframes) {
@@ -734,6 +744,23 @@ public class AnalogSynthVoice {
 		final float mod2Amount = P.MOD2_AMOUNT_COMBINED;
 		lfoLast = lfoVal0 * modAmount;
 		lfo2Last = lfo2Val0 * mod2Amount;
+		// the chunk's sources for the targets read once per chunk (ModMatrix.sum)
+		final float[] sv = src;
+		sv[ModMatrix.C_LFO1] = lfoLast;
+		sv[ModMatrix.C_LFO2] = lfo2Last;
+		sv[ModMatrix.C_ENV1] = modEnvelope.outValue;
+		sv[ModMatrix.C_ENV2] = env2OutForMix;
+		sv[ModMatrix.C_WHEEL] = P.VAL[P.MOD_WHEEL];
+		sv[ModMatrix.C_PRESS] = P.CHANNEL_PRESSURE;
+		sv[ModMatrix.C_VEL] = noteVelocity;
+		sv[ModMatrix.C_KEY] = keyNorm;
+		sv[ModMatrix.C_TURING] = tm;
+		// Filter 1·2 (the routings' mix), Spread, the gate's Color and Response
+		final float fmix = ModMatrix.sum01(P.VAL[P.FILTER_PARALLEL_MIX], d, ModMatrix.R_FILTER_MIX * ModMatrix.W, sv);
+		filterMixLow = P.mixGain(fmix);
+		filterMixHigh = P.mixGain(1 - fmix);
+		lpgColor = ModMatrix.sum01(P.VAL[P.LPG_COLOR], d, ModMatrix.R_COLOR * ModMatrix.W, sv);
+		lpgResponse = ModMatrix.sum01(P.VAL[P.LPG_RESPONSE], d, ModMatrix.R_RESPONSE * ModMatrix.W, sv);
 		// Modulate the OSC 1/2 mix position so both oscillators move complementarily.
 		final int rm = ModMatrix.R_MIX * ModMatrix.W;
 		final float mixMod = lfoVal0 * modAmount * d[rm + ModMatrix.C_LFO1]
@@ -823,7 +850,7 @@ public class AnalogSynthVoice {
 		float noise_val;
 		final float[] outL = outbuffers[0];
 		final float[] outR = outbuffers[1];
-		final float width = 1-P.VAL[P.SPREAD];
+		final float width = 1 - ModMatrix.sum01(P.VAL[P.SPREAD], d, ModMatrix.R_SPREAD * ModMatrix.W, sv);
 		final int rl = ModMatrix.R_LEVEL * ModMatrix.W;
 		final float modVol = d[rl + ModMatrix.C_LFO1];
 		final float lfo2Vol = lfo2Val0 * mod2Amount * d[rl + ModMatrix.C_LFO2]
@@ -831,8 +858,8 @@ public class AnalogSynthVoice {
 		final float wheelVol = P.VAL[P.MOD_WHEEL] * d[rl + ModMatrix.C_WHEEL];
 		final float env1Vol = d[rl + ModMatrix.C_ENV1];
 		final float modEnv1Out = modEnvelope.outValue;
-		filter1.updateFreqResponse(d, modEnv1Out, env2OutForMix, keyNorm, noteVelocity, lfoVal0, lfo2Val0, tm);
-		filter2.updateFreqResponse(d, modEnv1Out, env2OutForMix, keyNorm, noteVelocity, lfoVal0, lfo2Val0, tm);
+		filter1.updateFreqResponse(d, sv, modEnv1Out, env2OutForMix, keyNorm, noteVelocity, lfoVal0, lfo2Val0, tm);
+		filter2.updateFreqResponse(d, sv, modEnv1Out, env2OutForMix, keyNorm, noteVelocity, lfoVal0, lfo2Val0, tm);
 
 		{
 			// Pre-render mod envelope and advance env2; snapshot env2 for oscillator use.
@@ -1008,7 +1035,7 @@ public class AnalogSynthVoice {
 	private boolean lpgVactrol(final int n) {
 		final int mode = Math.round(P.VAL[P.LPG_MODE] * 2); // 0 VCA, 1 LPG, 2 LP
 		final float sr = P.SAMPLE_RATE_HZ;
-		final float resp = P.VAL[P.LPG_RESPONSE];
+		final float resp = lpgResponse;
 		final float kRise = 1f - (float) Math.exp(-1.0 / ((LPG_RISE_S + LPG_RISE_SPAN * resp) * sr));
 		final float fall = shed ? LPG_SHED_S : lpgFallSeconds(resp);
 		final float kFall = 1f - (float) Math.exp(-1.0 / (fall * sr));
@@ -1023,7 +1050,7 @@ public class AnalogSynthVoice {
 			lpgLevel = 0;
 			return false;
 		}
-		final float topHz = lpgTopHz(P.VAL[P.LPG_COLOR]);
+		final float topHz = lpgTopHz(lpgColor);
 		final float octaves = (float) (Math.log(topHz / LPG_CLOSED_HZ) / Math.log(2));
 		final float wPerHz = (float) Math.PI / sr;
 		final boolean gain = mode == 1;

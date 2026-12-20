@@ -578,8 +578,9 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 				pwModKeyDepth = dep[rs + ModMatrix.C_KEY], pwModVelDepth = dep[rs + ModMatrix.C_VEL],
 				pwModWheelDepth = dep[rs + ModMatrix.C_WHEEL];
 		final float pwLfo2 = mod2Amount * dep[rs + ModMatrix.C_LFO2] * lfo2Val + tmv * dep[rs + ModMatrix.C_TURING] + dep[rs + ModMatrix.C_NEW];
-		final boolean subOn = P.IS[paramSubVolume];
-		final float subVol = subOn ? P.VAL[paramSubVolume] : 0f;
+		// the sub's level with its matrix row (Sub), for the chunk
+		final float subVol = ModMatrix.sum01(P.VAL[paramSubVolume], dep, row(ModMatrix.O_VA_SUB), src);
+		final boolean subOn = subVol > 0f;
 		final float subWave = P.VAL[paramSubWave];
 		final int subN = subDivisor();
 		final float invN = 1f / subN;
@@ -676,8 +677,9 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 				pwModWheelDepth = d[rs + ModMatrix.C_WHEEL];
 		final float pwLfo2 = mod2Amount * d[rs + ModMatrix.C_LFO2] * lfo2Val + tmv * d[rs + ModMatrix.C_TURING] + d[rs + ModMatrix.C_NEW];
 
-		final float subVol = P.VAL[paramSubVolume];
-		final boolean subOn = P.IS[paramSubVolume];
+		// the sub's level with its matrix row (Sub), for the chunk
+		final float subVol = ModMatrix.sum01(P.VAL[paramSubVolume], dep, row(ModMatrix.O_VA_SUB), src);
+		final boolean subOn = subVol > 0f;
 		final float subWave = P.VAL[paramSubWave];
 		final int subN = subDivisor();
 		final float invN = 1f / subN;

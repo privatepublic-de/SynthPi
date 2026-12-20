@@ -28,6 +28,8 @@ public abstract class OscillatorBase implements IOscillator {
 	 * ({@link #dep}) and at note-on / off ({@link #noteDep}, Excite). Shared
 	 * by the voice's oscillators (AnalogSynthVoice). */
 	public float[] dep = new float[ModMatrix.SIZE], noteDep = new float[ModMatrix.SIZE];
+	/** the voice's sources this chunk as the columns multiply them (ModMatrix.sum): the targets read once per chunk */
+	public float[] src = new float[ModMatrix.SRC];
 
 	/** {@code base} plus row {@code r} (× W, as {@link ModMatrix#oscRow}) at
 	 * control rate: every source but LFO 1 and Env 1, which the read site adds

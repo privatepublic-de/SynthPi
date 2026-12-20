@@ -214,7 +214,9 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 		final float fbEnv1 = d[rf + ModMatrix.C_ENV1];
 		final float feedbackCtl = chunkSum(P.VAL[feedbackIx], rf, lfo2Val, mod2Amount, tmv, env2v, pressure, kn, nv, wh);
 
-		final float ratio = ratio(P.VAL[ratioIx]) * FastCalc.exp2(P.VALXC[fineIx] * (100f / 1200f));
+		// Fine with its matrix row: ±100 cents at full depth, added to the knob's cents
+		final float fine = Math.max(-1f, Math.min(1f, ModMatrix.sum(P.VALXC[fineIx], dep, row(ModMatrix.O_FM_FINE), src)));
+		final float ratio = ratio(P.VAL[ratioIx]) * FastCalc.exp2(fine * (100f / 1200f));
 		final int modWave = FmWaves.index(P.VAL[modWaveIx]);
 		final int carWave = FmWaves.index(P.VAL[carWaveIx]);
 		final float carDc = FmWaves.CARRIER_DC[carWave];

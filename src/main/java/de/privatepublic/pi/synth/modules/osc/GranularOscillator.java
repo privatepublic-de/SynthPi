@@ -341,7 +341,7 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 		final float widCtl = chunkSum(P.VAL[widthIx], rWid, lfo2Val, mod2Amount, tmv, env2v, pressure, kn, nv, wh);
 
 		// grains per second, the longest grain that keeps GRAINS enough, the level
-		final float interval = sr / densityHz(P.VAL[densityIx]);
+		final float interval = sr / densityHz(ModMatrix.sum01(P.VAL[densityIx], dep, row(ModMatrix.O_GRAN_DENSITY), src));
 		// a grain lives until its slot comes round again: longer ones are cut
 		// there (Width past the UI's stop), louder by what their cut window lost
 		final float lenMax = GRAINS * interval - 1;
@@ -360,14 +360,14 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 		float gainRamp = gainPrev;
 		final float gainStep = (gain - gainPrev) / n;
 		final float[] win = WINDOWS[winIx];
-		final float sprayShare = s != null ? sprayMs(P.VAL[sprayIx]) * .002f / s.seconds : 0; // ± → ×2, of the sample
+		final float sprayShare = s != null ? sprayMs(ModMatrix.sum01(P.VAL[sprayIx], dep, row(ModMatrix.O_GRAN_SPRAY), src)) * .002f / s.seconds : 0; // ± → ×2, of the sample
 		final boolean keyTrack = P.IS[keyIx];
 		// Once: the playhead stops at the sample's end (backwards: its start), no grain reads past it
 		final boolean once = P.IS[onceIx];
 		final float rootHz = P.MIDI_NOTE_FREQUENCY_HZ[rootNote(P.VAL[rootIx])];
 		// the pitch a key gives, over the pitch the sample plays at as it is
 		final float invBase = keyTrack ? 1f / rootHz : (frequency > 0 ? 1f / frequency : 0);
-		final float headStep = s != null ? movement(P.VAL[movementIx]) / (sr * s.seconds) : 0;
+		final float headStep = s != null ? movement(ModMatrix.sum01(P.VAL[movementIx], dep, row(ModMatrix.O_GRAN_MOVEMENT), src)) / (sr * s.seconds) : 0;
 		// the sample's length in root periods (Key on: grains align to them)
 		final float periods = s != null ? s.seconds * rootHz : 1;
 		final float invPeriods = 1f / periods;

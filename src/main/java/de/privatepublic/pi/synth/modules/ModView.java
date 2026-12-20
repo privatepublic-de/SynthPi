@@ -54,8 +54,24 @@ public final class ModView {
 	/** the global sources (the FX) */
 	private static final int[] GLOBALS = { LFO1, LFO2, WHEEL, PRESS, TURING };
 
-	/** rows: a voice's table rows (ModMatrix), and the delay's after them */
-	private static final int DELAY = ModMatrix.ROWS, ROWS = ModMatrix.ROWS + 1;
+	/** rows: a voice's table rows (ModMatrix), and the global table's after them */
+	private static final int GROW0 = ModMatrix.ROWS, DELAY = GROW0 + ModMatrix.G_DELAY_TIME, ROWS = GROW0 + ModMatrix.G_ROWS;
+	/** the global targets' controls, by global row (G_DELAY_FEEDBACK …); 0: none (Delay Time has its own law) */
+	private static final int[] GLOBAL_PARAM = new int[ModMatrix.G_ROWS];
+	static {
+		GLOBAL_PARAM[ModMatrix.G_DELAY_FEEDBACK] = P.DELAY_FEEDBACK;
+		GLOBAL_PARAM[ModMatrix.G_DELAY_MIX] = P.DELAY_WET;
+		GLOBAL_PARAM[ModMatrix.G_CHORUS_MIX] = P.CHORUS_DEPTH;
+		GLOBAL_PARAM[ModMatrix.G_CHORUS_RATE] = P.CHORUS_RATE;
+		GLOBAL_PARAM[ModMatrix.G_CHORUS_DEPTH] = P.CHORUS_MOD_DEPTH;
+		GLOBAL_PARAM[ModMatrix.G_CHORUS_FEEDBACK] = P.CHORUS_FEEDBACK;
+		GLOBAL_PARAM[ModMatrix.G_REVERB_AMOUNT] = P.REVERB_ONE_KNOB;
+		GLOBAL_PARAM[ModMatrix.G_OVERDRIVE] = P.OVERDRIVE;
+		GLOBAL_PARAM[ModMatrix.G_OUT_VOLUME] = P.VOLUME;
+		GLOBAL_PARAM[ModMatrix.G_TURING_RATE] = P.TURING_RATE;
+		GLOBAL_PARAM[ModMatrix.G_TURING_CHANCE] = P.TURING_CHANCE;
+		GLOBAL_PARAM[ModMatrix.G_TURING_JITTER] = P.TURING_JITTER;
+	}
 
 	/** the additive controls of each oscillator, in AdditiveOscillator's order */
 	private static final int[][] ADD = {
@@ -117,8 +133,8 @@ public final class ModView {
 				}
 				final float a = d * vLo, b = d * vHi;
 				final int g = ModMatrix.globalRow(tgt);
-				if (g == ModMatrix.G_DELAY_TIME) {
-					if (ModMatrix.GLOBAL_SOURCE[src] && (viaSrc == NONE || ModMatrix.GLOBAL_SOURCE[viaSrc])) add(src, DELAY, a, b);
+				if (g != ModMatrix.G_SPARE) {
+					if (ModMatrix.GLOBAL_SOURCE[src] && (viaSrc == NONE || ModMatrix.GLOBAL_SOURCE[viaSrc])) add(src, GROW0 + g, a, b);
 					continue;
 				}
 				final int r = ModMatrix.voiceRow(tgt), r2 = ModMatrix.voiceRow2(tgt);
@@ -271,6 +287,7 @@ public final class ModView {
 	private static void oscillator(final Out out, final Sources s, final int n, final P.OscillatorMode mode) {
 		switch (mode) {
 		case BLEP: {
+			plain(out, s, oscRow(n, ModMatrix.O_VA_SUB), n == 0 ? P.OSC_SUB_VOLUME : P.OSC2_SUB_VOLUME);
 			final int row = oscRow(n, ModMatrix.O_VA_SHAPE);
 			if (!s.routed[row]) return;
 			final int param = n == 0 ? P.OSC1_PULSE_WIDTH : P.OSC2_PULSE_WIDTH;
@@ -284,22 +301,31 @@ public final class ModView {
 			return;
 		case EXITER:
 			plain(out, s, oscRow(n, ModMatrix.O_EXC_POSITION), n == 0 ? P.EXC1_POSITION : P.EXC2_POSITION);
+			plain(out, s, oscRow(n, ModMatrix.O_EXC_DAMPING), n == 0 ? P.EXC1_DAMPING : P.EXC2_DAMPING);
+			plain(out, s, oscRow(n, ModMatrix.O_EXC_DECAY), n == 0 ? P.EXC1_DECAY : P.EXC2_DECAY);
 			if (out.range) excite(out, s, oscRow(n, ModMatrix.O_EXC_EXCITE), n == 0 ? P.OSC1_WAVE : P.EXC2_EXCITE);
 			return;
 		case FM:
 			plain(out, s, oscRow(n, ModMatrix.O_FM_AMOUNT), n == 0 ? P.FM1_AMOUNT : P.FM2_AMOUNT);
 			plain(out, s, oscRow(n, ModMatrix.O_FM_FEEDBACK), n == 0 ? P.FM1_FEEDBACK : P.FM2_FEEDBACK);
+			quartic(out, s, oscRow(n, ModMatrix.O_FM_FINE), n == 0 ? P.FM1_FINE : P.FM2_FINE);
 			return;
 		case WEST:
 			plain(out, s, oscRow(n, ModMatrix.O_WEST_TIMBRE), n == 0 ? P.WEST1_TIMBRE : P.WEST2_TIMBRE);
 			plain(out, s, oscRow(n, ModMatrix.O_WEST_INDEX), n == 0 ? P.WEST1_INDEX : P.WEST2_INDEX);
+			plain(out, s, oscRow(n, ModMatrix.O_WEST_SYMMETRY), n == 0 ? P.WEST1_SYM : P.WEST2_SYM);
+			plain(out, s, oscRow(n, ModMatrix.O_WEST_AM), n == 0 ? P.WEST1_AM : P.WEST2_AM);
 			return;
 		case GRANULAR: // the playhead's run is not shown
 			plain(out, s, oscRow(n, ModMatrix.O_GRAN_POSITION), n == 0 ? P.GRAN1_POSITION : P.GRAN2_POSITION);
 			plain(out, s, oscRow(n, ModMatrix.O_GRAN_WIDTH), n == 0 ? P.GRAN1_WIDTH : P.GRAN2_WIDTH);
+			plain(out, s, oscRow(n, ModMatrix.O_GRAN_DENSITY), n == 0 ? P.GRAN1_DENSITY : P.GRAN2_DENSITY);
+			plain(out, s, oscRow(n, ModMatrix.O_GRAN_MOVEMENT), n == 0 ? P.GRAN1_MOVEMENT : P.GRAN2_MOVEMENT);
+			plain(out, s, oscRow(n, ModMatrix.O_GRAN_SPRAY), n == 0 ? P.GRAN1_SPRAY : P.GRAN2_SPRAY);
 			return;
 		case ADDITIVE:
 			for (int c = 0; c < ADD[n].length; c++) plain(out, s, oscRow(n, ModMatrix.O_ADD + c), ADD[n][c]);
+			plain(out, s, oscRow(n, ModMatrix.O_ADD_SHIMMER), n == 0 ? P.ADD1_SHIMMER : P.ADD2_SHIMMER);
 			return;
 		default:
 		}
@@ -363,6 +389,14 @@ public final class ModView {
 		}
 		plain(out, s, ModMatrix.R_RING, P.OSC2_AM);
 		plain(out, s, ModMatrix.R_MIX, P.OSC_1_2_MIX);
+		quartic(out, s, ModMatrix.R_ENV_AMOUNT1, P.FILTER1_ENV_DEPTH);
+		quartic(out, s, ModMatrix.R_ENV_AMOUNT2, P.FILTER2_ENV_DEPTH);
+		plain(out, s, ModMatrix.R_DRIVE1, P.FILTER1_OVERLOAD);
+		plain(out, s, ModMatrix.R_DRIVE2, P.FILTER2_OVERLOAD);
+		plain(out, s, ModMatrix.R_FILTER_MIX, P.FILTER_PARALLEL_MIX);
+		plain(out, s, ModMatrix.R_SPREAD, P.SPREAD);
+		plain(out, s, ModMatrix.R_COLOR, P.LPG_COLOR);
+		plain(out, s, ModMatrix.R_RESPONSE, P.LPG_RESPONSE);
 		if (s.routed[ModMatrix.R_LEVEL]) {
 			// a factor on the voice's level; the Volume fader is its fourth root
 			s.sum(ModMatrix.R_LEVEL, ALL, sum);
@@ -381,6 +415,30 @@ public final class ModView {
 		s.sum(DELAY, GLOBALS, sum);
 		final float base = .001f + .999f * P.VALX[P.DELAY_RATE]; // DelayBase.baseRate
 		out.put(P.DELAY_RATE, root4((base * (1 + .5f * sum[0]) - .001f) / .999f), root4((base * (1 + .5f * sum[1]) - .001f) / .999f));
+	}
+
+	/** the FX, Out Volume and Turing targets: the knob plus the global sources, 0..1 */
+	private static void globals(final Out out, final Sources s) {
+		final float[] sum = new float[2];
+		for (int g = 0; g < ModMatrix.G_ROWS; g++) {
+			final int param = GLOBAL_PARAM[g], row = GROW0 + g;
+			if (param == 0 || !s.routed[row]) continue;
+			s.sum(row, GLOBALS, sum);
+			out.put(param, P.VAL[param] + sum[0], P.VAL[param] + sum[1]);
+		}
+	}
+
+	/** a centred quartic control (Env Amount, FM Fine): its fader where VALXC + sum puts it */
+	private static void quartic(final Out out, final Sources s, final int row, final int param) {
+		if (!s.routed[row]) return;
+		final float[] sum = new float[2];
+		s.sum(row, ALL, sum);
+		out.put(param, unquartic(P.VALXC[param] + sum[0]), unquartic(P.VALXC[param] + sum[1]));
+	}
+
+	private static float unquartic(final float x) {
+		final float c = Math.max(-1f, Math.min(1f, x));
+		return .5f + .5f * Math.signum(c) * (float) Math.sqrt(Math.sqrt(Math.abs(c)));
 	}
 
 	private static float track1 = 1f, track2 = 1f;
@@ -436,6 +494,7 @@ public final class ModView {
 			s.via = via;
 			s.slots();
 			delay(out, s);
+			globals(out, s);
 		}
 		return out.toString();
 	}
@@ -471,6 +530,7 @@ public final class ModView {
 		s.set(LFO1, -P.VAL[P.MOD_AMOUNT_BASE], -LFO.viewLow(P.VAL[P.MOD_LFO_TYPE]) * P.VAL[P.MOD_AMOUNT_BASE]);
 		s.set(LFO2, -P.VAL[P.LFO2_AMOUNT_BASE], -LFO.viewLow(P.VAL[P.LFO2_TYPE]) * P.VAL[P.LFO2_AMOUNT_BASE]);
 		delay(out, s);
+		globals(out, s);
 		return out.toString();
 	}
 
@@ -490,6 +550,19 @@ public final class ModView {
 			clamp1(sum);
 			if (!(P.IS[P.AMP_ENV_LOOP] && P.IS[P.AMP_ENV_SYNC])) envTime(out, P.AMP_ENV_D, sum);
 			envTime(out, P.AMP_ENV_R, sum);
+		}
+		// Env 1 and 2 Time, the same law on their Decay and Release
+		if (s.routed[ModMatrix.R_ENV1_TIME]) {
+			s.sum(ModMatrix.R_ENV1_TIME, ALL, sum);
+			clamp1(sum);
+			if (!(P.IS[P.MOD_ENV1_LOOP] && P.IS[P.MOD_ENV1_SYNC])) envTime(out, P.MOD_ENV1_D, sum);
+			envTime(out, P.MOD_ENV1_R, sum);
+		}
+		if (s.routed[ModMatrix.R_ENV2_TIME]) {
+			s.sum(ModMatrix.R_ENV2_TIME, ALL, sum);
+			clamp1(sum);
+			if (!(P.IS[P.MOD_ENV2_LOOP] && P.IS[P.MOD_ENV2_SYNC])) envTime(out, P.MOD_ENV2_D, sum);
+			envTime(out, P.MOD_ENV2_R, sum);
 		}
 	}
 

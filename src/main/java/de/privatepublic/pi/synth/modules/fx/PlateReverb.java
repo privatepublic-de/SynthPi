@@ -1,5 +1,7 @@
 package de.privatepublic.pi.synth.modules.fx;
 
+import de.privatepublic.pi.synth.modules.mod.ModMatrix;
+
 import java.util.Arrays;
 
 import de.privatepublic.pi.synth.P;
@@ -175,6 +177,11 @@ public final class PlateReverb implements IProcessor, Clearable {
 
 	@Override
 	public void process(final int n, final float[][] buffers) {
+		// Amount with its matrix row, every buffer (updateSettings' law)
+		final float a = ModMatrix.global01(P.VAL[P.REVERB_ONE_KNOB], ModMatrix.G_REVERB_AMOUNT);
+		final float w = a * a;
+		setDry(1f - w * 0.5f);
+		setWet(w, P.VAL[P.REVERB_WIDTH]);
 		final float[] L = buffers[0], R = buffers[1];
 		final float kap = DIFFUSION, klp = this.klp, krt = this.krt;
 		final float[] buf = this.buf;

@@ -390,9 +390,14 @@ public class SynthPiAudioClient implements AudioClient {
 	private static final int[] SLOT_TOUR_VOICE = { ModMatrix.T_PITCH, ModMatrix.T_PITCH1, ModMatrix.T_PITCH2,
 		ModMatrix.T_MIX, ModMatrix.T_RING, ModMatrix.T_NOISE, ModMatrix.T_CUTOFF1, ModMatrix.T_CUTOFF2,
 		ModMatrix.T_RESO1, ModMatrix.T_RESO2, ModMatrix.T_LFO1_DEPTH, ModMatrix.T_LFO1_RATE, ModMatrix.T_LFO2_DEPTH,
-		ModMatrix.T_LFO2_RATE, ModMatrix.T_LEVEL, ModMatrix.T_AMP_ATTACK, ModMatrix.T_AMP_TIME };
-	/** each engine's targets in phase 1 (k of ModMatrix.oscTarget), P.OscillatorMode order */
-	private static final int[][] SLOT_TOUR_ENGINE = { { 0 }, { 0 }, { 0, 1, 2, 3, 4, 5 }, { 0, 1 }, { 0, 1 }, { 0, 1 }, { 0, 1 } };
+		ModMatrix.T_LFO2_RATE, ModMatrix.T_LEVEL, ModMatrix.T_AMP_ATTACK, ModMatrix.T_AMP_TIME,
+		ModMatrix.T_ENV_AMOUNT1, ModMatrix.T_ENV_AMOUNT2, ModMatrix.T_DRIVE1, ModMatrix.T_DRIVE2, ModMatrix.T_FILTER_MIX,
+		ModMatrix.T_SPREAD, ModMatrix.T_COLOR, ModMatrix.T_RESPONSE, ModMatrix.T_ENV1_TIME, ModMatrix.T_ENV2_TIME };
+	/** each engine's targets (k of ModMatrix.oscTarget), P.OscillatorMode order */
+	private static final int[][] SLOT_TOUR_ENGINE = { { 0, 1 }, { 0 }, { 0, 1, 2, 3, 4, 5, 6 }, { 0, 1, 2, 3 }, { 0, 1, 2 },
+		{ 0, 1, 2, 3, 4 }, { 0, 1, 2, 3 } };
+	/** an oscillator's engine targets per segment at most (Additive's seven go round) */
+	private static final int SLOT_TOUR_PER_OSC = 5;
 	private static final int[] SLOT_TOUR_GLOBAL_SOURCES = { ModMatrix.S_LFO1, ModMatrix.S_LFO2, ModMatrix.S_WHEEL,
 		ModMatrix.S_PRESS, ModMatrix.S_TURING };
 
@@ -407,8 +412,13 @@ public class SynthPiAudioClient implements AudioClient {
 	 */
 	private static void slotTour(final int segment, final P.OscillatorMode m1, final P.OscillatorMode m2) {
 		final List<Integer> targets = new ArrayList<>();
-		for (final int k : SLOT_TOUR_ENGINE[m1.ordinal()]) targets.add(ModMatrix.oscTarget(1, m1, k));
-		for (final int k : SLOT_TOUR_ENGINE[m2.ordinal()]) targets.add(ModMatrix.oscTarget(2, m2, k));
+		for (int osc = 1; osc <= 2; osc++) {
+			final P.OscillatorMode m = osc == 1 ? m1 : m2;
+			final int[] ks = SLOT_TOUR_ENGINE[m.ordinal()];
+			for (int i = 0; i < Math.min(ks.length, SLOT_TOUR_PER_OSC); i++) {
+				targets.add(ModMatrix.oscTarget(osc, m, ks[(i + segment + osc) % ks.length]));
+			}
+		}
 		for (int i = 0; targets.size() < ModMatrix.SLOTS - 1; i++) {
 			targets.add(SLOT_TOUR_VOICE[(segment * 7 + i) % SLOT_TOUR_VOICE.length]);
 		}
@@ -419,7 +429,8 @@ public class SynthPiAudioClient implements AudioClient {
 			final int via = global ? (segment % 2 == 0 ? ModMatrix.S_NONE : ModMatrix.S_WHEEL)
 					: (sl * 5 + segment) % ModMatrix.SOURCES;
 			P.setNow(ModMatrix.param(sl, ModMatrix.F_SOURCE), ModMatrix.value(source));
-			P.setNow(ModMatrix.param(sl, ModMatrix.F_TARGET), ModMatrix.value(global ? ModMatrix.T_DELAY_TIME : targets.get(sl)));
+			P.setNow(ModMatrix.param(sl, ModMatrix.F_TARGET), ModMatrix.value(global
+					? ModMatrix.T_DELAY_TIME + segment % (ModMatrix.T_TURING_JITTER - ModMatrix.T_DELAY_TIME + 1) : targets.get(sl)));
 			P.setNow(ModMatrix.param(sl, ModMatrix.F_DEPTH), (sl + segment) % 2 == 0 ? .64f : .38f);
 			P.setNow(ModMatrix.param(sl, ModMatrix.F_VIA), ModMatrix.value(via));
 			P.setNow(ModMatrix.param(sl, ModMatrix.F_INVERT), (sl + segment) % 3 == 0 ? 1f : 0f);

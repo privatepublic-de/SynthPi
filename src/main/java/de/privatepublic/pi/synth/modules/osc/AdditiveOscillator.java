@@ -324,7 +324,7 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 		pitchLfoDepth = dep[rpt + ModMatrix.C_LFO1];
 		pitchEnv1Depth = dep[rpt + ModMatrix.C_ENV1];
 		pitchChunk = chunkSum(0f, rpt, lfo2Val, mod2Amount, tmv, env2v, pressure, keyNorm, noteVelocity, wheel);
-		final float shim = P.VAL[shimmerIx];
+		final float shim = ModMatrix.sum01(P.VAL[shimmerIx], dep, row(ModMatrix.O_ADD_SHIMMER), src); // with its row (Shimmer)
 		shimmer = MAX_SHIMMER * shim * shim;
 		final float con = P.VAL[contourIx];
 		if (con != lastDecayVal) {
