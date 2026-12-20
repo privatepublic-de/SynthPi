@@ -361,8 +361,15 @@ public class SynthPiAudioClient implements AudioClient {
 				P.setDirectly(P.DELAY_TYPE, fx);
 				final P.OscillatorMode m1 = mode, m2 = modes[(mode.ordinal() + fx) % modes.length];
 				slotTour(segment, m1, m2);
+				// every VA wave on both oscillators within a VA segment: code compiled
+				// before a wave first played (VA OSC 2's sine, 2026-12-20) is thrown
+				// away here, not at the first patch that plays it
+				P.setDirectly(P.OSC1_WAVE, SETTLE_WAVES[segment % 4]);
+				P.setDirectly(P.OSC2_WAVE, SETTLE_WAVES[(segment + 3) % 4]);
 				noteAll(warm, chord, ShortMessage.NOTE_ON);
 				renderBuffers(warm, buffers, wL, wR, SETTLE_HELD_BUFFERS / 2);
+				P.setDirectly(P.OSC1_WAVE, SETTLE_WAVES[(segment + 2) % 4]);
+				P.setDirectly(P.OSC2_WAVE, SETTLE_WAVES[(segment + 1) % 4]);
 				// a slot changes its target under the chord: the fade out and in
 				final int moved = segment % (ModMatrix.SLOTS - 1);
 				P.set(ModMatrix.param(moved, ModMatrix.F_TARGET), ModMatrix.value(SLOT_TOUR_VOICE[(segment + 5) % SLOT_TOUR_VOICE.length]));
@@ -375,6 +382,9 @@ public class SynthPiAudioClient implements AudioClient {
 			}
 		}
 	}
+
+	/** VA's four waves (sine, triangle, saw, pulse) as Wave values, for the settle tours */
+	private static final float[] SETTLE_WAVES = { .1f, .4f, .6f, .9f };
 
 	/** The voice targets every engine has (ModMatrix), for the slot tour. */
 	private static final int[] SLOT_TOUR_VOICE = { ModMatrix.T_PITCH, ModMatrix.T_PITCH1, ModMatrix.T_PITCH2,

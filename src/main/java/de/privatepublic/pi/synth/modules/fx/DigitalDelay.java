@@ -95,7 +95,10 @@ public class DigitalDelay extends DelayBase {
 		for (int i=0;i<bufferLen;i++) {
 			in1 = bufL[i];
 			in2 = bufR[i];
-			if (++writeIndex==size) writeIndex=0;
+			// past the end: 0, without a branch (the line's first wrap, ~2 s into a
+			// session, threw the compiled code away: Pi 4B, 2026-12-20)
+			final int wn = writeIndex + 1;
+			writeIndex = wn & ((wn - size) >> 31);
 			readindexL = (writeIndex - lastrateL);
 			if (readindexL<0) readindexL += size;
 			readindexR = (writeIndex - lastrateR);
@@ -105,8 +108,8 @@ public class DigitalDelay extends DelayBase {
 			indexFractL = readindexL - indexBaseL;
 			indexBaseR = Math.min((int)readindexR, under);
 			indexFractR = readindexR - indexBaseR;
-			final int indexBase1L = indexBaseL+1 < size ? indexBaseL+1 : 0;
-			final int indexBase1R = indexBaseR+1 < size ? indexBaseR+1 : 0;
+			final int indexBase1L = (indexBaseL + 1) & ((indexBaseL + 1 - size) >> 31);
+			final int indexBase1R = (indexBaseR + 1) & ((indexBaseR + 1 - size) >> 31);
 			valL0 = delayLineL[indexBaseL];
 			valL1 = delayLineL[indexBase1L];
 			valR0 = delayLineR[indexBaseR];

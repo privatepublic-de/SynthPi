@@ -9,7 +9,10 @@ public final class FastCalc {
 	}
 	
 	public static final float ensureRange(final float val, final float min, final float max) {
-		return val<min?min:(val>max?max:val);
+		// without a branch (fmin / fmax on the Pi; NaN passes as before): a
+		// clamp reached for the first time, a cutoff above 21.6 kHz on a high
+		// key, threw the filter's compiled code away (Pi 4B, 2026-12-20)
+		return Math.max(min, Math.min(max, val));
 	}
 
 	private static final float PI2 = (float) (2 * Math.PI);

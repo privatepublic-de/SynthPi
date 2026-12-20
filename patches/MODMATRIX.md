@@ -1,6 +1,6 @@
 # Modulation slots
 
-Design, 2026-12-20. Nothing here is built yet. The user's decisions are settled and are not reopened here: 12 slots with a via source, global targets from global sources only, the grid replaced by patch format 23 that sounds the same, depth on today's curve, five new sources, the Pi's MTX page as a list of slots, idle slots on another engine's controls, and the fifteen answers in "Decisions" at the end. Everything else is the proposed design.
+Design, 2026-12-20. **Phase 1 is built** (ba98e09, 2bec543, e86ca58): the engine core, patch format 23 and the old UI through `comm/MatrixCompat`; where it departs from this text, "Phase 1 as built" at the end says so. Phases 2 and 3 are not built. The user's decisions are settled and are not reopened here: 12 slots with a via source, global targets from global sources only, the grid replaced by patch format 23 that sounds the same, depth on today's curve, five new sources, the Pi's MTX page as a list of slots, idle slots on another engine's controls, and the fifteen answers in "Decisions" at the end. Everything else is the proposed design.
 
 Line numbers are from 33968f9. Java paths are relative to `src/main/java/de/privatepublic/pi/synth/`, web paths to `src/main/resources/webresources/`.
 
@@ -432,3 +432,19 @@ The user's answers to the questions of the first two drafts (1–11, then 12–1
 13. **Slots 1 and 2 only in the Inits and defaults.** Migrated patches list their real routings in plain column order, no placeholder slots, so a default CC may move a different routing in an old patch. ("Grid to slots", "Around the migration")
 14. **Re-voice every changed bank patch** after the migration (the deep pitch routings and the global-LFO ones the audit lists), so they sound as before wherever possible, as a step of phase 1 with before/after WAVs. ("Re-voicing the changed patches")
 15. **The Pi's slot list with the note strip open** is decided at the check on the Pi; the fallbacks are one scrolled column or the note strip hidden on the MTX page. ("The Pi's MTX page")
+
+## Phase 1 as built (2026-12-20)
+
+Where the build departs from the design above, or settles what it left open:
+
+- **The default CC map** moves slots 1 and 2 already in phase 1 (`P.SLOT1_DEPTH`, `SLOT2_DEPTH`; CC 22 / 25 in code, CC 31 / 79 in `default.map`). The map's other grid CCs (and learned ones) work on through the compatibility layer.
+- **Table columns:** 12, not 10: column 10 holds Random alone (what Excite reads at note-on, which ignores Amp Env, Gate and the Filter Envs), column 11 takes what nobody reads.
+- **A note table per voice** (`noteDep`) besides the chunk's: note-on and note-off run on the MIDI thread, so what is read then (Excite, Amp Attack and Time) has a table of its own and never races the audio thread's fill.
+- **The global LFOs' Rate** reads the last rendered voice's LFO Rate row, as it read that voice's sources before.
+- **LFO cells on Pitch 2 turn over** with their bipolar half (the "Pitch" section above; the polarity bullet's list counts Pitch 2 out only because it converts separately).
+- **The dead per-sample fallback** (`USE_BUFFER_PATH = false`, `processSample*`) is gone rather than ported.
+- **Random patches and the warm-up** still pick on the grid's cells and convert them (`GridSlots.cellsToSlots`), which keeps their random draws: `RandomReport 300 4242` gives the same counts as before.
+- **The audit's threshold:** a Pitch All conversion counts as a change of sound when old and new are more than 3 cents apart anywhere in the source's range. It lists the doc's eleven but Steel Guitar (2.9 cents); Steel Guitar was re-voiced anyway.
+- **Re-voicing** (`tools/revoice_format23.py`): a second slot from the same source via itself adds the squared term the linear law had (envelopes and the wheel exact at x = ½ and 1, LFOs at both ends of the swing); Tick Tock's two-value line takes a depth and a Tune offset; Tape Memory and Insectoids get LFO 1 → Delay Time via the wheel. By measurement, not by ear.
+- **Pi cost** (GrainBench, Pi 4B, 8 voices, buffer 64): +1 to +3 points of one core, most in VCA mode, where the gate's vactrol now runs too (Decision 5).
+

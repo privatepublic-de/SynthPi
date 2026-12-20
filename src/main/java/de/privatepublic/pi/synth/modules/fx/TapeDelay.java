@@ -81,14 +81,17 @@ public class TapeDelay extends DelayBase {
 		for (int i=0;i<bufferLen;i++) {
 			in1 = bufL[i];
 			in2 = bufR[i];
-			if (++writeIndex==size) writeIndex=0;
+			// past the end: 0, without a branch (the line's first wrap, ~2 s into a
+			// session, threw the compiled code away: Pi 4B, 2026-12-20)
+			final int wn = writeIndex + 1;
+			writeIndex = wn & ((wn - size) >> 31);
 			readindex = (writeIndex - lastrate);
 			if (readindex<0) readindex += size;
 			// a read position a hair below 0 plus the line length rounds to
 			// exactly the line length in float: clamp (crashed the audio thread)
 			indexBase = Math.min((int)readindex, under);
 			indexFract = readindex-indexBase;
-			final int indexBase1 = indexBase+1 < size ? indexBase+1 : 0;
+			final int indexBase1 = (indexBase + 1) & ((indexBase + 1 - size) >> 31);
 			valL0 = delayLineL[indexBase];
 			valL1 = delayLineL[indexBase1];
 			valR0 = delayLineR[indexBase];

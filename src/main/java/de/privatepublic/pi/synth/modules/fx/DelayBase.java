@@ -39,12 +39,14 @@ public abstract class DelayBase implements IProcessor, IControlProcessor, Cleara
 	 * ceiling, NaN 0.
 	 */
 	protected static float bound(final float x) {
-		if (x <= LINE_KNEE && x >= -LINE_KNEE) return x;
 		if (x != x) return 0f;
+		// without a branch on the knee: a loud tail passing it for the first
+		// time threw the delay's compiled code away (Pi 4B, 2026-12-20)
+		final float a = Math.min(Math.abs(x), 1e30f); // ±∞: the ceiling
+		final float over = Math.max(0f, a - LINE_KNEE);
 		final float room = LINE_CEILING - LINE_KNEE;
-		final float over = (x > 0 ? x : -x) - LINE_KNEE;
-		final float y = LINE_CEILING - room / (1 + over / room);
-		return x > 0 ? y : -y;
+		// a below the knee; above it KNEE + room·over / (room + over) = CEILING − room / (1 + over / room)
+		return Math.copySign(Math.min(a, LINE_KNEE) + room * over / (room + over), x);
 	}
 
 	/** Line length: 2 s for the free delay times as ever ({@link #FREE_SECONDS}),
