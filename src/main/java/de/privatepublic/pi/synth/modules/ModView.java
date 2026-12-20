@@ -42,15 +42,15 @@ public final class ModView {
 			ENV1 = ModMatrix.S_ENV1, ENV2 = ModMatrix.S_ENV2, WHEEL = ModMatrix.S_WHEEL, PRESS = ModMatrix.S_PRESS,
 			VEL = ModMatrix.S_VEL, KEY = ModMatrix.S_KEY, TURING = ModMatrix.S_TURING, AMP = ModMatrix.S_AMP_ENV,
 			RANDOM = ModMatrix.S_RANDOM, GATE = ModMatrix.S_GATE, FENV1 = ModMatrix.S_FILTER_ENV1,
-			FENV2 = ModMatrix.S_FILTER_ENV2, SOURCES = ModMatrix.SOURCES;
+			FENV2 = ModMatrix.S_FILTER_ENV2, DRIFT = ModMatrix.S_DRIFT, SOURCES = ModMatrix.SOURCES;
 	/** the voice's sources but the LFOs (an LFO Depth's first stage, the cutoff's additive part) */
-	private static final int[] NOT_LFOS = { ENV1, ENV2, WHEEL, PRESS, VEL, KEY, TURING, AMP, RANDOM, GATE, FENV1, FENV2 };
-	private static final int[] ALL = { LFO1, LFO2, ENV1, ENV2, WHEEL, PRESS, VEL, KEY, TURING, AMP, RANDOM, GATE, FENV1, FENV2 };
+	private static final int[] NOT_LFOS = { ENV1, ENV2, WHEEL, PRESS, VEL, KEY, TURING, AMP, RANDOM, GATE, FENV1, FENV2, DRIFT };
+	private static final int[] ALL = { LFO1, LFO2, ENV1, ENV2, WHEEL, PRESS, VEL, KEY, TURING, AMP, RANDOM, GATE, FENV1, FENV2, DRIFT };
 	/** the cutoff's additive part (Hz) and its factor */
-	private static final int[] CUT_ADD = { ENV1, ENV2, WHEEL, PRESS, VEL, KEY, AMP, RANDOM, GATE, FENV1, FENV2 };
+	private static final int[] CUT_ADD = { ENV1, ENV2, WHEEL, PRESS, VEL, KEY, AMP, RANDOM, GATE, FENV1, FENV2, DRIFT };
 	private static final int[] CUT_MUL = { LFO1, LFO2, TURING };
 	/** what Excite reads at note-on (ExciterOscillator.trigger) */
-	private static final int[] EXCITE_SOURCES = { LFO1, LFO2, WHEEL, VEL, KEY, TURING, RANDOM };
+	private static final int[] EXCITE_SOURCES = { LFO1, LFO2, WHEEL, VEL, KEY, TURING, RANDOM, DRIFT };
 	/** the global sources (the FX) */
 	private static final int[] GLOBALS = { LFO1, LFO2, WHEEL, PRESS, TURING };
 
@@ -190,6 +190,7 @@ public final class ModView {
 		s.set(GATE, v.gateValue());
 		s.set(FENV1, v.filter(1).viewEnv());
 		s.set(FENV2, v.filter(2).viewEnv());
+		s.set(DRIFT, v.driftValue());
 		// the vias now: (x + 1) / 2 for the bipolar ones, the LFOs as named, without their Depth
 		final float[] via = new float[SOURCES];
 		via[NONE] = 1;
@@ -218,6 +219,7 @@ public final class ModView {
 		s.set(KEY, -1, 1);
 		s.set(TURING, -1, 1);
 		s.set(RANDOM, -1, 1);
+		s.set(DRIFT, -1, 1);
 		s.via = null;
 		s.slots();
 		final float[] sum = new float[2];

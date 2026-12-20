@@ -132,6 +132,14 @@ public class AnalogSynthVoice {
 	 * sequence: that would move every later seed (and older reports). */
 	private final java.util.SplittableRandom rng;
 	private float random = 0f;
+	/** The Drift source: a slow wander of this voice, −1..1, smooth segments
+	 * of 2–5 s from one random value to the next, eased (smoothstep). It runs
+	 * while the voice plays and goes on where it was at the next note, never
+	 * restarted. A generator of its own, so Random's draws stay as they were. */
+	private final java.util.SplittableRandom driftRng;
+	private float drift, driftFrom, driftTo, driftT, driftInc;
+	/** Drift's segments: 0.2–0.5 per second */
+	private static final float DRIFT_HZ_LOW = .2f, DRIFT_HZ_HIGH = .5f;
 
 	/** OSC 1 in the given engine. */
 	private OscillatorBase osc1(final P.OscillatorMode mode) {
@@ -445,6 +453,13 @@ public class AnalogSynthVoice {
 		this.turing = turing;
 		rng = de.privatepublic.pi.synth.util.Seeds.repeatable() ? new java.util.SplittableRandom(0x52A9D0L + index)
 				: new java.util.SplittableRandom();
+		driftRng = de.privatepublic.pi.synth.util.Seeds.repeatable() ? new java.util.SplittableRandom(0xD21F70L + index)
+				: new java.util.SplittableRandom();
+		driftFrom = (float) (driftRng.nextDouble() * 2 - 1);
+		driftTo = (float) (driftRng.nextDouble() * 2 - 1);
+		driftT = (float) driftRng.nextDouble();
+		driftInc = driftIncrement(driftRng.nextDouble());
+		driftStep(0);
 		for (int src = ModMatrix.S_LFO1; src <= ModMatrix.S_TURING; src++) {
 			scale[src] = 1f; // their read sites multiply by the signal
 			noteScale[src] = 1f;
@@ -493,6 +508,7 @@ public class AnalogSynthVoice {
 	float keyNorm() { return keyNorm; }
 	float ampEnvValue() { return envelope.outValue; }
 	float randomValue() { return random; }
+	float driftValue() { return drift; }
 	float gateValue() { return lpgVactrol; }
 	float noteVelocity() { return noteVelocity; }
 	float turingValue() { return P.IS[P.TURING_KEY] ? turingOut : P.TURING_GLOBAL; }
@@ -613,6 +629,7 @@ public class AnalogSynthVoice {
 		sc[ModMatrix.S_GATE] = gate;
 		sc[ModMatrix.S_FILTER_ENV1] = fenv1;
 		sc[ModMatrix.S_FILTER_ENV2] = fenv2;
+		sc[ModMatrix.S_DRIFT] = drift;
 		v[ModMatrix.S_NONE] = 1f;
 		v[ModMatrix.S_LFO1] = (1f - lfoRaw) * .5f;
 		v[ModMatrix.S_LFO2] = (1f - lfo2Raw) * .5f;
@@ -628,10 +645,33 @@ public class AnalogSynthVoice {
 		v[ModMatrix.S_GATE] = gate;
 		v[ModMatrix.S_FILTER_ENV1] = fenv1;
 		v[ModMatrix.S_FILTER_ENV2] = fenv2;
+		v[ModMatrix.S_DRIFT] = (drift + 1f) * .5f;
 		vi[ModMatrix.S_NONE] = 1f;
 		for (int src = 1; src < ModMatrix.SOURCES; src++) {
 			vi[src] = 1f - v[src];
 		}
+	}
+
+	/** Drift's segment phase per frame for a rate drawn as 0..1 */
+	private static float driftIncrement(final double u) {
+		return (float) ((DRIFT_HZ_LOW + (DRIFT_HZ_HIGH - DRIFT_HZ_LOW) * u) / P.SAMPLE_RATE_HZ);
+	}
+
+	/** Drift moves on by {@code nframes}. A segment's end is taken without a
+	 * branch (it comes every few seconds: a branch the warm-up rarely sees
+	 * deoptimises the voice when it is first taken), so the next segment's
+	 * value and rate are drawn every chunk and kept only at its end. */
+	private void driftStep(final int nframes) {
+		final float t = driftT + driftInc * nframes;
+		final float end = (float) (int) t; // 1 at a segment's end, else 0 (t stays below 2)
+		final float next = (float) (driftRng.nextDouble() * 2 - 1);
+		final float nextInc = driftIncrement(driftRng.nextDouble());
+		driftFrom += end * (driftTo - driftFrom);
+		driftTo += end * (next - driftTo);
+		driftInc += end * (nextInc - driftInc);
+		final float u = t - end;
+		driftT = u;
+		drift = driftFrom + (driftTo - driftFrom) * u * u * (3f - 2f * u);
 	}
 
 	/** The Amp Env's Attack and Time factors from the matrix, sampled now
@@ -706,6 +746,7 @@ public class AnalogSynthVoice {
 		turingOut += (turingHeld - turingOut) * TuringMachine.lagCoef;
 		final float tm = P.IS[P.TURING_KEY] ? turingOut : P.TURING_GLOBAL;
 		P.TURING_VOICE = tm;
+		driftStep(nframes);
 		// this chunk's depths from the slots
 		sources(scale, via, viaInv, lfoVal0, lfo2Val0, modEnvelope.outValue, env2OutForMix, tm);
 		ModMatrix.fillVoice(dep, touched, scale, via, viaInv);

@@ -41,16 +41,16 @@ public final class ModMatrix {
 
 	public static final int S_NONE = 0, S_LFO1 = 1, S_LFO2 = 2, S_ENV1 = 3, S_ENV2 = 4, S_WHEEL = 5,
 			S_PRESS = 6, S_VEL = 7, S_KEY = 8, S_TURING = 9, S_AMP_ENV = 10, S_RANDOM = 11, S_GATE = 12,
-			S_FILTER_ENV1 = 13, S_FILTER_ENV2 = 14;
-	public static final int SOURCES = 15;
+			S_FILTER_ENV1 = 13, S_FILTER_ENV2 = 14, S_DRIFT = 15;
+	public static final int SOURCES = 16;
 	public static final String[] SOURCE_NAMES = { "None", "LFO 1", "LFO 2", "Env 1", "Env 2", "Wheel",
-			"Pressure", "Velocity", "Key", "Turing", "Amp Env", "Random", "Gate", "Filter Env 1", "Filter Env 2" };
+			"Pressure", "Velocity", "Key", "Turing", "Amp Env", "Random", "Gate", "Filter Env 1", "Filter Env 2", "Drift" };
 	/** bipolar sources (−1..1): a via takes them as (x + 1) / 2 */
 	public static final boolean[] BIPOLAR = { false, true, true, false, false, false, false, false, true, true,
-			false, true, false, false, false };
+			false, true, false, false, false, true };
 	/** global sources: the only ones a global target takes */
 	public static final boolean[] GLOBAL_SOURCE = { false, true, true, false, false, true, true, false, false, true,
-			false, false, false, false, false };
+			false, false, false, false, false, false };
 
 	// ---- table columns ----------------------------------------------------
 
@@ -211,7 +211,9 @@ public final class ModMatrix {
 			COL[s] = s <= S_TURING ? s - 1 : C_NEW;
 			SIGN[s] = s == S_LFO1 || s == S_LFO2 ? -1f : 1f;
 		}
+		// what Excite reads at note-on besides the grid's sources: Random and Drift
 		COL2[S_RANDOM] = C_RANDOM;
+		COL2[S_DRIFT] = C_RANDOM;
 		ROW_A[T_PITCH] = R_PITCH1;
 		ROW_B[T_PITCH] = R_PITCH2;
 		ROW_A[T_PITCH1] = R_PITCH1;

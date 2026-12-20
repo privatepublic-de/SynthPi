@@ -37,6 +37,7 @@ export const SOURCES = [
 	{ code: 12, name: "Gate" },
 	{ code: 13, name: "Filter Env 1" },
 	{ code: 14, name: "Filter Env 2" },
+	{ code: 15, name: "Drift", bipolar: true },
 ];
 const SOURCE_BY_CODE = new Map(SOURCES.map((s) => [s.code, s]));
 export const sourceName = (code) => (code ? SOURCE_BY_CODE.get(code)?.name ?? `Source ${code}` : "None");
@@ -127,8 +128,8 @@ export function targetGroups() {
 export const isGlobalTarget = (code) => code >= GLOBAL_BASE;
 export const isPitchTarget = (code) => code === T.PITCH || code === T.PITCH1 || code === T.PITCH2;
 
-/** what Excite reads at note-on (ExciterOscillator.trigger): the global LFOs, Turing, Wheel, Velocity, Key, Random */
-const EXCITE_READS = new Set([1, 2, 5, 7, 8, 9, 11]);
+/** what Excite reads at note-on (ExciterOscillator.trigger): the global LFOs, Turing, Wheel, Velocity, Key, Random, Drift */
+const EXCITE_READS = new Set([1, 2, 5, 7, 8, 9, 11, 15]);
 
 /**
  * Why a slot plays nothing now, or "" when it plays: another engine's
@@ -142,7 +143,7 @@ export function idleWhy(source, target) {
 		const osc = oscOf(target);
 		const now = engineOf(osc);
 		if (key !== now) return `OSC ${osc} plays ${OSC_ENGINES.find((e) => e.key === now).name} now`;
-		if (key === "exc" && kOf(target) === 0 && source && !EXCITE_READS.has(source)) return "Excite is read at note-on from LFOs, Turing, Wheel, Velocity, Key and Random";
+		if (key === "exc" && kOf(target) === 0 && source && !EXCITE_READS.has(source)) return "Excite is read at note-on from LFOs, Turing, Wheel, Velocity, Key, Random and Drift";
 		return "";
 	}
 	if (isGlobalTarget(target) && source && !isGlobalSource(source)) return "synth-wide targets (FX, Out Volume, Turing) take global sources only";

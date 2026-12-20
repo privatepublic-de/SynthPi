@@ -144,7 +144,7 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		float waveval = P.VALC[exciteIndex] + LFO.GLOBAL.bufferedValueAt(0) * P.VAL[P.MOD_AMOUNT_BASE] * nd[re + ModMatrix.C_LFO1]
 				+ LFO.GLOBAL2.bufferedValueAt(0) * P.VAL[P.LFO2_AMOUNT_BASE] * nd[re + ModMatrix.C_LFO2]
 				+ (P.IS[P.TURING_KEY] ? P.TURING_KEY_STEP : P.TURING_GLOBAL) * nd[re + ModMatrix.C_TURING]; // with Key: this note's step
-		// the wheel as it is, this note's velocity and key (set by super.trigger), Random
+		// the wheel as it is, this note's velocity and key (set by super.trigger), Random and Drift (column C_RANDOM)
 		waveval += P.VAL[P.MOD_WHEEL] * nd[re + ModMatrix.C_WHEEL] + noteVelocity * nd[re + ModMatrix.C_VEL]
 				+ keyNorm * nd[re + ModMatrix.C_KEY] + nd[re + ModMatrix.C_RANDOM];
 		waveval = waveval < -1 ? -1 : (waveval > 1 ? 1 : waveval);
