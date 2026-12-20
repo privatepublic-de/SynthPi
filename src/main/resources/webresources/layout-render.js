@@ -68,6 +68,7 @@ function fader(ctl, n, path = ctl.path, label = ctl.label, col = ctl.col) {
 		["data-bipolar", !!ctl.bipolar],
 		["data-server-label", !!ctl.serverLabel],
 		["data-mix", !!ctl.mix],
+		["data-cents", !!ctl.cents],
 		["data-steps", ctl.steps ? String(ctl.steps) : undefined],
 		["data-cap-glyphs", typeof ctl.glyphs === "string" ? ctl.glyphs : undefined],
 		["data-rest", ctl.rest ? String(ctl.rest) : undefined],

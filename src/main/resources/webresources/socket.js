@@ -45,8 +45,8 @@ class Socket {
 
 	/**
 	 * Right after a start the synth spends a while warming up (JIT) and
-	 * ignores input meanwhile: show that (body.warming, progress in
-	 * data-warmup) until /status says it's ready. One request a second, no
+	 * ignores input meanwhile: show that (body.warming, #warmup with its
+	 * progress) until /status says it's ready. One request a second, no
 	 * animation (repaints on the Pi starve the audio thread).
 	 */
 	async _watchWarmup() {
@@ -63,15 +63,38 @@ class Socket {
 					st = null; // older server or gone: the socket's own handling covers it
 				}
 				if (!st || st.state === "ready") break;
-				body.dataset.warmup = st.state === "warming" ? `${Math.round(st.progress * 100)} %` : "";
+				this._showWarmup(st.state === "warming" ? st.progress : 0);
 				body.classList.add("warming");
 				await new Promise((res) => setTimeout(res, 1000));
 			}
 		} finally {
 			body.classList.remove("warming");
-			delete body.dataset.warmup;
+			this._warmupBox?.remove();
+			this._warmupBox = null;
 			this._warmupWatch = false;
 		}
+	}
+
+	/** The warm-up's box: a row of cells lit up to the progress (0..1), and
+	 * the per cent. Changed once a second, no transition. */
+	_showWarmup(progress) {
+		const CELLS = 24;
+		let box = this._warmupBox;
+		if (!box) {
+			box = this._warmupBox = document.createElement("div");
+			box.id = "warmup";
+			box.setAttribute("role", "progressbar");
+			box.setAttribute("aria-label", "Warming up");
+			box.setAttribute("aria-valuemin", "0");
+			box.setAttribute("aria-valuemax", "100");
+			box.innerHTML = `<div class="wh"><span>Warming up</span><b></b></div><div class="wc">${"<i></i>".repeat(CELLS)}</div><p>The controls respond once it's done.</p>`;
+			document.body.appendChild(box);
+		}
+		const pc = Math.round(progress * 100);
+		box.setAttribute("aria-valuenow", String(pc));
+		box.querySelector("b").textContent = `${pc} %`;
+		const lit = Math.round(progress * CELLS);
+		box.querySelectorAll(".wc i").forEach((c, i) => c.classList.toggle("on", i < lit));
 	}
 
 	/** Send a parameter update or any other path=value message. */

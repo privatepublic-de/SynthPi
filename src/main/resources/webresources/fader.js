@@ -230,6 +230,20 @@ class TouchFader {
 			}
 			this.cap.insertAdjacentHTML("beforebegin", ticks);
 		}
+		if (el.dataset.cents !== undefined) {
+			// a fine tune in cents (±100 at the ends, the quartic curve of
+			// P.detuneCents): a scale at 1, 10 and 50 cents either way, where
+			// the cap's centre sits at those values; the cap hollow (fader.css)
+			el.classList.add("cents");
+			let marks = "";
+			for (const c of [1, 10, 50]) {
+				const half = Math.pow(c / 100, 0.25) / 2;
+				for (const t of [0.5 + half, 0.5 - half]) {
+					marks += `<span class="tf-cent c${c}" style="--t:${t.toFixed(4)}"></span>`;
+				}
+			}
+			this.cap.insertAdjacentHTML("beforebegin", marks);
+		}
 		// a ghost fader's reason, shown in its emptied track while inactive (fader.css)
 		if (el.dataset.why) {
 			const why = document.createElement("span");

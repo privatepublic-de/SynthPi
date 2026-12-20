@@ -153,8 +153,10 @@ public class SynthPiAudioClient implements AudioClient {
 	private void jitWarmup() {
 		log.info("JIT warmup...");
 		warmupBuffers = 0;
+		warmupShown = 0f;
 		warmupExpected = WARMUP_FIXED_BUFFERS + WARMUP_BUFFERS_PER_PATCH * PresetHandler.patchCount()
-				+ 3 * SETTLE_TOUR_BUFFERS + 850; // usually three settle tours, the delay wrap
+				+ WARMUP_TIMED_BUFFERS_128 * 128 / P.SAMPLE_BUFFER_SIZE
+				+ warmupWrapBuffers() + 3 * SETTLE_TOUR_BUFFERS; // the delay wrap, usually three settle tours
 		STATE = STATE_WARMING;
 		final long t0 = System.nanoTime();
 		final float[] snapshot = P.VAL.clone();
@@ -300,9 +302,11 @@ public class SynthPiAudioClient implements AudioClient {
 		P.setDirectly(P.DELAY_TYPE, 1f);
 		P.setDirectly(P.DELAY_WET, .3f);
 		noteAll(warm, chord, ShortMessage.NOTE_ON);
-		renderBuffers(warm, buffers, wL, wR, (int) Math.ceil(2.2 * P.SAMPLE_RATE_HZ / P.SAMPLE_BUFFER_SIZE));
+		renderBuffers(warm, buffers, wL, wR, warmupWrapBuffers() - SETTLE_RELEASED_BUFFERS);
 		noteAll(warm, chord, ShortMessage.NOTE_OFF);
 		renderBuffers(warm, buffers, wL, wR, SETTLE_RELEASED_BUFFERS);
+		log.info("JIT warmup sections done: {} buffers, {} estimated (buffer {})", warmupBuffers,
+				warmupExpected - 3 * SETTLE_TOUR_BUFFERS, P.SAMPLE_BUFFER_SIZE);
 		long lastNanos = Long.MAX_VALUE / 2; // the first tour never matches
 		for (int tour = 1; tour <= SETTLE_TOURS_MAX; tour++) {
 			final long before = timed ? jit.getTotalCompilationTime() : 0;
@@ -1110,12 +1114,24 @@ public class SynthPiAudioClient implements AudioClient {
 	 * Buffers the warm-up renders besides the patch run (random rounds and
 	 * the per-mode sections), and per patch in the patch run. Only used for
 	 * the progress shown while warming up: update the first from the
-	 * "JIT warmup complete" log line when the warm-up changes.
+	 * "JIT warmup sections done" log line when the warm-up changes (its
+	 * buffers less the patches, less the timed part below).
 	 */
-	private static final int WARMUP_FIXED_BUFFERS = 9424 + 2 * 160 + 1212 + 2430 + 1392; // measured 2026-12-12, with FM; + Granular 2026-12-17; + West, Gate 2026-12-20 (counted at buffer 64)
+	private static final int WARMUP_FIXED_BUFFERS = 16057; // measured 2026-12-20, with the slot tour: the sections before the settle tours, less the patches and the timed part
+	/** The part of those sections that renders a fixed time, not a fixed
+	 * count: twice the buffers at 64 frames (644 at 128, 2026-12-20) */
+	private static final int WARMUP_TIMED_BUFFERS_128 = 644;
 	private static final int WARMUP_BUFFERS_PER_PATCH = 32;
 	private static volatile int warmupBuffers = 0;
 	private static int warmupExpected = 1;
+	/** The highest progress reported: a fourth settle tour runs past the
+	 * estimate, and the bar then holds rather than going back */
+	private static volatile float warmupShown = 0f;
+
+	/** Buffers of the digital delay's wrap before the settle tours (warmupSettle) */
+	private static int warmupWrapBuffers() {
+		return (int) Math.ceil(2.2 * P.SAMPLE_RATE_HZ / P.SAMPLE_BUFFER_SIZE) + SETTLE_RELEASED_BUFFERS;
+	}
 
 	/** True while the warm-up runs: UI and MIDI input are ignored then. */
 	public static boolean isWarmingUp() {
@@ -1126,7 +1142,9 @@ public class SynthPiAudioClient implements AudioClient {
 	public static float warmupProgress() {
 		if (STATE == STATE_READY) return 1f;
 		if (STATE == STATE_STARTING) return 0f;
-		return Math.min(0.99f, warmupBuffers / (float) Math.max(1, warmupExpected));
+		final float p = Math.min(0.99f, warmupBuffers / (float) Math.max(1, warmupExpected));
+		if (p > warmupShown) warmupShown = p;
+		return warmupShown;
 	}
 
 	public static volatile float LOAD = 0;
