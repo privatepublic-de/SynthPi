@@ -707,6 +707,8 @@ public class P {
 	public static final int ADD2_STRETCH = 186;
 	public static final int ADD1_COMB = 187;
 	public static final int ADD2_COMB = 188;
+	// 189–192: Additive's old picks, what its two grid columns modulated:
+	// no path since the slots (patch format 23), read by its migration only
 	public static final int ADD1_WAVE_DEST = 189;
 	public static final int ADD2_WAVE_DEST = 190;
 	public static final int ADD1_PW_DEST = 191;
@@ -1242,10 +1244,6 @@ public class P {
 		OSC_PATH[ADD2_STRETCH] = "/osc/2/add/stretch";
 		OSC_PATH[ADD1_COMB] = "/osc/1/add/comb";
 		OSC_PATH[ADD2_COMB] = "/osc/2/add/comb";
-		OSC_PATH[ADD1_WAVE_DEST] = "/osc/1/add/wavedest";
-		OSC_PATH[ADD2_WAVE_DEST] = "/osc/2/add/wavedest";
-		OSC_PATH[ADD1_PW_DEST] = "/osc/1/add/pwdest";
-		OSC_PATH[ADD2_PW_DEST] = "/osc/2/add/pwdest";
 		OSC_PATH[ADD1_SHIMMER] = "/osc/1/add/shimmer";
 		OSC_PATH[ADD2_SHIMMER] = "/osc/2/add/shimmer";
 		OSC_PATH[ADD1_CONTOUR] = "/osc/1/add/contour";

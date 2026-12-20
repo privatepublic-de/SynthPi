@@ -84,10 +84,6 @@ public class FancyParam {
 		NAME[P.ADD2_STRETCH] = "Osc 2 Stretch";
 		NAME[P.ADD1_COMB] = "Osc 1 Comb";
 		NAME[P.ADD2_COMB] = "Osc 2 Comb";
-		NAME[P.ADD1_WAVE_DEST] = "Osc 1 Wave Mod Target";
-		NAME[P.ADD2_WAVE_DEST] = "Osc 2 Wave Mod Target";
-		NAME[P.ADD1_PW_DEST] = "Osc 1 PW Mod Target";
-		NAME[P.ADD2_PW_DEST] = "Osc 2 PW Mod Target";
 		NAME[P.ADD1_CONTOUR] = "Osc 1 Spectral Contour";
 		NAME[P.ADD2_CONTOUR] = "Osc 2 Spectral Contour";
 		NAME[P.ADD1_SHIMMER] = "Osc 1 Partial Shimmer";
