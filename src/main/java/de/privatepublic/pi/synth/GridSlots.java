@@ -8,8 +8,7 @@ import de.privatepublic.pi.synth.modules.mod.ModMatrix;
  * target columns, 174 depth parameters) and how its cells become routing
  * slots (format 23, {@link ModMatrix}). One place for the conversion, used
  * by the migration ({@link PresetHandler}), the audit (tools.PatchMigrate),
- * the old UI's compatibility layer (comm.MatrixCompat), the random patches
- * and the JIT warm-up.
+ * the settings' learned CCs, the random patches and the JIT warm-up.
  *
  * <p>A cell's value converts to a slot depth with the same effect: the
  * plain-curve cells onto the quartic curve, LFO and Turing depths turned

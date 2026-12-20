@@ -147,12 +147,6 @@ public class FancyParam {
 		NAME[P.MOD_AMOUNT_BASE] = "LFO Depth";
 		NAME[P.MOD_LFO_TYPE] = "LFO Type";
 		NAME[P.MOD_LFO_RESET] = "Reset LFO on Key";
-		NAME[P.MOD_FILTER1_AMOUNT] = "LFO > Filter1";
-		NAME[P.MOD_FILTER2_AMOUNT] = "LFO > Filter2";
-		NAME[P.MOD_PITCH_AMOUNT] = "LFO > Pitch";
-		NAME[P.MOD_PITCH2_AMOUNT] = "LFO > Pitch2";
-		NAME[P.MOD_WAVE1_AMOUNT] = "LFO > Waveform 1";
-		NAME[P.MOD_WAVE2_AMOUNT] = "LFO > Waveform 2";
 		NAME[P.LFO2_RATE] = "LFO 2 Frq";
 		NAME[P.LFO2_AMOUNT_BASE] = "LFO 2 Depth";
 		NAME[P.LFO2_TYPE] = "LFO 2 Type";
@@ -172,23 +166,11 @@ public class FancyParam {
 		NAME[P.FILTER2_ENV_SYNC] = "Filter 2 Env. Sync";
 		NAME[P.AMP_ENV_SYNC] = "Amp Env. Sync";
 		NAME[P.DELAY_SYNC] = "Delay Sync";
-		NAME[P.MOD_LFO2_FILTER1_AMOUNT] = "LFO 2 > Filter1";
-		NAME[P.MOD_LFO2_FILTER2_AMOUNT] = "LFO 2 > Filter2";
-		NAME[P.MOD_LFO2_PITCH_AMOUNT] = "LFO 2 > Pitch";
-		NAME[P.MOD_LFO2_PITCH2_AMOUNT] = "LFO 2 > Pitch2";
-		NAME[P.MOD_LFO2_WAVE1_AMOUNT] = "LFO 2 > Waveform 1";
-		NAME[P.MOD_LFO2_WAVE2_AMOUNT] = "LFO 2 > Waveform 2";
 		NAME[P.MOD_ENV1_A] = "Mod Env. Attack";
 		NAME[P.MOD_ENV1_D] = "Mod Env. Decay";
 		NAME[P.MOD_ENV1_S] = "Mod Env. Sustain";
 		NAME[P.MOD_ENV1_R] = "Mod Env. Release";
 		NAME[P.MOD_ENV1_LOOP] = "Mod Env. Loop Mode";
-		NAME[P.MOD_ENV1_PITCH_AMOUNT] = "Mod Env. > Pitch";
-		NAME[P.MOD_ENV1_PITCH2_AMOUNT] = "Mod Env. > Pitch2";
-		NAME[P.MOD_ENV1_WAVE_AMOUNT] = "Mod Env. > Waveform";
-		NAME[P.MOD_ENV1_NOISE_AMOUNT] = "Mod Env. > Noise";
-		NAME[P.MOD_ENV1_AM_AMOUNT] = "Mod Env. > Ringmod";
-		NAME[P.MOD_VOL_AMOUNT] = "LFO > Volume";
 		
 		// filters
 		NAME[P.FILTER1_TYPE] = "Filter1 Type"; 
@@ -670,35 +652,9 @@ public class FancyParam {
 			if (Math.abs(cents) < 0.05f) cents = 0; // not "-0.0 ¢"
 			result = (Math.abs(cents) < 9.95f ? FORMAT_FLOAT.format(cents) : FORMAT_INT.format(Math.round(cents)))+" ¢";
 			break;
-		case P.MOD_PITCH2_AMOUNT:
-		case P.MOD_LFO2_PITCH2_AMOUNT:
-		case P.MOD_TURING_PITCH2_AMOUNT:
-		case P.MOD_ENV1_PITCH2_AMOUNT:
-		case P.MOD_ENV2_PITCH2_AMOUNT:
-		case P.MOD_PRESS_PITCH2_AMOUNT:
-		case P.MOD_KEY_PITCH2_AMOUNT:
-		case P.MOD_WHEEL_PITCH2_AMOUNT: {
-			// Pitch 2 reads as semitones at source 1 (P.PITCH2_OCTAVES), cents
-			// below one (vibrato); as the UI's matrix.js pitch2Text
-			final float pc = (value-.5f)*2;
-			final float st = Math.signum(pc)*pc*pc*pc*pc*P.PITCH2_OCTAVES*12;
-			if (Math.abs(st) < 0.995f) {
-				final int ct = Math.round(st * 100);
-				result = ct == 0 ? "0" : (ct > 0 ? "+" : "-") + Math.abs(ct) + " ¢";
-			}
-			else result = signedPercent(st) + " st";
-			break;
-		}
 		case P.FILTER1_ENV_DEPTH:
 		case P.FILTER2_ENV_DEPTH:
-		case P.MOD_ENV1_NOISE_AMOUNT:
-		case P.MOD_ENV1_PITCH_AMOUNT:
-		case P.MOD_ENV1_WAVE_AMOUNT:
-		case P.MOD_FILTER1_AMOUNT:
-		case P.MOD_FILTER2_AMOUNT:
-		case P.MOD_WAVE1_AMOUNT:
-		case P.MOD_PITCH_AMOUNT:
-			// quartic (VALXC) depths, in per cent of full depth as the UI shows them
+			// quartic (VALXC), in per cent of full depth as the UI shows it
 			result = quarticPercent(value);
 			break;
 		case P.OSC_1_2_MIX:

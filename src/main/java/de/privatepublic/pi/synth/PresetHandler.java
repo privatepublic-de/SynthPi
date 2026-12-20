@@ -1708,7 +1708,7 @@ public class PresetHandler {
 			try {
 				JSONArray ja = settings.getJSONArray(K.PREF_MIDI_CC_MAPPING_LIST.key());
 				for (int i=0;i<ja.length();i++) {
-					MidiHandler.getMidiMappings()[i] = ja.getInt(i);
+					MidiHandler.getMidiMappings()[i] = ccTarget(i, ja.getInt(i));
 				}
 			} catch (JSONException | ArrayIndexOutOfBoundsException e) {
 				log.warn("Error reading midi mappings", e);
@@ -1716,6 +1716,17 @@ public class PresetHandler {
 		}
 	}
 	
+	/** A stored CC mapping as it is now: a CC on a cell of the old grid
+	 * (patch format 22) is gone with the grid, but for the two the default
+	 * map moved: LFO 1 on Cutoff 1 and on Pitch are slots 1 and 2. */
+	private static int ccTarget(final int cc, final int index) {
+		if (index <= 0 || index >= P.PARAM_STORE_SIZE || !GridSlots.isCell(index)) return index;
+		if (index == P.MOD_FILTER1_AMOUNT) return P.SLOT1_DEPTH;
+		if (index == P.MOD_PITCH_AMOUNT) return P.SLOT2_DEPTH;
+		log.info("MIDI CC {} was learned on a cell of the old modulation grid: dropped (route it in a slot and learn the slot's depth)", cc);
+		return P.UNUSED;
+	}
+
 	public static void updateAndSaveSettings(String jsonString) {
 		updateSettings(jsonString);
 		saveSettings();

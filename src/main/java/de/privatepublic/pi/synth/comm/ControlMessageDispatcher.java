@@ -376,34 +376,11 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 					if (pi != null) {
 						int i = pi;
 						final float pval = Float.valueOf(parts[1]);
-						if (i == P.ADD1_WAVE_DEST || i == P.ADD1_PW_DEST || i == P.ADD2_WAVE_DEST || i == P.ADD2_PW_DEST) {
-							MatrixCompat.beforePick(i, pval); // the old UI's picks move their column's slots
-						}
 						P.set(i, pval);
 						if (i==P.OSC2_TUNING || i==P.OSC2_TUNING_FINE || i==P.OSC1_TUNING || i==P.OSC1_TUNING_FINE) {
 							MidiHandler.sendPitchBendNotification();
 						}
 						update(session, i);
-					}
-					else {
-						// the old matrix UI's cells, on the slots (MatrixCompat)
-						final int cell = MatrixCompat.cellOf(parts[0]);
-						if (cell >= 0) {
-							final float cval;
-							try {
-								cval = Float.parseFloat(parts[1]);
-							} catch (NumberFormatException e) {
-								break;
-							}
-							if (!MatrixCompat.write(cell, cval)) {
-								// refused: the cell goes back to what it showed
-								if (session != null && session.isOpen()) {
-									session.sendText(parts[0] + "=" + P.TARGET_VAL[cell] + "\n", Callback.NOOP);
-								}
-								sendToAll("/patch/notice=All " + ModMatrix.SLOTS + " slots are used\n");
-							}
-							update(session, cell);
-						}
 					}
 				}
 				break;
@@ -417,8 +394,8 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 	private final float[] slotSent = new float[ModMatrix.SLOTS * ModMatrix.FIELDS];
 
 	/** Value and label of every slot field that changed since it was last
-	 * sent, apart from {@code except} (sent anyway): the old UI's cells move
-	 * slots behind its back. */
+	 * sent, apart from {@code except} (sent anyway): /command/slot sets a
+	 * whole slot and announces one field. */
 	private String slotChanges(final int except) {
 		final StringBuilder b = new StringBuilder();
 		synchronized (slotSent) {
@@ -461,7 +438,6 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 		synchronized (slotSent) {
 			for (int i = 0; i < slotSent.length; i++) slotSent[i] = P.TARGET_VAL[P.SLOT_FIRST + i];
 		}
-		completeMsg.append(MatrixCompat.refresh(true)); // the old matrix UI's cells
 		// meta data
 		completeMsg.append("/config/performancedata="+P.HTTP_SEND_PERFORMACE_DATA+"\n");
 		final boolean modified = P.isPatchModified();
@@ -510,8 +486,8 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 		// all osc-aware thingys are updated with value and label, matching websocket session only gets label update
 		String labelMsg = createLabelMessage(paramIndex);
 		String labelAndValueMsg = createValueAndLabelMessage(paramIndex);
-		// slots changed through the old UI's cells, and the cells' views of the slots
-		final String matrix = slotChanges(paramIndex) + MatrixCompat.refresh(false);
+		// the slot fields /command/slot set besides this one
+		final String matrix = slotChanges(paramIndex);
 		labelMsg += matrix;
 		labelAndValueMsg += matrix;
 		final boolean modified = P.isPatchModified();

@@ -744,10 +744,6 @@ public class MidiHandler {
 				break;
 			}
 		}
-		if (paramIndex == 0) {
-			// a cell of the old matrix UI (MatrixCompat): its index, as learned before
-			paramIndex = Math.max(0, MatrixCompat.cellOf(path));
-		}
 		if (paramIndex > 0) {
 			learnParameterIndex = paramIndex;
 			isLearnMode = true;
