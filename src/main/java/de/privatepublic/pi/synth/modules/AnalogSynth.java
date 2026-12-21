@@ -607,7 +607,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 					}
 				}
 			}
-			Key pk = Key.pressKey(noteNo, selectedVoice);
+			Key pk = Key.pressKey(noteNo, selectedVoice, vel);
 			if (isMono) {
 				if (Key.pressedKeyCount()>1) {
 					selectedVoice.triggerFreq(noteNo, pk.frequency, vel, timeStamp); // legato mode
@@ -635,10 +635,10 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 			Key releasedKey = Key.releaseKey(noteNo);
 			if (isMono && Key.pressedKeyCount()>0) {
 				Key tk = Key.lastKey();
-				// back to a key still held; not when the note that sounds is that
+				// back to a key still held, at the velocity it was played with; not when the note that sounds is that
 				// key's already (an older key let go), which struck it again
 				if (tk.midiNoteNumber != tk.voice.lastMidiNote) {
-					tk.voice.triggerFreq(tk.midiNoteNumber, tk.frequency, 1, timeStamp);
+					tk.voice.triggerFreq(tk.midiNoteNumber, tk.frequency, tk.velocity, timeStamp);
 					lastTriggeredFrequency = tk.frequency;
 				}
 			}
@@ -694,6 +694,8 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		public int midiNoteNumber;
 		public float frequency;
 		public AnalogSynthVoice voice;
+		/** 0..1, after the velocity curve */
+		public float velocity;
 
 		private static final int MAX_KEYS = P.POLYPHONY_MAX + 4;
 		private static final Key[] KEY_POOL = new Key[MAX_KEYS];
@@ -705,11 +707,12 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 			}
 		}
 
-		public static Key pressKey(int midiNo, AnalogSynthVoice voice) {
+		public static Key pressKey(int midiNo, AnalogSynthVoice voice, float velocity) {
 			final int slot = keyCount < MAX_KEYS ? keyCount++ : MAX_KEYS - 1;
 			final Key k = KEY_POOL[slot];
 			k.midiNoteNumber = midiNo;
 			k.voice = voice;
+			k.velocity = velocity;
 			k.frequency = P.MIDI_NOTE_FREQUENCY_HZ[midiNo];
 			return k;
 		}
