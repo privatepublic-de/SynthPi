@@ -319,10 +319,12 @@ public final class Freeverb implements IProcessor, Clearable {
             final int len = preDelayLine.length;
             for (int i = 0; i < buffersize; i++) {
                 preDelayLine[preDelayIdx] = (inL[i] + inR[i]) * again;
+                // both wraps without an if (see PlateReverb.process)
                 int r = preDelayIdx - preDelay;
-                if (r < 0) r += len;
+                r += len & (r >> 31);
                 inScratch[i] = preDelayLine[r];
-                if (++preDelayIdx == len) preDelayIdx = 0;
+                final int nx = preDelayIdx + 1;
+                preDelayIdx = nx - (len & ((len - 1 - nx) >> 31));
             }
         }
 

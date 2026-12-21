@@ -604,8 +604,13 @@ public class ModalOscillator extends OscillatorBase implements IPitchBendReceive
 			// OSC 1 drive: the cap holds the modes wide while the key is down;
 			// after it they ring out by Damping (their output weight kept)
 			final boolean capQ = ext && gt;
-			// the coefficients only when something they depend on moved
-			final int nm = freq == cFreq && geo == cGeo && bright == cBright && dampC == cDamp && cap == cCap && bow == cBow
+			// the coefficients only when something they depend on moved further
+			// than can be heard: pitch 0.17 ¢, Brightness and Damping .001 (Q by
+			// ≤ 3 % in the top mode, < 1 % in the low ones). Compared exactly,
+			// Contour and vibrato recomputed all 32 modes every block (~3 % of a
+			// Pi 4B core for 8 voices); the states follow the gain, so a step is smooth
+			final int nm = Math.abs(freq - cFreq) <= cFreq * FREQ_TOL && Math.abs(bright - cBright) <= CTL_TOL
+					&& Math.abs(dampC - cDamp) <= CTL_TOL && geo == cGeo && cap == cCap && bow == cBow
 					&& capQ == cCapQ ? cModes : computeFilters(freq, geo, bright, dampC, cap, capQ, bow);
 			// Position: ½ + ½ cos(2π·pos·i) by recurrence, once per block
 			final float c = 2f * FastCalc.sin2pi(pos + .25f); // 2 cos(2π pos), pos 0..1
@@ -736,6 +741,8 @@ public class ModalOscillator extends OscillatorBase implements IPitchBendReceive
 	private int live = MODES;
 	/** the bow lines / the tube still hold an older note */
 	private boolean bowDirty = true, tubeDirty = true;
+	/** how far pitch (relative) and Brightness / Damping may move before the coefficients follow */
+	private static final float FREQ_TOL = 1e-4f, CTL_TOL = 1e-3f;
 	/** what the coefficients were last worked out for, and how many modes play */
 	private float cFreq = Float.NaN, cGeo, cBright, cDamp, cCap;
 	private boolean cBow, cCapQ;

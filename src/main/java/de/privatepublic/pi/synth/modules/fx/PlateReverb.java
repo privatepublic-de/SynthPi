@@ -192,10 +192,14 @@ public final class PlateReverb implements IProcessor, Clearable {
 			final int plen = preDelayLine.length;
 			for (int i = 0; i < n; i++) {
 				preDelayLine[preDelayIdx] = (L[i] + R[i]) * INPUT_GAIN;
+				// both wraps without an if: the warm-up never runs a pre-delay
+				// to its line's end, and the first wrap in play threw the
+				// plate's compiled code away (Pi 4B, 2026-12-21)
 				int r = preDelayIdx - preDelay;
-				if (r < 0) r += plen;
+				r += plen & (r >> 31);
 				monoIn[i] = preDelayLine[r];
-				if (++preDelayIdx == plen) preDelayIdx = 0;
+				final int nx = preDelayIdx + 1;
+				preDelayIdx = nx - (plen & ((plen - 1 - nx) >> 31));
 			}
 		}
 
