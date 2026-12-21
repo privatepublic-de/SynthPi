@@ -333,7 +333,7 @@ public final class ParamFuzz {
 			v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.MODAL);
 			v[P.AMP_ENV_S] = 1;
 			v[P.MODAL2_EXCITER] = ModalOscillator.exciterValue(ModalOscillator.BOW, true);
-			v[P.MODAL2_DAMPING] = .95f;
+			v[P.MODAL2_DAMPING] = .05f; // a long ring (up = more damping)
 			v[P.MODAL2_BRIGHTNESS] = 1;
 			v[P.MODAL2_GEOMETRY] = .27f;
 			v[P.MODAL2_META] = 1;

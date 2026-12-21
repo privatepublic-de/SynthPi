@@ -1763,7 +1763,7 @@ public class P {
 			for (int o = 0; o < 2; o++) {
 				d[MODAL1_GEOMETRY + o] = .6f;
 				d[MODAL1_BRIGHTNESS + o] = .6f;
-				d[MODAL1_DAMPING + o] = .7f;
+				d[MODAL1_DAMPING + o] = .3f; // up = more damping: ~6 s
 				d[MODAL1_POSITION + o] = .3f;
 				d[MODAL1_TIMBRE + o] = .6f;
 				d[MODAL1_CONTOUR + o] = .5f;

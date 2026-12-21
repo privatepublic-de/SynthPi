@@ -88,9 +88,10 @@ public class ModalOscillator extends OscillatorBase implements IPitchBendReceive
 		return n + " " + Math.round(Math.max(0, Math.min(1, g)) * 100);
 	}
 
-	/** How long the fundamental rings at Damping v (60 dB, Brightness aside), in seconds */
+	/** How long the fundamental rings at the Damping fader's v (60 dB, Brightness aside), in
+	 * seconds: 0 rings longest, 1 is a thud */
 	public static float ringSeconds(final float v) {
-		final double q = 500 * SR_SCALE * Math.pow(10, 3.2 * Math.max(0, Math.min(1, v)));
+		final double q = 500 * SR_SCALE * Math.pow(10, 3.2 * (1 - Math.max(0, Math.min(1, v))));
 		return (float) (6.908 * q / (Math.PI * P.SAMPLE_RATE_HZ));
 	}
 
@@ -353,7 +354,9 @@ public class ModalOscillator extends OscillatorBase implements IPitchBendReceive
 		// the controls with their matrix rows, at the buffer's end
 		final float geoCtl = ModMatrix.sum01(P.VAL[geometryIx], d, row(ModMatrix.O_MODAL + ModMatrix.K_MODAL_GEOMETRY), sv);
 		final float brightCtl = ModMatrix.sum01(P.VAL[brightnessIx], d, row(ModMatrix.O_MODAL + ModMatrix.K_MODAL_BRIGHTNESS), sv);
-		final float dampCtl = ModMatrix.sum01(P.VAL[dampingIx], d, row(ModMatrix.O_MODAL + ModMatrix.K_MODAL_DAMPING), sv);
+		// Damping: up is more damping (a shorter ring); inside, Elements' sense
+		// (how long it rings), so the fader and its matrix row are turned round here
+		final float dampCtl = 1f - ModMatrix.sum01(P.VAL[dampingIx], d, row(ModMatrix.O_MODAL + ModMatrix.K_MODAL_DAMPING), sv);
 		final float posCtl = ModMatrix.sum01(P.VAL[positionIx], d, row(ModMatrix.O_MODAL + ModMatrix.K_MODAL_POSITION), sv);
 		final float timbreCtl = ModMatrix.sum01(P.VAL[timbreIx], d, row(ModMatrix.O_MODAL + ModMatrix.K_MODAL_TIMBRE), sv);
 		final float meta = Math.max(0f, Math.min(1f, P.VAL[metaIx])); // NaN → 0

@@ -436,7 +436,7 @@ A modal resonator after Mutable Instruments Elements (design and measurements: `
 |---|---|---|
 | `/osc/n/modal/geometry` | Elements' `lut_stiffness`: below .25 the partials squeeze (plate, gong), .25–.3 harmonic (string, tube), .3–.9 stretched 0.01·10^(2.005·(g−.3)/.6) − .01 (stiff string, bar), above .9 up to 2 (bell, glass). Partials at .6: 1, 2.18, 3.54, 5.07; .75: 1, 2.62, 4.84, 7.63. Label: a name and the value | .6 |
 | `/osc/n/modal/brightness` | Q loss per mode: (b(2−b)·.85 + .15), b reduced by up to 20 % near Geometry 0; × the Contour | .6 |
-| `/osc/n/modal/damping` | Q = 1 + f·q, q = 750·10^(3.2·v) (every mode the same bandwidth): the fundamental rings 34 ms (0) … 6 s (.7) … 54 s (1) to −60 dB (the label) | .7 |
+| `/osc/n/modal/damping` | up = more damping (Elements' knob turned round): Q = 1 + f·q, q = 750·10^(3.2·(1 − v)) (every mode the same bandwidth): the fundamental rings 54 s (0) … 6 s (.3) … 34 ms (1) to −60 dB (the label); its matrix row the same way (+ = shorter) | .3 |
 | `/osc/n/modal/position` | mode i weighted ½ + ½·cos(2π·pos·i): .5 = odd partials only (label "½ Odd") | .3 |
 | `/osc/n/modal/exciter` | OSC 1: `round(v·4)` Mallet, Pluck, Rain, Blow, Bow; OSC 2: `round(v·5)`, the same and OSC 1 (its signal, an Exciter's ×4 undone, clamped ±2) | 0 (Mallet) |
 | `/osc/n/modal/timbre` | the exciter's lowpass: 32 Hz · 10^(2.7·t) × √(note / 261.63 Hz) (half key tracking); Bow × (.4 + .6·Brightness) | .6 |

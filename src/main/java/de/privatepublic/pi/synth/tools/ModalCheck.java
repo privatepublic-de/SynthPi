@@ -63,10 +63,10 @@ public class ModalCheck {
 		System.out.println();
 		System.out.println("== OSC 1 (VA saw) as OSC 2's exciter, OSC 2 alone, C3: RMS dB rel. Init VA over 1.5–2 s; in tune / +5 ¢ / vibrato");
 		for (float damp : new float[] { 0f, .3f, .6f, .8f, 1f }) {
-			System.out.printf("  Damping %.1f (%s): ", damp, FancyMs(ModalOscillator.ringSeconds(damp)));
+			System.out.printf("  Damping %.1f (%s): ", 1 - damp, FancyMs(ModalOscillator.ringSeconds(1 - damp)));
 			for (int k = 0; k < 3; k++) {
 				final float[] v = modal(ModalOscillator.EXT, true);
-				v[P.MODAL2_DAMPING] = damp;
+				v[P.MODAL2_DAMPING] = 1 - damp; // the fader: up = more damping
 				v[P.MODAL2_GEOMETRY] = .27f;
 				// +5 ¢: OSC 1's Fine (VALXC × 100 ¢)
 				if (k == 1) v[P.OSC1_TUNING_FINE] = .5f + .5f * (float) Math.pow(.05, .25);
@@ -80,10 +80,10 @@ public class ModalCheck {
 		System.out.println();
 		System.out.println("== OSC 1 drive: ring-out after note-off (time to fall 40 dB), C3, Amp Env release long; Width 0 / ½ / 1");
 		for (float damp : new float[] { .2f, .4f, .6f, .8f, 1f }) {
-			System.out.printf("  Damping %.1f (%s):", damp, FancyMs(ModalOscillator.ringSeconds(damp)));
+			System.out.printf("  Damping %.1f (%s):", 1 - damp, FancyMs(ModalOscillator.ringSeconds(1 - damp)));
 			for (float width : new float[] { 0f, .5f, 1f }) {
 				final float[] v = modal(ModalOscillator.EXT, true);
-				v[P.MODAL2_DAMPING] = damp;
+				v[P.MODAL2_DAMPING] = 1 - damp;
 				v[P.MODAL2_GEOMETRY] = .27f;
 				v[P.MODAL2_META] = width;
 				v[P.AMP_ENV_R] = 1;
@@ -126,7 +126,7 @@ public class ModalCheck {
 		}
 		{
 			final float[] v = modal(ModalOscillator.EXT, true);
-			v[P.MODAL2_DAMPING] = 1;
+			v[P.MODAL2_DAMPING] = 0; // the longest ring
 			v[P.MODAL2_META] = 0;
 			v[P.OSC_GAIN] = 1;
 			check("OSC 1 drive, Damping 1, Width 0, full level", render(v, new int[] { 24, 60, 103 }, 4.0));

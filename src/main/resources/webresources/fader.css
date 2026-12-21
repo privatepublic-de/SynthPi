@@ -1454,6 +1454,11 @@ body.notestrip-open .page[data-page="fx"] .mod {
 .tf[data-osc="/osc/mix"].to-first .tf-fill {
   background: color-mix(in srgb, var(--engine1) 58%, var(--track));
 }
+/* Modal's Exciter on its last step, OSC 1 (OSC 1's signal strikes the
+   body): the cap in OSC 1's engine's colour (--v is 1 only there) */
+.tf[data-osc="/osc/2/modal/exciter"] .tf-cap {
+  background: color-mix(in oklab, var(--engine1) calc(min(max((var(--v, 0) - 0.9) * 1000%, 0%), 100%)), var(--color));
+}
 .tf-cap {
   position: absolute;
   left: calc(-1 * var(--tf-cap));

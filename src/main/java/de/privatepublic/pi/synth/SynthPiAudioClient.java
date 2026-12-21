@@ -893,7 +893,7 @@ public class SynthPiAudioClient implements AudioClient {
 			renderBuffers(warm, buffers, wL, wR, fmDecayFloorBuffers());
 			noteAll(warm, chord, ShortMessage.NOTE_OFF);
 			P.set(P.MODAL2_CONTOUR, .5f);
-			P.set(P.MODAL2_DAMPING, .3f);
+			P.set(P.MODAL2_DAMPING, .7f); // a short ring (up = more damping)
 			P.set(P.SLOT2_DEPTH, .5f); // no vibrato
 			for (final int[] notes : new int[][] {chord, low, high}) {
 				noteAll(warm, notes, ShortMessage.NOTE_ON);

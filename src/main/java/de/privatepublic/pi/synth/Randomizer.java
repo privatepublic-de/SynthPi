@@ -261,7 +261,7 @@ public class Randomizer {
 				final int e = wild ? RANDOM.nextInt(5) : struck ? strikes[RANDOM.nextInt(strikes.length)] : long_[RANDOM.nextInt(long_.length)];
 				P.setDirectly(P.MODAL1_EXCITER + i, ModalOscillator.exciterValue(e, i == 1));
 				P.setDirectly(P.MODAL1_GEOMETRY + i, wild ? fullRange() : enable(.3f) ? range(.25f, .3f) : range(.05f, .9f));
-				P.setDirectly(P.MODAL1_DAMPING + i, wild ? fullRange() : range(struck ? .45f : .6f, .9f));
+				P.setDirectly(P.MODAL1_DAMPING + i, wild ? fullRange() : range(.1f, struck ? .55f : .4f)); // up = more damping
 				P.setDirectly(P.MODAL1_BRIGHTNESS + i, wild ? fullRange() : range(.3f, .85f));
 				P.setDirectly(P.MODAL1_POSITION + i, enable(.15f) ? .5f : range(.08f, .45f));
 				P.setDirectly(P.MODAL1_TIMBRE + i, wild ? fullRange() : range(.35f, .85f));
