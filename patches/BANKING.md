@@ -16,7 +16,7 @@ A bank holds 128 slots. MIDI Bank Select (CC 0) picks the bank:
 | CC 0 | Bank | Contents |
 |---|---|---|
 | 0 | F1 | Factory: the current bank, slots 0–111 sounds, 112–127 templates (below) |
-| 1 | F2 | Factory, opened 2026-12-21 when F1 was full: slots 0–3, four of the Modal patches |
+| 1 | F2 | Factory, opened 2026-12-21 when F1 was full: slots 0–3, four of the Modal patches; 4–28, the user patches of the Pi, taken in the same day |
 | 2–3 | F3–F4 | Factory, reserved for growth |
 | 4–11 | U1–U8 | User |
 | 12–127 | — | none: a program change there is treated like an empty slot |
