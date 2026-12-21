@@ -387,8 +387,15 @@ public class SynthPiAudioClient implements AudioClient {
 				// another engine on either side while the chord is held
 				P.setModes(modes[(mode.ordinal() + 1) % modes.length], modes[(mode.ordinal() + fx + 2) % modes.length]);
 				renderBuffers(warm, buffers, wL, wR, SETTLE_SWITCHED_BUFFERS);
+				// every other segment the chord is struck again and let go while the
+				// new notes wait for the old ones' fade (AnalogSynthVoice.pendingTrigger)
+				final int again = segment % 2;
+				if (again == 1) {
+					noteAll(warm, chord, ShortMessage.NOTE_ON);
+					renderBuffers(warm, buffers, wL, wR, again);
+				}
 				noteAll(warm, chord, ShortMessage.NOTE_OFF);
-				renderBuffers(warm, buffers, wL, wR, SETTLE_RELEASED_BUFFERS);
+				renderBuffers(warm, buffers, wL, wR, SETTLE_RELEASED_BUFFERS - again);
 			}
 		}
 	}

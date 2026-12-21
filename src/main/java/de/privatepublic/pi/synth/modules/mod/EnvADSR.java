@@ -160,7 +160,7 @@ public class EnvADSR {
 		this.trigger = trigger;
 		if (outValue>ZERO_THRESHOLD) {
 			releaseFrom = value;
-			releaseCoeff = initStep(value, ZERO_THRESHOLD, QUEUE_MILLIS);
+			releaseCoeff = releaseStep(value, QUEUE_MILLIS);
 			state = State.QUEUE;	
 		}
 		else {
@@ -177,7 +177,10 @@ public class EnvADSR {
 		if (striking) return;
 		if (state==State.ATTACK || state==State.DECAY || state==State.DECAY_LOOP || state==State.HOLD) {
 			releaseFrom = value;
-			releaseCoeff = initStep(value, ZERO_THRESHOLD, time(conf.release(), timeScale));
+			// at the start level no sample of the note has been rendered yet: the
+			// step of a full release, since the audio thread may be raising the
+			// level right now (it held there for good, audibly)
+			releaseCoeff = releaseStep(value > ZERO_THRESHOLD ? value : 1f, time(conf.release(), timeScale));
 			state = State.RELEASE;
 		}
 	}
@@ -186,7 +189,7 @@ public class EnvADSR {
 	public void kill() {
 		if (state != State.REST) {
 			releaseFrom = value;
-			releaseCoeff = initStep(value, ZERO_THRESHOLD, KILL_MILLIS);
+			releaseCoeff = releaseStep(value, KILL_MILLIS);
 			state = State.RELEASE;
 		}
 	}
@@ -239,6 +242,13 @@ public class EnvADSR {
 	    return (float) ((Math.log(Math.max(levelEnd, ZERO_THRESHOLD)) - Math.log(Math.max(levelCurrent, ZERO_THRESHOLD))) / (releaseTime/1000 * P.SAMPLE_RATE_HZ));
 	}
 	
+	/** A fall to nothing from {@code level}, always a step a float can take:
+	 * from the end level itself, or a hair above it, the step was 0 or
+	 * rounded away, and the voice was never free again, not even by a kill. */
+	private static float releaseStep(final float level, final float millis) {
+		return Math.min(initStep(level, ZERO_THRESHOLD, millis), -MIN_STEP);
+	}
+
 	/** a stage's time in ms: its fader times the matrix factor, within the faders' range */
 	private static float time(final float fader, final float scale) {
 		return Math.min(Math.max(MAX_TIME_MILLIS * fader * scale, MIN_TIME_MILLIS), MAX_TIME_MILLIS);
@@ -273,6 +283,8 @@ public class EnvADSR {
 	private static final float KILL_MILLIS = 15;
 	
 	private static final float ZERO_THRESHOLD = (float) 1.0E-4;
+	/** more than a float's rounding (2^-23 of its value at most), far below any real release's step */
+	private static final float MIN_STEP = 1.5e-7f;
 	
 	@SuppressWarnings("unused")
 	private static final Logger log = LoggerFactory.getLogger(EnvADSR.class);

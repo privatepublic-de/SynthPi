@@ -1,5 +1,6 @@
 package de.privatepublic.pi.synth.modules;
 
+import java.lang.invoke.VarHandle;
 import java.util.Arrays;
 
 import org.slf4j.Logger;
@@ -241,6 +242,12 @@ public class AnalogSynthVoice {
 			env2.noteOn(P.IS[P.MOD_ENV2_VEL_SENS] ? pendingVelocity : 1);
 			if (P.IS[P.MOD_LFO_RESET]) lfo.reset();
 			if (P.IS[P.LFO2_RESET]) lfo2.reset();
+			// let go while it waited for the old note to fade: the envelopes
+			// weren't running yet and ignored the note-off, so the note hung.
+			// The fence pairs with noteOff's (another thread): one of the two
+			// sees the other's write. The warm-up's settle tours take this too.
+			VarHandle.fullFence();
+			if (released) noteOff();
 		}
 	};
 	
@@ -746,6 +753,7 @@ public class AnalogSynthVoice {
 	public void noteOff() {
 		released = true;
 		releasedI = 1;
+		VarHandle.fullFence(); // before the envelope's state is read: see pendingTrigger
 		final boolean strike = envelope.isStriking();
 		fillNoteDepths();
 		scaleAmpEnv(noteVelocity);
