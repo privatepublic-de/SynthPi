@@ -15,7 +15,7 @@ import { socket } from "./socket.js";
 import * as modal from "./modal.js";
 import { isKiosk } from "./kiosk.js";
 import { initOnScreenKeyboard } from "./osk.js";
-import { OSC_ENGINES, ENGINE_PATHS, modeKeyOf } from "./layout.js";
+import { ENGINES_SHOWN, OSC_ENGINES, ENGINE_PATHS, modeKeyOf } from "./layout.js";
 import { InitPicker } from "./initpicker.js";
 import { BankGrid, FACTORY_BANKS, USER_BANKS, isUserBank, onNumbering, parsePlace, setFromZero, slotLabel } from "./banks.js";
 
@@ -1092,13 +1092,13 @@ const FILTER_TABS = [
 
 // Chips sit on one grid of GRID_COLUMNS columns and two rows, the same in
 // the list filter and the save dialog, so a tag is always in the same spot.
-// Type fills it row by row (7 + 7); the other facets stand in pairs, one
-// above the other: opposites where there are some (Bright over Dark).
+// Type fills it row by row (7 + 7); the other facets but the engines stand in pairs,
+// one above the other: opposites where there are some (Bright over Dark).
 const GRID_COLUMNS = 7;
 const PAIR_ORDER = {
 	character: ["Bright", "Dark", "Clean", "Dirty", "Warm", "Metallic", "Airy", "Hollow"],
 	behaviour: ["Punchy", "Slow", "Rhythmic", "Evolving", "Expressive"],
-	auto: [...OSC_ENGINES.filter((e) => !e.silent).map((e) => e.name), "Mono", "Glide"],
+	auto: [...ENGINES_SHOWN.filter((e) => !e.silent).map((e) => e.name), "Mono", "Glide"],
 };
 
 /** Types by name, the same in the list's headers and the chips; Template
@@ -1120,7 +1120,8 @@ function displayOrder(vocab, facet) {
 
 /** One band of chips for a filter tab ("type", "sound", "engine"), placed on
  * the shared grid. `make(facet, tag)` returns the chip element. Sound puts
- * Plays at the right edge; Engine puts Mono and Glide there. */
+ * Plays at the right edge; Engine puts Mono and Glide there,
+ * its engines row by row. */
 function tagBand(vocab, key, make) {
 	const band = document.createElement("div");
 	band.className = `tag-band tag-band-${key}`;
@@ -1155,7 +1156,10 @@ function tagBand(vocab, key, make) {
 	} else if (key === "engine") {
 		const tags = displayOrder(vocab, "auto");
 		const engines = tags.filter((t) => t !== "Mono" && t !== "Glide");
-		pairs("auto", engines, 1);
+		// the engines read along the rows, as in the Init picker: a family stays together
+		const cols = Math.ceil(engines.length / 2);
+		engines.forEach((tag, i) => chip("auto", tag, 1 + (i % cols), 1 + Math.floor(i / cols)));
+		lastCol = cols;
 		const voice = tags.filter((t) => t === "Mono" || t === "Glide");
 		pairs("auto", voice, right(voice.length));
 	}

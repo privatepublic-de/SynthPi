@@ -46,18 +46,22 @@
   --color: var(--tint-fx);
   color: var(--color);
 }
-/* each engine has its colour, so the eight tell apart at a glance: VA keeps the old OSC gold. Hues spread round the
-   wheel (45° 90° 172° 228° 322°, Granular 270°, West 5° and Modal 200° in the widest gaps), each at least 7:1 under the
-   cap's dark text; OSC_ENGINES order (P.OscillatorMode) */
+/* each engine has its colour, so the eight tell apart at a glance. The hues
+   go round the wheel in display order (layout.js ENGINES_SHOWN), 36° a step
+   within a family, 60° between families: oscillators warm (VA's gold 85°,
+   West 49°, FM 13°), spectra and recordings violet to blue (Additive 313°,
+   Table 277°, Granular 241°), physical models green (Exciter 181°, Modal
+   145°). OKLCH, all at lightness .8, chroma .118 or what sRGB holds; each at
+   least 9:1 under the cap's dark text */
 :root {
-  --eng-blep: #e9c46a;
-  --eng-wt: #a9d46c;
-  --eng-add: #f08cc8;
-  --eng-exc: #5ed3c5;
-  --eng-fm: #94a6ff;
-  --eng-gran: #c99cf5;
-  --eng-west: #f4877d;
-  --eng-modal: #74c7f0;
+  --eng-blep: #e1b85e;
+  --eng-west: #fba678;
+  --eng-fm: #ff9ea8;
+  --eng-add: #d8a7f4;
+  --eng-wt: #adb8ff;
+  --eng-gran: #78c7ff;
+  --eng-exc: #54d6c2;
+  --eng-modal: #8cd28e;
   --eng-off: #a39d96; /* Off: a quiet grey, no hue of its own */
 }
 /* one per oscillator, its engine's (fader.js wireOscBlocks) */
@@ -94,17 +98,6 @@ body {
   --color: var(--engine2);
   color: var(--color);
 }
-/* every engine in the drop-down is named in its colour, so the choice shows
-   before it's made; the current one is filled with it */
-.enginepick .pick-menu [data-value="0"] { --eng: var(--eng-blep); }
-.enginepick .pick-menu [data-value="1"] { --eng: var(--eng-wt); }
-.enginepick .pick-menu [data-value="2"] { --eng: var(--eng-add); }
-.enginepick .pick-menu [data-value="3"] { --eng: var(--eng-exc); }
-.enginepick .pick-menu [data-value="4"] { --eng: var(--eng-fm); }
-.enginepick .pick-menu [data-value="5"] { --eng: var(--eng-gran); }
-.enginepick .pick-menu [data-value="6"] { --eng: var(--eng-west); }
-.enginepick .pick-menu [data-value="7"] { --eng: var(--eng-modal); }
-.enginepick .pick-menu [data-value="8"] { --eng: var(--eng-off); }
 /* Off: the oscillator's block holds the word alone, in its middle */
 .mod.oscblock[data-engine="off"] {
   position: relative;
@@ -915,13 +908,42 @@ body[data-osc-sel="1"] .oscblock[data-osc-n="2"] { grid-column: 6 / span 3; }
 .oscblock:not(.core) .enginepick .caret {
   display: none;
 }
+/* the engines' drop-down: a row each, its drawing in the engine's colour, a
+   line between families; the current one is filled with its colour */
 .fui .enginepick .pick-menu {
   left: 0;
   right: auto;
-  min-width: 128px;
+  width: 168px;
+  gap: 0;
 }
 .fui .enginepick .pick-menu button {
-  color: var(--eng);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  height: 42px;
+  padding: 0 10px;
+}
+.enginepick .pick-menu hr {
+  flex: none;
+  width: auto;
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--track);
+  border: 0;
+}
+.enginepick .pick-menu svg {
+  flex: none;
+  width: 32px;
+  height: 18px;
+  fill: none;
+  stroke: var(--eng);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.enginepick .pick-menu button.on svg {
+  stroke: currentColor;
 }
 .fui .enginepick .pick-menu button.on {
   background: var(--eng);
@@ -4996,7 +5018,7 @@ body.connecting #idle-screen {
   display: grid;
   gap: 8px;
 }
-.fui .init-engines { grid-template-columns: repeat(4, 1fr); } /* seven engines: four and three */
+.fui .init-engines { grid-template-columns: repeat(4, 1fr); } /* eight engines in two rows */
 .fui .init-styles { grid-template-columns: repeat(3, 1fr); }
 .fui .init-engine,
 .fui .init-style {
@@ -5010,16 +5032,8 @@ body.connecting #idle-screen {
   border-radius: 6px;
   cursor: pointer;
 }
-/* the engine's name in its colour, like the OSC page's Engine buttons */
+/* the engine's name in its colour, like its block on the OSC page */
 .fui .init-engine { color: var(--eng); }
-.fui .init-engine[data-engine="blep"] { --eng: var(--eng-blep); }
-.fui .init-engine[data-engine="wt"] { --eng: var(--eng-wt); }
-.fui .init-engine[data-engine="add"] { --eng: var(--eng-add); }
-.fui .init-engine[data-engine="exc"] { --eng: var(--eng-exc); }
-.fui .init-engine[data-engine="fm"] { --eng: var(--eng-fm); }
-.fui .init-engine[data-engine="gran"] { --eng: var(--eng-gran); }
-.fui .init-engine[data-engine="west"] { --eng: var(--eng-west); }
-.fui .init-engine[data-engine="modal"] { --eng: var(--eng-modal); }
 .fui .init-engine.on {
   color: #1a1715;
   background: var(--eng);

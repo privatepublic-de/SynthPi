@@ -6,7 +6,7 @@
 
 import { socket } from "./socket.js";
 import * as modal from "./modal.js";
-import { OSC_ENGINES, modeKeyOf } from "./layout.js";
+import { ENGINES_SHOWN, OSC_ENGINES, modeKeyOf } from "./layout.js";
 
 const STYLE_SLOT = 120;
 const STYLE_COUNT = 8;
@@ -21,15 +21,16 @@ export class InitPicker {
 		if (!this.win) return;
 		this.engineRow = this.win.querySelector(".init-engines");
 		this.styleRow = this.win.querySelector(".init-styles");
-		OSC_ENGINES.forEach((e, i) => {
+		ENGINES_SHOWN.forEach((e) => {
 			if (e.silent) return; // Off has no Init
 			const b = document.createElement("button");
 			b.type = "button";
 			b.className = "init-engine";
 			b.dataset.engine = e.key;
+			b.dataset.index = e.index;
 			b.setAttribute("role", "radio");
 			b.textContent = e.name;
-			b.addEventListener("click", () => this._pickEngine(i));
+			b.addEventListener("click", () => this._pickEngine(e.index));
 			this.engineRow.appendChild(b);
 		});
 		this._renderStyles();
@@ -95,9 +96,10 @@ export class InitPicker {
 	}
 
 	_mark() {
-		this.engineRow?.querySelectorAll(".init-engine").forEach((b, i) => {
-			b.classList.toggle("on", i === this.engine);
-			b.setAttribute("aria-checked", i === this.engine);
+		this.engineRow?.querySelectorAll(".init-engine").forEach((b) => {
+			const on = Number(b.dataset.index) === this.engine;
+			b.classList.toggle("on", on);
+			b.setAttribute("aria-checked", on);
 		});
 		this.styleRow?.querySelectorAll(".init-style").forEach((b) => {
 			const on = this.style !== null && Number(b.dataset.slot) === this.style;

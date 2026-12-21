@@ -11,7 +11,7 @@
 // (modsources.js) read it.
 
 import { socket } from "./socket.js";
-import { OSC_ENGINES, engineOf, MT, oscTarget } from "./layout.js";
+import { ENGINES_SHOWN, OSC_ENGINES, engineOf, MT, oscTarget } from "./layout.js";
 
 export const SLOTS = 12;
 export const CODE_MAX = 1023;
@@ -117,7 +117,7 @@ export function targetGroups() {
 	const osc = (n) => {
 		const now = engineOf(n);
 		// an engine an oscillator can't take (layout.js hiddenEngines): no targets of it there
-		const keys = [now, ...ENGINE_KEYS.filter((k) => k !== now && !OSC_ENGINES.find((e) => e.key === k)[n === 1 ? "osc2Only" : "osc1Only"])];
+		const keys = [now, ...ENGINES_SHOWN.filter((e) => e.key !== now && !e.silent && !e[n === 1 ? "osc2Only" : "osc1Only"]).map((e) => e.key)];
 		return keys.map((key) => ({ title: `OSC ${n}`, engine: key, now: key === now, codes: ENGINE_TARGETS[key].map((_t, k) => oscTarget(n, key, k)) }));
 	};
 	return [

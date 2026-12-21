@@ -128,6 +128,34 @@ export const OSC_ENGINES = [
 	{ key: "off", name: "Off", silent: true },
 ];
 const OSC_MODES = OSC_ENGINES.map((e) => e.key);
+/** The engines as the lists show them: by family (shaped oscillators, spectra
+ * and recordings, physical models, Off), each leading to the next; the colours
+ * follow it round the wheel (fader.css --eng-*). Display only: OSC_ENGINES'
+ * order is what values, slot codes and Init commands count by. `glyph`: the
+ * engine's drawing in its drop-down, a path in a 32 × 18 box. */
+const ENGINE_FAMILIES = [
+	{
+		blep: "M2 15L16 3V15L30 3V15", // saw
+		west: "M2 9C4 1 6 1 8 6S11 8 13 3S16 15 19 15S21 9 23 12S27 17 30 9", // a folded sine
+		fm: "M2 9C4 0 7 0 9 9S12 18 14 9S15 0 17 9S18 18 20 9S22 0 24 9S28 18 30 9", // a sine swept in frequency
+	},
+	{
+		add: "M4 16V2M10 16V6M16 16V9M22 16V11M28 16V13", // partials
+		wt: "M2 13L8 5L14 13M10 9L16 5L22 13M18 9L24 5L30 13", // waves behind each other
+		gran: "M3 9V9.1M8 5V13M13 8V10M18 2V16M23 6V12M28 8V10", // grains
+	},
+	{
+		exc: "M2 9L4 3L6.5 16L9 5L11 11.5L13.5 2.5L16 14L18.5 6.5L21 11.5L23.5 7.5L26 10L28 8.5L30 9", // the noise burst that excites the string
+		modal: "M2 9C3 -2 6 -2 7.5 9S11 17 13 9S16 4 18 9S21 12.5 23 9S26 8.5 30 9", // struck, ringing out
+	},
+	{ off: "M10 9H22" },
+];
+/** OSC_ENGINES in display order, each with its `index` there (what its value
+ * counts), its glyph, and `first` where a family starts */
+export const ENGINES_SHOWN = ENGINE_FAMILIES.flatMap((family) => Object.entries(family).map(([key, glyph], i) => {
+	const index = OSC_MODES.indexOf(key);
+	return { ...OSC_ENGINES[index], index, glyph, first: i === 0 };
+}));
 /** each oscillator's engine parameter (OSC 1's path is older than OSC 2's) */
 export const ENGINE_PATHS = { 1: "/osc/mode", 2: "/osc/2/mode" };
 /** an engine parameter's value as its engine key */

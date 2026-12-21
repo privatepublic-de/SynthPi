@@ -13,7 +13,7 @@ import { initPatches } from "./patches.js";
 import { initSettings } from "./settings.js";
 import { initTempo } from "./tempo.js";
 import { isDepth, depthText, depthLabel, curvedText } from "./matrix.js";
-import { ENGINE_PATHS, engineOf, modeKeyOf } from "./layout.js";
+import { ENGINES_SHOWN, ENGINE_PATHS, engineOf, modeKeyOf } from "./layout.js";
 import { buildFaderPages, buildDeskPanes } from "./layout-render.js";
 import { initLearn } from "./learn.js";
 import { initKeyboard } from "./keyboard.js";
@@ -812,10 +812,17 @@ class PickChip {
 		this.menu.className = "pick-menu";
 		// data-hide: options this one can't take (layout.js hiddenEngines); the values keep their places
 		const hide = new Set((el.dataset.hide || "").split(",").filter((x) => x !== "").map(Number));
-		this.options.forEach((opt, i) => {
+		// the engines come by family, each with its drawing (layout.js ENGINES_SHOWN)
+		const rows = el.classList.contains("enginepick") ? ENGINES_SHOWN : this.options.map((name, index) => ({ name, index }));
+		rows.forEach(({ name, index: i, key, glyph, first }) => {
 			if (hide.has(i)) return;
+			if (first && this.menu.childElementCount) this.menu.appendChild(document.createElement("hr"));
 			const b = document.createElement("button");
-			b.textContent = opt;
+			b.textContent = name;
+			if (glyph) {
+				b.dataset.engine = key;
+				b.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 32 18" aria-hidden="true"><path d="${glyph}"/></svg>`);
+			}
 			b.dataset.value = i;
 			b.addEventListener("click", (e) => {
 				e.stopPropagation();
