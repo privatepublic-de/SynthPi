@@ -178,10 +178,17 @@ public class AnalogSynthVoice {
 	/** The oscillators that play this voice's note: another one than the
 	 * current engine's means the engine changed under it (takeOver). */
 	private OscillatorBase playing1 = osc1_blep, playing2 = osc2_blep;
-	/** Voices that may still change engine in this audio buffer (set by
-	 * AnalogSynth.process). One each: a string's burst is a whole note start,
-	 * sixteen of them in one buffer would run over its deadline. */
-	static int takeOversLeft = 0;
+	/** Where this voice's thread keeps its budget of engine take-overs in
+	 * AnalogSynth.TAKEOVERS (one per thread and buffer, set by AnalogSynth.process):
+	 * a string's burst is a whole note start, sixteen of them in one buffer
+	 * would run over its deadline. */
+	int takeOverSlot = 0;
+	/** 1 when this chunk's process got past the rest test and set its LFOs'
+	 * inputs: the global pair then reads this voice's if it is the last one
+	 * (AnalogSynth.globalsFromLastVoice; reset there each chunk) */
+	int rendered = 0;
+	/** what the global pair reads of the last voice rendered */
+	LFO voiceLfo() { return lfo; }
 
 	/** A legato note: FM, Granular and West take the new pitch only
 	 * (operators, grains and playhead, phases run on), Modal strikes its
@@ -194,22 +201,35 @@ public class AnalogSynthVoice {
 		else if (osc == gran && osc == playing) gran.legato(frequency, velocity);
 		else if (osc == west && osc == playing) west.legato(frequency, velocity);
 		else if (osc == modal && osc == playing) modal.legato(frequency, velocity);
-		else osc.trigger(frequency, velocity);
+		else {
+			osc.glideFrom = AnalogSynth.lastTriggeredFrequency;
+			osc.trigger(frequency, velocity);
+		}
 	}
 
 	private float pendingFreq;
 	private float pendingVelocity;
+	/** A queued note's Glide start and Turing step, taken at its note-on (in
+	 * the order notes are played: two voice threads start queued notes in
+	 * either order), applied when its voice is free */
+	private float pendingGlideFrom;
+	private float pendingStep;
+	private boolean pendingKey;
 	private final Runnable pendingTrigger = new Runnable() {
 		@Override
 		public void run() {
 			final OscillatorBase osc1 = osc1(P.VAL_OSC1_MODE);
 			final OscillatorBase osc2 = osc2(P.VAL_OSC2_MODE);
 			noteVelocity = pendingVelocity;
-			if (P.IS[P.TURING_KEY]) keyStep(false); // the voice was sounding
+			if (pendingKey) { // the voice was sounding: as keyStep(false), the step taken at note-on
+				turingHeld = pendingStep;
+				if (P.VAL[P.TURING_LAG] <= 0) turingOut = turingHeld;
+			}
 			final float octs = (float)(Math.log(pendingFreq / 440.0) / Math.log(2.0)) / 4f;
 			keyNorm = octs < -1f ? -1f : (octs > 1f ? 1f : octs);
 			random = (float) (rng.nextDouble() * 2 - 1);
 			fillNoteDepths();
+			osc1.glideFrom = osc2.glideFrom = pendingGlideFrom;
 			osc1.trigger(pendingFreq, pendingVelocity);
 			osc2.trigger(pendingFreq, pendingVelocity);
 			playing1 = osc1;
@@ -222,7 +242,6 @@ public class AnalogSynthVoice {
 			env2.noteOn(P.IS[P.MOD_ENV2_VEL_SENS] ? pendingVelocity : 1);
 			if (P.IS[P.MOD_LFO_RESET]) lfo.reset();
 			if (P.IS[P.LFO2_RESET]) lfo2.reset();
-			AnalogSynth.lastTriggeredFrequency = pendingFreq;
 		}
 	};
 	
@@ -573,6 +592,7 @@ public class AnalogSynthVoice {
 			final OscillatorBase osc2 = osc2(P.VAL_OSC2_MODE);
 			random = (float) (rng.nextDouble() * 2 - 1);
 			fillNoteDepths();
+			osc1.glideFrom = osc2.glideFrom = AnalogSynth.lastTriggeredFrequency;
 			osc1.trigger(frequency, velocity);
 			osc2.trigger(frequency, velocity);
 			playing1 = osc1;
@@ -590,6 +610,10 @@ public class AnalogSynthVoice {
 		else {
 			pendingFreq = frequency;
 			pendingVelocity = velocity;
+			pendingGlideFrom = AnalogSynth.lastTriggeredFrequency;
+			AnalogSynth.lastTriggeredFrequency = frequency;
+			pendingKey = P.IS[P.TURING_KEY];
+			if (pendingKey) pendingStep = turing.keyStep();
 			envelope.queueNoteOn(velocity, pendingTrigger);
 		}
 	}
@@ -754,8 +778,8 @@ public class AnalogSynthVoice {
 		final OscillatorBase osc2 = osc2(mode2);
 		// An oscillator whose engine changed while this note plays: the new one
 		// takes the note over, or is silent until this voice's turn (a few ms)
-		if ((osc1 != playing1 || osc2 != playing2) && takeOversLeft > 0) {
-			takeOversLeft--;
+		if ((osc1 != playing1 || osc2 != playing2) && AnalogSynth.TAKEOVERS[takeOverSlot] > 0) {
+			AnalogSynth.TAKEOVERS[takeOverSlot]--;
 			if (osc1 != playing1) osc1.takeOver(playing1);
 			if (osc2 != playing2) osc2.takeOver(playing2);
 			playing1 = osc1;
@@ -771,16 +795,16 @@ public class AnalogSynthVoice {
 		// the Turing machine as this voice sees it (oscillators, filters, LFO rates read it from P)
 		turingOut += (turingHeld - turingOut) * TuringMachine.lagCoef;
 		final float tm = P.IS[P.TURING_KEY] ? turingOut : P.TURING_GLOBAL;
-		P.TURING_VOICE = tm;
+		lfo.turing = lfo2.turing = tm; // its oscillators and LFO rates read it from its LFOs
 		// this chunk's depths from the slots
 		sources(scale, via, viaInv, lfoVal0, lfo2Val0, modEnvelope.outValue, env2OutForMix, tm);
 		ModMatrix.fillVoice(dep, touched, scale, via, viaInv);
 		final float[] d = dep;
 		// Per-voice effective LFO amounts: base knob + additive modulations (each
 		// LFO's amount also by both LFOs, from the amounts without those terms),
-		// clamped to [0, 1]. Written to P.MOD_AMOUNT_COMBINED /
-		// MOD2_AMOUNT_COMBINED so all oscillator inner loops (which hoist them at
-		// the start of processBuffer) pick up this voice's values.
+		// clamped to [0, 1]. Kept on the voice's LFOs (amount1 / amount2): its
+		// oscillators read them from there, not from P, since two threads
+		// render voices at once.
 		final int r1 = ModMatrix.R_LFO1_DEPTH * ModMatrix.W, r2 = ModMatrix.R_LFO2_DEPTH * ModMatrix.W;
 		final float amount1 = P.VAL[P.MOD_AMOUNT_BASE]
 				+ modEnvelope.outValue * d[r1 + ModMatrix.C_ENV1]
@@ -802,14 +826,14 @@ public class AnalogSynthVoice {
 				+ d[r2 + ModMatrix.C_NEW];
 		final float amount1Clamped = Math.max(0f, Math.min(1f, amount1));
 		final float amount2Clamped = Math.max(0f, Math.min(1f, amount2));
-		P.MOD_AMOUNT_COMBINED = Math.max(0f, Math.min(1f,
+		final float modAmount = Math.max(0f, Math.min(1f,
 				amount1 + lfo2Val0 * amount2Clamped * d[r1 + ModMatrix.C_LFO2]
 				+ lfoVal0 * amount1Clamped * d[r1 + ModMatrix.C_LFO1]));
-		P.MOD2_AMOUNT_COMBINED = Math.max(0f, Math.min(1f,
+		final float mod2Amount = Math.max(0f, Math.min(1f,
 				amount2 + lfoVal0 * amount1Clamped * d[r2 + ModMatrix.C_LFO1]
 				+ lfo2Val0 * amount2Clamped * d[r2 + ModMatrix.C_LFO2]));
-		final float modAmount = P.MOD_AMOUNT_COMBINED;
-		final float mod2Amount = P.MOD2_AMOUNT_COMBINED;
+		lfo.amount1 = lfo2.amount1 = modAmount;
+		lfo.amount2 = lfo2.amount2 = mod2Amount;
 		lfoLast = lfoVal0 * modAmount;
 		lfo2Last = lfo2Val0 * mod2Amount;
 		// the chunk's sources for the targets read once per chunk (ModMatrix.sum)
@@ -930,8 +954,8 @@ public class AnalogSynthVoice {
 		final float wheelVol = P.VAL[P.MOD_WHEEL] * d[rl + ModMatrix.C_WHEEL];
 		final float env1Vol = d[rl + ModMatrix.C_ENV1];
 		final float modEnv1Out = modEnvelope.outValue;
-		filter1.updateFreqResponse(d, sv, modEnv1Out, env2OutForMix, keyNorm, noteVelocity, lfoVal0, lfo2Val0, tm);
-		filter2.updateFreqResponse(d, sv, modEnv1Out, env2OutForMix, keyNorm, noteVelocity, lfoVal0, lfo2Val0, tm);
+		filter1.updateFreqResponse(d, sv, modEnv1Out, env2OutForMix, keyNorm, noteVelocity, lfoVal0, lfo2Val0, tm, modAmount, mod2Amount);
+		filter2.updateFreqResponse(d, sv, modEnv1Out, env2OutForMix, keyNorm, noteVelocity, lfoVal0, lfo2Val0, tm, modAmount, mod2Amount);
 
 		{
 			// Pre-render mod envelope and advance env2; snapshot env2 for oscillator use.
@@ -1060,11 +1084,10 @@ public class AnalogSynthVoice {
 			}
 			// am_buffer is fully overwritten by OSC1 each buffer, no per-sample reset needed.
 		}
-		P.MOD_ENV1_GLOBAL = modEnvelope.outValue;
-		P.MOD_ENV2_GLOBAL = env2.outValue;
-		P.KEY_NORM_GLOBAL = keyNorm;
-		LFO.rateDepths = d;
-		LFO.velocityNow = noteVelocity;
+		// what its LFOs' rates read (and the global pair's, if this voice is the last)
+		lfo.setVoice(d, modEnvelope.outValue, env2.outValue, keyNorm, noteVelocity);
+		lfo2.setVoice(d, modEnvelope.outValue, env2.outValue, keyNorm, noteVelocity);
+		rendered = 1;
 		// both rendered above before either advances (cross rate modulation)
 		lfo.nextBufferSlice(nframes);
 		lfo2.nextBufferSlice(nframes);

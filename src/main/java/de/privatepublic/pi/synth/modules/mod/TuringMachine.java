@@ -161,7 +161,8 @@ public final class TuringMachine {
 	 * slews there in {@link #process}. {@link P#TURING_KEY_STEP} is the step
 	 * itself (the exciter's excite, read at note-on).
 	 */
-	public float keyStep() {
+	/** synchronized: note starts call it from the MIDI thread and from both voice threads */
+	public synchronized float keyStep() {
 		advance();
 		P.TURING_KEY_STEP = target;
 		if (P.VAL[P.TURING_LAG] <= 0) {

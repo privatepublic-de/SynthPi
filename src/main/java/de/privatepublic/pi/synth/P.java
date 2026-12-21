@@ -166,6 +166,12 @@ public class P {
 	 * same on the Mac and the Pi; 24 fits the Pi 3B with every spectrum stage
 	 * on, 32 doesn't. */
 	public static int ADDITIVE_PARTIALS = 24;
+	/** Threads that render the voices: 2 puts half of them on a worker thread
+	 * (AnalogSynth.VoiceWorker); the live engine only, offline renders use one.
+	 * Default: 2 on Linux (the Pi) with 4 cores or more; elsewhere 1 (the Mac
+	 * has room on one, and two weren't tried live there). CLI -voicethreads. */
+	public static int VOICE_THREADS = Runtime.getRuntime().availableProcessors() >= 4
+			&& System.getProperty("os.name", "").toLowerCase().contains("linux") ? 2 : 1;
 
 	public static final float ROOT_FREQUENCY = 440;	
 	public static final float OCTAVE_CENTS = 1200f;

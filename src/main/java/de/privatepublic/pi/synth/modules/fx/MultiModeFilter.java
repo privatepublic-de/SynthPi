@@ -92,7 +92,8 @@ public class MultiModeFilter {
 	/** Cutoff and resonance for the next chunk, from the voice's modulation
 	 * table {@code d} and its sources now. LFO 1 (sample 0 of the chunk), LFO
 	 * 2 and Turing scale the cutoff, the others add to it in Hz. */
-	public void updateFreqResponse(float[] d, float[] src, float modEnv1Val, float env2Val, float keyNorm, float velocity, float lfoVal, float lfo2Val, float turingVal) {
+	public void updateFreqResponse(float[] d, float[] src, float modEnv1Val, float env2Val, float keyNorm, float velocity, float lfoVal, float lfo2Val, float turingVal,
+			float modAmount, float mod2Amount) {
 		type = P.VAL_FILTER_TYPE_FOR[p_type];
 		final int r = rowCutoff;
 		// Env Amount: added to the centred quartic amount, −1..1
@@ -122,14 +123,14 @@ public class MultiModeFilter {
 					+ MAX_STABLE_FREQUENCY * d[r + ModMatrix.C_NEW]
 				)
 				* frqKeyTrackMult
-				* (1 + lfoVal * P.MOD_AMOUNT_COMBINED * d[r + ModMatrix.C_LFO1]
-					+ lfo2Val * P.MOD2_AMOUNT_COMBINED * d[r + ModMatrix.C_LFO2]
+				* (1 + lfoVal * modAmount * d[r + ModMatrix.C_LFO1]
+					+ lfo2Val * mod2Amount * d[r + ModMatrix.C_LFO2]
 					+ turingVal * d[r + ModMatrix.C_TURING]),
 				MIN_STABLE_FREQUENCY, MAX_STABLE_FREQUENCY);
 		// resonance and its matrix row (Reso 1 / 2), within the knob's
 		// range (min / max, no branch: most patches never reach the limits)
 		final float res = Math.max(0f, Math.min(1f, P.VAL[p_resonance]
-				+ ModMatrix.rowSum(d, rowReso, lfoVal * P.MOD_AMOUNT_COMBINED, lfo2Val * P.MOD2_AMOUNT_COMBINED,
+				+ ModMatrix.rowSum(d, rowReso, lfoVal * modAmount, lfo2Val * mod2Amount,
 					modEnv1Val, env2Val, velocity, keyNorm, turingVal)));
 
 		if (type==FilterType.LOWPASS24) {

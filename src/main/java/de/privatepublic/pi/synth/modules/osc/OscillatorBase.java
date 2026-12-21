@@ -21,6 +21,10 @@ public abstract class OscillatorBase implements IOscillator {
 	
 	protected float frequency = 440;
 	protected float effectiveFrequency = 440;
+	/** The pitch Glide starts from (the note played before this one), set by
+	 * the voice before each trigger: a queued note takes it at its note-on, so
+	 * notes glide in the order they were played, whichever voice thread starts them. */
+	public float glideFrom = 440f;
 	protected float targetFrequency = 440;
 	protected float glideStepSize = 0;
 
@@ -207,8 +211,8 @@ public abstract class OscillatorBase implements IOscillator {
 			glideStepSize = from.effectiveFrequency == from.targetFrequency ? 0 : from.glideStepSize;
 		}
 		else if (P.IS[P.OSC_GLIDE_RATE]) {
-			effectiveFrequency = AnalogSynth.lastTriggeredFrequency;
-			glideStepSize = Math.abs((AnalogSynth.lastTriggeredFrequency-frequency)/(P.SAMPLE_RATE_HZ*P.VALX[P.OSC_GLIDE_RATE]));
+			effectiveFrequency = glideFrom;
+			glideStepSize = Math.abs((glideFrom-frequency)/(P.SAMPLE_RATE_HZ*P.VALX[P.OSC_GLIDE_RATE]));
 		}
 		else {
 			glideStepSize = 0;

@@ -310,11 +310,11 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 	private void hoist() {
 		sr = P.SAMPLE_RATE_HZ;
 		invSr = 1f / sr;
-		modAmount = P.MOD_AMOUNT_COMBINED;
-		final float mod2Amount = P.MOD2_AMOUNT_COMBINED;
+		modAmount = lfo.amount1;
+		final float mod2Amount = lfo.amount2;
 		// LFO 2 runs at control rate: one value per block, folded into the hoisted terms
 		final float lfo2Val = lfo2.bufferedValueAt(0);
-		final float tmv = P.TURING_VOICE; // Turing machine: control rate as LFO 2
+		final float tmv = lfo.turing; // Turing machine: control rate as LFO 2
 		env2v = env2Val;
 		pressure = P.CHANNEL_PRESSURE;
 		wheel = P.VAL[P.MOD_WHEEL];

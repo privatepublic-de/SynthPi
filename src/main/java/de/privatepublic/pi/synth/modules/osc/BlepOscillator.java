@@ -552,12 +552,12 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 			final float[] modEnvBuf, final float[] outBuf) {
 		// Hoist all P.* reads at chunk boundary.
 		final float channelPressure = P.CHANNEL_PRESSURE;
-		final float modAmount = P.MOD_AMOUNT_COMBINED;
+		final float modAmount = lfo.amount1;
 		// LFO 2: its amount times each depth, hoisted
-		final float mod2Amount = P.MOD2_AMOUNT_COMBINED;
+		final float mod2Amount = lfo.amount2;
 		// LFO 2 runs at control rate: one value per block, folded into the hoisted terms
 		final float lfo2Val = lfo2.bufferedValueAt(0);
-		final float tmv = P.TURING_VOICE; // Turing machine: control rate as LFO 2
+		final float tmv = lfo.turing; // Turing machine: control rate as LFO 2
 		final float pwBase = P.VAL[paramOscPW];
 		final float waveSel = P.VAL[paramOscWave];
 		final float env2Val = env2.outValue;
@@ -643,12 +643,12 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		// Hoist
 		final float channelPressure = P.CHANNEL_PRESSURE;
 		final float wh = P.VAL[P.MOD_WHEEL];
-		final float modAmount = P.MOD_AMOUNT_COMBINED;
+		final float modAmount = lfo.amount1;
 		// LFO 2: its amount times each depth, hoisted
-		final float mod2Amount = P.MOD2_AMOUNT_COMBINED;
+		final float mod2Amount = lfo.amount2;
 		// LFO 2 runs at control rate: one value per block, folded into the hoisted terms
 		final float lfo2Val = lfo2.bufferedValueAt(0);
-		final float tmv = P.TURING_VOICE; // Turing machine: control rate as LFO 2
+		final float tmv = lfo.turing; // Turing machine: control rate as LFO 2
 		final float osc2AmBase = P.VAL[P.OSC2_AM];
 		final boolean osc2SyncIs = P.IS[P.OSC2_SYNC];
 		final float pwBase = P.VAL[paramOscPW];

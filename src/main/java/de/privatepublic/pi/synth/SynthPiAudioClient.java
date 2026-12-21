@@ -204,7 +204,9 @@ public class SynthPiAudioClient implements AudioClient {
 	}
 
 	private void runWarmup() {
-		final AnalogSynth warm = new AnalogSynth(false);
+		// as many voice threads as the live engine: the worker's hand-over and
+		// its voices' lanes are compiled here, on the worker the live engine keeps
+		final AnalogSynth warm = new AnalogSynth(false, P.VOICE_THREADS);
 		final FloatBuffer wL = FloatBuffer.allocate(P.SAMPLE_BUFFER_SIZE);
 		final FloatBuffer wR = FloatBuffer.allocate(P.SAMPLE_BUFFER_SIZE);
 		final List<FloatBuffer> buffers = new ArrayList<>(2);

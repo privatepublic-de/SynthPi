@@ -60,12 +60,12 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 	private void render1st(final int from, final int to, final float vol, final boolean[] syncOnFrameBuffer, final float[] am_buffer, final float[] modEnvBuf, final float[] outBuf) {
 		// Hoist parameter reads — these don't change within an audio buffer.
 		final float wfBase = P.VAL[P.OSC1_WAVE];
-		final float modAmount = P.MOD_AMOUNT_COMBINED;
+		final float modAmount = lfo.amount1;
 		// LFO 2: its amount times each depth, hoisted
-		final float mod2Amount = P.MOD2_AMOUNT_COMBINED;
+		final float mod2Amount = lfo.amount2;
 		// LFO 2 runs at control rate: one value per block, folded into the hoisted terms
 		final float lfo2Val = lfo2.bufferedValueAt(0);
-		final float tmv = P.TURING_VOICE; // Turing machine: control rate as LFO 2
+		final float tmv = lfo.turing; // Turing machine: control rate as LFO 2
 		final float env2v = env2Val;
 		final float pressure = P.CHANNEL_PRESSURE;
 		final float kn = keyNorm;
@@ -153,12 +153,12 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 
 	private void render2nd(final int from, final int to, final float vol, final boolean[] syncOnFrameBuffer, final float[] am_buffer, final float[] modEnvBuf, final float[] outBuf) {
 		final float wfBase = P.VAL[P.OSC2_WAVE];
-		final float modAmount = P.MOD_AMOUNT_COMBINED;
+		final float modAmount = lfo.amount1;
 		// LFO 2: its amount times each depth, hoisted
-		final float mod2Amount = P.MOD2_AMOUNT_COMBINED;
+		final float mod2Amount = lfo.amount2;
 		// LFO 2 runs at control rate: one value per block, folded into the hoisted terms
 		final float lfo2Val = lfo2.bufferedValueAt(0);
-		final float tmv = P.TURING_VOICE; // Turing machine: control rate as LFO 2
+		final float tmv = lfo.turing; // Turing machine: control rate as LFO 2
 		final float env2v = env2Val;
 		final float pressure = P.CHANNEL_PRESSURE;
 		final float kn = keyNorm;

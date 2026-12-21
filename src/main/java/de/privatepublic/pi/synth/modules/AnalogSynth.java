@@ -85,6 +85,153 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 	private static final float FINAL_GAIN = P.FINAL_GAIN_FACTOR;
 		
 	private final float[][] outputs = new float[][]{new float[P.SAMPLE_BUFFER_SIZE], new float[P.SAMPLE_BUFFER_SIZE]};
+
+	// ---- Two voice threads (P.VOICE_THREADS, CLI -voicethreads) ------------------
+	// Per control chunk the audio thread steps the global sources (LFOs, Turing),
+	// hands the odd voices to a worker thread, renders the even ones, waits for
+	// the worker, then adds every voice from a lane of its own, in voice order:
+	// the sum one thread makes, bit for bit. Voices share nothing they write while they render: what a voice hands
+	// its oscillators, filters and LFOs travels on its own LFOs (amount1/2,
+	// turing, setVoice), and the global pair reads the last voice's after the
+	// chunk (globalsFromLastVoice), as it read the statics that voice left. A
+	// note queued behind a fading voice takes its Glide start and Turing step at
+	// its note-on (AnalogSynthVoice.trigger), not when a thread starts it. The worker spins
+	// WORKER_SPIN_NS after a chunk (the next one follows within microseconds),
+	// then parks until the next hand-over wakes it (Pi 4B, Celestial Pluck at
+	// buffer 64: 46 % of a buffer on one thread, 28 % on two).
+
+	/** how long the worker spins for the next chunk before it parks */
+	private static final long WORKER_SPIN_NS = Long.getLong("synthpi.workerspin", 50_000L);
+	/** The one worker thread, made by the first engine on two threads (the
+	 * warm-up's) and kept for the live one: a worker stopped after the warm-up
+	 * threw its compiled loop away, and the live one started interpreted. */
+	private static VoiceWorker sharedWorker;
+	private final VoiceWorker worker;
+	/** the worker's voices' lanes: added into outputs in voice order */
+	private final float[][][] lanes;
+	/** each thread's budget of engine take-overs per buffer (one each; 16 apart: own cache line) */
+	static final int[] TAKEOVERS = new int[32];
+	/** chunks handed over / of them found the worker parked (diagnostics, the audio thread's) */
+	public long handoffs = 0, wakes = 0;
+	/** the voice worker, null on one thread (benchmarks, warm-up checks) */
+	public Thread workerThread() { return worker == null ? null : worker.thread; }
+
+	private static synchronized VoiceWorker worker() {
+		if (sharedWorker == null) sharedWorker = new VoiceWorker();
+		return sharedWorker;
+	}
+
+	/** one chunk of all voices: the even ones here, the odd ones on the worker
+	 * (a free voice is taken lowest first, so a few notes are shared too), each
+	 * into its lane, added in voice order: the sum one thread makes */
+	private void chunkOnTwoThreads(final int chunkStart, final int n) {
+		final VoiceWorker w = worker;
+		final int poly = P.POLYPHONY;
+		w.engine = this;
+		w.start = chunkStart;
+		w.len = n;
+		w.to = poly;
+		final int s = ++w.handed;
+		w.seq = s;
+		handoffs++;
+		if (w.parked) {
+			wakes++;
+			java.util.concurrent.locks.LockSupport.unpark(w.thread);
+		}
+		for (int v = 0; v < poly; v += 2) voices[v].process(lanes[v], chunkStart, n);
+		while (w.done != s) Thread.onSpinWait();
+		final float[] L = outputL, R = outputR;
+		for (int v = 0; v < poly; v++) {
+			final float[] lL = lanes[v][0], lR = lanes[v][1];
+			for (int i = chunkStart; i < chunkStart + n; i++) {
+				L[i] += lL[i];
+				lL[i] = 0f;
+				R[i] += lR[i];
+				lR[i] = 0f;
+			}
+		}
+	}
+
+	private static final class VoiceWorker implements Runnable {
+		final Thread thread = new Thread(this, "VoiceWorker");
+		volatile int seq = 0, done = 0;
+		volatile boolean parked = false;
+		/** the chunk handed over (written before seq, read after it), by one engine at a time */
+		AnalogSynth engine;
+		int start, len, to;
+		/** the hand-over count (the audio thread's, or the warm-up's before it) */
+		int handed = 0;
+
+		VoiceWorker() {
+			thread.setDaemon(true);
+			thread.setPriority(Thread.MAX_PRIORITY);
+			thread.start();
+		}
+
+		@Override
+		public void run() {
+			int seen = 0;
+			boolean logged = false;
+			while (true) {
+				long t0 = System.nanoTime();
+				int s;
+				while ((s = seq) == seen) {
+					if (System.nanoTime() - t0 > WORKER_SPIN_NS) {
+						parked = true;
+						if (seq == seen) java.util.concurrent.locks.LockSupport.park();
+						parked = false;
+						t0 = System.nanoTime();
+					}
+					else Thread.onSpinWait();
+				}
+				seen = s;
+				try {
+					final AnalogSynth e = engine;
+					for (int v = 1; v < to; v += 2) e.voices[v].process(e.lanes[v], start, len);
+				}
+				catch (Throwable ex) {
+					// the audio thread waits for done: never leave it waiting
+					if (!logged) {
+						org.slf4j.LoggerFactory.getLogger(AnalogSynth.class).error("Voice worker", ex);
+						logged = true;
+					}
+				}
+				done = s;
+			}
+		}
+	}
+
+	/** What the global LFO pair reads (rate modulation by the voice sources):
+	 * the last voice rendered in this chunk, copied to the statics the voices
+	 * wrote while one thread rendered them all (left as they are when none did). */
+	private void globalsFromLastVoice() {
+		for (int v = P.POLYPHONY - 1; v >= 0; v--) {
+			final AnalogSynthVoice vo = voices[v];
+			if (vo.rendered != 0) {
+				final LFO l = vo.voiceLfo();
+				P.MOD_ENV1_GLOBAL = l.vEnv1;
+				P.MOD_ENV2_GLOBAL = l.vEnv2;
+				P.KEY_NORM_GLOBAL = l.vKey;
+				LFO.rateDepths = l.vDepths;
+				LFO.velocityNow = l.vVel;
+				P.MOD_AMOUNT_COMBINED = l.amount1;
+				P.MOD2_AMOUNT_COMBINED = l.amount2;
+				P.TURING_VOICE = l.turing;
+				break;
+			}
+		}
+		for (int v = 0; v < P.POLYPHONY; v++) voices[v].rendered = 0;
+		setGlobalInputs(LFO.GLOBAL);
+		setGlobalInputs(LFO.GLOBAL2);
+	}
+
+	private static void setGlobalInputs(final LFO g) {
+		g.setVoice(LFO.rateDepths, P.MOD_ENV1_GLOBAL, P.MOD_ENV2_GLOBAL, P.KEY_NORM_GLOBAL, LFO.velocityNow);
+		g.amount1 = P.MOD_AMOUNT_COMBINED;
+		g.amount2 = P.MOD2_AMOUNT_COMBINED;
+		g.turing = P.TURING_VOICE;
+	}
+
 	private final float[] outputL = outputs[0];
 	private final float[] outputR = outputs[1];
 	
@@ -115,6 +262,18 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 
 	/** @param receiveMidi false for a throw-away instance (JIT warm-up) */
 	public AnalogSynth(boolean receiveMidi) {
+		this(receiveMidi, receiveMidi ? P.VOICE_THREADS : 1);
+	}
+
+	/**
+	 * @param receiveMidi false for a throw-away instance (JIT warm-up, offline tools)
+	 * @param voiceThreads 2: half the voices on the worker thread (the live
+	 *        engine and its warm-up, one engine at a time)
+	 */
+	public AnalogSynth(boolean receiveMidi, int voiceThreads) {
+		worker = voiceThreads > 1 ? worker() : null;
+		lanes = new float[voiceThreads > 1 ? P.POLYPHONY_MAX : 0][][];
+		for (int i = 0; i < lanes.length; i++) lanes[i] = new float[][] { new float[P.SAMPLE_BUFFER_SIZE], new float[P.SAMPLE_BUFFER_SIZE] };
 		for (int i=0;i<P.POLYPHONY_MAX;++i) {
 			voices[i] = new AnalogSynthVoice(turing, i);
 		}
@@ -221,7 +380,10 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 			}
 			soundOffLeft = soundOffFrames;
 		}
-		AnalogSynthVoice.takeOversLeft = 1;
+		// one engine take-over per thread and buffer: each voice draws on its thread's budget
+		TAKEOVERS[0] = 1;
+		TAKEOVERS[16] = 1;
+		for (int v = 0; v < P.POLYPHONY_MAX; v++) voices[v].takeOverSlot = worker == null ? 0 : (v & 1) << 4; // odd: the worker's
 		P.BUFFER_OSC1_MODE = P.VAL_OSC1_MODE;
 		P.BUFFER_OSC2_MODE = P.VAL_OSC2_MODE;
 		// Control-rate chunking: slice the audio buffer into fixed CONTROL_BUFFER_SIZE
@@ -242,9 +404,15 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 			LFO.GLOBAL.renderBuffer(thisChunkLen);
 			LFO.GLOBAL2.renderBuffer(1); // LFO 2 is control rate: one value per chunk
 			turing.process(thisChunkLen);
-			for (int v = 0; v < P.POLYPHONY; v++) {
-				voices[v].process(outputs, chunkStart, thisChunkLen);
+			if (worker == null) {
+				for (int v = 0; v < P.POLYPHONY; v++) {
+					voices[v].process(outputs, chunkStart, thisChunkLen);
+				}
 			}
+			else {
+				chunkOnTwoThreads(chunkStart, thisChunkLen);
+			}
+			globalsFromLastVoice();
 			// both rendered before either advances (cross rate modulation)
 			LFO.GLOBAL.nextBufferSlice(thisChunkLen);
 			LFO.GLOBAL2.nextBufferSlice(thisChunkLen);

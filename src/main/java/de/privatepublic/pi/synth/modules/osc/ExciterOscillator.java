@@ -267,12 +267,12 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 			final float[] am_buffer, final float[] modEnvBuf, final float[] outBuf) {
 		final boolean second = isSecond;
 		// OSC 2 only (zero depth on string 1: factor 1)
-		final float modAmount = P.MOD_AMOUNT_COMBINED;
+		final float modAmount = lfo.amount1;
 		// LFO 2: its amount times each depth, hoisted (pitch 2: OSC 2 only)
-		final float mod2Amount = P.MOD2_AMOUNT_COMBINED;
+		final float mod2Amount = lfo.amount2;
 		// LFO 2 runs at control rate: one value per block, folded into the hoisted terms
 		final float lfo2Val = lfo2.bufferedValueAt(0);
-		final float tmv = P.TURING_VOICE; // Turing machine: control rate as LFO 2
+		final float tmv = lfo.turing; // Turing machine: control rate as LFO 2
 		final float env2v = env2Val;
 		final float pressure = P.CHANNEL_PRESSURE;
 		final float kn = keyNorm;

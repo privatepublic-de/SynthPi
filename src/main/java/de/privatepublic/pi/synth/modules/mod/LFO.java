@@ -101,13 +101,24 @@ public class LFO {
 	private final int slot;
 	/** its Rate row in a voice's modulation table (× W), and the columns of its own and the other LFO */
 	private final int rateRow, colSelf, colOther;
-	/** The modulation table the rate reads: the voice now rendered sets it
-	 * before advancing its LFOs; the global pair, advanced after all voices,
-	 * reads the last one's (as it reads that voice's envelopes and key). */
+	/** The last rendered voice's modulation table and velocity (with
+	 * P.MOD_ENV1_GLOBAL, KEY_NORM_GLOBAL and the others), which the global
+	 * pair's rate reads: AnalogSynth copies them after each chunk's voices. */
 	public static float[] rateDepths = new float[ModMatrix.SIZE];
-	/** the velocity of the voice now rendered, as P.KEY_NORM_GLOBAL its key */
 	public static float velocityNow = 0f;
-	/** MIDI clock sync and key trig (Retrig) switches, -1 = none (chorus). */
+	// What the rate reads of its voice, per LFO (two voice threads render at
+	// once, so not through statics): a voice sets its own pair's each chunk
+	// before advancing them; the global pair gets what the last voice left
+	// (AnalogSynth.globalsFromLastVoice), as it read the statics before.
+	/** the voice's modulation table, envelopes, key and velocity (the rate's sources) */
+	public float[] vDepths = new float[ModMatrix.SIZE];
+	public float vEnv1, vEnv2, vKey, vVel;
+	/** the voice's effective LFO 1 / LFO 2 amounts and its Turing value (its
+	 * oscillators read them from their LFO 1, the rate code from either) */
+	public float amount1 = 1f, amount2 = 0f, turing = 0f;
+	public void setVoice(final float[] d, final float env1, final float env2, final float key, final float vel) {
+		vDepths = d; vEnv1 = env1; vEnv2 = env2; vKey = key; vVel = vel;
+	}	/** MIDI clock sync and key trig (Retrig) switches, -1 = none (chorus). */
 	private final int paraIndexSync, paraIndexReset;
 	/** Beat position of phase 0 while synced: 0 (the bar, shared by all voices)
 	 * or the note-on with Retrig. Audio thread only. */
@@ -172,46 +183,6 @@ public class LFO {
 		return bufferValues[index];
 	}
 
-	// 0 - 2
-	// filter
-	public static float lfoAmount(final int sampleIndex, final float depth) {
-		return (1-GLOBAL.bufferedValueAt(sampleIndex)*P.MOD_AMOUNT_COMBINED*depth);
-	}
-
-	// 0 - 2 + env
-	// oscillators pitch modulation
-	public static float lfoAmount(final int sampleIndex, final float depth, final EnvADSR modEnv, final float modEnvDepth) {
-		// caution! copy & paste
-		return (1-GLOBAL.bufferedValueAt(sampleIndex)*P.MOD_AMOUNT_COMBINED*depth)+modEnv.outValue*modEnvDepth;
-	}
-
-	// -1 - 1 + env
-	// oscillators wave form modulation
-	public static float lfoAmountAdd(final int sampleIndex, final float depth, final EnvADSR modEnv, final float modEnvDepth) {
-		// caution! copy & paste
-		return (GLOBAL.bufferedValueAt(sampleIndex)*P.MOD_AMOUNT_COMBINED*depth)+modEnv.outValue*modEnvDepth;
-	}
-
-	// -1 - 1
-	// voice volume modulation
-	public static float lfoAmountAdd(final int sampleIndex, final float depth) {
-		// caution! copy & paste
-		return (GLOBAL.bufferedValueAt(sampleIndex)*P.MOD_AMOUNT_COMBINED*depth);
-	}
-
-	// -1 - 1, LFO 2 (GLOBAL2) with its amount
-	// delay time modulation
-	public static float lfo2AmountAdd(final int sampleIndex, final float depth) {
-		return (GLOBAL2.bufferedValueAt(sampleIndex)*P.MOD2_AMOUNT_COMBINED*depth);
-	}
-
-	// 0 - 2 + env
-	// oscillators pitch2 modulation
-	public static float lfoAmountAsymm(final int sampleIndex, final float depth, final EnvADSR modEnv, final float modEnvDepth) {
-		// caution! copy & paste
-		return (((GLOBAL.bufferedValueAt(sampleIndex)+1)*P.MOD_AMOUNT_COMBINED*.5f*depth)+1)+modEnv.outValue*modEnvDepth;
-	}
-	
 	/** LFO 1 ({@code slot} 1) or LFO 2 ({@code slot} 2) with its matrix rate
 	 * modulation; pair them with {@link #link}. */
 	public LFO(final int slot) {
@@ -259,21 +230,21 @@ public class LFO {
 		}
 		else {
 			// amounts of this LFO and the other one (the voice's, see AnalogSynthVoice)
-			final float ownAmount = slot == 1 ? P.MOD_AMOUNT_COMBINED : P.MOD2_AMOUNT_COMBINED;
-			final float otherAmount = slot == 1 ? P.MOD2_AMOUNT_COMBINED : P.MOD_AMOUNT_COMBINED;
-			final float[] d = rateDepths;
+			final float ownAmount = slot == 1 ? amount1 : amount2;
+			final float otherAmount = slot == 1 ? amount2 : amount1;
+			final float[] d = vDepths;
 			final int r = rateRow;
 			tableIndexIncrement = FastCalc.ensureRange(
 				tableIndexIncrement
 					+ P.CHANNEL_PRESSURE * d[r + ModMatrix.C_PRESS] * FREQ_RANGE
 					+ bufferValues[0] * ownAmount * d[r + colSelf] * FREQ_RANGE
 					+ P.VAL[P.MOD_WHEEL] * d[r + ModMatrix.C_WHEEL] * FREQ_RANGE
-					+ P.MOD_ENV1_GLOBAL * d[r + ModMatrix.C_ENV1] * FREQ_RANGE
-					+ P.MOD_ENV2_GLOBAL * d[r + ModMatrix.C_ENV2] * FREQ_RANGE
-					+ P.KEY_NORM_GLOBAL * d[r + ModMatrix.C_KEY] * FREQ_RANGE
+					+ vEnv1 * d[r + ModMatrix.C_ENV1] * FREQ_RANGE
+					+ vEnv2 * d[r + ModMatrix.C_ENV2] * FREQ_RANGE
+					+ vKey * d[r + ModMatrix.C_KEY] * FREQ_RANGE
 					+ other.bufferValues[0] * otherAmount * d[r + colOther] * FREQ_RANGE
-					+ P.TURING_VOICE * d[r + ModMatrix.C_TURING] * FREQ_RANGE
-					+ velocityNow * d[r + ModMatrix.C_VEL] * FREQ_RANGE
+					+ turing * d[r + ModMatrix.C_TURING] * FREQ_RANGE
+					+ vVel * d[r + ModMatrix.C_VEL] * FREQ_RANGE
 					+ d[r + ModMatrix.C_NEW] * FREQ_RANGE,
 				LOW_FREQ, LOW_FREQ + FREQ_RANGE);
 		}

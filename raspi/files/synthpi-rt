@@ -1,28 +1,41 @@
 #!/bin/bash
-# Give the synth's audio thread realtime scheduling (SCHED_FIFO).
+# Give the synth's audio threads realtime scheduling (SCHED_FIFO).
 # Run as root from synthpi.service (ExecStartPost=+...), with $MAINPID set.
 #
 # Only the audio callback thread ("AudioServerRunner", created in
-# SynthPiAudioClient) gets realtime priority. GC, JIT and web server threads
-# stay normal, so they can't preempt it, and a runaway thread elsewhere can't
-# lock up the Pi. Kernel RT throttling (sched_rt_runtime_us) stays as a
-# safety net.
+# SynthPiAudioClient) and the voice worker ("VoiceWorker", AnalogSynth: half
+# the voices on a second core, -voicethreads 2) get realtime priority. GC,
+# JIT and web server threads stay normal, so they can't preempt them, and a
+# runaway thread elsewhere can't lock up the Pi. Kernel RT throttling
+# (sched_rt_runtime_us) stays as a safety net.
+#
+# The start waits for the audio thread here. The worker is looked for in the
+# background (it comes with the JIT warm-up's engine and stays for the live
+# one; with -voicethreads 1 there is none, and the search gives up after 5
+# minutes), so the service's start never waits for it.
 set -u
 PID="${1:-${MAINPID:-}}"
 PRIO="${SYNTHPI_RT_PRIORITY:-70}"
-THREAD="AudioServerRunn"   # /proc comm is truncated to 15 characters
 [ -n "$PID" ] || { echo "synthpi-rt: no PID"; exit 0; }
 
-for _ in $(seq 1 120); do
-  for t in /proc/"$PID"/task/*; do
-    if [ "$(cat "$t/comm" 2>/dev/null)" = "$THREAD" ]; then
-      tid=$(basename "$t")
-      chrt -f -p "$PRIO" "$tid" && echo "synthpi-rt: $THREAD (tid $tid) -> SCHED_FIFO $PRIO"
-      exit 0
-    fi
+# rt <comm> <tries>: chrt the thread named <comm> (/proc comm: 15 characters at most)
+rt() {
+  for _ in $(seq 1 "$2"); do
+    for t in /proc/"$PID"/task/*; do
+      if [ "$(cat "$t/comm" 2>/dev/null)" = "$1" ]; then
+        tid=$(basename "$t")
+        chrt -f -p "$PRIO" "$tid" && echo "synthpi-rt: $1 (tid $tid) -> SCHED_FIFO $PRIO"
+        return 0
+      fi
+    done
+    [ -d /proc/"$PID" ] || { echo "synthpi-rt: synth exited"; return 1; }
+    sleep 0.5
   done
-  [ -d /proc/"$PID" ] || { echo "synthpi-rt: synth exited"; exit 0; }
-  sleep 0.5
-done
-echo "synthpi-rt: audio thread not found, staying with normal scheduling"
+  echo "synthpi-rt: $1 not found, staying with normal scheduling"
+  return 1
+}
+
+rt AudioServerRunn 120
+# the worker (none with -voicethreads 1: the search then ends after 5 minutes)
+( rt VoiceWorker 600 ) </dev/null &
 exit 0   # never fail the synth's start because of this

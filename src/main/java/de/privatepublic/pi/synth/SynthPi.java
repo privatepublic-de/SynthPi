@@ -307,6 +307,7 @@ public class SynthPi {
 		final String ARG_AUDIO_BUFFER_SIZE = "audiobuffersize";
 		final String ARG_OPEN_BROWSER_COMMAND = "openbrowsercmd";
 		final String ARG_ADDITIVE_PARTIALS = "additivepartials";
+		final String ARG_VOICE_THREADS = "voicethreads";
 		final String ARG_LOW_BUDGET_ADDITIVE = "lowbudgetadditive"; // deprecated, ignored
 		final String ARG_DIM_DISPLAY = "dimdisplay";
 		final String ARG_ALLOW_SHUTDOWN = "allowshutdown";
@@ -323,6 +324,7 @@ public class SynthPi {
 		options.addOption(Option.builder(ARG_USE_JACK_AUDIO_SERVER).desc("Use JACK audio server for playback. Fails if JACK isn't installed and started.").get());
 		options.addOption(Option.builder(ARG_ADDITIVE_PARTIALS).argName("count").hasArg().desc("Sine partials per additive oscillator (8-64, multiple of 4, default "+P.ADDITIVE_PARTIALS+"). More is brighter for low notes and costs CPU; patches sound different with another count.").get());
 		options.addOption(Option.builder(ARG_LOW_BUDGET_ADDITIVE).desc("Deprecated, ignored (the additive oscillator's default fits the Raspberry Pi; see -"+ARG_ADDITIVE_PARTIALS+").").get());
+		options.addOption(Option.builder(ARG_VOICE_THREADS).argName("1|2").hasArg().desc("Threads rendering the voices: 2 renders half of them on a second core (default "+P.VOICE_THREADS+" here: 2 on Linux with 4 cores or more).").get());
 		options.addOption(Option.builder(ARG_AUDIO_BUFFER_SIZE).argName("size").hasArg().desc("Playback audio buffer size. Smaller values for less latency, higher values for less drop-outs and crackles (default 64)").get());
 		options.addOption(Option.builder(ARG_OPEN_BROWSER_COMMAND).argName("cmd").hasArg().desc("Command line to open web browser.").get());
 		options.addOption(Option.builder(ARG_DIM_DISPLAY).argName("seconds").hasArg().desc("Dim the display backlight (Linux sysfs, e.g. Raspberry Pi touchscreen) after this many seconds without MIDI or UI activity.").get());
@@ -349,6 +351,9 @@ public class SynthPi {
 				logger.warn("-{} is deprecated and ignored: additive uses {} partials, see -{}",
 						ARG_LOW_BUDGET_ADDITIVE, P.ADDITIVE_PARTIALS, ARG_ADDITIVE_PARTIALS);
 			}
+			final Integer voiceThreads = getOptionInt(commandline, ARG_VOICE_THREADS, 1, 2);
+			if (voiceThreads != null) P.VOICE_THREADS = voiceThreads;
+			logger.info("Voices rendered on {} thread(s)", P.VOICE_THREADS);
 			Integer partials = getOptionInt(commandline, ARG_ADDITIVE_PARTIALS, 8, 64);
 			if (partials!=null) {
 				P.ADDITIVE_PARTIALS = (partials + 3) & ~3;

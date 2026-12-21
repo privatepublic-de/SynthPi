@@ -177,11 +177,11 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 		final float maxInc = NYQUIST_SHARE;
 
 		// pitch, as the other engines (OSC 2: plus its own Pitch 2 column)
-		final float modAmount = P.MOD_AMOUNT_COMBINED;
-		final float mod2Amount = P.MOD2_AMOUNT_COMBINED;
+		final float modAmount = lfo.amount1;
+		final float mod2Amount = lfo.amount2;
 		// LFO 2 and the Turing machine run at control rate: one value per buffer
 		final float lfo2Val = lfo2.bufferedValueAt(0);
-		final float tmv = P.TURING_VOICE;
+		final float tmv = lfo.turing;
 		final float env2v = env2Val;
 		final float pressure = P.CHANNEL_PRESSURE;
 		final float kn = keyNorm;
