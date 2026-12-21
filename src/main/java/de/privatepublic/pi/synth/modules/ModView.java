@@ -102,6 +102,25 @@ public final class ModView {
 		final float[][] dLo = new float[SOURCES][ROWS], dHi = new float[SOURCES][ROWS];
 		final boolean[] routed = new boolean[ROWS];
 		float amount1, amount2;
+		/** room for this source table's vias (the live ones) */
+		final float[] viaRoom = new float[SOURCES];
+
+		/** As new: the three tables are kept and cleared, not made anew per
+		 * look (two per look, 30 a second, were ~1.5 MB/s of garbage while
+		 * playing: a young collection every ~10 s, and resyncs with them). */
+		Sources clear() {
+			java.util.Arrays.fill(lo, 0f);
+			java.util.Arrays.fill(hi, 0f);
+			for (int i = 0; i < SOURCES; i++) {
+				java.util.Arrays.fill(dLo[i], 0f);
+				java.util.Arrays.fill(dHi[i], 0f);
+			}
+			java.util.Arrays.fill(routed, false);
+			java.util.Arrays.fill(viaRoom, 0f);
+			via = null;
+			amount1 = amount2 = 0;
+			return this;
+		}
 
 		void set(final int s, final float v) {
 			lo[s] = hi[s] = v;
@@ -192,7 +211,7 @@ public final class ModView {
 		s.set(FENV2, v.filter(2).viewEnv());
 		s.set(DRIFT, v.driftValue());
 		// the vias now: (x + 1) / 2 for the bipolar ones, the LFOs as named, without their Depth
-		final float[] via = new float[SOURCES];
+		final float[] via = s.viaRoom;
 		via[NONE] = 1;
 		for (final int src : ALL) via[src] = ModMatrix.BIPOLAR[src] ? (s.lo[src] + 1) * .5f : s.lo[src];
 		via[LFO1] = (1 - l1) * .5f;
@@ -469,12 +488,15 @@ public final class ModView {
 		return empty;
 	}
 
+	/** the source tables viewNow and rangeNow fill (both synchronized: one look at a time) */
+	private static final Sources VOICE_SOURCES = new Sources(), GLOBAL_SOURCES = new Sources(), RANGE_SOURCES = new Sources();
+
 	private static synchronized String viewNow(final boolean sounding) {
 		final Out out = new Out("/mod/view", false);
 		if (!ENABLED || engine == null) return out.toString(); // (before the engine: the LFOs' tables need the sample rate)
 		final AnalogSynthVoice v = shownVoice();
 		if (v != null) {
-			final Sources s = new Sources();
+			final Sources s = VOICE_SOURCES.clear();
 			readLive(s, v);
 			final float e1 = v.filter(1).viewEnv(), e2 = v.filter(2).viewEnv();
 			track1 = v.filter(1).viewTrack();
@@ -485,7 +507,7 @@ public final class ModView {
 		}
 		if (sounding) {
 			// the global sources: the global LFOs at their Depth knobs (as named)
-			final Sources s = new Sources();
+			final Sources s = GLOBAL_SOURCES.clear();
 			final float g1 = LFO.GLOBAL.viewHz() > FAST_HZ ? LFO.GLOBAL.viewMiddle() : LFO.GLOBAL.bufferedValueAt(0);
 			final float g2 = LFO.GLOBAL2.viewHz() > FAST_HZ ? LFO.GLOBAL2.viewMiddle() : LFO.GLOBAL2.bufferedValueAt(0);
 			s.set(WHEEL, P.VAL[P.MOD_WHEEL]);
@@ -493,7 +515,7 @@ public final class ModView {
 			s.set(LFO1, -g1 * P.VAL[P.MOD_AMOUNT_BASE]);
 			s.set(LFO2, -g2 * P.VAL[P.LFO2_AMOUNT_BASE]);
 			s.set(TURING, P.TURING_GLOBAL);
-			final float[] via = new float[SOURCES];
+			final float[] via = s.viaRoom;
 			via[NONE] = 1;
 			via[LFO1] = (1 - g1) * .5f;
 			via[LFO2] = (1 - g2) * .5f;
@@ -522,7 +544,7 @@ public final class ModView {
 	private static synchronized String rangeNow() {
 		final Out out = new Out("/mod/range", true);
 		if (!ENABLED || engine == null) return out.toString(); // (before the engine: the LFOs' tables need the sample rate)
-		final Sources s = new Sources();
+		final Sources s = RANGE_SOURCES.clear();
 		readReach(s);
 		voiceTargets(out, s, 0, 1, 0, 1, track1, track2);
 		final float[] sum = new float[2];
