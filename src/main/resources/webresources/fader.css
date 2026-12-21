@@ -109,9 +109,13 @@ body {
 .mod.oscblock[data-engine="off"] {
   position: relative;
 }
-/* nothing to set on an oscillator that is off: its Tune goes too */
+/* nothing to set on an oscillator that is off: its Tune goes too, and
+   the line between the controls and Tune (.oscblock.core::before) */
 .mod.oscblock[data-engine="off"] > .part {
   visibility: hidden;
+}
+.mod.oscblock.core[data-engine="off"]::before {
+  border-left-color: transparent;
 }
 .mod.oscblock[data-engine="off"]::after {
   content: "Off";
