@@ -444,7 +444,7 @@ A modal resonator after Mutable Instruments Elements (design and measurements: `
 | `/osc/n/modal/meta` | the exciter's own control: Mallet **Mute** (Damping lowered by up to .25 after note-off), Pluck **Pick** (the pick's drag (4096v² + 64)/32 ms), Rain **Density** (Elements' particle decay 1 − v), Blow **Tube** (the tube's level and brightness), Bow **Pressure** (Flow density, p = .3 + .7v), OSC 1 **Width** (no mode narrower than 10·20^v cents) | .5 |
 
 - **OSC 1 as exciter:** each mode's output × 1/Q (unity gain at resonance), Q capped by Width: a held in-tune saw stays −4 dB under Init VA at every Damping, detuned by 5 ¢ or with ±20 ¢ vibrato alike (ModalCheck). Without the cap 5 ¢ off lost ~50 dB at Damping 1 (prototype).
-- **Levels:** output × 2, trims Pluck .8, Rain .8, Blow 1.4, Bow 1.4, OSC 1 .7, up to +4 dB for Geometry above .6 (`ModalCheck`: Mallet on the harmonic body at C3 −11 dB against Init VA, peaks to −1 dBFS at C1). Init Modal −25.9 dB RMS, peak .76 at Volume .95, as Init Exciter (a struck sound below the level window).
+- **Levels:** output × 2, trims Pluck .8, Rain .8, Blow 1.4, Bow 1.4, OSC 1 .7, up to +4 dB for Geometry above .6 (`ModalCheck`: Mallet on the harmonic body at C3 −11 dB against Init VA, peaks to −1 dBFS at C1). Init Modal −26.7 dB RMS, peak .76 at Volume .91, both filters off, as Init Exciter (a struck sound below the level window).
 - **Safety:** a govern holds the output under 4 (recovers in ~1 s); states are flushed below 1e-15 each block (no subnormals); a non-finite body starts over.
 - **Display:** the partials as lines over a log frequency axis (1 … 64 × the fundamental), each as high as its weight times √ of its Q against the fundamental's (`modal-modes.js`).
 
