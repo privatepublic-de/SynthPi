@@ -635,8 +635,12 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 			Key releasedKey = Key.releaseKey(noteNo);
 			if (isMono && Key.pressedKeyCount()>0) {
 				Key tk = Key.lastKey();
-				tk.voice.triggerFreq(tk.midiNoteNumber, tk.frequency, 1, timeStamp);
-				lastTriggeredFrequency = tk.frequency;
+				// back to a key still held; not when the note that sounds is that
+				// key's already (an older key let go), which struck it again
+				if (tk.midiNoteNumber != tk.voice.lastMidiNote) {
+					tk.voice.triggerFreq(tk.midiNoteNumber, tk.frequency, 1, timeStamp);
+					lastTriggeredFrequency = tk.frequency;
+				}
 			}
 			else {
 				if (!P.PEDAL) {

@@ -198,14 +198,12 @@ public class AnalogSynthVoice {
 	private static void legato(final OscillatorBase osc, final OscillatorBase playing, final FmOscillator fm,
 			final GranularOscillator gran, final WestOscillator west, final ModalOscillator modal,
 			final float frequency, final float velocity) {
+		osc.glideFrom = AnalogSynth.lastTriggeredFrequency; // every engine glides from the note before
 		if (osc == fm && osc == playing) fm.legato(frequency, velocity);
 		else if (osc == gran && osc == playing) gran.legato(frequency, velocity);
 		else if (osc == west && osc == playing) west.legato(frequency, velocity);
 		else if (osc == modal && osc == playing) modal.legato(frequency, velocity);
-		else {
-			osc.glideFrom = AnalogSynth.lastTriggeredFrequency;
-			osc.trigger(frequency, velocity);
-		}
+		else osc.trigger(frequency, velocity);
 	}
 
 	private float pendingFreq;
