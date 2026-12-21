@@ -36,7 +36,7 @@ button.danger { color: var(--bad); border-color: var(--bad); }
 main { display: grid; grid-template-columns: minmax(360px, 1fr) minmax(380px, 1.15fr); gap: 16px; padding: 12px 16px 40px; align-items: start; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
 #side { position: sticky; top: 64px; max-height: calc(100vh - 80px); overflow: auto; }
-.row { display: grid; grid-template-columns: 30px 1fr 70px; gap: 8px; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.row { display: grid; grid-template-columns: 40px 1fr 70px; gap: 8px; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--line); cursor: pointer; }
 .row:last-child { border-bottom: 0; }
 .row:hover { background: var(--bg); }
 .row.sel { background: var(--sel); }
@@ -84,6 +84,8 @@ const savePrefs = () => { try { localStorage.setItem(LS, JSON.stringify(prefs));
 let state = null, users = [], staged = false, slot = prefs.slot ?? 0, loaded = null, form = null;
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// the tool counts through the banks: 0-127 = F1, 128-255 = F2
+const slotName = n => n < 128 ? String(n) : `F${(n >> 7) + 1}·${n % 128}`;
 const bySlot = n => state.bank.find(p => p.slot === n);
 const date = ms => ms ? new Date(ms).toISOString().slice(0, 10) : '';
 function say(text, kind = '') { const m = $('#msg'); m.textContent = text; m.className = kind; }
@@ -128,8 +130,8 @@ function renderBank() {
 		const type = p ? (p.tags || [])[0] : lastType;
 		if (!q && type !== lastType) { html += `<div class="group">${esc(type || '')}</div>`; lastType = type; }
 		html += p
-			? `<div class="row${n === slot ? ' sel' : ''}${loaded === p.file ? ' loaded' : ''}" data-slot="${n}"><span class="slot">${n}</span><span class="name">${esc(p.name)} <span class="type">${esc((p.tags || []).slice(1).join(' · '))}</span></span><span class="eng">${esc(p.engine)}</span></div>`
-			: `<div class="row free${n === slot ? ' sel' : ''}" data-slot="${n}"><span class="slot">${n}</span><span>free</span><span></span></div>`;
+			? `<div class="row${n === slot ? ' sel' : ''}${loaded === p.file ? ' loaded' : ''}" data-slot="${n}"><span class="slot">${slotName(n)}</span><span class="name">${esc(p.name)} <span class="type">${esc((p.tags || []).slice(1).join(' · '))}</span></span><span class="eng">${esc(p.engine)}</span></div>`
+			: `<div class="row free${n === slot ? ' sel' : ''}" data-slot="${n}"><span class="slot">${slotName(n)}</span><span>free</span><span></span></div>`;
 	}
 	const used = state.bank.length;
 	const problems = [...state.errors.map(e => 'error: ' + e)];
@@ -151,10 +153,10 @@ function renderSide() {
 	let html = '';
 	if (p) {
 		if (!form || form.file !== p.file) form = { file: p.file, name: p.name, slot: p.slot, tags: [...(p.tags || [])], hint: p.hint || '', showcases: p.showcases || '' };
-		html += `<h2>Slot ${p.slot} · ${esc(p.engine)}</h2>
+		html += `<h2>Slot ${slotName(p.slot)} · ${esc(p.engine)}</h2>
 		<div class="grid2">
 			<span>Name</span><input id="fname" maxlength="${state.namemax}" value="${esc(form.name)}">
-			<span>Slot</span><input id="fslot" type="number" min="0" max="${state.slots - 1}" value="${form.slot}" style="width:6em">
+			<span title="0-127 = F1, 128-255 = F2">Slot</span><input id="fslot" type="number" min="0" max="${state.slots - 1}" value="${form.slot}" style="width:6em">
 			<span>Play hint</span><textarea id="fhint">${esc(form.hint)}</textarea>
 			<span>Shows off</span><textarea id="fshow">${esc(form.showcases)}</textarea>
 		</div>
@@ -169,7 +171,7 @@ function renderSide() {
 		</div>
 		<div class="note">${on ? 'Load it, change it on the synth, take it back: the patch keeps its name, slot, tags and hint. The wheel is stored at rest.' : 'Pick a synth above to load and take sounds.'}</div>`;
 	} else {
-		html += `<h2>Slot ${slot} · free</h2><div class="note">Put a user patch here from the list below.</div>`;
+		html += `<h2>Slot ${slotName(slot)} · free</h2><div class="note">Put a user patch here from the list below.</div>`;
 	}
 	html += `<h2>User patches${src ? ' on ' + (src === 'mac' ? 'this Mac' : 'the Pi') : ''}</h2>`;
 	if (!src) html += `<div class="note">Pick a synth above to see its user patches.</div>`;
@@ -179,7 +181,7 @@ function renderSide() {
 		html += users.map((u, i) => `<div class="urow"><div>${esc(u.name)}<div class="sub">${esc((u.tags || []).join(' · '))} ${date(u.date)}</div></div>
 			<span class="eng">${esc(u.engine)}</span>
 			<button data-uplay="${i}" ${on ? '' : 'disabled'} title="Load into the synth to hear it">▶</button>
-			<button data-uput="${i}" title="${p ? `Replace “${esc(p.name)}” in slot ${slot} with this sound` : `Add it as a factory patch in slot ${slot}`}">${p ? 'Replace' : 'Add'} → ${slot}</button></div>`).join('');
+			<button data-uput="${i}" title="${p ? `Replace “${esc(p.name)}” in slot ${slotName(slot)} with this sound` : `Add it as a factory patch in slot ${slotName(slot)}`}">${p ? 'Replace' : 'Add'} → ${slotName(slot)}</button></div>`).join('');
 	}
 	$('#side').innerHTML = html;
 }

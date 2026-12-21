@@ -16,7 +16,8 @@ A bank holds 128 slots. MIDI Bank Select (CC 0) picks the bank:
 | CC 0 | Bank | Contents |
 |---|---|---|
 | 0 | F1 | Factory: the current bank, slots 0–111 sounds, 112–127 templates (below) |
-| 1–3 | F2–F4 | Factory, reserved for growth (maybe one bank per family) |
+| 1 | F2 | Factory, opened 2026-12-21 when F1 was full: slots 0–3, four of the Modal patches |
+| 2–3 | F3–F4 | Factory, reserved for growth |
 | 4–11 | U1–U8 | User |
 | 12–127 | — | none: a program change there is treated like an empty slot |
 
@@ -30,7 +31,7 @@ A bank holds 128 slots. MIDI Bank Select (CC 0) picks the bank:
 ## Slots
 
 - **Every patch has a fixed bank and slot.** A program change looks the patch up by bank and slot, never by list position. The browser may still sort by name or type. Patch ids (`f<n>`, `u<n>`) stay internal to the browser.
-- **Factory patches:** they keep their `slot` (0–127) and gain `bank` (1–4, missing = 1). The current bank already fits F1.
+- **Factory patches:** they keep their `slot` (0–127) and gain `bank` (1–4, missing = 1). `tools/patches.py` and the bank editor count through the banks (0–127 = F1, 128–255 = F2, shown as `F2:3`); the files store `bank` and `slot`.
 - **User patches** gain `bank` (1–8 = U1–U8) and `slot` (0–127).
   - **Migration:** user patches without a slot get the free slots of U1 in their current list order (type, then name) when the file is first read. On the Mac that is Orchestra Pad, FM Bell, FM Tine and VP Choir at U1·1–4. The Pi's patches are migrated the same way when it first runs. Two patches in one slot are repaired the same way: the second moves to the first free slot.
 - **Stored** slots are the MIDI program number, 0–127, in patch files, `tools/patches.py` and the bank editor.

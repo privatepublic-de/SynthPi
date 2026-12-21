@@ -55,7 +55,8 @@ MIGRATE_CLASS = "de.privatepublic.pi.synth.tools.PatchMigrate"
 MAC_USER = Path.home() / "synthpi" / "user-patches.json"
 OVERRIDE = "synthpi/factory-patches.json"  # relative to the home directory
 
-SLOTS = 128           # slots of factory bank F1 = program numbers (patches/BANKING.md)
+BANK_SLOTS = 128      # slots of one factory bank = program numbers (patches/BANKING.md)
+SLOTS = 2 * BANK_SLOTS  # the tool counts through the banks: 0-127 = F1, 128-255 = F2; files store bank (missing = 1) and slot
 TEMPLATE_SLOTS = range(112, 128)  # engine Inits 112-119 (Off has none), style templates 120-127
 NAME_MAX = 16
 ENGINE_MIN = 8
@@ -158,6 +159,16 @@ def slug(name):
     return re.sub(r"(^-|-$)", "", re.sub(r"[^a-z0-9]+", "-", name.lower())) or "patch"
 
 
+def slot_name(s):
+    """As the tool counts, with the bank past F1: 61, "F2:3"."""
+    return str(s) if not isinstance(s, int) or s < BANK_SLOTS else f"F{s // BANK_SLOTS + 1}:{s % BANK_SLOTS}"
+
+
+def stored_slot(s):
+    """What a patch file and the synth's list hold: bank (left out for F1) and slot."""
+    return {"slot": s} if s < BANK_SLOTS else {"bank": s // BANK_SLOTS + 1, "slot": s % BANK_SLOTS}
+
+
 def load_bank():
     bank = []
     for f in sorted(BANK.glob("*.json")):
@@ -166,6 +177,9 @@ def load_bank():
         except json.JSONDecodeError as e:
             sys.exit(f"{f.relative_to(REPO)}: {e}")
         p["_file"] = f
+        b = p.pop("bank", 1)
+        if isinstance(p.get("slot"), int):
+            p["slot"] += BANK_SLOTS * (b - 1)
         bank.append(p)
     return sorted(bank, key=lambda p: (p.get("slot", 999), p.get("name", "")))
 
@@ -175,7 +189,8 @@ def write_patch(p, paths):
     lines = ["{"]
     for k in META_KEYS:
         if k in p:
-            lines.append(f"  {json.dumps(k)}: {json.dumps(p[k], ensure_ascii=False)},")
+            for key, val in (stored_slot(p[k]) if k == "slot" else {k: p[k]}).items():
+                lines.append(f"  {json.dumps(key)}: {json.dumps(val, ensure_ascii=False)},")
     lines.append('  "params": [')
     params = sorted(p["params"], key=lambda q: q["index"])
     for i, q in enumerate(params):
@@ -192,7 +207,7 @@ def write_patch(p, paths):
 
 def built_patch(p):
     """A bank patch as the synth stores it (tool metadata dropped)."""
-    out = {"name": p["name"], "slot": p["slot"], "tags": p.get("tags", []),
+    out = {"name": p["name"], **stored_slot(p["slot"]), "tags": p.get("tags", []),
            "version": p.get("version", 1), "date": p.get("date", 0)}
     if p.get("hint"):
         out["hint"] = p["hint"]
@@ -343,7 +358,7 @@ def cmd_list(a):
     report = {r["name"]: r for r in json.loads(REPORT_FILE.read_text())} if REPORT_FILE.exists() else {}
     for p in bank:
         r = report.get(p["name"], {})
-        print(f'{p.get("slot", "?"):>3}  {p["name"]:<{NAME_MAX + 2}} {r.get("engine", ""):<10} '
+        print(f'{slot_name(p.get("slot", "?")):>5}  {p["name"]:<{NAME_MAX + 2}} {r.get("engine", ""):<10} '
               f'{p.get("status", ""):<9} {", ".join(p.get("tags", []))}')
     print(f"{len(bank)} patches, {SLOTS - len(bank)} slots free" + ("" if report else " (engines: run report)"))
 
@@ -856,7 +871,7 @@ def main():
     p = sub.add_parser("pull", help="copy a patch into the bank")
     p.add_argument("source", help="mac, pi or a patch list file")
     p.add_argument("name")
-    p.add_argument("--slot", type=int)
+    p.add_argument("--slot", type=int, help="0-127 = F1, 128-255 = F2")
     p.add_argument("--as", dest="as_name", help="bank name, if it differs from the source patch's")
     p.set_defaults(fn=cmd_pull)
     sub.add_parser("list", help="the bank by slot").set_defaults(fn=cmd_list)
