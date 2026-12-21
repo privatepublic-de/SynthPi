@@ -192,7 +192,7 @@ function addOsc(n) {
 
 /** an oscillator's tuning against the played key; OSC 2's Semi is the
  * matrix's Pitch 2 column (OSC 1 has none: Pitch moves both). Fine is a
- * trim in cents (`cents`: a hollow cap and a scale of cents, fader.js) */
+ * trim in cents (`cents`: a cap held back and a scale of cents, fader.js) */
 const tune = (n) => ({
 	id: `osc${n}tune`, title: "Tune", span: 2, side: true,
 	controls: [

@@ -233,7 +233,7 @@ class TouchFader {
 		if (el.dataset.cents !== undefined) {
 			// a fine tune in cents (±100 at the ends, the quartic curve of
 			// P.detuneCents): a scale at 1, 10 and 50 cents either way, where
-			// the cap's centre sits at those values; the cap hollow (fader.css)
+			// the cap's centre sits at those values; the cap held back (fader.css)
 			el.classList.add("cents");
 			let marks = "";
 			for (const c of [1, 10, 50]) {

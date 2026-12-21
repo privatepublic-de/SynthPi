@@ -37,7 +37,9 @@ class Settings {
 			`<button type="button" role="tab" data-tab="${key}">${label}</button>`).join("");
 		this.tabsEl.addEventListener("click", (e) => {
 			const b = e.target.closest("button[data-tab]");
-			if (b) this._showTab(b.dataset.tab);
+			if (!b) return;
+			this._showTab(b.dataset.tab);
+			this._pollLoad();
 		});
 		const title = this.modalEl.querySelector(".modal-header > span");
 		title.after(this.tabsEl);
@@ -80,6 +82,44 @@ class Settings {
 		modal.open(this.modalEl);
 		socket.send("/command/settings/load", 1);
 		this.wifi.refresh();
+		this._pollLoad();
+	}
+
+	/** Temperature and audio load, asked for every other second while the
+	 * dialog is open, and only while the System tab shows them. */
+	async _pollLoad() {
+		clearTimeout(this._loadTimer);
+		// no sensor (the Mac), or no form yet: _render starts it then
+		if (!this._lastSettings?.systemload) return;
+		const poll = (this._loadPoll = {}); // a later open() takes over
+		const row = this.modalEl.querySelector(".load-row");
+		if (row && row.offsetParent && !document.hidden) {
+			try {
+				// (the first answer after a pause has no load: the last one stays till then)
+				const { load, peak } = this._load || {};
+				this._load = { load, peak, ...await (await fetch("/system/load")).json() };
+			} catch {
+				this._load = null;
+			}
+			if (poll !== this._loadPoll) return;
+			this._fillLoad();
+		}
+		if (!this.modalEl.classList.contains("shown")) return;
+		// the first answer has no load yet: it is measured from then on
+		const wait = this._load?.load === undefined ? 400 : 2000;
+		this._loadTimer = setTimeout(() => this._pollLoad(), wait);
+	}
+
+	_fillLoad() {
+		const row = this.modalEl.querySelector(".load-row");
+		if (!row) return;
+		const l = this._load || {};
+		const put = (cls, text) => {
+			const el = row.querySelector(cls);
+			if (el.textContent !== text) el.textContent = text;
+		};
+		put(".load-temp", l.temp === undefined ? "–" : `${l.temp} °C`);
+		put(".load-audio", l.load === undefined ? "–" : `${l.load} % (peak ${l.peak} %)`);
 	}
 
 	_render(s) {
@@ -151,11 +191,19 @@ class Settings {
 					</span>
 				</label>` : "";
 
+		// live values, filled by _pollLoad: never part of the /settings answer,
+		// which redraws the form whenever it changes
+		const loadRow = s.systemload ? `
+				<div class="setting-row load-row">
+					${name("Temperature and Load", "Above 80 °C the Pi slows down, near 100 % the sound drops out")}
+					<span class="load-values"><span class="load-temp"></span><span class="load-audio"></span></span>
+				</div>` : "";
+
 		const content = this.modalEl.querySelector(".settings-content");
 		content.innerHTML = `
 			<div class="settings-form">
 				<div class="set-tab" data-tab="system" role="tabpanel">
-					${power || brightnessRow ? `<section class="set-group set-system">${power}${brightnessRow}</section>` : ""}
+					${power || brightnessRow || loadRow ? `<section class="set-group set-system">${power}${brightnessRow}${loadRow}</section>` : ""}
 					<div class="wifi-section"></div>
 				</div>
 				<div class="set-tab" data-tab="sound" role="tabpanel">
@@ -177,6 +225,8 @@ class Settings {
 			</div>
 		`;
 		this.wifi.fillRow();
+		this._fillLoad();
+		if (!this._load) this._pollLoad(); // the first form comes after open()
 		const poweroff = content.querySelector(".system-poweroff");
 		if (poweroff) {
 			poweroff.addEventListener("click", async () => {

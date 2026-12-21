@@ -1513,13 +1513,13 @@ body.notestrip-open .page[data-page="fx"] .mod {
   font-variant-numeric: tabular-nums;
 }
 /* a fine tune in cents (layout.js `cents`: the oscillators' Fine): a trim
-   beside Semi, so its cap is hollow, an outline in the colour with the
-   value in it, and its track carries a scale of cents, hairlines from the
+   beside Semi, so its cap is held back, a warm grey with a tint of
+   the colour and a hairline edge, and its track carries a scale of cents, hairlines from the
    left edge at 1, 10 and 50 cents either way, longer the more cents */
 .tf.cents .tf-cap {
-  background: var(--plate);
-  color: var(--color);
-  box-shadow: inset 0 0 0 2px var(--color);
+  --on-color: var(--ink); /* the number and the modulation range's share */
+  background: color-mix(in srgb, var(--color) 30%, var(--surface-hi));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color) 60%, var(--surface-hi));
 }
 .tf-cent {
   position: absolute;
@@ -3065,6 +3065,16 @@ body.desk #settingswindow {
 /* a row with no control (Wi-Fi seen from another machine) */
 #settingswindow .settings-form .setting-row > :only-child {
   grid-column: 1 / -1;
+}
+
+/* temperature and audio load (settings.js _pollLoad) */
+#settingswindow .load-values {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 17px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 /* option lists: the select sheet's button fills the column */

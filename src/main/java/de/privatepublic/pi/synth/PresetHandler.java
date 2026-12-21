@@ -29,6 +29,7 @@ import org.slf4j.LoggerFactory;
 
 import de.privatepublic.pi.synth.comm.ControlMessageDispatcher;
 import de.privatepublic.pi.synth.comm.MidiHandler;
+import de.privatepublic.pi.synth.comm.web.SystemHttp;
 import de.privatepublic.pi.synth.sync.ClockInput;
 
 
@@ -1577,6 +1578,8 @@ public class PresetHandler {
 		settings.put(K.PREF_DISPLAY_BRIGHTNESS.key(), DisplayDimmer.getBrightnessPercent());
 		// UI shows the brightness control only when a backlight is controlled
 		settings.put("displaybacklight", DisplayDimmer.isAvailable());
+		// UI shows Temperature and Load only where there is a sensor (the Pi)
+		settings.put("systemload", SystemHttp.isAvailable());
 		// UI shows Shut down / Restart only when the synth may do that
 		settings.put("systemcontrol", P.ALLOW_SHUTDOWN);
 		JSONArray devices = new JSONArray();

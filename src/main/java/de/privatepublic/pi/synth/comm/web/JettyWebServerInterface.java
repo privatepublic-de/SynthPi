@@ -144,6 +144,10 @@ public class JettyWebServerInterface {
 				response.write(true, ByteBuffer.wrap(bytes), callback);
 				return true;
 			}
+			if (target.equals(SystemHttp.PATH)) {
+				SystemHttp.handle(response, callback); // temperature and audio load (Settings)
+				return true;
+			}
 			if (SampleHttp.handle(target, request, response, callback)) {
 				return true; // the Granular engine's samples: list, outline, upload
 			}
