@@ -59,6 +59,7 @@ BANK_SLOTS = 128      # slots of one factory bank = program numbers (patches/BAN
 SLOTS = 4 * BANK_SLOTS  # the tool counts through the banks: 0-127 = F1, 128-255 = F2, ... F4; files store bank (missing = 1) and slot
 TEMPLATE_SLOTS = range(112, 128)  # engine Inits 112-119 (Off has none), style templates 120-127
 # The banks by musical role (patches/BANKING.md): where each group starts, counted through.
+# The patch browser's page tabs name them too: PAGE_NAMES in webresources/banks.js.
 # Named after a patch's first Type tag, but Motion: what plays a pattern or pulse by itself, of any type.
 GROUPS = [(0, "Keys"), (32, "Pluck"), (64, "Bell"), (80, "Perc"), (96, "Organ"), (112, "Template"),
           (128, "Bass"), (160, "Lead"), (192, "Brass"), (208, "Synth"),

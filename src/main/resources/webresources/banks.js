@@ -19,6 +19,15 @@ export const BANK_SLOTS = 128;
 const PAGE = 32;
 const PAGES = BANK_SLOTS / PAGE;
 
+/** What a factory bank's pages hold (null: nothing yet), shown on their tabs
+ * instead of the slot numbers. In step with GROUPS in tools/patches.py. */
+const PAGE_NAMES = [
+	["Keys", "Pluck", "Bell · Perc", "Organ · Init"],
+	["Bass", "Lead", "Brass · Synth", null],
+	["Pad", "Strings", "Voice", null],
+	["Motion", "FX", null, null],
+];
+
 let fromZero = false;
 const listeners = [];
 
@@ -158,7 +167,8 @@ export class BankGrid {
 		}
 		for (let pg = 0; pg < PAGES; pg++) {
 			const a = slotNumber(pg * PAGE), z = slotNumber(pg * PAGE + PAGE - 1);
-			tab(`${a}–${z}`, pg === this.page, `Slots ${a} to ${z}`,
+			const name = PAGE_NAMES[this.bank]?.[pg];
+			tab(name || `${a}–${z}`, pg === this.page, `${name ? `${name}: slots` : "Slots"} ${a} to ${z}`,
 				() => this.show(this.bank, pg), "page-tab" + (pg === 0 ? " first" : ""));
 		}
 		this.grid.textContent = "";
