@@ -16,7 +16,12 @@
 # engine's objects the audio thread sometimes did that work itself: a
 # dropout at buffer 64 (Pi 4B, 2026-12-15). Collections now only run when
 # the heap fills; in 7 min of the live bench at 8 voices none did.
-SYNTHPI_JAVA_OPTS="-XX:+UseZGC -XX:+ZGenerational -XX:-ZProactive -XX:-UseCodeCacheFlushing -Xms512m -Xmx512m -Djava.awt.headless=true"
+# -XX:GuaranteedSafepointInterval=0: no routine "Cleanup" safepoint every
+# second. A safepoint stops every Java thread, the audio threads too, and
+# these ran 1-16 ms at times (the VM Thread, which ends them, waited for a
+# core): resyncs while playing. With it and the VM Thread realtime
+# (synthpi-rt): 0 resyncs in two live runs against 3-5 (Pi 4B, 2026-12-21).
+SYNTHPI_JAVA_OPTS="-XX:+UseZGC -XX:+ZGenerational -XX:-ZProactive -XX:-UseCodeCacheFlushing -XX:+UnlockDiagnosticVMOptions -XX:GuaranteedSafepointInterval=0 -Xms512m -Xmx512m -Djava.awt.headless=true"
 
 # SynthPi options (see: java -jar SynthPi.jar -help).
 # The audio buffer size is NOT set here, so it can be changed in the UI's

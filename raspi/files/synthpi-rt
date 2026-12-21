@@ -9,6 +9,12 @@
 # runaway thread elsewhere can't lock up the Pi. Kernel RT throttling
 # (sched_rt_runtime_us) stays as a safety net.
 #
+# The JVM's "VM Thread" runs safepoints, which stop every Java thread, the
+# audio threads too, until it lets them go. At normal priority it waited for
+# a core while they stood still: safepoints of up to 16 ms, resyncs while
+# playing. It gets realtime priority above the audio threads, so a safepoint
+# ends at once (it only runs while they are stopped anyway).
+#
 # The start waits for the audio thread here. The worker is looked for in the
 # background (it comes with the JIT warm-up's engine and stays for the live
 # one; with -voicethreads 1 there is none, and the search gives up after 5
@@ -18,13 +24,13 @@ PID="${1:-${MAINPID:-}}"
 PRIO="${SYNTHPI_RT_PRIORITY:-70}"
 [ -n "$PID" ] || { echo "synthpi-rt: no PID"; exit 0; }
 
-# rt <comm> <tries>: chrt the thread named <comm> (/proc comm: 15 characters at most)
+# rt <comm> <tries> <prio>: chrt the thread named <comm> (/proc comm: 15 characters at most)
 rt() {
   for _ in $(seq 1 "$2"); do
     for t in /proc/"$PID"/task/*; do
       if [ "$(cat "$t/comm" 2>/dev/null)" = "$1" ]; then
         tid=$(basename "$t")
-        chrt -f -p "$PRIO" "$tid" && echo "synthpi-rt: $1 (tid $tid) -> SCHED_FIFO $PRIO"
+        chrt -f -p "$3" "$tid" && echo "synthpi-rt: $1 (tid $tid) -> SCHED_FIFO $3"
         return 0
       fi
     done
@@ -35,7 +41,8 @@ rt() {
   return 1
 }
 
-rt AudioServerRunn 120
+rt "VM Thread" 20 $((PRIO + 10))
+rt AudioServerRunn 120 "$PRIO"
 # the worker (none with -voicethreads 1: the search then ends after 5 minutes)
-( rt VoiceWorker 600 ) </dev/null &
+( rt VoiceWorker 600 "$PRIO" ) </dev/null &
 exit 0   # never fail the synth's start because of this
