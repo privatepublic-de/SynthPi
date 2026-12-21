@@ -1,5 +1,5 @@
 {
- "_doc": "Granular's bundled samples, built by tools.SampleBuild (java -cp SynthPi.jar de.privatepublic.pi.synth.tools.SampleBuild tools/samples.json). Each source is cut from its onset (+skip s) to at most `seconds`, or where it falls below tailDb, taken from one channel (L, R) or both (mix), retuned by -cents, resampled to 48 kHz, DC removed, peak -1 dBFS, faded at both ends, written as 16-bit mono with the root key (MIDI note, null: none) in its smpl chunk. Voice and Wind are generated (tools/gen_samples.py) and listed here only for SOURCES.md. Root keys are measured (YIN and the spectrum), not taken from the sources' file names: Versilian names its notes with middle C as C3, an octave below MIDI's C4 = 60.",
+ "_doc": "Granular's bundled samples, built by tools.SampleBuild (java -cp SynthPi.jar de.privatepublic.pi.synth.tools.SampleBuild tools/samples.json). Each source is cut from its onset (+skip s) to at most `seconds`, or where it falls below tailDb, taken from one channel (L, R) or both (mix), retuned by -cents, resampled to 48 kHz, DC removed, peak -1 dBFS (or peakDb), faded at both ends (fadeOut s, default 0.2), written as 16-bit mono with the root key (MIDI note, null: none) in its smpl chunk. Voice and Wind are generated (tools/gen_samples.py) and listed here only for SOURCES.md. Root keys are measured (YIN and the spectrum), not taken from the sources' file names: Versilian names its notes with middle C as C3, an octave below MIDI's C4 = 60.",
  "samples": [
   {
    "name": "Piano.wav",
@@ -170,6 +170,21 @@
    "seconds": 9,
    "tailDb": -60,
    "about": "one plucked string, its sympathetic strings ringing on: the first of the source's four plucks (the next starts at 10.96 s); retuned: it sat 47 cents sharp of E3 (a quarter tone flat of F3, the player's own tuning). Needs the source downloaded from Freesound (login) into samples-audition/"
+  },
+  {
+   "name": "Broken Beat.wav",
+   "file": "samples-audition/break-b.wav",
+   "origin": "the author's own drum loop, made available for SynthPi",
+   "license": "part of SynthPi",
+   "channel": "mix",
+   "root": 60,
+   "cents": 0,
+   "skip": 0,
+   "seconds": 2.5,
+   "tailDb": -120,
+   "peakDb": 0,
+   "fadeOut": 0.003,
+   "about": "a 2.4-second drum loop, uncut; no pitch of its own, the root key C4 plays it at its speed; at its own level, which Rhythmic Breeze was voiced with"
   }
  ],
  "generated": [

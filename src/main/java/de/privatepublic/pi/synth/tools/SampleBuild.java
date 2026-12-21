@@ -27,7 +27,9 @@ import de.privatepublic.pi.synth.sample.SampleBuilder;
  * its peak, taken from one channel ("L", "R") or both ("mix"), retuned down
  * by "cents" (a source that is sharp of its note), resampled to 48 kHz
  * (windowed sinc, SampleBuilder.resample), DC removed, faded in over 3 ms
- * and out over up to 200 ms, its peak at -1 dBFS, written as 16-bit mono
+ * and out over up to 200 ms ("fadeOut" s: shorter for a loop), its peak at
+ * -1 dBFS ("peakDb": another level, for a sample patches were voiced with
+ * before it was bundled), written as 16-bit mono
  * (TPDF dither) with "root" (MIDI note) in a smpl chunk. Then SOURCES.md
  * beside them: what each is, where it is from, its licence, what was done.
  *
@@ -192,8 +194,8 @@ public final class SampleBuild {
 			y[i] -= mean;
 			pk = Math.max(pk, Math.abs(y[i]));
 		}
-		final float g = pk > 0 ? (float) (Math.pow(10, -1 / 20.0) / pk) : 1;
-		final int fadeIn = Math.min(y.length / 4, RATE * 3 / 1000), fadeOut = Math.min(y.length / 4, RATE / 5);
+		final float g = pk > 0 ? (float) (Math.pow(10, s.optDouble("peakDb", -1) / 20) / pk) : 1;
+		final int fadeIn = Math.min(y.length / 4, RATE * 3 / 1000), fadeOut = Math.min(y.length / 4, (int) (RATE * s.optDouble("fadeOut", .2)));
 		for (int i = 0; i < y.length; i++) {
 			double f = 1;
 			if (i < fadeIn) f = .5 - .5 * Math.cos(Math.PI * i / fadeIn);
@@ -247,7 +249,7 @@ public final class SampleBuild {
 	private static void writeSources(JSONObject recipe, File f) throws IOException {
 		final StringBuilder b = new StringBuilder("# Granular's bundled samples\n\n"
 				+ "Built by `tools.SampleBuild` from `tools/samples.json`: cut from the source's onset, one channel or both mixed, "
-				+ "retuned where the source was sharp, 48 kHz, peak −1 dBFS, 16-bit mono, the root key in the file.\n\n"
+				+ "retuned where the source was sharp, 48 kHz, peak −1 dBFS unless given, 16-bit mono, the root key in the file.\n\n"
 				+ "| Sample | What | Root | Source | Licence | Changed |\n|---|---|---|---|---|---|\n");
 		final JSONArray s = recipe.getJSONArray("samples");
 		for (int i = 0; i < s.length(); i++) {
@@ -255,9 +257,11 @@ public final class SampleBuild {
 			final String root = e.isNull("root") ? "–" : NOTES[e.getInt("root") % 12] + (e.getInt("root") / 12 - 1);
 			final String changed = (e.optString("channel", "mix").equals("mix") ? "channels mixed" : e.getString("channel") + " channel")
 					+ String.format(Locale.ROOT, ", at most %.1f s", e.getDouble("seconds"))
-					+ (e.optDouble("cents", 0) != 0 ? String.format(Locale.ROOT, ", retuned %+.0f ¢", -e.getDouble("cents")) : "");
+					+ (e.optDouble("cents", 0) != 0 ? String.format(Locale.ROOT, ", retuned %+.0f ¢", -e.getDouble("cents")) : "")
+					+ (e.has("peakDb") ? String.format(Locale.ROOT, ", peak %.1f dBFS", e.getDouble("peakDb")) : "");
+			final String origin = e.has("url") ? "[" + e.getString("origin") + "](" + e.getString("url") + ")" : e.getString("origin");
 			b.append("| ").append(e.getString("name")).append(" | ").append(e.optString("about", "")).append(" | ").append(root)
-					.append(" | [").append(e.getString("origin")).append("](").append(e.optString("url", "")).append(") | ")
+					.append(" | ").append(origin).append(" | ")
 					.append(e.getString("license")).append(" | ").append(changed).append(" |\n");
 		}
 		final JSONArray g = recipe.optJSONArray("generated");
