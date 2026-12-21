@@ -125,6 +125,8 @@ export const OSC_ENGINES = [
 	{ key: "west", name: "West" },
 	// OSC 2's alone (P.osc1Plays): two modal bodies in a voice are more than the Pi carries
 	{ key: "modal", name: "Modal", osc2Only: true },
+	// no sound (format 25): no module, no extra, no Init, no engine tag
+	{ key: "off", name: "Off", silent: true },
 ];
 const OSC_MODES = OSC_ENGINES.map((e) => e.key);
 /** each oscillator's engine parameter (OSC 1's path is older than OSC 2's) */
@@ -334,6 +336,8 @@ function modalOsc(n) {
 		],
 	};
 }
+// Off: the oscillator plays nothing; its block holds only the word (fader.css)
+const offOsc = (n) => ({ id: `off${n}`, engine: "off", title: null, header: false, span: 3, controls: [] });
 // Granular: grains read from a sample. Display (the sample's outline), then
 // where grains start (Position: the matrix's Wave n column), how long they
 // last (Width: PW n) and how many start a second (Density); the playhead's
@@ -468,7 +472,7 @@ const oscBlock = (n) => ({
 	// targets and depths (modsheet.js); in the wide header only
 	header: [{ kind: "view", engine: "add", view: addOsc(n).view }],
 	parts: [
-		...[vaOsc(n), tableOsc(n), addOsc(n), excOsc(n), fmOsc(n), granOsc(n), westOsc(n), ...(n === 2 ? [modalOsc(n)] : [])].map((m) => ({ ...m, inner: m.span < 3 ? m.span : undefined })),
+		...[vaOsc(n), tableOsc(n), addOsc(n), excOsc(n), fmOsc(n), granOsc(n), westOsc(n), ...(n === 2 ? [modalOsc(n)] : []), offOsc(n)].map((m) => ({ ...m, inner: m.span < 3 ? m.span : undefined })),
 		tune(n),
 		vaSub(n), waveSet(n), partials(n), ring(n), fmDepth(n), sample(n), westFold(n), ...(n === 2 ? [modalBody(n)] : []),
 	],

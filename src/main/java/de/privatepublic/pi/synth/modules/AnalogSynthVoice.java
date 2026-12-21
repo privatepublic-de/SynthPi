@@ -22,6 +22,7 @@ import de.privatepublic.pi.synth.modules.osc.OscillatorBase;
 import de.privatepublic.pi.synth.modules.osc.WaveTableOscillator;
 import de.privatepublic.pi.synth.modules.osc.WestOscillator;
 import de.privatepublic.pi.synth.modules.osc.ModalOscillator;
+import de.privatepublic.pi.synth.modules.osc.OffOscillator;
 import de.privatepublic.pi.synth.util.FastCalc;
 
 public class AnalogSynthVoice {
@@ -75,6 +76,8 @@ public class AnalogSynthVoice {
 	private final WestOscillator osc1_west = new WestOscillator(IOscillator.PRIMARY_OSC, lfo, lfo2);
 	private final WestOscillator osc2_west = new WestOscillator(IOscillator.SECONDARY_OSC, lfo, lfo2);
 	// Modal is OSC 2's alone (P.osc1Plays): no OSC 1 instance
+	private final OffOscillator osc1_off = new OffOscillator(IOscillator.PRIMARY_OSC);
+	private final OffOscillator osc2_off = new OffOscillator(IOscillator.SECONDARY_OSC);
 	private final ModalOscillator osc2_modal = new ModalOscillator(IOscillator.SECONDARY_OSC, lfo, lfo2);
 	
 	private final MultiModeFilter filter1 = new MultiModeFilter(
@@ -152,6 +155,7 @@ public class AnalogSynthVoice {
 		case FM:       return osc1_fm;
 		case GRANULAR: return osc1_gran;
 		case WEST:     return osc1_west;
+		case OFF:      return osc1_off;
 		case WAVETABLE: default: return osc1_va;
 		}
 	}
@@ -166,6 +170,7 @@ public class AnalogSynthVoice {
 		case GRANULAR: return osc2_gran;
 		case WEST:     return osc2_west;
 		case MODAL:    return osc2_modal;
+		case OFF:      return osc2_off;
 		case WAVETABLE: default: return osc2_va;
 		}
 	}
@@ -963,6 +968,9 @@ public class AnalogSynthVoice {
 				osc1_west.env2Val = env2Snap;
 				osc1_west.processBuffer1st(nframes, osc1Vol, syncBuffer, am_buffer, modEnvBuf, osc1OutBuf);
 				break;
+			case OFF:
+				osc1_off.processBuffer1st(nframes, syncBuffer, am_buffer, osc1OutBuf);
+				break;
 			case WAVETABLE:
 			default:
 				osc1_va.env2Val = env2Snap;
@@ -998,6 +1006,9 @@ public class AnalogSynthVoice {
 				osc2_west.env2Val = env2Snap;
 				osc2_west.extGain = 1f / carrierTrim;
 				osc2_west.processBuffer2nd(nframes, osc2Vol, syncBuffer, am_buffer, modEnvBuf, osc2OutBuf);
+				break;
+			case OFF:
+				osc2_off.processBuffer2nd(nframes, osc2OutBuf);
 				break;
 			case MODAL:
 				// OSC 1's signal as exciter: at its own level, not the Exciter's trim

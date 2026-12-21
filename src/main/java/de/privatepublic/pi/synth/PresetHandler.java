@@ -57,8 +57,9 @@ public class PresetHandler {
 
 	/** /command/initpatch without a choice: the current engine, Plain. */
 	public static void initPatch() {
-		final int modes = P.OscillatorMode.values().length;
-		initPatch(Math.round(P.VAL[P.OSC_MODE] * (modes - 1)), -1);
+		// the engine that sounds: OSC 1's, or OSC 2's beside an Off OSC 1
+		final P.OscillatorMode m1 = P.osc1Mode(P.VAL[P.OSC_MODE]);
+		initPatch((m1.sounds() ? m1 : P.selectedOscillatorMode(P.VAL[P.OSC2_MODE])).ordinal(), -1);
 	}
 
 	/**
@@ -101,7 +102,9 @@ public class PresetHandler {
 	 * Also for offline renders (tools.PatchReport --inits). */
 	public static InitSound initSound(int engine, int styleSlot) {
 		final P.OscillatorMode[] modes = P.OscillatorMode.values();
-		final P.OscillatorMode mode = modes[Math.max(0, Math.min(modes.length - 1, engine))];
+		final P.OscillatorMode picked = modes[Math.max(0, Math.min(modes.length - 1, engine))];
+		// Off has no Init (its slot would be the first style template's)
+		final P.OscillatorMode mode = picked.sounds() ? picked : P.OscillatorMode.BLEP;
 		final Patch init = factorySlot(INIT_SLOT + mode.ordinal());
 		final Patch style = styleSlot >= STYLE_SLOT && styleSlot < STYLE_SLOT + STYLE_COUNT ? factorySlot(styleSlot) : null;
 		float[] v;
@@ -232,9 +235,11 @@ public class PresetHandler {
 	 *   <li>24 — an eighth engine, Modal, appended: {@code OSC_MODE} and
 	 *       {@code OSC2_MODE} step in sevenths (n/7, were n/6); older loads
 	 *       keep their engines ({@link #modeFrom23}).</li>
+	 *   <li>25 — Off appended (an oscillator a sound doesn't need): engine
+	 *       values in eighths (n/8, were n/7), {@link #modeFrom24}.</li>
 	 * </ul>
 	 */
-	public static final int CURRENT_PATCH_VERSION = 24;
+	public static final int CURRENT_PATCH_VERSION = 25;
 
 	/** What the last format 23 conversion did (the load's notice, the audit). */
 	public static volatile GridSlots.Report lastMigration = null;
@@ -352,6 +357,11 @@ public class PresetHandler {
 			// before the format 23 step: it reads the engines with today's count
 			v[P.OSC_MODE] = modeFrom23(v[P.OSC_MODE]);
 			v[P.OSC2_MODE] = modeFrom23(v[P.OSC2_MODE]);
+		}
+		if (version < 25) {
+			// also before the format 23 step
+			v[P.OSC_MODE] = modeFrom24(v[P.OSC_MODE]);
+			v[P.OSC2_MODE] = modeFrom24(v[P.OSC2_MODE]);
 		}
 		lastMigration = null;
 		if (version < 23) {
@@ -492,6 +502,11 @@ public class PresetHandler {
 	/** A format-22-or-23 engine value (seven engines, n/6) as today's (n/7, Modal appended). */
 	static float modeFrom23(final float oldVal) {
 		return Math.round(Math.max(0, Math.min(1, oldVal)) * 6) / 7f;
+	}
+
+	/** A format-24 engine value (eight engines, n/7) as today's (n/8, Off appended). */
+	static float modeFrom24(final float oldVal) {
+		return Math.round(Math.max(0, Math.min(1, oldVal)) * 7) / 8f;
 	}
 
 	/** The engine of a format-11-to-17 engine value (five engines, n/4):

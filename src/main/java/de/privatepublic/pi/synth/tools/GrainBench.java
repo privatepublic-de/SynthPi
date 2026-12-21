@@ -104,7 +104,7 @@ public final class GrainBench {
 		final int[][] eng = { { ModMatrix.K_VA_SUB }, {}, { ModMatrix.K_ADD_SHIMMER }, { ModMatrix.K_EXC_DAMPING, ModMatrix.K_EXC_DECAY },
 			{ ModMatrix.K_FM_FINE }, { ModMatrix.K_GRAN_DENSITY, ModMatrix.K_GRAN_MOVEMENT, ModMatrix.K_GRAN_SPRAY },
 			{ ModMatrix.K_WEST_SYMMETRY, ModMatrix.K_WEST_AM },
-			{ ModMatrix.K_MODAL_GEOMETRY, ModMatrix.K_MODAL_BRIGHTNESS, ModMatrix.K_MODAL_DAMPING, ModMatrix.K_MODAL_POSITION } };
+			{ ModMatrix.K_MODAL_GEOMETRY, ModMatrix.K_MODAL_BRIGHTNESS, ModMatrix.K_MODAL_DAMPING, ModMatrix.K_MODAL_POSITION }, {} };
 		for (int osc = 1; osc <= 2; osc++) for (int k : eng[m.ordinal()]) t.add(ModMatrix.oscTarget(osc, m, k));
 		for (int c = ModMatrix.T_ENV_AMOUNT1; t.size() < ModMatrix.SLOTS - 1; c++) t.add(c);
 		t.add(ModMatrix.T_REVERB_AMOUNT);

@@ -428,7 +428,7 @@ A complex oscillator after the Buchla 259, one per oscillator: an internal modul
 
 ## 10c. Modal (ModalOscillator.java; since patch format v24)
 
-**OSC 2 only**: `n` below is 2 (OSC 1's Modal indices 451, 453, … are free and have no path; an OSC 1 engine value for Modal plays as VA). The Exciter fader has six steps, `round(v·5)`.
+**OSC 2 only**: `n` below is 2 (engine value 7/8 since format 25, when Off was appended at 8/8) (OSC 1's Modal indices 451, 453, … are free and have no path; an OSC 1 engine value for Modal plays as VA). The Exciter fader has six steps, `round(v·5)`.
 
 A modal resonator after Mutable Instruments Elements (design and measurements: `patches/MODAL.md`): an exciter, through its lowpass (Timbre), into 32 band-pass modes (stmlib's SVF, coefficients per block of 16 samples, controls interpolated over the buffer), summed. Mode i sits at f·(i+1)·stretch, stretch growing by Elements' stiffness step per mode; modes at or above 0.45·fs are dropped (no aliasing; high notes use fewer). Mix, Ring, OSC 2 Tune / Fine / Pitch 2 and glide work as in the other engines; Sync does nothing on it (OSC 1 marks its cycles for an OSC 2 of another engine). A note clears the body, a legato note strikes it again at its new pitch, an engine change takes the note over silent.
 

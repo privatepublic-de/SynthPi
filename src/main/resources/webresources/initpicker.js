@@ -22,6 +22,7 @@ export class InitPicker {
 		this.engineRow = this.win.querySelector(".init-engines");
 		this.styleRow = this.win.querySelector(".init-styles");
 		OSC_ENGINES.forEach((e, i) => {
+			if (e.silent) return; // Off has no Init
 			const b = document.createElement("button");
 			b.type = "button";
 			b.className = "init-engine";

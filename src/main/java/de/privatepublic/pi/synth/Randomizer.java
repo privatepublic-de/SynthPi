@@ -63,17 +63,23 @@ public class Randomizer {
 
 	/** Share of the rolls that give OSC 2 an engine of its own. */
 	private static final float MIXED_SHARE = 1 / 3f;
+	/** Share of the single-engine rolls whose OSC 2 is Off, and of the Modal rolls whose OSC 1 is */
+	private static final float OFF_SHARE = .1f, OFF_BESIDE_MODAL = .4f;
 
 	/** A random patch in random engines, the same for both oscillators or two. */
 	public static void randomize() {
 		P.OscillatorMode osc1 = pickEngine();
 		P.OscillatorMode osc2 = osc1;
 		if (!P.osc1Plays(osc1)) {
-			// Modal is OSC 2's alone: OSC 1 another engine beside it
+			// Modal is OSC 2's alone: OSC 1 another engine beside it, or Off
 			while (!P.osc1Plays(osc1)) osc1 = pickEngine();
+			if (enable(OFF_BESIDE_MODAL)) osc1 = P.OscillatorMode.OFF;
 		}
 		else if (enable(MIXED_SHARE)) {
 			while (osc2 == osc1) osc2 = pickEngine();
+		}
+		else if (enable(OFF_SHARE)) {
+			osc2 = P.OscillatorMode.OFF; // one engine alone
 		}
 		randomize(osc1, osc2);
 	}
@@ -136,6 +142,9 @@ public class Randomizer {
 
 		// OSC mix — vary rather than always 50/50
 		P.setDirectly(P.OSC_1_2_MIX, wild ? fullRange() : range(0.2f, 0.8f));
+		// an Off oscillator: the mix all on the one that plays
+		if (osc1 == P.OscillatorMode.OFF) P.setDirectly(P.OSC_1_2_MIX, 1);
+		if (osc2 == P.OscillatorMode.OFF) P.setDirectly(P.OSC_1_2_MIX, 0);
 
 		// OSC2 fine detune — slight random offset from zero for fatness
 		P.setDirectly(P.OSC2_TUNING_FINE, range(0.44f, 0.56f));

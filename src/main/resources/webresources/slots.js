@@ -60,6 +60,7 @@ const ENGINE_TARGETS = {
 	gran: ["Position", "Width", "Density", "Movement", "Spray"],
 	west: ["Timbre", "Index", "Symmetry", "AM"],
 	modal: ["Geometry", "Brightness", "Damping", "Position", "Timbre"],
+	off: [],
 };
 const ENGINE_KEYS = OSC_ENGINES.map((e) => e.key);
 

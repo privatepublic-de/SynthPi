@@ -32,7 +32,7 @@ public class P {
 	 * (selectedOscillatorMode, modeValue), with the names the synth shows.
 	 * Append new engines at the end: patches store the value, and adding an
 	 * engine needs a patch format step (PresetHandler, version 11 for FM, 18 for
-	 * Granular, 22 for West, 24 for Modal). */
+	 * Granular, 22 for West, 24 for Modal, 25 for Off). */
 	public static enum OscillatorMode {
 		BLEP("VA"),
 		WAVETABLE("Table"),
@@ -41,12 +41,16 @@ public class P {
 		FM("FM"),
 		GRANULAR("Granular"),
 		WEST("West"),
-		MODAL("Modal");
+		MODAL("Modal"),
+		/** no sound: an oscillator a patch doesn't need (format 25) */
+		OFF("Off");
 
 		private final String label;
 		OscillatorMode(String label) { this.label = label; }
 		/** the engine's name in the UI, patch tags and reports */
 		public String label() { return label; }
+		/** an engine that sounds (every one but Off): it has an Init, tags, targets */
+		public boolean sounds() { return this != OFF; }
 	}
 	
 	/** Filter types */

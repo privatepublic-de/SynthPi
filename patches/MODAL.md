@@ -1,5 +1,7 @@
 # Modal: the eighth engine
 
+**Init Modal (2026-12-21):** OSC 1 Off (the Off engine, format 25), both filters off, Volume .91 (−26.7 dB, peak .76).
+
 **Damping turned round (2026-12-21):** up is more damping, a shorter ring (Elements' knob rings longer the further it's turned; the user found that backwards). The engine reads 1 − fader; the default .3 is the old .7. The measurements further down were made before, in Elements' direction (Damping 1 = longest ring).
 
 **OSC 2 only (decided 2026-12-21).** Played live on the Pi 4B, a bowed Modal OSC 1 driving a second Modal body on OSC 2, random notes held over four octaves with a 7.3 s release and the Plate reverb, averaged 55–63 % of the audio core with peaks to 131 %; the overload guard faded voices every few seconds. A never-silent body can't skip modes, and 16 of them are more than the core carries. Modal is now OSC 2's alone (`P.osc1Plays`): one body per voice at most; OSC 1 can still drive it (Exciter: OSC 1). Found on the way, fixed: five pieces of audio code thrown away by the JIT mid-play (branches the warm-up never took: a mode test true on an oscillator's first note only, a bowed note's first silent block, and the overload guard's own fade, which made every overload worse); all branch-free now. The mode filters became the SVF's equivalent two-pole band-pass in double (same transfer function, 3 multiplies and 3 adds instead of 4 and 6).

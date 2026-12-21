@@ -58,6 +58,7 @@
   --eng-gran: #c99cf5;
   --eng-west: #f4877d;
   --eng-modal: #74c7f0;
+  --eng-off: #a39d96; /* Off: a quiet grey, no hue of its own */
 }
 /* one per oscillator, its engine's (fader.js wireOscBlocks) */
 body {
@@ -80,6 +81,7 @@ body {
 [data-engine="gran"] { --eng: var(--eng-gran); }
 [data-engine="west"] { --eng: var(--eng-west); }
 [data-engine="modal"] { --eng: var(--eng-modal); }
+[data-engine="off"] { --eng: var(--eng-off); }
 .mod[data-engine] {
   --color: var(--eng);
   color: var(--color);
@@ -102,6 +104,36 @@ body {
 .enginepick .pick-menu [data-value="5"] { --eng: var(--eng-gran); }
 .enginepick .pick-menu [data-value="6"] { --eng: var(--eng-west); }
 .enginepick .pick-menu [data-value="7"] { --eng: var(--eng-modal); }
+.enginepick .pick-menu [data-value="8"] { --eng: var(--eng-off); }
+/* Off: the oscillator's block holds the word alone, in its middle */
+.mod.oscblock[data-engine="off"] {
+  position: relative;
+}
+/* nothing to set on an oscillator that is off: its Tune goes too */
+.mod.oscblock[data-engine="off"] > .part {
+  visibility: hidden;
+}
+.mod.oscblock[data-engine="off"]::after {
+  content: "Off";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  color: var(--eng-off);
+  opacity: 0.6;
+  font-size: 18px;
+}
+/* OSC 1 Off: what takes OSC 1's signal gets nothing (Ringmod, Sync 2,
+   West's OSC 1 switch, Modal's OSC 1 exciter step): dimmed, still usable */
+body[data-osc1="off"] .tf[data-osc="/osc/2/am"] > label,
+body[data-osc1="off"] .tf[data-osc="/osc/2/am"] .tf-track,
+body[data-osc1="off"] .toggle:is([data-osc="/osc/2/sync"], [data-osc="/osc/2/west/modsrc"]) {
+  opacity: 0.45;
+}
+body[data-osc1="off"] .tf[data-osc="/osc/2/modal/exciter"] .tf-track {
+  opacity: calc(1 - 0.55 * min(max((var(--v, 0) - 0.9) * 10, 0), 1));
+}
 
 body.fui {
   margin: 0;

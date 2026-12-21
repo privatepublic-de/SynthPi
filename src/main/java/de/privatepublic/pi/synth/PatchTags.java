@@ -35,7 +35,7 @@ public final class PatchTags {
 		"Bright", "Dark", "Warm", "Clean", "Dirty", "Metallic", "Airy", "Hollow" };
 	public static final String[] BEHAVIOUR = {
 		"Punchy", "Slow", "Evolving", "Expressive", "Rhythmic" };
-	public static final String[] ENGINE = Arrays.stream(P.OscillatorMode.values()).map(P.OscillatorMode::label).toArray(String[]::new); // as on the OSC page's Mode buttons
+	public static final String[] ENGINE = Arrays.stream(P.OscillatorMode.values()).filter(P.OscillatorMode::sounds).map(P.OscillatorMode::label).toArray(String[]::new); // as on the OSC page's Mode buttons
 	public static final String MONO = "Mono";
 	public static final String GLIDE = "Glide";
 
@@ -119,8 +119,8 @@ public final class PatchTags {
 	public static String[] derived(float[] v) {
 		final List<String> out = new ArrayList<>(4);
 		final P.OscillatorMode osc1 = P.osc1Mode(v[P.OSC_MODE]), osc2 = P.selectedOscillatorMode(v[P.OSC2_MODE]);
-		out.add(osc1.label());
-		if (osc2 != osc1) out.add(osc2.label()); // a mixed patch carries both
+		if (osc1.sounds()) out.add(osc1.label());
+		if (osc2 != osc1 && osc2.sounds()) out.add(osc2.label()); // a mixed patch carries both; Off is no engine tag
 		if (v[P.OSC_MONO] > 0) out.add(MONO);
 		final float g = v[P.OSC_GLIDE_RATE];
 		if (g * g * g * g >= GLIDE_MIN_SECONDS) out.add(GLIDE); // VALX

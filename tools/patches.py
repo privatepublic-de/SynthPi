@@ -56,7 +56,7 @@ MAC_USER = Path.home() / "synthpi" / "user-patches.json"
 OVERRIDE = "synthpi/factory-patches.json"  # relative to the home directory
 
 SLOTS = 128           # slots of factory bank F1 = program numbers (patches/BANKING.md)
-TEMPLATE_SLOTS = range(112, 128)  # engine Inits 112-118 (119 free), style templates 120-127
+TEMPLATE_SLOTS = range(112, 128)  # engine Inits 112-119 (Off has none), style templates 120-127
 NAME_MAX = 16
 ENGINE_MIN = 8
 LEVEL_WINDOW_DB = 2.0
@@ -102,8 +102,10 @@ MODES_BEFORE_18 = MODES[:5]
 MODES_BEFORE_22 = MODES[:6]
 # patch format 24 appended Modal: formats 22-23 store it in seven steps (n/6)
 MODES_BEFORE_24 = MODES[:7]
+# patch format 25 appended Off: format 24 stores it in eight steps (n/7)
+MODES_BEFORE_25 = MODES[:8]
 # engines the bank is voiced for later (no warning while it has none)
-ENGINES_LATER = {"FM", "Granular", "West", "Modal"}
+ENGINES_LATER = {"FM", "Granular", "West", "Modal", "Off"}  # Off: no engine of its own
 
 
 def osc_part():
@@ -596,7 +598,7 @@ def engine_of(p, paths):
     the patch's own format (a Pi with an older jar still saves its own)."""
     values = {paths.get(q["index"]): q["val"] for q in p["params"]}
     version = p.get("version", 1)
-    names = (MODES if version >= 24 else MODES_BEFORE_24 if version >= 22 else MODES_BEFORE_22 if version >= 18
+    names = (MODES if version >= 25 else MODES_BEFORE_25 if version >= 24 else MODES_BEFORE_24 if version >= 22 else MODES_BEFORE_22 if version >= 18
              else MODES_BEFORE_18 if version >= 11 else MODES_BEFORE_11)
     osc1 = values.get("/osc/mode", 0)
     # one engine for both before format 16

@@ -98,7 +98,7 @@ public final class ModMatrix {
 		{ "Shape", "Sub" }, { "Wave" }, { "Bright", "Odd/Even", "Formant", "Focus", "Stretch", "Comb", "Shimmer" },
 		{ "Excite", "Position", "Damping", "Decay" }, { "Amount", "Feedback", "Fine" },
 		{ "Position", "Width", "Density", "Movement", "Spray" }, { "Timbre", "Index", "Symmetry", "AM" },
-		{ "Geometry", "Brightness", "Damping", "Position", "Timbre" } };
+		{ "Geometry", "Brightness", "Damping", "Position", "Timbre" }, {} }; // Off: none
 	static {
 		final String[] n = VOICE_TARGET_NAMES;
 		n[T_PITCH] = "Pitch";

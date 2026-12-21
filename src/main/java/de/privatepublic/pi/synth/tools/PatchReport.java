@@ -132,6 +132,7 @@ public final class PatchReport {
 	private static JSONArray initSounds() {
 		final JSONArray in = new JSONArray();
 		for (int e = 0; e < P.OscillatorMode.values().length; e++) {
+			if (!P.OscillatorMode.values()[e].sounds()) continue; // Off has no Init
 			for (int st = -1; st < PresetHandler.STYLE_COUNT; st++) {
 				final int slot = st < 0 ? -1 : PresetHandler.STYLE_SLOT + st;
 				final PresetHandler.InitSound s = PresetHandler.initSound(e, slot);

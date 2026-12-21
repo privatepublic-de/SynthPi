@@ -1098,7 +1098,7 @@ const GRID_COLUMNS = 7;
 const PAIR_ORDER = {
 	character: ["Bright", "Dark", "Clean", "Dirty", "Warm", "Metallic", "Airy", "Hollow"],
 	behaviour: ["Punchy", "Slow", "Rhythmic", "Evolving", "Expressive"],
-	auto: [...OSC_ENGINES.map((e) => e.name), "Mono", "Glide"],
+	auto: [...OSC_ENGINES.filter((e) => !e.silent).map((e) => e.name), "Mono", "Glide"],
 };
 
 /** Types by name, the same in the list's headers and the chips; Template

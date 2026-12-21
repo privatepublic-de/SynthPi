@@ -403,7 +403,7 @@ public class SynthPiAudioClient implements AudioClient {
 		ModMatrix.T_SPREAD, ModMatrix.T_COLOR, ModMatrix.T_RESPONSE, ModMatrix.T_ENV1_TIME, ModMatrix.T_ENV2_TIME };
 	/** each engine's targets (k of ModMatrix.oscTarget), P.OscillatorMode order */
 	private static final int[][] SLOT_TOUR_ENGINE = { { 0, 1 }, { 0 }, { 0, 1, 2, 3, 4, 5, 6 }, { 0, 1, 2, 3 }, { 0, 1, 2 },
-		{ 0, 1, 2, 3, 4 }, { 0, 1, 2, 3 }, { 0, 1, 2, 3, 4 } };
+		{ 0, 1, 2, 3, 4 }, { 0, 1, 2, 3 }, { 0, 1, 2, 3, 4 }, {} }; // Off: none
 	/** an oscillator's engine targets per segment at most (Additive's seven go round) */
 	private static final int SLOT_TOUR_PER_OSC = 5;
 	private static final int[] SLOT_TOUR_GLOBAL_SOURCES = { ModMatrix.S_LFO1, ModMatrix.S_LFO2, ModMatrix.S_WHEEL,
@@ -1211,7 +1211,7 @@ public class SynthPiAudioClient implements AudioClient {
 	 * "JIT warmup sections done" log line when the warm-up changes (its
 	 * buffers less the patches, less the timed part below).
 	 */
-	private static final int WARMUP_FIXED_BUFFERS = 22616; // measured 2026-12-20, with Modal: the sections before the settle tours, less the patches and the timed part
+	private static final int WARMUP_FIXED_BUFFERS = 23400; // measured 2026-12-20, with Modal: the sections before the settle tours, less the patches and the timed part
 	/** The part of those sections that renders a fixed time, not a fixed
 	 * count: twice the buffers at 64 frames (644 at 128, 2026-12-20) */
 	private static final int WARMUP_TIMED_BUFFERS_128 = 644;
