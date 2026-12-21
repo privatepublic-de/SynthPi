@@ -123,8 +123,7 @@ export const OSC_ENGINES = [
 	{ key: "fm", name: "FM" },
 	{ key: "gran", name: "Granular" },
 	{ key: "west", name: "West" },
-	// OSC 2's alone (P.osc1Plays): two modal bodies in a voice are more than the Pi carries
-	{ key: "modal", name: "Modal", osc2Only: true },
+	{ key: "modal", name: "Modal" },
 	// no sound (format 25): no module, no extra, no Init, no engine tag
 	{ key: "off", name: "Off", silent: true },
 ];
@@ -136,7 +135,8 @@ export const modeKeyOf = (v) => OSC_MODES[Math.round(v * (OSC_MODES.length - 1))
 /** an engine parameter's value as the engine's name */
 export const engineNameOf = (v) => OSC_ENGINES.find((e) => e.key === modeKeyOf(v)).name;
 /** the engines oscillator n can't play, as their indices in OSC_ENGINES (OSC 1: Modal) */
-export const hiddenEngines = (n) => (n === 1 ? OSC_ENGINES.flatMap((e, i) => (e.osc2Only ? [i] : [])) : []);
+// engines an oscillator can't take (an engine with osc1Only / osc2Only: none since Modal plays on both)
+export const hiddenEngines = (n) => OSC_ENGINES.flatMap((e, i) => ((n === 1 ? e.osc2Only : e.osc1Only) ? [i] : []));
 /** the engine key oscillator n has now (fader.js wireOscBlocks) */
 export const engineOf = (n) => document.body.dataset[`osc${n}`] || OSC_MODES[0];
 
@@ -321,7 +321,7 @@ function westOsc(n) {
 // where it's struck (Position; the middle: odd partials only, a tube). On
 // the right what strikes it (Exciter, a stepped fader: Mallet, Pluck, Rain,
 // Blow, Bow, and on OSC 2 OSC 1's signal) and how bright that is (Timbre).
-const MODAL_EXCITERS = { 2: 6 }; // OSC 2's alone
+const MODAL_EXCITERS = { 1: 5, 2: 6 }; // OSC 2's sixth: OSC 1's signal
 function modalOsc(n) {
 	const p = (k) => `/osc/${n}/modal/${k}`;
 	return {
@@ -472,9 +472,9 @@ const oscBlock = (n) => ({
 	// targets and depths (modsheet.js); in the wide header only
 	header: [{ kind: "view", engine: "add", view: addOsc(n).view }],
 	parts: [
-		...[vaOsc(n), tableOsc(n), addOsc(n), excOsc(n), fmOsc(n), granOsc(n), westOsc(n), ...(n === 2 ? [modalOsc(n)] : []), offOsc(n)].map((m) => ({ ...m, inner: m.span < 3 ? m.span : undefined })),
+		...[vaOsc(n), tableOsc(n), addOsc(n), excOsc(n), fmOsc(n), granOsc(n), westOsc(n), modalOsc(n), offOsc(n)].map((m) => ({ ...m, inner: m.span < 3 ? m.span : undefined })),
 		tune(n),
-		vaSub(n), waveSet(n), partials(n), ring(n), fmDepth(n), sample(n), westFold(n), ...(n === 2 ? [modalBody(n)] : []),
+		vaSub(n), waveSet(n), partials(n), ring(n), fmDepth(n), sample(n), westFold(n), modalBody(n),
 	],
 });
 

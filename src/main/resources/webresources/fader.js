@@ -810,7 +810,7 @@ class PickChip {
 		this.button.ariaExpanded = "false";
 		this.menu = document.createElement("div");
 		this.menu.className = "pick-menu";
-		// data-hide: options this one can't take (OSC 1: Modal); the values keep their places
+		// data-hide: options this one can't take (layout.js hiddenEngines); the values keep their places
 		const hide = new Set((el.dataset.hide || "").split(",").filter((x) => x !== "").map(Number));
 		this.options.forEach((opt, i) => {
 			if (hide.has(i)) return;

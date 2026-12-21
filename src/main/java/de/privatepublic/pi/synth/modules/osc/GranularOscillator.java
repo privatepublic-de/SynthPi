@@ -395,11 +395,7 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 		final boolean syncHere = syncIs;
 		for (int g = 0; g < GRAINS; g++) startAt[g] = -1;
 		for (int i = from; i < to; i++) {
-			if (effFreq != targetFreq) {
-				if (effFreq < targetFreq) effFreq += glide;
-				else if (effFreq > targetFreq) effFreq -= glide;
-				if (Math.abs(effFreq - targetFreq) < glide) effFreq = targetFreq;
-			}
+			effFreq = glideStep(effFreq, targetFreq, glide); // without an if (OscillatorBase.glideStep)
 			final float lfoVal = lfo.bufferedValueAt(i);
 			final float modEnvVal = modEnvBuf[i];
 			final float pitchMod = FastCalc.exp2Pitch(P.PITCH_OCTAVES * (lfoVal * pitchLfoDepth + modEnvVal * pitchEnv1Depth + pitchChunk));

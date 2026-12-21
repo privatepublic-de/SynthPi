@@ -234,4 +234,17 @@ public abstract class OscillatorBase implements IOscillator {
 		}
 	}
 	
+
+	/**
+	 * One sample of Glide: a step toward the target, and onto it once within a
+	 * step. The same values as the ifs it replaces ({@code if (eff < target) eff
+	 * += glide; … if (|eff − target| < glide) eff = target}), without them: the
+	 * direction is the played line's, and an if one way only seen rarely threw
+	 * the compiled render away when play took it (West, 2026-12-21).
+	 */
+	protected static float glideStep(final float eff, final float target, final float glide) {
+		final float stepped = eff + Math.max(-glide, Math.min(glide, target - eff));
+		final int within = Float.floatToRawIntBits(Math.abs(target - stepped) - glide) >> 31; // -1: within a step
+		return Float.intBitsToFloat((Float.floatToRawIntBits(target) & within) | (Float.floatToRawIntBits(stepped) & ~within));
+	}
 }

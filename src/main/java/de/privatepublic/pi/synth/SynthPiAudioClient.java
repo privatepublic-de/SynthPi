@@ -369,7 +369,7 @@ public class SynthPiAudioClient implements AudioClient {
 				P.setDirectly(P.CHORUS_TYPE, P.ChorusType.values()[segment % P.ChorusType.values().length].value());
 				P.setDirectly(P.CHORUS_FEEDBACK, .8f);
 				P.setDirectly(P.DELAY_TYPE, fx);
-				final P.OscillatorMode m1 = P.osc1Mode(P.modeValue(mode)), m2 = modes[(mode.ordinal() + fx) % modes.length]; // Modal: OSC 1 plays VA
+				final P.OscillatorMode m1 = mode, m2 = modes[(mode.ordinal() + fx) % modes.length];
 				slotTour(segment, m1, m2);
 				// every VA wave on both oscillators within a VA segment: code compiled
 				// before a wave first played (VA OSC 2's sine, 2026-12-20) is thrown
@@ -842,8 +842,7 @@ public class SynthPiAudioClient implements AudioClient {
 	private static void warmupModal(AnalogSynth warm, List<FloatBuffer> buffers, FloatBuffer wL, FloatBuffer wR, int[] chord) {
 		final int[] high = {96, 103, 108, 115, 120, 127};
 		final int[] low = {0, 7, 12, 19, 24, 28};
-		final P.OscillatorMode[] others = java.util.Arrays.stream(P.OscillatorMode.values()).filter(P::osc1Plays)
-				.toArray(P.OscillatorMode[]::new);
+		final P.OscillatorMode[] others = P.OscillatorMode.values();
 		final int exciters = ModalOscillator.exciterSteps(true);
 		final float[][] steps = new float[exciters + 6][];
 		int k = 0;
@@ -914,6 +913,31 @@ public class SynthPiAudioClient implements AudioClient {
 				renderBuffers(warm, buffers, wL, wR, 24);
 				noteAll(warm, chord, ShortMessage.NOTE_OFF);
 				renderBuffers(warm, buffers, wL, wR, 8);
+			}
+			// Modal on OSC 1 (since two voice threads): every OSC 1 exciter, the
+			// body from end to end, beside every engine on OSC 2 (its ring, its
+			// sync, OSC 2's Modal and West driven by it), struck, held, released
+			P.setToDefaults();
+			P.setDirectly(P.AMP_ENV_S, 1f);
+			P.setDirectly(P.OSC2_AM, .4f);
+			P.setDirectly(P.WEST2_MODSRC, 1f);
+			P.setDirectly(P.MODAL2_EXCITER, ModalOscillator.exciterValue(ModalOscillator.EXT, true));
+			final int exc1 = ModalOscillator.exciterSteps(false);
+			for (int m = 0; m < others.length; m++) {
+				final int e = (m + pass) % exc1;
+				P.set(P.MODAL1_EXCITER, ModalOscillator.exciterValue(e, false));
+				P.set(P.MODAL1_GEOMETRY, (m % 5) / 4f);
+				P.set(P.MODAL1_DAMPING, (m & 1) == 0 ? .1f : .9f);
+				P.set(P.MODAL1_META, (m & 1) == 0 ? 0f : 1f);
+				P.set(P.MODAL1_CONTOUR, m % 3 == 0 ? .2f : m % 3 == 1 ? .8f : .5f);
+				P.set(P.OSC2_SYNC, (m & 2) == 0 ? 0f : 1f);
+				P.setModes(P.OscillatorMode.MODAL, others[m]);
+				for (final int[] notes : new int[][] {chord, high, low}) {
+					noteAll(warm, notes, ShortMessage.NOTE_ON);
+					renderBuffers(warm, buffers, wL, wR, 16);
+					noteAll(warm, notes, ShortMessage.NOTE_OFF);
+					renderBuffers(warm, buffers, wL, wR, 6);
+				}
 			}
 		}
 	}

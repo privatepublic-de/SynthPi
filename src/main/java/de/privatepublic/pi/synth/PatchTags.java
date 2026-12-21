@@ -118,7 +118,7 @@ public final class PatchTags {
 	/** Tags following from a patch's (migrated) parameter values. */
 	public static String[] derived(float[] v) {
 		final List<String> out = new ArrayList<>(4);
-		final P.OscillatorMode osc1 = P.osc1Mode(v[P.OSC_MODE]), osc2 = P.selectedOscillatorMode(v[P.OSC2_MODE]);
+		final P.OscillatorMode osc1 = P.selectedOscillatorMode(v[P.OSC_MODE]), osc2 = P.selectedOscillatorMode(v[P.OSC2_MODE]);
 		if (osc1.sounds()) out.add(osc1.label());
 		if (osc2 != osc1 && osc2.sounds()) out.add(osc2.label()); // a mixed patch carries both; Off is no engine tag
 		if (v[P.OSC_MONO] > 0) out.add(MONO);

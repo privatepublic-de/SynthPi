@@ -3,7 +3,7 @@
 // status bar; uses /command/settings/load + /settings response. Like every
 // control of the synth, a change applies at once (/command/settings/save with
 // the full JSON object); there is no Save button and nothing to lose on ×.
-// Only a new output device or buffer size asks first: the synth restarts for it.
+// Only a new output device, buffer size or Two-Core Rendering asks first: the synth restarts for it.
 //
 // The "transfer performance data" field still lives on the server but no longer
 // has UI. We preserve its current value on save (object spread of _lastSettings)
@@ -163,6 +163,7 @@ class Settings {
 					<label class="setting-row">${name("Output Limiter", "Keeps loud chords from clipping")}${sw("limiterenabled", s.limiterenabled)}</label>
 					<label class="setting-row">${name("Output Device", "The synth restarts for it")}<select name="audiodevicename">${deviceOptions}</select></label>
 					<label class="setting-row">${name("Buffer Size", "The synth restarts for it")}<select name="audiobuffersize">${bufferOptions}</select></label>
+					<label class="setting-row">${name("Two-Core Rendering", "Half the voices on a second core, for heavy patches. The synth restarts for it")}${sw("voicethreads", s.voicethreads === 2)}</label>
 				</div>
 				<div class="set-tab" data-tab="midi" role="tabpanel">
 					<label class="setting-row">${name("Pitch Bend Range")}<select name="pitchbendrange">${bendOptions}</select></label>
@@ -234,8 +235,8 @@ class Settings {
 		this.modalEl.scrollTop = 0;
 	}
 
-	/** A setting changed: apply it now. A new output device or buffer size
-	 * restarts the synth, so those ask first and go back if not. */
+	/** A setting changed: apply it now. A new output device, buffer size or
+	 * voice thread count restarts the synth, so those ask first and go back if not. */
 	async _changed(e) {
 		const el = e.target;
 		if (!el.name) return;
@@ -257,6 +258,18 @@ class Settings {
 			}
 			return;
 		}
+		if (el.name === "voicethreads") {
+			const now = this._lastSettings.voicethreads === 2;
+			if (el.checked === now) return;
+			const ask = el.checked ? "Render the voices on two cores?" : "Render the voices on one core?";
+			if (await modal.ask(`${ask}\nThe synth restarts for it.`, "Restart")) {
+				this._save(this._lastSettings.audiodevicename, this._lastSettings.audiobuffersize, el.checked ? 2 : 1);
+				modal.closeAll();
+			} else {
+				el.checked = now;
+			}
+			return;
+		}
 		if (el.name === "audiobuffersize") {
 			const now = String(this._lastSettings.audiobuffersize);
 			if (el.value === now) return;
@@ -272,11 +285,12 @@ class Settings {
 		this._save();
 	}
 
-	/** Sends the form. The output device and buffer size only as confirmed
-	 * (`device`, `buffer`): a stored device that isn't connected shows as
+	/** Sends the form. The output device, buffer size and voice threads only as
+	 * confirmed (`device`, `buffer`, `threads`): a stored device that isn't connected shows as
 	 * System Default, a buffer size not in the list as another, and sending
 	 * that along with another setting would restart the synth. */
-	_save(device = this._lastSettings.audiodevicename, buffer = this._lastSettings.audiobuffersize) {
+	_save(device = this._lastSettings.audiodevicename, buffer = this._lastSettings.audiobuffersize,
+		threads = this._lastSettings.voicethreads) {
 		const form = this.modalEl.querySelector(".settings-content .settings-form");
 		const get = (name) => form.querySelector(`[name="${name}"]`);
 
@@ -296,6 +310,7 @@ class Settings {
 			pitchbendrange: parseInt(get("pitchbendrange").value),
 			pitchbendfix: get("pitchbendfix").checked,
 			audiobuffersize: buffer,
+			voicethreads: threads,
 			audiodevicename: device,
 			limiterenabled: get("limiterenabled").checked,
 			midiclock: get("midiclock").checked,

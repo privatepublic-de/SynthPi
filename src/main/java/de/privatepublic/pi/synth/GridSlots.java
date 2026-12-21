@@ -302,7 +302,7 @@ public final class GridSlots {
 	 */
 	public static Report toSlots(final float[] v) {
 		final Report rep = new Report();
-		final OscillatorMode m1 = P.osc1Mode(v[P.OSC_MODE]), m2 = P.selectedOscillatorMode(v[P.OSC2_MODE]);
+		final OscillatorMode m1 = P.selectedOscillatorMode(v[P.OSC_MODE]), m2 = P.selectedOscillatorMode(v[P.OSC2_MODE]);
 		final java.util.List<Route> routes = new java.util.ArrayList<>();
 		// Turing on a fixed line, feeding Pitch All alone: its steps take the law
 		boolean turingLine = v[P.TURING_CHANCE] <= 0f && effect(GRID[COL_PITCH_ALL][ROW_TURING], v[GRID[COL_PITCH_ALL][ROW_TURING]]) != 0f;

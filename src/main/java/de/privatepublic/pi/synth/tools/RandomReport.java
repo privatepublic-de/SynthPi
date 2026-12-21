@@ -224,7 +224,7 @@ public final class RandomReport {
 
 	/** "VA", or "mixed" for two engines (their 20 pairs would swamp the table). */
 	private static String engineName(float[] v) {
-		final P.OscillatorMode osc1 = P.osc1Mode(v[P.OSC_MODE]);
+		final P.OscillatorMode osc1 = P.selectedOscillatorMode(v[P.OSC_MODE]);
 		return osc1 == P.selectedOscillatorMode(v[P.OSC2_MODE]) ? osc1.label() : "mixed";
 	}
 

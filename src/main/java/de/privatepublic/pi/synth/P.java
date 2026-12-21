@@ -1035,8 +1035,8 @@ public class P {
 	// fader, Timbre the exciter's brightness, Contour moves Brightness over the
 	// note, Meta is the exciter's own control (Mute, Pick, Density, Tube,
 	// Pressure, Width). Only the Modal engine reads them; patch format 24.
-	// Modal is OSC 2's alone (osc1Plays): the MODAL1_* indices are kept
-	// free, without a path.
+	// Both oscillators since two voice threads (2026-12-21; OSC 2's alone
+	// before: OSC 1's indices had no path, older patches don't carry them).
 	public static final int MODAL1_GEOMETRY = 451;
 	public static final int MODAL2_GEOMETRY = 452;
 	public static final int MODAL1_BRIGHTNESS = 453;
@@ -1340,7 +1340,7 @@ public class P {
 		OSC_PATH[WEST1_CONTOUR] = "/osc/1/west/contour";
 		OSC_PATH[WEST2_CONTOUR] = "/osc/2/west/contour";
 		OSC_PATH[WEST2_MODSRC] = "/osc/2/west/modsrc";
-		for (int o = 1; o < 2; o++) { // OSC 2's alone: OSC 1's Modal indices have no path (patches don't carry them)
+		for (int o = 0; o < 2; o++) {
 			final String m = "/osc/" + (o + 1) + "/modal/";
 			OSC_PATH[MODAL1_GEOMETRY + o] = m + "geometry";
 			OSC_PATH[MODAL1_BRIGHTNESS + o] = m + "brightness";
@@ -2028,8 +2028,6 @@ public class P {
 	}
 	
 	private static void setDirectly(int index, float val, boolean setTarget) {
-		// Modal is OSC 2's alone: OSC 1 asked for it plays VA, and says so
-		val = index == OSC_MODE ? osc1Value(val) : val;
 		if (setTarget) {
 			TARGET_VAL[index] = val;
 		}
@@ -2127,24 +2125,6 @@ public class P {
 	
 	public static OscillatorMode selectedOscillatorMode(float val) {
 		return OscillatorMode.values()[(int)Math.round(val * (OscillatorMode.values().length-1))];
-	}
-
-	/** Whether OSC 1 may play this engine: every one but Modal, which is OSC
-	 * 2's alone (two modal bodies in each voice are more than the Pi 4B's
-	 * audio core carries, patches/MODAL.md). */
-	public static boolean osc1Plays(final OscillatorMode mode) {
-		return mode != OscillatorMode.MODAL;
-	}
-
-	/** OSC 1's engine for an engine value: Modal reads as VA. */
-	public static OscillatorMode osc1Mode(final float val) {
-		final OscillatorMode m = selectedOscillatorMode(val);
-		return osc1Plays(m) ? m : OscillatorMode.BLEP;
-	}
-
-	/** An OSC 1 engine value as OSC 1 plays it (Modal's as VA's). */
-	public static float osc1Value(final float val) {
-		return osc1Plays(selectedOscillatorMode(val)) ? val : modeValue(OscillatorMode.BLEP);
 	}
 
 	/** the parameter value that selects mode (the inverse of selectedOscillatorMode) */

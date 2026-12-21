@@ -278,9 +278,9 @@ public class SynthPi {
 			cmd.add(ManagementFactory.getRuntimeMXBean().getClassPath());
 			cmd.add(SynthPi.class.getName());
 		}
-		// without -audiobuffersize: the saved setting (just changed) decides
+		// without -audiobuffersize and -voicethreads: the saved settings (just changed) decide
 		for (int i = 0; i < MAIN_ARGS.length; i++) {
-			if (MAIN_ARGS[i].equals("-audiobuffersize")) { i++; continue; }
+			if (MAIN_ARGS[i].equals("-audiobuffersize") || MAIN_ARGS[i].equals("-voicethreads")) { i++; continue; }
 			cmd.add(MAIN_ARGS[i]);
 		}
 		if (!cmd.contains("-disablebrowserstart")) {

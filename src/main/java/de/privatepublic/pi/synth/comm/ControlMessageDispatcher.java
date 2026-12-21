@@ -306,10 +306,11 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 			case SAVE_SETTINGS:
 				String settingsJSON = msg.substring(msg.indexOf('=')+1);
 				String prevDevice = P.AUDIO_DEVICE_NAME;
-				final int prevBuffer = P.SAMPLE_BUFFER_SIZE;
+				final int prevBuffer = P.SAMPLE_BUFFER_SIZE, prevThreads = P.VOICE_THREADS;
 				PresetHandler.updateAndSaveSettings(settingsJSON);
-				// a new device or buffer size: the audio line opens with them at start
-				if (!Objects.equals(prevDevice, P.AUDIO_DEVICE_NAME) || prevBuffer != P.SAMPLE_BUFFER_SIZE) {
+				// a new device, buffer size or voice thread count: the audio line and
+				// the engine are made with them at start
+				if (!Objects.equals(prevDevice, P.AUDIO_DEVICE_NAME) || prevBuffer != P.SAMPLE_BUFFER_SIZE || prevThreads != P.VOICE_THREADS) {
 					sendToAll("/restarting=1\n");
 					SynthPi.scheduleRestart();
 				} else {

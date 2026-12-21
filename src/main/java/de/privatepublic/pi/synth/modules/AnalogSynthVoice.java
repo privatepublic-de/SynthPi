@@ -75,9 +75,9 @@ public class AnalogSynthVoice {
 	private final GranularOscillator osc2_gran = new GranularOscillator(IOscillator.SECONDARY_OSC, lfo, lfo2);
 	private final WestOscillator osc1_west = new WestOscillator(IOscillator.PRIMARY_OSC, lfo, lfo2);
 	private final WestOscillator osc2_west = new WestOscillator(IOscillator.SECONDARY_OSC, lfo, lfo2);
-	// Modal is OSC 2's alone (P.osc1Plays): no OSC 1 instance
 	private final OffOscillator osc1_off = new OffOscillator(IOscillator.PRIMARY_OSC);
 	private final OffOscillator osc2_off = new OffOscillator(IOscillator.SECONDARY_OSC);
+	private final ModalOscillator osc1_modal = new ModalOscillator(IOscillator.PRIMARY_OSC, lfo, lfo2);
 	private final ModalOscillator osc2_modal = new ModalOscillator(IOscillator.SECONDARY_OSC, lfo, lfo2);
 	
 	private final MultiModeFilter filter1 = new MultiModeFilter(
@@ -155,6 +155,7 @@ public class AnalogSynthVoice {
 		case FM:       return osc1_fm;
 		case GRANULAR: return osc1_gran;
 		case WEST:     return osc1_west;
+		case MODAL:    return osc1_modal;
 		case OFF:      return osc1_off;
 		case WAVETABLE: default: return osc1_va;
 		}
@@ -500,10 +501,10 @@ public class AnalogSynthVoice {
 		OscillatorBase.shareSyncFrac(new float[P.SAMPLE_BUFFER_SIZE],
 				osc1_va, osc2_va, osc1_add, osc2_add, osc1_pluck, osc2_pluck,
 				osc1_blep, osc2_blep, osc1_fm, osc2_fm, osc1_gran, osc2_gran, osc1_west, osc2_west,
-				osc2_modal);
+				osc1_modal, osc2_modal);
 		for (final OscillatorBase o : new OscillatorBase[] { osc1_va, osc2_va, osc1_add, osc2_add, osc1_pluck,
 				osc2_pluck, osc1_blep, osc2_blep, osc1_fm, osc2_fm, osc1_gran, osc2_gran, osc1_west, osc2_west,
-				osc2_modal }) {
+				osc1_modal, osc2_modal }) {
 			o.dep = dep;
 			o.noteDep = noteDep;
 			o.src = src;
@@ -624,7 +625,7 @@ public class AnalogSynthVoice {
 		if (P.IS[P.TURING_KEY]) keyStep(false); // legato: a new note, a new step
 		final OscillatorBase osc1 = osc1(P.VAL_OSC1_MODE);
 		final OscillatorBase osc2 = osc2(P.VAL_OSC2_MODE);
-		legato(osc1, playing1, osc1_fm, osc1_gran, osc1_west, osc2_modal, frequency, velocity); // OSC 1 has no Modal
+		legato(osc1, playing1, osc1_fm, osc1_gran, osc1_west, osc1_modal, frequency, velocity);
 		legato(osc2, playing2, osc2_fm, osc2_gran, osc2_west, osc2_modal, frequency, velocity);
 		playing1 = osc1;
 		playing2 = osc2;
@@ -991,6 +992,11 @@ public class AnalogSynthVoice {
 			case WEST:
 				osc1_west.env2Val = env2Snap;
 				osc1_west.processBuffer1st(nframes, osc1Vol, syncBuffer, am_buffer, modEnvBuf, osc1OutBuf);
+				break;
+			case MODAL:
+				osc1_modal.env2Val = env2Snap;
+				osc1_modal.gateOff = releasedI | shedI;
+				osc1_modal.processBuffer1st(nframes, osc1Vol, syncBuffer, am_buffer, modEnvBuf, osc1OutBuf);
 				break;
 			case OFF:
 				osc1_off.processBuffer1st(nframes, syncBuffer, am_buffer, osc1OutBuf);

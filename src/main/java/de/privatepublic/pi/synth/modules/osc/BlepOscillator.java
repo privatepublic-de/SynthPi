@@ -598,11 +598,7 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		final float invSampleRate = 1f / P.SAMPLE_RATE_HZ;
 
 		for (int sampleNo=0; sampleNo<nframes; sampleNo++) {
-			if (effFreq != targetFreq) {
-				if (effFreq < targetFreq) effFreq += glide;
-				else effFreq -= glide;
-				if (Math.abs(effFreq - targetFreq) < glide) effFreq = targetFreq;
-			}
+			effFreq = glideStep(effFreq, targetFreq, glide); // without an if (OscillatorBase.glideStep)
 			final float lfoVal = lfo.bufferedValueAt(sampleNo);
 			final float modEnvVal = modEnvBuf[sampleNo];
 			final float pitchMod = FastCalc.exp2Pitch(P.PITCH_OCTAVES * (lfoVal * pitchLfoDepth + modEnvVal * pitchEnv1Depth + pitchChunk));
@@ -717,11 +713,7 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 					+ nv*velRingAmt
 					+ wh*wheelRingAmt
 					+ ringLfo2, 0, 1);
-			if (effFreq != targetFreq) {
-				if (effFreq < targetFreq) effFreq += glide;
-				else effFreq -= glide;
-				if (Math.abs(effFreq - targetFreq) < glide) effFreq = targetFreq;
-			}
+			effFreq = glideStep(effFreq, targetFreq, glide); // without an if (OscillatorBase.glideStep)
 			final float pitchMod = FastCalc.exp2Pitch(P.PITCH_OCTAVES * (lfoVal * pitchLfoDepth + modEnvVal * pitchEnv1Depth + pitchChunk));
 			final float freq = effFreq * pitchBend * pitchMod;
 			final float dt = safeDt(freq * invSampleRate);

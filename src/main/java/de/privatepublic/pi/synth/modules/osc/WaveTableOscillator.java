@@ -107,11 +107,7 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 		waveBlock = wfTarget;
 
 		for (int sampleNo=from; sampleNo<to; sampleNo++) {
-			if (effFreq != targetFreq) {
-				if (effFreq < targetFreq) effFreq += glide;
-				else if (effFreq > targetFreq) effFreq -= glide;
-				if (Math.abs(effFreq - targetFreq) < glide) effFreq = targetFreq;
-			}
+			effFreq = glideStep(effFreq, targetFreq, glide); // without an if (OscillatorBase.glideStep)
 			final float lfoVal = lfo.bufferedValueAt(sampleNo);
 			final float modEnvVal = modEnvBuf[sampleNo];
 			final float pitchMod = FastCalc.exp2Pitch(P.PITCH_OCTAVES * (lfoVal * pitchLfoDepth + modEnvVal * pitchEnv1Depth + pitchChunk));
@@ -221,11 +217,7 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 					+ nv*velRingAmt
 					+ wh*wheelRingAmt
 					+ ringLfo2, 0, 1);
-			if (effFreq != targetFreq) {
-				if (effFreq < targetFreq) effFreq += glide;
-				else if (effFreq > targetFreq) effFreq -= glide;
-				if (Math.abs(effFreq - targetFreq) < glide) effFreq = targetFreq;
-			}
+			effFreq = glideStep(effFreq, targetFreq, glide); // without an if (OscillatorBase.glideStep)
 			final float pitchMod = FastCalc.exp2Pitch(P.PITCH_OCTAVES * (lfoVal * pitchLfoDepth + modEnvVal * pitchEnv1Depth + pitchChunk));
 			final float freq = effFreq * pitchBend * pitchMod;
 			wfBlock += wfStep;

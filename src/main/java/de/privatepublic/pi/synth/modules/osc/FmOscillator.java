@@ -283,11 +283,7 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 		float pc = phC, pm = phM, y1 = fb1, y2 = fb2, push = carPush;
 
 		for (int i = from; i < to; i++) {
-			if (effFreq != targetFreq) {
-				if (effFreq < targetFreq) effFreq += glide;
-				else if (effFreq > targetFreq) effFreq -= glide;
-				if (Math.abs(effFreq - targetFreq) < glide) effFreq = targetFreq;
-			}
+			effFreq = glideStep(effFreq, targetFreq, glide); // without an if (OscillatorBase.glideStep)
 			final float lfoVal = lfo.bufferedValueAt(i);
 			final float modEnvVal = modEnvBuf[i];
 			final float pitchMod = FastCalc.exp2Pitch(P.PITCH_OCTAVES * (lfoVal * pitchLfoDepth + modEnvVal * pitchEnv1Depth + pitchChunk));

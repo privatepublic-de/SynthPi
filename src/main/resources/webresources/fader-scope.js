@@ -474,7 +474,8 @@ const west = {
 };
 // Modal: each oscillator's body (ModalOscillator defaults until the synth sends them)
 const modal = {
-	2: { geometry: 0.6, brightness: 0.6, position: 0.3 }, // OSC 2's alone
+	1: { geometry: 0.6, brightness: 0.6, position: 0.3 },
+	2: { geometry: 0.6, brightness: 0.6, position: 0.3 },
 };
 let pending = false;
 
@@ -779,7 +780,7 @@ export function initFaderScopes() {
 			});
 		}
 	}
-	for (const num of [2]) {
+	for (const num of [1, 2]) {
 		for (const key of Object.keys(modal[num])) {
 			socket.onParam(`/osc/${num}/modal/${key}`, (v) => {
 				modal[num][key] = v;

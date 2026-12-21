@@ -63,19 +63,14 @@ public class Randomizer {
 
 	/** Share of the rolls that give OSC 2 an engine of its own. */
 	private static final float MIXED_SHARE = 1 / 3f;
-	/** Share of the single-engine rolls whose OSC 2 is Off, and of the Modal rolls whose OSC 1 is */
-	private static final float OFF_SHARE = .1f, OFF_BESIDE_MODAL = .4f;
+	/** Share of the single-engine rolls whose OSC 2 is Off */
+	private static final float OFF_SHARE = .1f;
 
 	/** A random patch in random engines, the same for both oscillators or two. */
 	public static void randomize() {
 		P.OscillatorMode osc1 = pickEngine();
 		P.OscillatorMode osc2 = osc1;
-		if (!P.osc1Plays(osc1)) {
-			// Modal is OSC 2's alone: OSC 1 another engine beside it, or Off
-			while (!P.osc1Plays(osc1)) osc1 = pickEngine();
-			if (enable(OFF_BESIDE_MODAL)) osc1 = P.OscillatorMode.OFF;
-		}
-		else if (enable(MIXED_SHARE)) {
+		if (enable(MIXED_SHARE)) {
 			while (osc2 == osc1) osc2 = pickEngine();
 		}
 		else if (enable(OFF_SHARE)) {
@@ -99,7 +94,6 @@ public class Randomizer {
 
 	/** A random patch with these engines. */
 	public static void randomize(P.OscillatorMode osc1, P.OscillatorMode osc2) {
-		if (!P.osc1Plays(osc1)) osc1 = P.OscillatorMode.BLEP; // Modal is OSC 2's alone
 		P.setToDefaults();
 
 		// ── Archetype — drives envelope, filter sweep, motion and space ────────
@@ -261,12 +255,13 @@ public class Randomizer {
 		// Modal: struck or plucked for the short archetypes, rained on, blown
 		// or bowed for pads and drones; any body, ringing a while, struck off
 		// its centre (now and then in it: a tube); OSC 2 now and then driven
-		// by OSC 1
-		if (osc2 == P.OscillatorMode.MODAL) { // OSC 2's alone
+		// by OSC 1; each oscillator that plays Modal its own body
+		if (osc1 == P.OscillatorMode.MODAL || osc2 == P.OscillatorMode.MODAL) {
 			final boolean struck = archetype == Archetype.PLUCK || archetype == Archetype.KEYS || archetype == Archetype.BASS;
 			final int[] strikes = { ModalOscillator.MALLET, ModalOscillator.MALLET, ModalOscillator.PLUCK };
 			final int[] long_ = { ModalOscillator.RAIN, ModalOscillator.BLOW, ModalOscillator.BOW, ModalOscillator.BOW };
-			for (int i = 1; i < 2; i++) {
+			for (int i = 0; i < 2; i++) {
+				if ((i == 0 ? osc1 : osc2) != P.OscillatorMode.MODAL) continue;
 				final int e = wild ? RANDOM.nextInt(5) : struck ? strikes[RANDOM.nextInt(strikes.length)] : long_[RANDOM.nextInt(long_.length)];
 				P.setDirectly(P.MODAL1_EXCITER + i, ModalOscillator.exciterValue(e, i == 1));
 				P.setDirectly(P.MODAL1_GEOMETRY + i, wild ? fullRange() : enable(.3f) ? range(.25f, .3f) : range(.05f, .9f));
@@ -278,7 +273,7 @@ public class Randomizer {
 				if (struck ? enable(.4f) : enable(.1f)) P.setDirectly(P.MODAL1_CONTOUR + i, Contour.fromDecay(range(.2f, .7f)));
 				else if (enable(swells ? .3f : .05f)) P.setDirectly(P.MODAL1_CONTOUR + i, range(.6f, .85f));
 			}
-			if (enable(wild ? .4f : .2f)) {
+			if (osc2 == P.OscillatorMode.MODAL && enable(wild ? .4f : .2f)) {
 				P.setDirectly(P.MODAL2_EXCITER, ModalOscillator.exciterValue(ModalOscillator.EXT, true));
 			}
 		}

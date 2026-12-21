@@ -242,7 +242,7 @@ public class ModalOscillator extends OscillatorBase implements IPitchBendReceive
 		timbreIx = P.MODAL1_TIMBRE + o;
 		contourIx = P.MODAL1_CONTOUR + o;
 		metaIx = P.MODAL1_META + o;
-		rnd = de.privatepublic.pi.synth.util.Seeds.splittableModal().nextInt() | 1;
+		rnd = (isBase ? de.privatepublic.pi.synth.util.Seeds.splittableModal1() : de.privatepublic.pi.synth.util.Seeds.splittableModal()).nextInt() | 1;
 		java.util.Arrays.fill(gain, 1);
 		MidiHandler.registerReceiver(this);
 	}
@@ -388,11 +388,7 @@ public class ModalOscillator extends OscillatorBase implements IPitchBendReceive
 		final float glide = glideStepSize;
 		float f = pf;
 		for (int i = 0; i < n; i++) {
-			if (effFreq != targetFreq) {
-				if (effFreq < targetFreq) effFreq += glide;
-				else if (effFreq > targetFreq) effFreq -= glide;
-				if (Math.abs(effFreq - targetFreq) < glide) effFreq = targetFreq;
-			}
+			effFreq = glideStep(effFreq, targetFreq, glide); // without an if (OscillatorBase.glideStep)
 			final float pitchMod = FastCalc.exp2Pitch(P.PITCH_OCTAVES
 					* (lfo.bufferedValueAt(i) * pitchLfoDepth + modEnvBuf[i] * pitchEnv1Depth + pitchChunk));
 			final float incRaw = effFreq * pitchBend * pitchMod * invSr;

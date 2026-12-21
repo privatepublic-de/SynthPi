@@ -58,7 +58,7 @@ public class PresetHandler {
 	/** /command/initpatch without a choice: the current engine, Plain. */
 	public static void initPatch() {
 		// the engine that sounds: OSC 1's, or OSC 2's beside an Off OSC 1
-		final P.OscillatorMode m1 = P.osc1Mode(P.VAL[P.OSC_MODE]);
+		final P.OscillatorMode m1 = P.selectedOscillatorMode(P.VAL[P.OSC_MODE]);
 		initPatch((m1.sounds() ? m1 : P.selectedOscillatorMode(P.VAL[P.OSC2_MODE])).ordinal(), -1);
 	}
 
@@ -1568,6 +1568,7 @@ public class PresetHandler {
 		settings.put(K.PREF_PITCH_BEND_FIX.key(), !P.FIX_STRANGE_MIDI_PITCH_BEND);
 		settings.put(K.PREF_POLYPHONY_VOICES.key(), P.POLYPHONY);
 		settings.put(K.PREF_AUDIO_BUFFER_SIZE.key(), P.SAMPLE_BUFFER_SIZE);
+		settings.put(K.PREF_VOICE_THREADS.key(), P.VOICE_THREADS);
 		settings.put(K.PREF_TRANSFER_PERFORMANCE_DATA.key(), P.HTTP_SEND_PERFORMACE_DATA);
 		settings.put(K.PREF_LIMITER_ENABLED.key(), P.LIMITER_ENABLED);
 		settings.put(K.PREF_MIDI_CLOCK_FOLLOW.key(), P.MIDI_CLOCK_FOLLOW);
@@ -1710,6 +1711,9 @@ public class PresetHandler {
 		}
 		if (settings.has(K.PREF_AUDIO_BUFFER_SIZE.key())) {
 			P.SAMPLE_BUFFER_SIZE = settings.getInt(K.PREF_AUDIO_BUFFER_SIZE.key());
+		}
+		if (settings.has(K.PREF_VOICE_THREADS.key())) { // read at start (the engine's worker), a change restarts
+			P.VOICE_THREADS = Math.max(1, Math.min(2, settings.getInt(K.PREF_VOICE_THREADS.key())));
 		}
 		if (settings.has(K.PREF_AUDIO_DEVICE_NAME.key())) {
 			P.AUDIO_DEVICE_NAME = settings.getString(K.PREF_AUDIO_DEVICE_NAME.key());
@@ -1871,6 +1875,7 @@ public class PresetHandler {
 		PREF_POLYPHONY_VOICES("polyphonyvoices"),
 		PREF_MIDI_CC_MAPPING_LIST("midiccmapping"),
 		PREF_AUDIO_BUFFER_SIZE("audiobuffersize"),
+		PREF_VOICE_THREADS("voicethreads"),
 		PREF_TRANSFER_PERFORMANCE_DATA("transferperformancedata"),
 		PREF_LIMITER_ENABLED("limiterenabled"),
 		PREF_DISPLAY_BRIGHTNESS("displaybrightness"),
