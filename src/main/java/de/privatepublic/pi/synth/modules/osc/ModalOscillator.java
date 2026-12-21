@@ -366,12 +366,12 @@ public class ModalOscillator extends OscillatorBase implements IPitchBendReceive
 		final float contour = P.VAL[contourIx];
 		final float decaySec = decaySeconds(contour);
 		final float swellSec = Contour.swellSeconds(contour);
-		float decayNow = decaySec > 0 ? decayEnv * FastCalc.exp2(-n * invSr / decaySec) : 1;
-		if (decayNow < 1e-4f) decayNow = 0;
-		float swellNow = swellSec > 0 ? swellLeft * FastCalc.exp2(-n * invSr / swellSec) : 0;
-		if (swellNow < 1e-4f) swellNow = 0;
+		float decayNow = Contour.fall(decayEnv, n * invSr, decaySec, 1f);
+		decayNow = Contour.runOut(decayNow); // without an if (Contour.runOut)
+		float swellNow = Contour.fall(swellLeft, n * invSr, swellSec, 0f);
+		swellNow = Contour.runOut(swellNow);
 		final float contourEnd = decayNow * (1 - swellNow);
-		final float contourStart = decayEnv * (1 - (swellSec > 0 ? swellLeft : 0));
+		final float contourStart = decayEnv * (1 - swellLeft * Contour.on(swellSec));
 
 		if (fresh) {
 			geoPrev = geoCtl;

@@ -255,10 +255,10 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 		final float contour = P.VAL[contourIx];
 		final float decaySec = decaySeconds(contour);
 		final float swellSec = Contour.swellSeconds(contour);
-		float decayNow = decaySec > 0 ? decayEnv * FastCalc.exp2(-n * invSr / decaySec) : 1;
-		if (decayNow < 1e-4f) decayNow = 0;
-		float swellNow = swellSec > 0 ? swellLeft * FastCalc.exp2(-n * invSr / swellSec) : 0;
-		if (swellNow < 1e-4f) swellNow = 0;
+		float decayNow = Contour.fall(decayEnv, n * invSr, decaySec, 1f);
+		decayNow = Contour.runOut(decayNow); // without an if (Contour.runOut)
+		float swellNow = Contour.fall(swellLeft, n * invSr, swellSec, 0f);
+		swellNow = Contour.runOut(swellNow);
 		final float decayEnd = decayNow * (1 - swellNow);
 
 		if (fresh) {
@@ -266,7 +266,7 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 			feedbackPrev = feedbackCtl;
 			capPrev = cap;
 			// a swell starts from 0 (a static Contour leaves swellLeft unused)
-			decayPrev = decayEnv * (1 - (swellSec > 0 ? swellLeft : 0));
+			decayPrev = decayEnv * (1 - swellLeft * Contour.on(swellSec));
 			fresh = false;
 		}
 		float amtRamp = amountPrev;

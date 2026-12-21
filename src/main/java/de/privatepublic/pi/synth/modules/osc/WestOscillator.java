@@ -194,8 +194,10 @@ public class WestOscillator extends OscillatorBase implements IPitchBendReceiver
 		render(0, nframes, vol, syncOnFrameBuffer, am_buffer, modEnvBuf, outBuf);
 	}
 
+	/** without an if: modulation past either end was never seen in the warm-up,
+	 * and threw the compiled render away live (P.set keeps NaN out of the inputs) */
 	private static float clamp01(final float v) {
-		return v > 0 ? (v < 1 ? v : 1) : 0; // NaN → 0
+		return Math.max(0f, Math.min(1f, v));
 	}
 
 	/** Circular distance of phase q (±0.5) from phase c, in cycles. */
@@ -207,6 +209,7 @@ public class WestOscillator extends OscillatorBase implements IPitchBendReceiver
 	private void render(final int from, final int to, final float vol, final boolean[] syncOnFrameBuffer,
 			final float[] am_buffer, final float[] modEnvBuf, final float[] outBuf) {
 		final boolean second = isSecond;
+		final float secondF = second ? 1f : 0f;
 		final int n = to - from;
 		final float invN = 1f / n;
 		final float invSr = 1f / P.SAMPLE_RATE_HZ;
@@ -229,7 +232,7 @@ public class WestOscillator extends OscillatorBase implements IPitchBendReceiver
 		final float pitchChunk = chunkSum(0f, rpt, lfo2Val, mod2Amount, tmv, env2v, pressure, kn, nv, wh);
 
 		// ring mod (OSC 2): 0 plain, 1 OSC 1 × OSC 2, AM between
-		final float osc2AmBase = second ? P.VAL[P.OSC2_AM] : 0;
+		final float osc2AmBase = P.VAL[P.OSC2_AM] * secondF; // without an if (OSC 1 and 2 share the compiled render)
 		final float[] d = dep;
 		final int rr = ModMatrix.R_RING * ModMatrix.W;
 		final float ampModAmount = second ? d[rr + ModMatrix.C_ENV1] : 0;
@@ -255,10 +258,10 @@ public class WestOscillator extends OscillatorBase implements IPitchBendReceiver
 		final float contour = P.VAL[contourIx];
 		final float decaySec = decaySeconds(contour);
 		final float swellSec = Contour.swellSeconds(contour);
-		float decayNow = decaySec > 0 ? decayEnv * FastCalc.exp2(-n * invSr / decaySec) : 1;
-		if (decayNow < 1e-4f) decayNow = 0;
-		float swellNow = swellSec > 0 ? swellLeft * FastCalc.exp2(-n * invSr / swellSec) : 0;
-		if (swellNow < 1e-4f) swellNow = 0;
+		float decayNow = Contour.fall(decayEnv, n * invSr, decaySec, 1f);
+		decayNow = Contour.runOut(decayNow); // without an if (Contour.runOut)
+		float swellNow = Contour.fall(swellLeft, n * invSr, swellSec, 0f);
+		swellNow = Contour.runOut(swellNow);
 		final float decayEnd = decayNow * (1 - swellNow);
 
 		if (fresh) {
@@ -266,7 +269,7 @@ public class WestOscillator extends OscillatorBase implements IPitchBendReceiver
 			indexPrev = indexCtl;
 			symPrev = symCtl;
 			amPrev = amCtl;
-			decayPrev = decayEnv * (1 - (swellSec > 0 ? swellLeft : 0));
+			decayPrev = decayEnv * (1 - swellLeft * Contour.on(swellSec));
 			// the blocker starts settled on the fold's value at rest: no thump
 			dcX1 = sinTurn(.25f * symCtl);
 			fresh = false;

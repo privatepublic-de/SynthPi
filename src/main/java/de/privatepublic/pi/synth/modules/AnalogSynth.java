@@ -327,22 +327,24 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 	 * the one being cleared, at line {@link #clearLine}, sample {@link #clearPos}.
 	 */
 	// a switch's chorus, delay and reverb, plus the other delay and reverb picked meanwhile
-	private final Clearable[] clearQueue = new Clearable[5];
-	private int clearCount = 0, clearLine = 0, clearPos = 0;
+	/** a ring (a queue shifted down had the JIT recompile the engine's buffer
+	 * loop at live patch switches: array type checks on mixed Clearables) */
+	private final Clearable[] clearQueue = new Clearable[8];
+	private int clearHead = 0, clearCount = 0, clearLine = 0, clearPos = 0;
 	/** Samples zeroed per buffer: ~0.15 ms on the Pi 3B; a delay (2 × 120000)
 	 * takes 4 buffers, a reverb 1. */
 	private static final int CLEAR_PER_BUFFER = 65536;
 
 	private void queueClear(final Clearable c) {
 		for (int i = 0; i < clearCount; i++) {
-			if (clearQueue[i] == c) return; // not processed since: it stays empty
+			if (clearQueue[(clearHead + i) & 7] == c) return; // not processed since: it stays empty
 		}
-		clearQueue[clearCount++] = c;
+		clearQueue[(clearHead + clearCount++) & 7] = c;
 	}
 
 	private boolean isClearing(final Clearable c) {
 		for (int i = 0; i < clearCount; i++) {
-			if (clearQueue[i] == c) return true;
+			if (clearQueue[(clearHead + i) & 7] == c) return true;
 		}
 		return false;
 	}
@@ -350,12 +352,12 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 	private void clearStep() {
 		int budget = CLEAR_PER_BUFFER;
 		while (budget > 0 && clearCount > 0) {
-			final float[][] lines = clearQueue[0].lines();
+			final float[][] lines = clearQueue[clearHead].lines();
 			if (clearLine >= lines.length) {
-				clearQueue[0].afterClear();
+				clearQueue[clearHead].afterClear();
+				clearQueue[clearHead] = null;
+				clearHead = (clearHead + 1) & 7;
 				clearCount--;
-				for (int i = 0; i < clearCount; i++) clearQueue[i] = clearQueue[i + 1];
-				clearQueue[clearCount] = null;
 				clearLine = clearPos = 0;
 				continue;
 			}
