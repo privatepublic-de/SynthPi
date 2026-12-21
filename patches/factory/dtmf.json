@@ -1,5 +1,6 @@
 {
-  "slot": 9,
+  "bank": 2,
+  "slot": 40,
   "name": "DTMF",
   "tags": ["Lead", "FX", "Metallic"],
   "status": "approved",

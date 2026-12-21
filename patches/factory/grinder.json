@@ -1,5 +1,6 @@
 {
-  "slot": 8,
+  "bank": 2,
+  "slot": 37,
   "name": "Grinder",
   "tags": ["Lead", "Dirty", "Bright", "Expressive"],
   "status": "approved",

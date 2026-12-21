@@ -1,5 +1,6 @@
 {
-  "slot": 108,
+  "bank": 2,
+  "slot": 10,
   "name": "Zero Bass",
   "tags": ["Bass", "Punchy", "Dirty"],
   "status": "approved",

@@ -1,5 +1,6 @@
 {
-  "slot": 103,
+  "bank": 2,
+  "slot": 3,
   "name": "Thumb Bass",
   "tags": ["Bass", "Punchy", "Warm"],
   "status": "approved",

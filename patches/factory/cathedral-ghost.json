@@ -1,5 +1,6 @@
 {
-  "slot": 49,
+  "bank": 3,
+  "slot": 67,
   "name": "Cathedral Ghost",
   "tags": ["Voice", "Pad", "Airy", "Evolving"],
   "status": "approved",

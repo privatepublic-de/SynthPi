@@ -1,5 +1,6 @@
 {
-  "slot": 54,
+  "bank": 4,
+  "slot": 43,
   "name": "Electric Mayhem",
   "tags": ["FX", "Dirty", "Evolving"],
   "status": "approved",

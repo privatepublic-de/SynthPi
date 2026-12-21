@@ -1,5 +1,6 @@
 {
-  "slot": 59,
+  "bank": 4,
+  "slot": 39,
   "name": "Spectral Ghost",
   "tags": ["FX", "Airy", "Evolving"],
   "status": "approved",

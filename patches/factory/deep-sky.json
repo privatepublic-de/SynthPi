@@ -1,5 +1,6 @@
 {
-  "slot": 13,
+  "bank": 3,
+  "slot": 9,
   "name": "Deep Sky",
   "tags": ["Pad", "Dark", "Slow"],
   "status": "approved",

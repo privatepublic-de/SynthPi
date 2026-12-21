@@ -1,5 +1,6 @@
 {
-  "slot": 95,
+  "bank": 4,
+  "slot": 2,
   "name": "Pump Chords",
   "tags": ["Synth", "Pad", "Punchy", "Rhythmic"],
   "status": "approved",

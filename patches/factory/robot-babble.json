@@ -1,5 +1,6 @@
 {
-  "slot": 52,
+  "bank": 3,
+  "slot": 70,
   "name": "Robot Babble",
   "tags": ["Voice", "Lead", "Expressive", "Dirty"],
   "status": "approved",

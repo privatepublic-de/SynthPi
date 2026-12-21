@@ -1,5 +1,6 @@
 {
-  "slot": 16,
+  "bank": 3,
+  "slot": 15,
   "name": "Grind Pad",
   "tags": ["Pad", "Dirty", "Slow"],
   "status": "approved",

@@ -1,5 +1,6 @@
 {
-  "slot": 46,
+  "bank": 3,
+  "slot": 32,
   "name": "String Machine",
   "tags": ["Strings", "Pad", "Warm"],
   "status": "approved",

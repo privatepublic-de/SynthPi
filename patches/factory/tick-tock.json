@@ -1,5 +1,6 @@
 {
-  "slot": 100,
+  "bank": 4,
+  "slot": 5,
   "name": "Tick Tock",
   "tags": ["Perc", "FX", "Metallic", "Rhythmic"],
   "status": "approved",

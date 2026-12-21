@@ -1,5 +1,6 @@
 {
-  "slot": 76,
+  "bank": 2,
+  "slot": 66,
   "name": "Feedback Brass",
   "tags": ["Brass"],
   "status": "approved",

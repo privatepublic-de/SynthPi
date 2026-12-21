@@ -1,5 +1,6 @@
 {
-  "slot": 88,
+  "bank": 4,
+  "slot": 11,
   "name": "Stutter Mbira",
   "tags": ["Perc", "FX", "Rhythmic"],
   "status": "approved",

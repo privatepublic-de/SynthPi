@@ -1,5 +1,6 @@
 {
-  "slot": 51,
+  "bank": 3,
+  "slot": 69,
   "name": "Morse Choir",
   "tags": ["Voice", "Airy", "Evolving"],
   "status": "approved",

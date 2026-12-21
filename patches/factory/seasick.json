@@ -1,5 +1,6 @@
 {
-  "slot": 17,
+  "bank": 3,
+  "slot": 6,
   "name": "Seasick",
   "tags": ["Pad", "Keys", "Warm", "Evolving"],
   "status": "approved",

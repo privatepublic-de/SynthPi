@@ -1,5 +1,6 @@
 {
-  "slot": 78,
+  "bank": 4,
+  "slot": 38,
   "name": "Gong Storm",
   "tags": ["FX", "Bell"],
   "status": "approved",

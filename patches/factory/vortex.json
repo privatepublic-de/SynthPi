@@ -1,5 +1,6 @@
 {
-  "slot": 57,
+  "bank": 4,
+  "slot": 32,
   "name": "Vortex",
   "tags": ["FX", "Bright", "Evolving"],
   "status": "approved",

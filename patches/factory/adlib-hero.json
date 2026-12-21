@@ -1,5 +1,6 @@
 {
-  "slot": 67,
+  "bank": 2,
+  "slot": 33,
   "name": "AdLib Hero",
   "tags": ["Lead"],
   "status": "approved",

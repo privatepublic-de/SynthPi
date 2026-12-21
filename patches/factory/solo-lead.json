@@ -1,5 +1,6 @@
 {
-  "slot": 7,
+  "bank": 2,
+  "slot": 32,
   "name": "Solo Lead",
   "tags": ["Lead", "Bright", "Expressive"],
   "status": "approved",

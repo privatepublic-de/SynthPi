@@ -1,5 +1,6 @@
 {
-  "slot": 77,
+  "bank": 3,
+  "slot": 65,
   "name": "Rust Choir",
   "tags": ["Voice", "Pad"],
   "status": "approved",

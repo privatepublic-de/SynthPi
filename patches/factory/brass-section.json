@@ -1,5 +1,6 @@
 {
-  "slot": 42,
+  "bank": 2,
+  "slot": 64,
   "name": "Brass Section",
   "tags": ["Brass", "Warm", "Punchy"],
   "status": "approved",

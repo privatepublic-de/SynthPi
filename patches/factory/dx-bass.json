@@ -1,5 +1,6 @@
 {
-  "slot": 65,
+  "bank": 2,
+  "slot": 4,
   "name": "DX Bass",
   "tags": ["Bass"],
   "status": "approved",

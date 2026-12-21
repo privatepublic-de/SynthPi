@@ -1,5 +1,6 @@
 {
-  "slot": 55,
+  "bank": 4,
+  "slot": 41,
   "name": "Clockwork Bugs",
   "tags": ["FX", "Perc", "Metallic", "Evolving"],
   "status": "approved",

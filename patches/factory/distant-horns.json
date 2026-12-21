@@ -1,5 +1,6 @@
 {
-  "slot": 43,
+  "bank": 2,
+  "slot": 67,
   "name": "Distant Horns",
   "tags": ["Brass", "Pad", "Slow"],
   "status": "approved",

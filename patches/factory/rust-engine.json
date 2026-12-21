@@ -1,5 +1,6 @@
 {
-  "slot": 2,
+  "bank": 2,
+  "slot": 13,
   "name": "Rust Engine",
   "tags": ["Bass", "Lead", "Dirty", "Metallic"],
   "status": "approved",

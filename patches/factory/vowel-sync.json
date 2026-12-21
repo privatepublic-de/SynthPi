@@ -1,5 +1,6 @@
 {
-  "slot": 102,
+  "bank": 2,
+  "slot": 38,
   "name": "Vowel Sync",
   "tags": ["Lead", "Voice", "Expressive"],
   "status": "approved",

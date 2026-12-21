@@ -1,5 +1,6 @@
 {
-  "slot": 97,
+  "bank": 4,
+  "slot": 4,
   "name": "Clock Chimes",
   "tags": ["Bell", "Evolving", "Rhythmic"],
   "status": "approved",

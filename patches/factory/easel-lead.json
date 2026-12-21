@@ -1,5 +1,6 @@
 {
-  "slot": 107,
+  "bank": 2,
+  "slot": 35,
   "name": "Easel Lead",
   "tags": ["Lead", "Expressive", "Dirty"],
   "status": "approved",

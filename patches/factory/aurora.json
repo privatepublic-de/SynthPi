@@ -1,5 +1,6 @@
 {
-  "slot": 15,
+  "bank": 3,
+  "slot": 8,
   "name": "Aurora",
   "tags": ["Pad", "Bright", "Airy", "Evolving"],
   "status": "approved",

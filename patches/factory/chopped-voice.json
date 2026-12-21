@@ -1,5 +1,6 @@
 {
-  "slot": 99,
+  "bank": 4,
+  "slot": 6,
   "name": "Chopped Voice",
   "tags": ["Voice", "FX", "Evolving", "Rhythmic"],
   "status": "approved",

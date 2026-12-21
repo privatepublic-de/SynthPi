@@ -1,5 +1,6 @@
 {
-  "slot": 109,
+  "bank": 4,
+  "slot": 9,
   "name": "Uncertainty",
   "tags": ["Synth", "Bell", "Rhythmic", "Evolving"],
   "status": "approved",

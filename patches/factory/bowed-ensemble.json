@@ -1,5 +1,6 @@
 {
-  "slot": 80,
+  "bank": 3,
+  "slot": 33,
   "name": "Bowed Ensemble",
   "tags": ["Strings", "Pad"],
   "status": "approved",

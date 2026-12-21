@@ -1,5 +1,6 @@
 {
-  "slot": 89,
+  "bank": 3,
+  "slot": 12,
   "name": "Zither Rain",
   "tags": ["Pad", "FX"],
   "status": "approved",

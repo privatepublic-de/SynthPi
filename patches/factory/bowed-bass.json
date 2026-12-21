@@ -1,5 +1,6 @@
 {
-  "slot": 83,
+  "bank": 2,
+  "slot": 7,
   "name": "Bowed Bass",
   "tags": ["Bass"],
   "status": "approved",

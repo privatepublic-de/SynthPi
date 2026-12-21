@@ -1,5 +1,6 @@
 {
-  "slot": 90,
+  "bank": 4,
+  "slot": 35,
   "name": "Spirit Breath",
   "tags": ["FX", "Pad"],
   "status": "approved",

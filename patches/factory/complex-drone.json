@@ -1,5 +1,6 @@
 {
-  "slot": 110,
+  "bank": 3,
+  "slot": 14,
   "name": "Complex Drone",
   "tags": ["Pad", "Evolving", "Slow"],
   "status": "approved",

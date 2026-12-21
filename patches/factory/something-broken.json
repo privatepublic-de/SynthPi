@@ -1,5 +1,6 @@
 {
-  "slot": 21,
+  "bank": 2,
+  "slot": 83,
   "name": "Something Broken",
   "tags": ["Synth", "FX", "Metallic"],
   "status": "approved",

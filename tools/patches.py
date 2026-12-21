@@ -56,8 +56,13 @@ MAC_USER = Path.home() / "synthpi" / "user-patches.json"
 OVERRIDE = "synthpi/factory-patches.json"  # relative to the home directory
 
 BANK_SLOTS = 128      # slots of one factory bank = program numbers (patches/BANKING.md)
-SLOTS = 2 * BANK_SLOTS  # the tool counts through the banks: 0-127 = F1, 128-255 = F2; files store bank (missing = 1) and slot
+SLOTS = 4 * BANK_SLOTS  # the tool counts through the banks: 0-127 = F1, 128-255 = F2, ... F4; files store bank (missing = 1) and slot
 TEMPLATE_SLOTS = range(112, 128)  # engine Inits 112-119 (Off has none), style templates 120-127
+# The banks by musical role (patches/BANKING.md): where each group starts, counted through.
+# Named after a patch's first Type tag, but Motion: what plays a pattern or pulse by itself, of any type.
+GROUPS = [(0, "Keys"), (32, "Pluck"), (64, "Bell"), (80, "Perc"), (96, "Organ"), (112, "Template"),
+          (128, "Bass"), (160, "Lead"), (192, "Brass"), (208, "Synth"),
+          (256, "Pad"), (288, "Strings"), (320, "Voice"), (384, "Motion"), (416, "FX")]
 NAME_MAX = 16
 ENGINE_MIN = 8
 LEVEL_WINDOW_DB = 2.0
@@ -162,6 +167,18 @@ def slug(name):
 def slot_name(s):
     """As the tool counts, with the bank past F1: 61, "F2:3"."""
     return str(s) if not isinstance(s, int) or s < BANK_SLOTS else f"F{s // BANK_SLOTS + 1}:{s % BANK_SLOTS}"
+
+
+def free_slot(used, tags):
+    """The first free slot in the group of the patch's first Type tag, else anywhere past the templates' bank."""
+    starts = [g[0] for g in GROUPS]
+    for i, (start, name) in enumerate(GROUPS):
+        if tags and name == tags[0] and name != "Template":
+            end = min(starts[i + 1] if i + 1 < len(GROUPS) else SLOTS, (start // BANK_SLOTS + 1) * BANK_SLOTS)
+            slot = next((s for s in range(start, end) if s not in used), None)
+            if slot is not None:
+                return slot
+    return next((s for s in range(BANK_SLOTS, SLOTS) if s not in used), None)
 
 
 def stored_slot(s):
@@ -301,7 +318,7 @@ def cmd_pull(a):
         used = {q.get("slot") for q in bank}
         slot = a.slot
         if slot is None:
-            slot = next((s for s in range(SLOTS) if s not in used and s not in TEMPLATE_SLOTS), None)
+            slot = free_slot(used, tags)
             if slot is None:
                 sys.exit(f"All {SLOTS} slots are taken; pass --slot.")
         elif slot in used:
@@ -800,7 +817,7 @@ def editor_state(paths):
         q["engine"] = engine_of(p, paths)
         q["params"] = [{"index": x["index"], "val": x["val"]} for x in p["params"]]
         out.append(q)
-    return {"bank": out, "errors": errors, "warnings": warnings, "slots": SLOTS, "vocab": vocabulary(),
+    return {"bank": out, "errors": errors, "warnings": warnings, "slots": SLOTS, "groups": GROUPS, "vocab": vocabulary(),
             "paths": paths, "namemax": NAME_MAX}
 
 
@@ -871,7 +888,7 @@ def main():
     p = sub.add_parser("pull", help="copy a patch into the bank")
     p.add_argument("source", help="mac, pi or a patch list file")
     p.add_argument("name")
-    p.add_argument("--slot", type=int, help="0-127 = F1, 128-255 = F2")
+    p.add_argument("--slot", type=int, help="0-127 = F1, 128-255 = F2, 256-383 = F3, 384-511 = F4; default: the first free one of its type's group")
     p.add_argument("--as", dest="as_name", help="bank name, if it differs from the source patch's")
     p.set_defaults(fn=cmd_pull)
     sub.add_parser("list", help="the bank by slot").set_defaults(fn=cmd_list)

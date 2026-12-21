@@ -1,5 +1,6 @@
 {
-  "slot": 58,
+  "bank": 4,
+  "slot": 40,
   "name": "Spinning Top",
   "tags": ["FX", "Metallic", "Evolving"],
   "status": "approved",

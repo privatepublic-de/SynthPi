@@ -1,5 +1,6 @@
 {
-  "slot": 45,
+  "bank": 2,
+  "slot": 68,
   "name": "Alien Brass",
   "tags": ["Brass", "Metallic", "Expressive"],
   "status": "approved",

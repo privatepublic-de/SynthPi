@@ -1,5 +1,6 @@
 {
-  "slot": 20,
+  "bank": 4,
+  "slot": 10,
   "name": "Two-Note Box",
   "tags": ["Synth", "Pluck", "Evolving", "Rhythmic"],
   "status": "approved",

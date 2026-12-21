@@ -1,5 +1,6 @@
 {
-  "slot": 3,
+  "bank": 2,
+  "slot": 11,
   "name": "Ring Bass",
   "tags": ["Bass", "Dirty", "Metallic"],
   "status": "approved",

@@ -1,5 +1,6 @@
 {
-  "slot": 6,
+  "bank": 2,
+  "slot": 9,
   "name": "Wobble Bass",
   "tags": ["Bass", "Dirty", "Punchy", "Rhythmic"],
   "status": "approved",

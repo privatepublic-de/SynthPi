@@ -1,6 +1,5 @@
 {
-  "bank": 2,
-  "slot": 16,
+  "slot": 66,
   "name": "Bell Pad",
   "tags": ["Bell", "Pad", "Dark", "Metallic", "Evolving"],
   "status": "approved",

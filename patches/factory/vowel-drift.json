@@ -1,5 +1,6 @@
 {
-  "slot": 86,
+  "bank": 3,
+  "slot": 66,
   "name": "Vowel Drift",
   "tags": ["Voice", "Pad"],
   "status": "approved",

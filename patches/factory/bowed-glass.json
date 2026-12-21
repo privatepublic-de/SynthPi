@@ -1,5 +1,6 @@
 {
-  "slot": 47,
+  "bank": 3,
+  "slot": 37,
   "name": "Bowed Glass",
   "tags": ["Strings", "Pad", "Airy", "Slow"],
   "status": "approved",

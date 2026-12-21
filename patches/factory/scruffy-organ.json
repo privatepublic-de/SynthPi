@@ -1,6 +1,5 @@
 {
-  "bank": 2,
-  "slot": 15,
+  "slot": 101,
   "name": "Scruffy Organ",
   "tags": ["Organ", "Dirty", "Airy", "Slow"],
   "status": "approved",

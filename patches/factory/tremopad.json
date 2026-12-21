@@ -1,5 +1,6 @@
 {
-  "slot": 11,
+  "bank": 3,
+  "slot": 0,
   "name": "Tremopad",
   "tags": ["Pad", "Warm"],
   "status": "approved",

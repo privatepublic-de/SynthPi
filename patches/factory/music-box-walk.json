@@ -1,5 +1,6 @@
 {
-  "slot": 98,
+  "bank": 4,
+  "slot": 8,
   "name": "Music Box Walk",
   "tags": ["Pluck", "Bell", "Bright"],
   "status": "approved",

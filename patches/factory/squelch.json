@@ -1,5 +1,6 @@
 {
-  "slot": 4,
+  "bank": 2,
+  "slot": 8,
   "name": "Squelch",
   "tags": ["Bass", "Lead", "Dirty", "Punchy"],
   "status": "approved",

@@ -1,5 +1,6 @@
 {
-  "slot": 93,
+  "bank": 4,
+  "slot": 0,
   "name": "Berlin Sequence",
   "tags": ["Bass", "Synth", "Punchy", "Rhythmic"],
   "status": "approved",

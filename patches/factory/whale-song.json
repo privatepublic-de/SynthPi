@@ -1,5 +1,6 @@
 {
-  "slot": 50,
+  "bank": 3,
+  "slot": 71,
   "name": "Whale Song",
   "tags": ["Voice", "FX", "Airy", "Slow"],
   "status": "approved",

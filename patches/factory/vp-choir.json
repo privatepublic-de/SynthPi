@@ -1,6 +1,6 @@
 {
-  "bank": 2,
-  "slot": 19,
+  "bank": 3,
+  "slot": 64,
   "name": "VP Choir",
   "tags": ["Voice", "Pad", "Warm", "Slow"],
   "status": "approved",

@@ -1,5 +1,6 @@
 {
-  "slot": 5,
+  "bank": 2,
+  "slot": 12,
   "name": "Voltage",
   "tags": ["Bass", "Synth", "Dirty"],
   "status": "approved",

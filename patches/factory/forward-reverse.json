@@ -1,6 +1,6 @@
 {
-  "bank": 2,
-  "slot": 25,
+  "bank": 4,
+  "slot": 36,
   "name": "Forward Reverse",
   "tags": ["FX", "Airy", "Evolving"],
   "status": "approved",

@@ -1,5 +1,6 @@
 {
-  "slot": 12,
+  "bank": 3,
+  "slot": 16,
   "name": "Event Horizon",
   "tags": ["Pad", "Bass", "Dark", "Slow"],
   "status": "approved",

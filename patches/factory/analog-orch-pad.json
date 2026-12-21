@@ -1,6 +1,6 @@
 {
-  "bank": 2,
-  "slot": 5,
+  "bank": 3,
+  "slot": 1,
   "name": "Analog Orch Pad",
   "tags": ["Pad", "Strings", "Warm", "Slow", "Evolving"],
   "status": "approved",

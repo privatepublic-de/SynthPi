@@ -84,7 +84,7 @@ const savePrefs = () => { try { localStorage.setItem(LS, JSON.stringify(prefs));
 let state = null, users = [], staged = false, slot = prefs.slot ?? 0, loaded = null, form = null;
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-// the tool counts through the banks: 0-127 = F1, 128-255 = F2
+// the tool counts through the banks: 0-127 = F1, 128-255 = F2, 256-383 = F3, 384-511 = F4
 const slotName = n => n < 128 ? String(n) : `F${(n >> 7) + 1}·${n % 128}`;
 const bySlot = n => state.bank.find(p => p.slot === n);
 const date = ms => ms ? new Date(ms).toISOString().slice(0, 10) : '';
@@ -123,12 +123,12 @@ function renderStage() {
 
 function renderBank() {
 	const q = $('#q').value.trim().toLowerCase();
-	let html = '', lastType = null;
+	const groups = new Map(state.groups); // the banks by role (patches/BANKING.md)
+	let html = '';
 	for (let n = 0; n < state.slots; n++) {
 		const p = bySlot(n);
 		if (q && !(p && (p.name + ' ' + (p.tags || []).join(' ') + ' ' + p.engine).toLowerCase().includes(q))) continue;
-		const type = p ? (p.tags || [])[0] : lastType;
-		if (!q && type !== lastType) { html += `<div class="group">${esc(type || '')}</div>`; lastType = type; }
+		if (!q && groups.has(n)) html += `<div class="group">F${(n >> 7) + 1} · ${esc(groups.get(n))}</div>`;
 		html += p
 			? `<div class="row${n === slot ? ' sel' : ''}${loaded === p.file ? ' loaded' : ''}" data-slot="${n}"><span class="slot">${slotName(n)}</span><span class="name">${esc(p.name)} <span class="type">${esc((p.tags || []).slice(1).join(' · '))}</span></span><span class="eng">${esc(p.engine)}</span></div>`
 			: `<div class="row free${n === slot ? ' sel' : ''}" data-slot="${n}"><span class="slot">${slotName(n)}</span><span>free</span><span></span></div>`;
@@ -156,7 +156,7 @@ function renderSide() {
 		html += `<h2>Slot ${slotName(p.slot)} · ${esc(p.engine)}</h2>
 		<div class="grid2">
 			<span>Name</span><input id="fname" maxlength="${state.namemax}" value="${esc(form.name)}">
-			<span title="0-127 = F1, 128-255 = F2">Slot</span><input id="fslot" type="number" min="0" max="${state.slots - 1}" value="${form.slot}" style="width:6em">
+			<span title="0-127 = F1, 128-255 = F2, 256-383 = F3, 384-511 = F4">Slot</span><input id="fslot" type="number" min="0" max="${state.slots - 1}" value="${form.slot}" style="width:6em">
 			<span>Play hint</span><textarea id="fhint">${esc(form.hint)}</textarea>
 			<span>Shows off</span><textarea id="fshow">${esc(form.showcases)}</textarea>
 		</div>

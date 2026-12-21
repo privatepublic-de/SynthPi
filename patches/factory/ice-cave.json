@@ -1,5 +1,6 @@
 {
-  "slot": 14,
+  "bank": 3,
+  "slot": 13,
   "name": "Ice Cave",
   "tags": ["Pad", "Airy", "Evolving", "Slow"],
   "status": "approved",

@@ -1,5 +1,6 @@
 {
-  "slot": 1,
+  "bank": 2,
+  "slot": 2,
   "name": "Finger Bass",
   "tags": ["Bass", "Pluck", "Warm"],
   "status": "approved",

@@ -1,5 +1,6 @@
 {
-  "slot": 101,
+  "bank": 3,
+  "slot": 2,
   "name": "Struck Pad",
   "tags": ["Pad", "Pluck", "Warm"],
   "status": "approved",

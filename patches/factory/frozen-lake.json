@@ -1,5 +1,6 @@
 {
-  "slot": 53,
+  "bank": 4,
+  "slot": 33,
   "name": "Frozen Lake",
   "tags": ["FX", "Pad", "Airy", "Evolving"],
   "status": "approved",

@@ -1,5 +1,6 @@
 {
-  "slot": 94,
+  "bank": 4,
+  "slot": 1,
   "name": "Trance Gate",
   "tags": ["Pad", "Synth", "Evolving", "Rhythmic"],
   "status": "approved",

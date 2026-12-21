@@ -1,5 +1,6 @@
 {
-  "slot": 56,
+  "bank": 4,
+  "slot": 42,
   "name": "Insectoids",
   "tags": ["FX", "Metallic"],
   "status": "approved",

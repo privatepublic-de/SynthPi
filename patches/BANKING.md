@@ -15,12 +15,14 @@ A bank holds 128 slots. MIDI Bank Select (CC 0) picks the bank:
 
 | CC 0 | Bank | Contents |
 |---|---|---|
-| 0 | F1 | Factory: the current bank, slots 0–111 sounds, 112–127 templates (below) |
-| 1 | F2 | Factory, opened 2026-12-21 when F1 was full: slots 0–3, four of the Modal patches; 4–28, the user patches of the Pi, taken in the same day |
-| 2–3 | F3–F4 | Factory, reserved for growth |
+| 0 | F1 | Factory, **Keys & Mallets**: Keys from slot 0, Pluck 32, Bell 64, Perc 80, Organ 96; templates 112–127 (below) |
+| 1 | F2 | Factory, **Bass & Lead**: Bass from slot 0, Lead 32, Brass 64, Synth 80 |
+| 2 | F3 | Factory, **Pads & Voices**: Pad from slot 0, Strings 32, Voice 64 |
+| 3 | F4 | Factory, **Motion & FX**: Motion from slot 0, FX 32 |
 | 4–11 | U1–U8 | User |
 | 12–127 | — | none: a program change there is treated like an empty slot |
 
+- **Factory banks go by musical role** (2026-12-21; until then in the order the patches were made). The engine is a filter in the patch browser already, and a bank should make a slot's neighbours useful. Each group starts on a page or half page of the browser's 32-slot grid with room to grow, playable standards first, stranger ones after. A patch's group is its first Type tag, except Motion: sounds that play a pattern or a pulse by themselves, whatever their type (Wobble Bass stays with the basses: it is played like one). A new patch goes to the first free slot of its group (`GROUPS` in `tools/patches.py`).
 - Factory banks come first, so a fresh synth answers program changes even with no user patches. User bank numbers never move when the factory grows.
 - **Bank Select latches.** CC 0 alone loads nothing. It sets the bank used by the following program changes, as the MIDI spec intends. A program change without a Bank Select before it stays in the current bank.
 - **The current bank** is the bank of the patch loaded last. It survives a restart through `recent.json`, and loading a patch from the browser sets it too.
@@ -31,7 +33,7 @@ A bank holds 128 slots. MIDI Bank Select (CC 0) picks the bank:
 ## Slots
 
 - **Every patch has a fixed bank and slot.** A program change looks the patch up by bank and slot, never by list position. The browser may still sort by name or type. Patch ids (`f<n>`, `u<n>`) stay internal to the browser.
-- **Factory patches:** they keep their `slot` (0–127) and gain `bank` (1–4, missing = 1). `tools/patches.py` and the bank editor count through the banks (0–127 = F1, 128–255 = F2, shown as `F2:3`); the files store `bank` and `slot`.
+- **Factory patches:** they keep their `slot` (0–127) and gain `bank` (1–4, missing = 1). `tools/patches.py` and the bank editor count through the banks (0–127 = F1, 128–255 = F2, up to 511 = F4·127, shown as `F2:3`); the files store `bank` and `slot`.
 - **User patches** gain `bank` (1–8 = U1–U8) and `slot` (0–127).
   - **Migration:** user patches without a slot get the free slots of U1 in their current list order (type, then name) when the file is first read. On the Mac that is Orchestra Pad, FM Bell, FM Tine and VP Choir at U1·1–4. The Pi's patches are migrated the same way when it first runs. Two patches in one slot are repaired the same way: the second moves to the first free slot.
 - **Stored** slots are the MIDI program number, 0–127, in patch files, `tools/patches.py` and the bank editor.
@@ -56,7 +58,7 @@ There is no "copy to user" action: "Save as new" on a factory patch is the way t
 
 ## Templates at the end of F1
 
-The last 16 slots of F1 hold starting points, not finished sounds. The sounds fill F1 from slot 0 upwards and the templates from 112, so the two never meet. Templates sit in F1 so that a controller without Bank Select reaches them too.
+The last 16 slots of F1 hold starting points, not finished sounds. The sounds of F1 end at 111 at the latest, and the templates start at 112. Templates sit in F1 so that a controller without Bank Select reaches them too.
 
 | Slots | Contents |
 |---|---|

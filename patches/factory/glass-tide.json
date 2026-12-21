@@ -1,5 +1,6 @@
 {
-  "slot": 68,
+  "bank": 3,
+  "slot": 7,
   "name": "Glass Tide",
   "tags": ["Pad"],
   "status": "approved",

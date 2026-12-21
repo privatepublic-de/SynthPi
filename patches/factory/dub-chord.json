@@ -1,5 +1,6 @@
 {
-  "slot": 96,
+  "bank": 4,
+  "slot": 3,
   "name": "Dub Chord",
   "tags": ["Synth", "Keys", "Dark"],
   "status": "approved",

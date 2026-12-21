@@ -1,5 +1,6 @@
 {
-  "slot": 10,
+  "bank": 2,
+  "slot": 34,
   "name": "Singing Saw",
   "tags": ["Lead", "Expressive"],
   "status": "approved",

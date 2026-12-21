@@ -1,5 +1,6 @@
 {
-  "slot": 66,
+  "bank": 2,
+  "slot": 14,
   "name": "Sub Smear",
   "tags": ["Bass", "FX"],
   "status": "approved",

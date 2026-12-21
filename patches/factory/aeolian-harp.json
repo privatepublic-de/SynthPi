@@ -1,6 +1,6 @@
 {
-  "bank": 2,
-  "slot": 3,
+  "bank": 3,
+  "slot": 11,
   "name": "Aeolian Harp",
   "tags": ["Pad", "Airy", "Evolving"],
   "status": "approved",

@@ -1,5 +1,6 @@
 {
-  "slot": 44,
+  "bank": 2,
+  "slot": 65,
   "name": "Gritty Brass",
   "tags": ["Brass", "Dirty", "Punchy"],
   "status": "approved",
