@@ -289,3 +289,17 @@ body.desk .pick-menu,
 body.desk .modsheet {
   box-shadow: var(--plate-lift), 0 14px 32px rgba(0, 0, 0, 0.6);
 }
+
+/* the warm-up's credits fade in (credits.js). Not on the Pi: repaints there
+   take time from the warm-up */
+@media (prefers-reduced-motion: no-preference) {
+  body.desk #warmup .credit-now > * {
+    animation: credit-in 0.8s ease-out;
+  }
+}
+@keyframes credit-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}

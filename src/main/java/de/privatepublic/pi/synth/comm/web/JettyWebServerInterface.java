@@ -162,6 +162,10 @@ public class JettyWebServerInterface {
 				// Revalidate every time: otherwise a browser's disk cache (e.g. cog
 				// on the Pi) can keep running old UI files after an update.
 				response.getHeaders().put(HttpHeader.CACHE_CONTROL, "no-cache");
+				if (fileName.equals("credits.json")) {
+					// the kiosk splash (file:// origin) shows them too
+					response.getHeaders().put(HttpHeader.ACCESS_CONTROL_ALLOW_ORIGIN, "*");
+				}
 				response.write(true, ByteBuffer.wrap(res.bytes()), callback);
 			} else {
 				Response.writeError(request, response, callback, 404, "Resource " + target + " not found!");
@@ -179,22 +183,6 @@ public class JettyWebServerInterface {
 			"img/frouting-p.png",
 			"img/frouting-o.png",
 			"img/green-led.png",
-			"img/ic_close_black_18dp.png",
-			"img/ic_close_white_18dp.png",
-			"img/ic_delete_black_18dp.png",
-			"img/ic_delete_white_18dp.png",
-			"img/ic_brightness_medium_black_18dp.png",
-			"img/ic_brightness_medium_white_18dp.png",
-			"img/ic_refresh_black_18dp.png",
-			"img/ic_refresh_white_18dp.png",
-			"img/ic_save_black_18dp.png",
-			"img/ic_save_white_18dp.png",
-			"img/ic_settings_black_18dp.png",
-			"img/ic_settings_input_component_black_18dp.png",
-			"img/ic_settings_input_component_white_18dp.png",
-			"img/ic_settings_white_18dp.png",
-			"img/ic_shuffle_black_18dp.png",
-			"img/ic_shuffle_white_18dp.png",
 			"index.html",
 			"styles.css",
 			// Vanilla-JS UI modules (replacing the jQuery UI). Phase 1 ships
@@ -214,6 +202,8 @@ public class JettyWebServerInterface {
 			"banks.js",
 			"initpicker.js",
 			"settings.js",
+			"credits.js",
+			"credits.json",
 			"wifi.js",
 			"tempo.js",
 			"turing.js",
@@ -269,6 +259,8 @@ public class JettyWebServerInterface {
 						// Some JVMs return "application/x-javascript" which Chrome/Safari
 						// refuse to load as a module — force the spec-compliant string.
 						mimeType = "application/javascript";
+					} else if (filename.endsWith(".json")) {
+						mimeType = "application/json";
 					} else {
 						mimeType = "application/octet-stream";
 					}

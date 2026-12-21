@@ -8,7 +8,8 @@ import de.privatepublic.pi.synth.P;
 
 /**
  * The plate reverb of Mutable Instruments Elements and Clouds
- * (Olivier Gillet, MIT licence; elements/dsp/fx/reverb.h and fx_engine.h),
+ * (Émilie Gillet, MIT licence, see THIRD-PARTY.md; elements/dsp/fx/reverb.h
+ * and fx_engine.h),
  * ported to Java with float delay memory.
  *
  * <p>Griesinger / Dattorro topology: four allpass diffusers on the mono input,

@@ -3020,6 +3020,32 @@ body.desk #settingswindow {
 #settingswindow .settings-content {
   min-height: 330px;
 }
+/* Credits: name and licence on one line, what it gave under them */
+.credits h3 {
+  margin: 20px 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-off);
+}
+.credits .credit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 16px;
+  align-items: baseline;
+  padding: 7px 0;
+  line-height: 1.25;
+}
+.credits .credit > :first-child {
+  justify-self: start;
+  font-weight: 600;
+  color: var(--ink);
+}
+.credits .credit span {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  font-size: 16px;
+  color: var(--ink-dim);
+}
 #settingswindow .settings-form {
   display: flex;
   flex-direction: column;
@@ -4506,6 +4532,25 @@ body.connecting #warmup {
   margin: 0;
   font-size: 13px;
   color: var(--ink-dim);
+}
+/* one credit at a time (credits.js); the height stays, one line or two */
+#warmup .credit-now {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-sizing: border-box;
+  height: 70px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.25;
+  color: var(--ink-dim);
+}
+#warmup .credit-now b {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
 }
 
 /* ---- note strip (notestrip.js) -------------------------------------------

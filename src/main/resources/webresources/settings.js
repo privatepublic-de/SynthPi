@@ -12,6 +12,7 @@
 import { socket } from "./socket.js";
 import * as modal from "./modal.js";
 import { Wifi } from "./wifi.js";
+import { fillCredits } from "./credits.js";
 
 class Settings {
 	constructor() {
@@ -222,8 +223,10 @@ class Settings {
 				<div class="set-tab" data-tab="inputs" role="tabpanel">
 					${portsSection}
 				</div>
+				<div class="set-tab credits" data-tab="credits" role="tabpanel"></div>
 			</div>
 		`;
+		fillCredits(content.querySelector(".credits"));
 		this.wifi.fillRow();
 		this._fillLoad();
 		if (!this._load) this._pollLoad(); // the first form comes after open()
@@ -397,7 +400,7 @@ function pct(v) {
 	return ((v - 10) / 90).toFixed(3);
 }
 
-const TABS = [["system", "System"], ["sound", "Sound"], ["midi", "MIDI"], ["inputs", "Inputs"]];
+const TABS = [["system", "System"], ["sound", "Sound"], ["midi", "MIDI"], ["inputs", "Inputs"], ["credits", "Credits"]];
 
 function range(start, endExclusive) {
 	const out = [];

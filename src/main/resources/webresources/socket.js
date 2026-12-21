@@ -2,6 +2,8 @@
 // Single shared Socket singleton; controls register interest in specific paths
 // or path-prefix groups; outbound user changes go through send() / sendCommand().
 
+import { CreditTicker } from "./credits.js";
+
 const RECONNECT_MS = 2000;
 // ?perf in the page's address: log the cost of full updates (_dispatchTimed)
 const PERF = new URLSearchParams(location.search).has("perf");
@@ -76,7 +78,8 @@ class Socket {
 	}
 
 	/** The warm-up's box: a row of cells lit up to the progress (0..1), and
-	 * the per cent. Changed once a second, no transition. */
+	 * the per cent, under it the credits, one at a time (credits.js). Changed
+	 * once a second, no transition (but the desktop's fade of a new credit). */
 	_showWarmup(progress) {
 		const CELLS = 24;
 		let box = this._warmupBox;
@@ -87,9 +90,11 @@ class Socket {
 			box.setAttribute("aria-label", "Warming up");
 			box.setAttribute("aria-valuemin", "0");
 			box.setAttribute("aria-valuemax", "100");
-			box.innerHTML = `<div class="wh"><span>Warming up</span><b></b></div><div class="wc">${"<i></i>".repeat(CELLS)}</div><p>The controls respond once it's done.</p>`;
+			box.innerHTML = `<div class="wh"><span>Warming up</span><b></b></div><div class="wc">${"<i></i>".repeat(CELLS)}</div><p>The controls respond once it's done.</p><div class="credit-now" aria-hidden="true"></div>`;
 			document.body.appendChild(box);
+			this._warmupCredits = new CreditTicker(box.querySelector(".credit-now"));
 		}
+		else this._warmupCredits.tick();
 		const pc = Math.round(progress * 100);
 		box.setAttribute("aria-valuenow", String(pc));
 		box.querySelector("b").textContent = `${pc} %`;

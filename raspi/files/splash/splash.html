@@ -55,12 +55,30 @@
       #bar i.on {
         background: #8c8c94;
       }
+      /* one credit at a time, swapped with the progress's repaint: no fade
+         (see img above). Out of the flow, so nothing moves when it comes */
+      #credit {
+        position: absolute;
+        left: 40px;
+        right: 40px;
+        bottom: 26px;
+        text-align: center;
+        font-size: 15px;
+        line-height: 1.4;
+      }
+      #credit b {
+        display: block;
+        font-size: 18px;
+        font-weight: normal;
+        color: #c9c2ba;
+      }
     </style>
   </head>
   <body>
     <img src="logo.png" alt="" />
     <div id="msg">starting …</div>
     <div id="bar" hidden></div>
+    <div id="credit"></div>
     <script>
       const next = new URLSearchParams(location.search).get("next") || "http://localhost:31415/fader.html?kiosk";
       const msg = document.getElementById("msg");
@@ -73,6 +91,32 @@
       // early, then the JIT warm-up runs for half a minute on the Pi (input
       // is ignored meanwhile). Wait here until it's ready.
       const status = new URL("/status", next).href;
+      // The credits (the synth's credits.json, its "warmup" groups), from a
+      // random one on, each for STAY polls. An older synth has none.
+      const STAY = 4;
+      const credit = document.getElementById("credit");
+      let credits = null;
+      let polls = 0;
+      let at = 0;
+      async function loadCredits() {
+        credits = []; // asked for once
+        try {
+          const r = await fetch(new URL("/credits.json", next).href);
+          if (!r.ok) return;
+          credits = (await r.json()).filter((g) => g.warmup).flatMap((g) => g.items);
+          at = Math.floor(Math.random() * credits.length);
+          showCredit();
+        } catch (e) {
+          // none, then
+        }
+      }
+      function showCredit() {
+        const c = credits[at];
+        if (!c) return;
+        const name = document.createElement("b");
+        name.textContent = c.name;
+        credit.replaceChildren(name, c.what);
+      }
       async function poll() {
         try {
           const r = await fetch(status, { cache: "no-store" });
@@ -81,6 +125,12 @@
           if (st.state === "ready") {
             location.replace(next);
             return;
+          }
+          if (!credits) {
+            loadCredits();
+          } else if (credits.length && ++polls % STAY === 0) {
+            at = (at + 1) % credits.length;
+            showCredit();
           }
           const warming = st.state === "warming";
           msg.textContent = warming ? "warming up … " + Math.round(st.progress * 100) + " %" : "starting …";

@@ -10,7 +10,7 @@ import de.privatepublic.pi.synth.util.FastCalc;
 /**
  * Modal engine: a modal resonator after Mutable Instruments Elements
  * (resonator.cc, exciter.cc, tube.cc, voice.cc; stmlib's Svf and
- * CosineOscillator; MIT, Émilie Gillet), ported to 48 kHz. Design and
+ * CosineOscillator; MIT, Émilie Gillet, see THIRD-PARTY.md), ported to 48 kHz. Design and
  * measurements: patches/MODAL.md, prototype samples-audition/modal-proto.
  *
  * <pre>
