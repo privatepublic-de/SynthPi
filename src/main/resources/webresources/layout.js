@@ -36,9 +36,6 @@
 //             under its title (fader-scope.js), and has no controls
 //   samplePick with scope: the display is the Granular sample's button, its
 //             name in a chip in the top right corner (samples.js)
-//   core      the page's main module(s), set apart so they read first: the
-//             two oscillators / strings, the filter, the amp envelope, the LFO
-//             (one per page at most, or one pair; FX and MTX have none)
 //   inner     Pi: the module's slot is wider than its control columns; its
 //             own grid of this many columns instead of the page's (oscBlock)
 //   view      { id, title, kind: "pad" }: the module can show its XY pad
@@ -517,7 +514,7 @@ export const PAGES = [
 			{
 				// a filter and its envelope, one panel: the pad and the envelope's
 				// graph over one row of faders, each over its own
-				id: "filter", title: "Filter", span: 10, core: true, instances: [1, 2], switch: "flt", off: "/filter/{n}/enable",
+				id: "filter", title: "Filter", span: 10, instances: [1, 2], switch: "flt", off: "/filter/{n}/enable",
 				header: [{ kind: "switch", onPath: "/filter/{n}/enable", left: true }],
 				controls: [
 					{
@@ -574,7 +571,7 @@ export const PAGES = [
 				],
 			},
 			{
-				id: "ampenv", title: "Amp Env", span: 4, core: true,
+				id: "ampenv", title: "Amp Env", span: 4,
 				// Decay and Release share the Time column
 				controls: [envelope("/amp/env", 1, "/amp/velocity", [MT.AMP_ATTACK, MT.AMP_TIME, undefined, MT.AMP_TIME], "/amp/env/strike")],
 			},
@@ -640,7 +637,7 @@ export const PAGES = [
 		id: "mod", tab: "MOD", tint: "cat2", cols: 12,
 		modules: [
 			{
-				id: "lfo", title: "LFO", span: 3, core: true, instances: [1, 2], switch: "lfo",
+				id: "lfo", title: "LFO", span: 3, instances: [1, 2], switch: "lfo",
 				header: [
 					{ kind: "switch", mod: "LFO {n}", left: true },
 					{ kind: "lfoview", path: "/mod/{n}/type" },

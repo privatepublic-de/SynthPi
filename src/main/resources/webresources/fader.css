@@ -386,12 +386,13 @@ body.fui {
   display: none;
 }
 
-/* a page's main module(s) (layout.js core: the oscillators, the filter, the
-   amp envelope, the LFO), lit like a backlit panel so it reads first: a
-   frame in the page colour with a faint glow, a coloured header bar with its
-   title in full ink. The rest of the page steps back (.has-core) rather
-   than this one lighting up its body: the body stays well below the fader
-   tracks' grey (--track) so they keep their contrast on the Pi panel.
+/* the selected oscillator's block (fader.js wireOscBlocks sets .core), lit
+   like a backlit panel: a frame in its colour with a faint glow, a coloured
+   header bar with its title in full ink. This look means "selected" and
+   nothing else: never use it to mark a module as important. The rest of the
+   page steps back (.has-core) rather than this one lighting up its body: the
+   body stays well below the fader tracks' grey (--track) so they keep their
+   contrast on the Pi panel.
    Static on purpose: no transitions (Pi repaints cost audio). */
 .mod.core {
   background: color-mix(in srgb, var(--color) 10%, var(--surface));
@@ -1688,15 +1689,6 @@ body:not([data-amp-mode="lpg"], [data-amp-mode="lp"]) .lpg-only .tf-why {
 }
 .fui :is(.mod.off-1[data-shown="1"], .mod.off-2[data-shown="2"]) .toggle.chip.selected::before {
   background: var(--ink-dim);
-}
-.mod.core.off-1[data-shown="1"],
-.mod.core.off-2[data-shown="2"] {
-  outline-color: color-mix(in srgb, var(--color) 60%, transparent);
-  box-shadow: none;
-}
-.mod.core.off-1[data-shown="1"] > header,
-.mod.core.off-2[data-shown="2"] > header {
-  background: color-mix(in srgb, var(--color) 14%, var(--surface));
 }
 /* Sync while OSC 2 ring-modulates: the engine skips it */
 .fui .toggle.idle {
@@ -4184,7 +4176,7 @@ body:not(.desk) .tm-steps {
 .xy-values {
   display: flex;
   justify-content: space-between;
-  padding: 0 4px; /* off the core module's frame ("Reso 20", "Focus 0") */
+  padding: 0 4px; /* off the module's edge ("Reso 20", "Focus 0") */
   font-size: 13px;
   line-height: 15px;
   color: var(--ink);

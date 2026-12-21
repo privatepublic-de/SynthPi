@@ -267,7 +267,6 @@ function module(mod, role) {
 	if (role) cls.push(role);
 	if (mod.picture) cls.push("has-picture");
 	else if (mod.scope) cls.push("has-scope");
-	if (mod.core) cls.push("core");
 	if (mod.inner) cls.push("inner");
 	if (mod.span === 1) cls.push("one-col"); // title centred over its one column
 	if (mod.header === false) cls.push("headless");
@@ -314,8 +313,9 @@ function page(p) {
 	else if (p.rows) style += `; grid-template-rows: repeat(${p.rows}, minmax(0, 1fr))`;
 	const body = p.matrix ? "" : p.modules.map((m) => module(m)).join("");
 	return `<section${attrs([
-		// has-core: the page's other modules step back (fader.css .mod.core)
-		["class", `page ${p.tint}${p.matrix ? " mtx" : ""}${p.rows ? " rows" : ""}${p.modules.some((m) => m.core || m.parts) ? " has-core" : ""}`],
+		// has-core: a page with a selected block (the oscillators'); its other
+		// modules step back (fader.css .mod.core)
+		["class", `page ${p.tint}${p.matrix ? " mtx" : ""}${p.rows ? " rows" : ""}${p.modules.some((m) => m.parts) ? " has-core" : ""}`],
 		["data-page", p.id],
 		["style", style],
 	])}>${body}</section>`;
