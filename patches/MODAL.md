@@ -1,6 +1,6 @@
 # Modal: the eighth engine
 
-**Init Modal (2026-12-21):** OSC 1 Off (the Off engine, format 25), both filters off, Volume .91 (−26.7 dB, peak .76).
+**Init Modal (2026-12-21, later):** the same body on both oscillators, the mix on OSC 1, as the other Inits (level unchanged; until then OSC 1 was Off), both filters off, Volume .91 (−26.7 dB, peak .76).
 
 **Damping turned round (2026-12-21):** up is more damping, a shorter ring (Elements' knob rings longer the further it's turned; the user found that backwards). The engine reads 1 − fader; the default .3 is the old .7. The measurements further down were made before, in Elements' direction (Damping 1 = longest ring).
 
