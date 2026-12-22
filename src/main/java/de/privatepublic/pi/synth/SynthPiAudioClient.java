@@ -391,11 +391,12 @@ public class SynthPiAudioClient implements AudioClient {
 				// new notes wait for the old ones' fade (AnalogSynthVoice.pendingTrigger)
 				final int again = segment % 2;
 				if (again == 1) {
-					// every second time as one Mono note after the other, eight voices each (Unison)
-					final float unison = (segment & 2) >> 1;
-					P.setDirectly(P.OSC_MONO, unison);
-					P.setDirectly(P.UNISON, unison);
-					P.setDirectly(P.SPREAD, unison);
+					// with Unison: every second time as one Mono note after the other,
+					// eight voices each, else in poly, the voices shared out in pairs
+					final float mono = (segment & 2) >> 1;
+					P.setDirectly(P.OSC_MONO, mono);
+					P.setDirectly(P.UNISON, Math.max(mono, 1 / 7f));
+					P.setDirectly(P.SPREAD, 1f);
 					noteAll(warm, chord, ShortMessage.NOTE_ON);
 					renderBuffers(warm, buffers, wL, wR, again);
 				}

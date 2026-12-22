@@ -21,7 +21,7 @@ import de.privatepublic.pi.synth.modules.mod.ModMatrix;
 public final class PatchParts {
 
 	/** Under /osc/ but the style's. */
-	static final String[] STYLE_OSC_PATHS = { "/osc/gliderate", "/osc/mono" };
+	static final String[] STYLE_OSC_PATHS = { "/osc/gliderate", "/osc/mono", "/osc/unison", "/osc/unison/detune" };
 
 	/** Slot targets (ModMatrix codes) that are the OSC part's, with every
 	 * engine target (codes OSC1_BASE up to GLOBAL_BASE). */
