@@ -198,6 +198,7 @@ public class JettyWebServerInterface {
 			"modsources.js",
 			"modsheet.js",
 			"routing.js",
+			"drive-curve.js",
 			"patches.js",
 			"banks.js",
 			"initpicker.js",

@@ -75,6 +75,7 @@
 //             column (Mono, the Turing clock's Sync and Key)
 //   routing   options (path, like a select) in a row over the drawing of
 //             the filters' signal flow (routing.js), two columns wide
+//   drivecurve  no path: the Drive's transfer curve (drive-curve.js)
 //   bipolar   centred value; mix: a two-way balance; serverLabel: show the
 //             synth's own value text (units like "st", "¢", "Hz")
 //   steps     fader: a stepped fader over that many values (step i sends
@@ -578,20 +579,19 @@ export const PAGES = [
 		],
 	},
 	{
-		// two rows, two stacks: Color over Chorus, Delay over Reverb; the
-		// reverb's Type makes it one column wider than the delay above it,
-		// whose columns line up with the reverb's (Type over Type, Amount
-		// over Amount); the Chorus's Feedback leaves a column free beside Color
+		// two rows, two stacks as wide as each other: Color over Chorus, five
+		// columns, Delay over Reverb, six, their columns lined up (Type over
+		// Type, Amount over Amount)
 		id: "fx", tab: "FX", tint: "catfx", cols: 11,
 		piRows: "repeat(2, minmax(0, 1fr))",
 		modules: [
 			{
-				// two faders in the middle of the Chorus's four columns, at
-				// their width: an own four-column grid, the outer two empty
-				id: "color", title: "Color", span: 2, piRow: 1, piCol: "1 / span 4", inner: 4,
+				// in signal order: the Drive, the curve it makes, the Bass after it
+				id: "color", title: "Color", span: 5, piRow: 1, piCol: "1 / span 5",
 				controls: [
-					{ kind: "fader", path: "/fx/overdrive", label: "Drive", col: 2, mod: MT.OVERDRIVE },
-					{ kind: "fader", path: "/amp/bassboost", label: "Bass", col: 3 },
+					{ kind: "fader", path: "/fx/overdrive", label: "Drive", col: 1, mod: MT.OVERDRIVE },
+					{ kind: "drivecurve", label: "Drive Curve", col: "2 / span 3" },
+					{ kind: "fader", path: "/amp/bassboost", label: "Bass", col: 5 },
 				],
 			},
 			{
@@ -606,17 +606,15 @@ export const PAGES = [
 				],
 			},
 			{
-				// its type and Sync in a column of their own, like the LFO's Shape
-				id: "delay", title: "Delay", span: 5, piRow: 1, piCol: "6 / span 5",
+				// Sync beside the two times it switches; Feedback last, as the Chorus's
+				id: "delay", title: "Delay", span: 6, piRow: 1, piCol: "6 / span 6",
 				controls: [
-					{
-						kind: "select", path: "/fx/delay/type", label: "Type", options: ["Tape", "Digital"], col: 1,
-						foot: [{ path: "/fx/delay/sync", label: "Sync", tip: "Time and Time R in note values of the MIDI clock" }],
-					},
+					{ kind: "select", path: "/fx/delay/type", label: "Type", options: ["Tape", "Digital"], col: 1 },
 					{ kind: "fader", path: "/fx/delay/wet", label: "Amount", col: 2, mod: MT.DELAY_MIX },
 					{ kind: "fader", path: "/fx/delay/rate", label: "Time", col: 3, mod: MT.DELAY_TIME },
 					{ kind: "fader", path: "/fx/delay/rateright", label: "Time R", ghost: "digital", col: 4 },
-					{ kind: "fader", path: "/fx/delay/feedback", label: "Feedback", col: 5, mod: MT.DELAY_FEEDBACK },
+					{ kind: "stack", col: 5, items: [{ path: "/fx/delay/sync", label: "Sync", tip: "Time and Time R in note values of the MIDI clock" }] },
+					{ kind: "fader", path: "/fx/delay/feedback", label: "Feedback", col: 6, mod: MT.DELAY_FEEDBACK },
 				],
 			},
 			{

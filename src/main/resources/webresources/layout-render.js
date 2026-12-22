@@ -106,6 +106,9 @@ function control(ctl, n) {
 				["data-osc", fill(ctl.path, n)],
 				["data-list", ctl.options.join(",")],
 			])}></div><div class="routing-flow"></div></div>`;
+		case "drivecurve":
+			// the Drive's transfer curve (drive-curve.js)
+			return `<div${attrs([...common(ctl, "col drivecol", n), ["style", gridCol(ctl.col)], ["data-label", ctl.label]])}><div class="drive-curve" title="Level in (left to right) against level out; the dashed line is the signal unchanged"></div></div>`;
 		case "stack":
 			return `<div${attrs([...common(ctl, "col stack", n), ["style", gridCol(ctl.col)], ["data-label", ctl.label]])}>${
 				switches(ctl.items, n)

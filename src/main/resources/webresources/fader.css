@@ -4873,6 +4873,44 @@ body.connecting #idle-screen {
   fill: var(--ink-dim);
 }
 
+/* ---- the Drive's transfer curve (drive-curve.js), as high as the faders beside it */
+.fui .drive-curve {
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 2px 6px 0; /* level with the fader tracks */
+  background: var(--well);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.drive-curve svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.drive-curve path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+.drive-curve .dc-axis {
+  stroke: var(--track);
+}
+.drive-curve .dc-unity {
+  stroke: var(--ink-off);
+  stroke-dasharray: 3 4;
+}
+.drive-curve .dc-line {
+  stroke: var(--color);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.drive-curve.off .dc-line {
+  stroke: none; /* unchanged: the dashed line says it */
+}
+.drive-curve .dc-live {
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+
 /* ---- banks (banks.js): the browser's Banks view, the save dialog's slots --
    One page of 32 slots, four columns of eight (1-8 down the first), sized
    to fill the dialog: no scrolling on the Pi. Bank tabs left, page tabs

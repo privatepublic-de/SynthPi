@@ -29,6 +29,7 @@ import { initModSources } from "./modsources.js";
 import { initSlotList } from "./slotlist.js";
 import { initModSheet } from "./modsheet.js";
 import { initRouting } from "./routing.js";
+import { initDriveCurve } from "./drive-curve.js";
 import { initTuringSteps } from "./turing.js";
 import { initLfoView } from "./lfoview.js";
 import { initModView } from "./modview.js";
@@ -1117,6 +1118,7 @@ document.addEventListener("DOMContentLoaded", () => {
 	initModSources(tabs);
 	initModSheet((el) => new TouchFader(el));
 	initRouting();
+	initDriveCurve();
 	wireOscBlocks();
 	wireGhosts();
 	wireInactive();
