@@ -689,7 +689,8 @@ public class MidiHandler {
 		log.info("MIDI CC mapping back to the defaults");
 	}
 
-	private static void findDetuneControllers() {
+	/** after every change of the mapping: the CCs that retune OSC 2 */
+	public static void findDetuneControllers() {
 		CC_OSC2_DETUNE = CC_OSC2_DETUNE_FINE = -1;
 		for (int cc = 0; cc < INDEX_OF_MIDI_CC.length; cc++) {
 			if (INDEX_OF_MIDI_CC[cc] == P.OSC2_TUNING) CC_OSC2_DETUNE = cc;

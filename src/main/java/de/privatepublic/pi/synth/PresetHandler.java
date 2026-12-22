@@ -1994,6 +1994,7 @@ public class PresetHandler {
 				if (settings.optInt(K.PREF_MIDI_CC_DEFAULTS.key(), 1) < MidiHandler.DEFAULTS_VERSION) {
 					MidiHandler.migrateMappings();
 				}
+				MidiHandler.findDetuneControllers();
 			} catch (JSONException | ArrayIndexOutOfBoundsException e) {
 				log.warn("Error reading midi mappings", e);
 			}
