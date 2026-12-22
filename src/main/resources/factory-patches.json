@@ -127071,7 +127071,7 @@
   ],
   "version": 26,
   "date": 1797889404378,
-  "hint": "hold chords: wind blows over tuned strings that speak at once and ring on after; the wheel thins the wind out into single gusts; pressure brightens the strings",
+  "hint": "hold chords: wind blows over tuned strings that speak at once and ring on after; the wheel thins the wind out into single gusts; leaning on a key brings its string forward, brighter and fuller",
   "samples": [
    "Wind.wav",
    ""
@@ -127155,7 +127155,7 @@
    },
    {
     "index": 23,
-    "val": 0.944061
+    "val": 0.985
    },
    {
     "index": 24,
@@ -127919,11 +127919,11 @@
    },
    {
     "index": 397,
-    "val": 0.72043
+    "val": 0.723363
    },
    {
     "index": 398,
-    "val": 0.853553
+    "val": 0.85
    },
    {
     "index": 399,
@@ -127995,15 +127995,15 @@
    },
    {
     "index": 416,
-    "val": 0.0
+    "val": 0.005865
    },
    {
     "index": 417,
-    "val": 0.0
+    "val": 0.722385
    },
    {
     "index": 418,
-    "val": 0.5
+    "val": 0.2
    },
    {
     "index": 419,
@@ -128179,7 +128179,7 @@
    },
    {
     "index": 462,
-    "val": 0.841852
+    "val": 0.6
    },
    {
     "index": 463,
