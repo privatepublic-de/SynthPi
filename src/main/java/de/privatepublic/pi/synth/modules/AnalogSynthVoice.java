@@ -119,6 +119,11 @@ public class AnalogSynthVoice {
 	public int lastMidiNote = 0;
 	// Per-note modulation sources, valid regardless of oscillator mode.
 	private float keyNorm = 0f;
+	/** where a legato note takes keyNorm, and its step per frame */
+	private float keyNormTo = 0f, keyNormStep = MIN_KEY_STEP;
+	private static final float MIN_KEY_STEP = 1e-6f;
+	/** a legato note's filter tracking and Key without Glide: short, but no click */
+	private static final float MIN_FOLLOW_SECONDS = .003f;
 	private float noteVelocity = 0f;
 
 	/** The modulation depths (ModMatrix), filled each control chunk on the
@@ -228,8 +233,7 @@ public class AnalogSynthVoice {
 				turingHeld = pendingStep;
 				if (P.VAL[P.TURING_LAG] <= 0) turingOut = turingHeld;
 			}
-			final float octs = (float)(Math.log(freq / 440.0) / Math.log(2.0)) / 4f;
-			keyNorm = octs < -1f ? -1f : (octs > 1f ? 1f : octs);
+			keyNorm = keyNormTo = keyNormOf(freq);
 			random = (float) (rng.nextDouble() * 2 - 1);
 			fillNoteDepths();
 			osc1.glideFrom = osc2.glideFrom = pendingGlideFrom;
@@ -253,6 +257,7 @@ public class AnalogSynthVoice {
 			// a legato note that came in just now: its pitch (no if: the same pitch changes nothing)
 			osc1.retune(pendingFreq);
 			osc2.retune(pendingFreq);
+			followKey(pendingFreq);
 			if (released) noteOff();
 		}
 	};
@@ -600,8 +605,7 @@ public class AnalogSynthVoice {
 		shedI = 0;
 		released = false;
 		releasedI = 0;
-		final float octaves = (float)(Math.log(frequency / 440.0) / Math.log(2.0)) / 4f;
-		keyNorm = octaves < -1f ? -1f : (octaves > 1f ? 1f : octaves);
+		keyNorm = keyNormTo = keyNormOf(frequency);
 		if (envelope.state==State.REST) {
 			if (P.IS[P.TURING_KEY]) keyStep(true);
 			final OscillatorBase osc1 = osc1(P.VAL_OSC1_MODE);
@@ -634,6 +638,23 @@ public class AnalogSynthVoice {
 		}
 	}
 
+	/** The Key source of a pitch: 0 at A4, ±1 over ±4 octaves */
+	private static float keyNormOf(final float frequency) {
+		final float octaves = (float)(Math.log(frequency / 440.0) / Math.log(2.0)) / 4f;
+		return Math.max(-1f, Math.min(1f, octaves));
+	}
+
+	/** A legato note takes the filters' key tracking and the Key source along,
+	 * over the Glide's time. Velocity stays the first note's, as the envelopes. */
+	private void followKey(final float frequency) {
+		final float frames = P.SAMPLE_RATE_HZ * Math.max(P.VALX[P.OSC_GLIDE_RATE], MIN_FOLLOW_SECONDS);
+		final float to = keyNormOf(frequency);
+		keyNormStep = Math.max(Math.abs(to - keyNorm) / frames, MIN_KEY_STEP);
+		keyNormTo = to;
+		filter1.follow(frequency, frames);
+		filter2.follow(frequency, frames);
+	}
+
 	public void triggerFreq(final int midiNote, final float frequency, final float velocity, final long timestamp) {
 		lastMidiNote = midiNote;
 		lastTriggered = timestamp;
@@ -652,6 +673,7 @@ public class AnalogSynthVoice {
 		legato(osc2, playing2, osc2_fm, osc2_gran, osc2_west, osc2_modal, frequency, velocity);
 		playing1 = osc1;
 		playing2 = osc2;
+		followKey(frequency);
 		AnalogSynth.lastTriggeredFrequency = frequency;
 	}
 	
@@ -796,6 +818,9 @@ public class AnalogSynthVoice {
 		if (!isActive()) {
 			return;
 		}
+		keyNorm = OscillatorBase.glideStep(keyNorm, keyNormTo, keyNormStep * nframes);
+		filter1.glideTrack(nframes);
+		filter2.glideTrack(nframes);
 		final boolean filter1on = P.IS[P.FILTER1_ON];
 		final boolean filter2on = P.IS[P.FILTER2_ON];
 		final P.OscillatorMode mode1 = P.BUFFER_OSC1_MODE, mode2 = P.BUFFER_OSC2_MODE;

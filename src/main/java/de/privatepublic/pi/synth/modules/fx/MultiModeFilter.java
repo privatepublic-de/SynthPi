@@ -1,5 +1,6 @@
 package de.privatepublic.pi.synth.modules.fx;
 
+import de.privatepublic.pi.synth.modules.osc.OscillatorBase;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -65,7 +66,22 @@ public class MultiModeFilter {
 //		freq_keyboard_offset = freq*AU.FILTER_KEYBOARD_TRACKING;
 		// Multiplicative key tracking: one octave pitch change = one octave cutoff change at 100%.
 		// A4 (440 Hz) is the center — multiplier is 1.0 there, so the knob sets the exact cutoff.
-		frqKeyTrackMult = (float) Math.pow(freq / 440.0, P.VAL[p_track_keyboard]);
+		frqKeyTrackMult = keyTrackTo = (float) Math.pow(freq / 440.0, P.VAL[p_track_keyboard]);
+	}
+
+	/** A legato note: the key tracking moves on to its key in {@code frames}
+	 * (the Glide's time: straight in Hz, as the pitch), the envelope runs on.
+	 * From the MIDI thread; {@link #glideTrack} moves the factor itself. */
+	public void follow(final float freq, final float frames) {
+		final float to = (float) Math.pow(freq / 440.0, P.VAL[p_track_keyboard]);
+		keyTrackStep = Math.max(Math.abs(to - frqKeyTrackMult) / frames, MIN_TRACK_STEP);
+		keyTrackTo = to;
+	}
+
+	/** Key tracking moves on by a chunk; there already, it stays exactly. No
+	 * if: legato notes are rare in the warm-up. */
+	public void glideTrack(final int nframes) {
+		frqKeyTrackMult = OscillatorBase.glideStep(frqKeyTrackMult, keyTrackTo, keyTrackStep * nframes);
 	}
 	
 	/** for the display only (ModView): the filter envelope and the key tracking factor */
@@ -78,6 +94,9 @@ public class MultiModeFilter {
 	}
 
 	private float frq, Q, G, Gm1, G4, moogK;
+	/** where the key tracking factor goes, and its step per frame (never 0: it always arrives) */
+	private float keyTrackTo = 1f, keyTrackStep = MIN_TRACK_STEP;
+	private static final float MIN_TRACK_STEP = 1e-6f;
 	private float frqKeyTrackMult = 1f, state0, state1, state2, state3;
 	// SVF: damping k (1/Q), coefficients and the two integrator states
 	private float damp, a1, a2, a3, ic1eq, ic2eq;
