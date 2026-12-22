@@ -651,6 +651,8 @@ public class AnalogSynthVoice {
 		final float to = keyNormOf(frequency);
 		keyNormStep = Math.max(Math.abs(to - keyNorm) / frames, MIN_KEY_STEP);
 		keyNormTo = to;
+		playing1.followKey(keyNorm, to, keyNormStep);
+		playing2.followKey(keyNorm, to, keyNormStep);
 		filter1.follow(frequency, frames);
 		filter2.follow(frequency, frames);
 	}
@@ -835,6 +837,8 @@ public class AnalogSynthVoice {
 			playing1 = osc1;
 			playing2 = osc2;
 		}
+		osc1.glideKey(nframes);
+		osc2.glideKey(nframes);
 		final float on1 = osc1 == playing1 ? 1f : 0f, on2 = osc2 == playing2 ? 1f : 0f;
 		// Render per-voice LFOs for this chunk before any bufferedValueAt() reads below.
 		lfo.renderBuffer(nframes);

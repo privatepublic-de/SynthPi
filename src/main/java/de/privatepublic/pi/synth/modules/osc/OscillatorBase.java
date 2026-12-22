@@ -54,8 +54,23 @@ public abstract class OscillatorBase implements IOscillator {
 
 	/** Control-rate env2 snapshot set by AnalogSynthVoice before each processBuffer call. */
 	public float env2Val = 0f;
-	/** Normalized keyboard position: 0 at A4 (440 Hz), ±1 over ±4 octaves. Set at trigger. */
+	/** Normalized keyboard position: 0 at A4 (440 Hz), ±1 over ±4 octaves. Set at trigger, moved on by a legato note. */
 	public float keyNorm = 0f;
+	/** where a legato note takes keyNorm, and its step per frame */
+	private float keyNormTo = 0f, keyNormStep = 1e-6f;
+
+	/** A legato note: Key goes from where the voice's is to the new note's,
+	 * {@code step} per frame (an engine struck again was there at once). */
+	public final void followKey(final float from, final float to, final float step) {
+		keyNorm = from;
+		keyNormStep = step;
+		keyNormTo = to;
+	}
+
+	/** Key moves on by a chunk; there already, it stays exactly. */
+	public final void glideKey(final int nframes) {
+		keyNorm = glideStep(keyNorm, keyNormTo, keyNormStep * nframes);
+	}
 	/** Note velocity 0..1 captured at trigger time. */
 	public float noteVelocity = 0f;
 
@@ -209,9 +224,12 @@ public abstract class OscillatorBase implements IOscillator {
 		this.noteVelocity = velocity;
 		// keyNorm: 0 at A4 (440 Hz), ±1 over ±4 octaves, clamped.
 		final float octaves = (float)(Math.log(frequency / 440.0) / Math.log(2.0)) / 4f;
-		this.keyNorm = octaves < -1f ? -1f : (octaves > 1f ? 1f : octaves);
+		this.keyNorm = this.keyNormTo = octaves < -1f ? -1f : (octaves > 1f ? 1f : octaves);
 		final OscillatorBase from = handover;
 		if (from != null) {
+			keyNorm = from.keyNorm;
+			keyNormTo = from.keyNormTo;
+			keyNormStep = from.keyNormStep;
 			effectiveFrequency = from.effectiveFrequency;
 			glideStepSize = from.effectiveFrequency == from.targetFrequency ? NO_GLIDE : from.glideStepSize;
 		}
