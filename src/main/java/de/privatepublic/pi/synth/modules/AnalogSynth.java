@@ -107,7 +107,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 	 * threw its compiled loop away, and the live one started interpreted. */
 	private static VoiceWorker sharedWorker;
 	private final VoiceWorker worker;
-	/** the worker's voices' lanes: added into outputs in voice order */
+	/** each voice's own output pair: added into outputs in voice order, with its unison gains */
 	private final float[][][] lanes;
 	/** each thread's budget of engine take-overs per buffer (one each; 16 apart: own cache line) */
 	static final int[] TAKEOVERS = new int[32];
@@ -140,13 +140,24 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		}
 		for (int v = 0; v < poly; v += 2) voices[v].process(lanes[v], chunkStart, n);
 		while (w.done != s) Thread.onSpinWait();
+		addLanes(poly, chunkStart, n);
+	}
+
+	/** The voices' lanes into the output, emptied: each with its gains, 1
+	 * (exactly the voice) but in unison, where they are its level and place. */
+	private void addLanes(final int poly, final int chunkStart, final int n) {
 		final float[] L = outputL, R = outputR;
+		final float perFrame = 1f / n;
 		for (int v = 0; v < poly; v++) {
+			final AnalogSynthVoice vo = voices[v];
 			final float[] lL = lanes[v][0], lR = lanes[v][1];
-			for (int i = chunkStart; i < chunkStart + n; i++) {
-				L[i] += lL[i];
+			final float gl = vo.gainL0, gr = vo.gainR0;
+			final float dl = (vo.gainL1 - gl) * perFrame, dr = (vo.gainR1 - gr) * perFrame;
+			for (int k = 0; k < n; k++) {
+				final int i = chunkStart + k;
+				L[i] += lL[i] * (gl + dl * k);
 				lL[i] = 0f;
-				R[i] += lR[i];
+				R[i] += lR[i] * (gr + dr * k);
 				lR[i] = 0f;
 			}
 		}
@@ -272,7 +283,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 	 */
 	public AnalogSynth(boolean receiveMidi, int voiceThreads) {
 		worker = voiceThreads > 1 ? worker() : null;
-		lanes = new float[voiceThreads > 1 ? P.POLYPHONY_MAX : 0][][];
+		lanes = new float[P.POLYPHONY_MAX][][];
 		for (int i = 0; i < lanes.length; i++) lanes[i] = new float[][] { new float[P.SAMPLE_BUFFER_SIZE], new float[P.SAMPLE_BUFFER_SIZE] };
 		for (int i=0;i<P.POLYPHONY_MAX;++i) {
 			voices[i] = new AnalogSynthVoice(turing, i);
@@ -408,8 +419,9 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 			turing.process(thisChunkLen);
 			if (worker == null) {
 				for (int v = 0; v < P.POLYPHONY; v++) {
-					voices[v].process(outputs, chunkStart, thisChunkLen);
+					voices[v].process(lanes[v], chunkStart, thisChunkLen);
 				}
+				addLanes(P.POLYPHONY, chunkStart, thisChunkLen);
 			}
 			else {
 				chunkOnTwoThreads(chunkStart, thisChunkLen);
@@ -552,7 +564,9 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 				continue;
 			}
 			if (v.isHeld()) {
-				if (held == null || v.lastTriggered < held.lastTriggered) held = v;
+				// unison: the voices beside a note's leader first, so notes get thinner before one goes
+				final boolean beside = v.leader != v;
+				if (held == null || (beside == (held.leader != held) ? v.lastTriggered < held.lastTriggered : beside)) held = v;
 			}
 			else if (released == null || v.envelopeValue() < released.envelopeValue()) {
 				released = v;
@@ -581,27 +595,33 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 				// hard
 				vel = vel*vel*vel*vel;
 			}
+			final int unison = Math.min(P.unisonVoices(P.VAL[P.UNISON]), P.POLYPHONY);
 			// find free oscillator
 			AnalogSynthVoice selectedVoice = null;
 			if (isMono) {
 				selectedVoice = voices[0];
 			}
 			else {
+				// Unison shares the voices out: groups of n, a note takes one (n = 1: every voice alone)
+				final int groups = P.POLYPHONY / unison;
 				// look if anyone is already playing this note
-				for (int i=0;i<P.POLYPHONY;i++) {
-					if (voices[i].lastMidiNote==noteNo) {
-						selectedVoice = voices[i];
+				for (int g=0;g<groups;g++) {
+					if (voices[g*unison].lastMidiNote==noteNo) {
+						selectedVoice = voices[g*unison];
 						break;
 					}
 				}
 				if (selectedVoice==null) {
-					// now use weighting
+					// now use weighting: a group counts as much as the voice in it that is missed most
 					double min = Double.MAX_VALUE;
 					selectedVoice = voices[0];
-					for (int i=0;i<P.POLYPHONY;++i) {
-						final double weight = voices[i].captureWeight(timeStamp, Key.isHeld(voices[i]));
+					for (int g=0;g<groups;++g) {
+						double weight = 0;
+						for (int i=g*unison;i<(g+1)*unison;i++) {
+							weight = Math.max(weight, voices[i].captureWeight(timeStamp, Key.isHeld(voices[i])));
+						}
 						if (weight<=min) {
-							selectedVoice = voices[i];
+							selectedVoice = voices[g*unison];
 							min = weight;
 						}
 					}
@@ -609,17 +629,10 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 			}
 			Key pk = Key.pressKey(noteNo, selectedVoice, vel);
 			if (isMono) {
-				if (Key.pressedKeyCount()>1) {
-					selectedVoice.triggerFreq(noteNo, pk.frequency, vel, timeStamp); // legato mode
-//					log.debug("TriggeredFreq @", selectedVoice);
-				}
-				else {
-					selectedVoice.trigger(noteNo, pk.frequency, vel, timeStamp);
-//					log.debug("Triggered @", selectedVoice);
-				}
+				play(selectedVoice, unison, noteNo, pk.frequency, vel, timeStamp, Key.pressedKeyCount()>1);
 			}
 			else {
-				selectedVoice.trigger(noteNo, pk.frequency, vel, timeStamp);
+				play(selectedVoice, unison, noteNo, pk.frequency, vel, timeStamp, false);
 //				log.debug("Triggered @", selectedVoice);
 			}
 			if (P.IS[P.MOD_LFO_RESET]) {
@@ -635,10 +648,11 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 			Key releasedKey = Key.releaseKey(noteNo);
 			if (isMono && Key.pressedKeyCount()>0) {
 				Key tk = Key.lastKey();
+				tk.voice = tk.voice.leader; // its own voice may play along in another note's unison
 				// back to a key still held, at the velocity it was played with; not when the note that sounds is that
 				// key's already (an older key let go), which struck it again
 				if (tk.midiNoteNumber != tk.voice.lastMidiNote) {
-					tk.voice.triggerFreq(tk.midiNoteNumber, tk.frequency, tk.velocity, timeStamp);
+					play(tk.voice, tk.voice == voices[0] ? Math.min(P.unisonVoices(P.VAL[P.UNISON]), P.POLYPHONY) : 1, tk.midiNoteNumber, tk.frequency, tk.velocity, timeStamp, true);
 					lastTriggeredFrequency = tk.frequency;
 				}
 				// a chord held while Mono came on (its switch, a mono patch): each key's voice ends with its key
@@ -653,8 +667,49 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 					}
 				}
 			}
+			if (!P.PEDAL) releaseUnison();
 		}
 		
+	}
+
+	/** the value a unison note's voices share as Random */
+	private final java.util.SplittableRandom unisonRandom = de.privatepublic.pi.synth.util.Seeds.repeatable()
+			? new java.util.SplittableRandom(0x3C91E5L) : new java.util.SplittableRandom();
+
+	/**
+	 * A note on {@code lead}, struck or {@code legato} (Mono), and with Unison
+	 * on the voices after it, {@code n} in all: in Mono the first ones, in
+	 * poly one of the groups the voices are shared out in. All of them glide from the note
+	 * before, on one Turing step; one that rests (Unison was raised, or the
+	 * overload guard took it) joins a legato note with its own attack.
+	 */
+	private void play(final AnalogSynthVoice lead, final int n, final int note, final float frequency, final float velocity,
+			final long timestamp, final boolean legato) {
+		final float from = lastTriggeredFrequency;
+		if (n > 1) lead.unison(lead, 0, n, (float) (unisonRandom.nextDouble() * 2 - 1));
+		else lead.solo();
+		final boolean sounding = lead.isActive() && !lead.isReleased() && !lead.shed;
+		if (legato) lead.triggerFreq(note, frequency, velocity, timestamp);
+		else lead.trigger(note, frequency, velocity, timestamp);
+		for (int i = 1; i < n; i++) {
+			final AnalogSynthVoice v = voices[lead.index + i];
+			v.unison(lead, i, n, lead.sharedRandom());
+			lastTriggeredFrequency = from;
+			if (!legato || sounding && (v.isIdle() || v.isReleased() || v.shed)) v.trigger(note, frequency, velocity, timestamp);
+			else v.triggerFreq(note, frequency, velocity, timestamp);
+		}
+		// voices of the note before that this one has no part for
+		for (final AnalogSynthVoice v : voices) {
+			if (v.leader == lead && (v.index < lead.index || v.index >= lead.index + n) && !v.isReleased()) v.noteOff();
+		}
+	}
+
+	/** Ends the unison voices whose note no key holds any more, whatever Mono,
+	 * Unison and Polyphony have become since it was played. */
+	private void releaseUnison() {
+		for (final AnalogSynthVoice v : voices) {
+			if (v.leader != v && !v.isReleased() && !Key.isHeld(v)) v.noteOff();
+		}
 	}
 	
 	@Override
@@ -758,11 +813,11 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 			return keyCount;
 		}
 
-		/** The key of the note {@code voice} plays is down (a key whose voice was
+		/** The key of the note {@code voice} plays (or its unison's leader) is down (a key whose voice was
 		 * taken for another note doesn't hold that one: it hung for good). */
 		public static boolean isHeld(AnalogSynthVoice voice) {
 			for (int i = 0; i < keyCount; i++) {
-				if (KEY_POOL[i].voice == voice && KEY_POOL[i].midiNoteNumber == voice.lastMidiNote) return true;
+				if (KEY_POOL[i].voice == voice.leader && KEY_POOL[i].midiNoteNumber == voice.lastMidiNote) return true;
 			}
 			return false;
 		}

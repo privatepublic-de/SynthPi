@@ -37,7 +37,7 @@ const Y_FLT = 100; // the filters' row, in every routing
 const Y_GATE = 160; // the amp / gate stage
 const Y_OUT = 200;
 
-const state = { routing: 0, on1: 1, on2: 1, mix: 0.5, spread: 0, type1: 0, type2: 0, gate: 0 };
+const state = { routing: 0, on1: 1, on2: 1, mix: 0.5, spread: 0, type1: 0, type2: 0, gate: 0, unison: false };
 const GATE_MODES = ["VCA", "LPG", "LP"];
 const GATE_SUBS = ["Amp Env", "Lowpass Gate", "Gate Lowpass"];
 
@@ -101,7 +101,9 @@ function draw(W) {
 		lines += line(X2, bottom, XM, Y_OUT);
 		boxes += `<circle class="rt-sum" cx="${X1}" cy="${Y_SUM}" r="4"/>`;
 		boxes += filterBox(1, X1, Y_FLT, FW, on1) + filterBox(2, X2, Y_FLT, FW, on2);
-		boxes += stereoBar(g, [XM]);
+		// one path, but Unison's voices stand apart by Spread: the bar shows how wide
+		const reach = state.unison ? state.spread * (XM - g.BAR_L) : 0;
+		boxes += stereoBar(g, reach > 0 ? [XM - reach, XM, XM + reach] : [XM]);
 	} else {
 		// two lanes: Parallel, Per OSC, or every routing with both filters off
 		const parallel = routing === 1 && !allOff;
@@ -187,6 +189,7 @@ export function initRouting() {
 	watch("/filter/2/enable", "on2", (v) => v > 0);
 	watch("/filter/parallelmix", "mix");
 	watch("/fx/spread", "spread");
+	watch("/osc/unison", "unison", (v) => Math.round(v * 7) > 0);
 	watch("/filter/1/type", "type1", (v) => Math.round(v * (TYPES.length - 1)));
 	watch("/filter/2/type", "type2", (v) => Math.round(v * (TYPES.length - 1)));
 	watch("/amp/lpg/mode", "gate", (v) => Math.round(Math.max(0, Math.min(1, v)) * 2));

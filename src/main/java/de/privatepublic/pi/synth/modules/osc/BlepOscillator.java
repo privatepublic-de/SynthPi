@@ -119,7 +119,7 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 	@Override
 	public void trigger(final float frequency, final float velocity) {
 		super.trigger(frequency, velocity);
-		phase = 0f;
+		phase = startPhase;
 		clearSyncLag();
 		subCount = 0;
 		syncPos = 0f;

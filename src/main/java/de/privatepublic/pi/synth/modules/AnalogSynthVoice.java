@@ -149,6 +149,74 @@ public class AnalogSynthVoice {
 	 * all the time, the voice playing or not, never restarted at a note. A generator of its own, so Random's draws stay as they were. */
 	private final java.util.SplittableRandom driftRng;
 	private float drift, driftFrom, driftTo, driftT, driftInc;
+	// Unison (P.UNISON): this voice's part in the note, taken at the note-on
+	// (AnalogSynth.play) and kept until its next one. Alone (without Unison) its detune is 0 and its gains 1, exactly.
+	/** the voice whose note this one plays: the one its key names (AnalogSynth.Key), itself when alone */
+	AnalogSynthVoice leader = this;
+	/** its place among AnalogSynth's voices */
+	final int index;
+	/** its detune (−1..1 of the outermost), its place at full Spread (−1 left … 1 right), its level */
+	private float uniOffset = 0f, uniPan = 0f, uniLevel = 1f;
+	/** 1 in unison, else 0: factors, no branches on the audio thread */
+	private float uniF = 0f;
+	/** the Random value the note's voices share */
+	private float uniRandom = 0f;
+	private float uniPhase = 0f;
+	/** a note from silence: detune and gains go to their targets at once (1), not over UNI_SECONDS */
+	private float uniSnap = 0f;
+	/** its detune now, on the pitch rows' scale (1 = P.PITCH_OCTAVES) */
+	private float uniPitch = 0f;
+	/** its gains on the output pair at this chunk's start and end: AnalogSynth adds the voice with them */
+	float gainL0 = 1f, gainR0 = 1f, gainL1 = 1f, gainR1 = 1f;
+	private static final float UNI_SECONDS = .02f;
+	/** a semitone on the pitch rows' scale: the furthest a detune moves in UNI_SECONDS */
+	private static final float UNI_PITCH_SPAN = 1f / 12f / P.PITCH_OCTAVES;
+	private static final int PITCH1_CELL = ModMatrix.R_PITCH1 * ModMatrix.W + ModMatrix.C_NEW,
+			PITCH2_CELL = ModMatrix.R_PITCH2 * ModMatrix.W + ModMatrix.C_NEW;
+
+	/** Its note is its own: no unison. */
+	void solo() {
+		leader = this;
+		uniOffset = uniPan = uniPhase = uniF = 0f;
+		uniLevel = 1f;
+	}
+
+	/**
+	 * Voice {@code i} of the {@code n} (2 or more) that play one note, {@code
+	 * lead}'s. Detunes are spaced closer towards the middle and not quite
+	 * evenly, or the voices would beat as one; each pair from the outside in
+	 * takes opposite sides, turn about, so neither side is the sharp one. The
+	 * level keeps the note's power, and the start phases (quadratic in i) add
+	 * up to √n of one voice, not n.
+	 */
+	void unison(final AnalogSynthVoice lead, final int i, final int n, final float sharedRandom) {
+		leader = lead;
+		final float u = 2f * i / (n - 1) - 1f;
+		uniOffset = u * (.55f + .45f * Math.abs(u)) * (u < 0 ? .97f : 1f);
+		uniPan = (Math.min(i, n - 1 - i) & 1) == 0 ? u : -u;
+		uniLevel = (float) (1 / Math.sqrt(n));
+		final float turns = (float) i * (i + (n & 1)) / (2 * n);
+		uniPhase = turns - (int) turns;
+		uniF = 1f;
+		uniRandom = sharedRandom;
+		if (lead != this) {
+			lfo.follow(lead.lfo);
+			lfo2.follow(lead.lfo2);
+			// every voice's noise starts from the same seed: together they would be one loud mono noise
+			noiseX1 += 0x9E3779B9 * i;
+			noiseX2 ^= 0x7F4A7C15 * i;
+		}
+	}
+
+	float sharedRandom() {
+		return uniRandom;
+	}
+
+	/** its note was let go (noteOff) */
+	boolean isReleased() {
+		return released;
+	}
+
 	/** Drift's segments: 0.2–0.5 per second */
 	private static final float DRIFT_HZ_LOW = .2f, DRIFT_HZ_HIGH = .5f;
 
@@ -235,8 +303,10 @@ public class AnalogSynthVoice {
 			}
 			keyNorm = keyNormTo = keyNormOf(freq);
 			random = (float) (rng.nextDouble() * 2 - 1);
+			random += uniF * (uniRandom - random); // one value for the note's unison voices
 			fillNoteDepths();
 			osc1.glideFrom = osc2.glideFrom = pendingGlideFrom;
+			osc1.startPhase = osc2.startPhase = uniPhase;
 			osc1.trigger(freq, pendingVelocity);
 			osc2.trigger(freq, pendingVelocity);
 			playing1 = osc1;
@@ -487,17 +557,25 @@ public class AnalogSynthVoice {
 	};
 	
 	
+	/** The note's Turing step: the leader takes it (it is triggered first), its unison voices share it. */
+	private float nextStep() {
+		if (leader == this) keyedStep = turing.keyStep();
+		return leader.keyedStep;
+	}
+	private float keyedStep = 0f;
+
 	/** Key: the next step for this note, held. Without Lag the voice's value
 	 * is on the step at once; with Lag a voice from rest starts where the
 	 * shared output is, a sounding one goes on from its own value. */
 	private void keyStep(final boolean fromRest) {
-		turingHeld = turing.keyStep();
+		turingHeld = nextStep();
 		if (P.VAL[P.TURING_LAG] <= 0) turingOut = turingHeld;
 		else if (fromRest) turingOut = turing.output();
 	}
 
 	public AnalogSynthVoice(final TuringMachine turing, final int index) {
 		this.turing = turing;
+		this.index = index;
 		rng = de.privatepublic.pi.synth.util.Seeds.repeatable() ? new java.util.SplittableRandom(0x52A9D0L + index)
 				: new java.util.SplittableRandom();
 		driftRng = de.privatepublic.pi.synth.util.Seeds.repeatable() ? new java.util.SplittableRandom(0xD21F70L + index)
@@ -538,8 +616,8 @@ public class AnalogSynthVoice {
 		if (envelope.state==State.RELEASE) {
 			return envelope.outValue;
 		}
-		if (envelope.state==State.QUEUE) {
-			return Double.MAX_VALUE; // don't use queued voice
+		if (envelope.state==State.QUEUE && keyDown) {
+			return Double.MAX_VALUE; // don't use a queued voice, unless its note was let go already
 		}
 		final double seconds = Math.min((timestamp - lastTriggered) * 1e-9, 9e5);
 		return (keyDown ? 3e6 : 1e6) - seconds;
@@ -611,10 +689,17 @@ public class AnalogSynthVoice {
 			final OscillatorBase osc1 = osc1(P.VAL_OSC1_MODE);
 			final OscillatorBase osc2 = osc2(P.VAL_OSC2_MODE);
 			random = (float) (rng.nextDouble() * 2 - 1);
+			random += uniF * (uniRandom - random); // one value for the note's unison voices
 			fillNoteDepths();
 			osc1.glideFrom = osc2.glideFrom = AnalogSynth.lastTriggeredFrequency;
+			osc1.startPhase = osc2.startPhase = uniPhase;
 			osc1.trigger(frequency, velocity);
 			osc2.trigger(frequency, velocity);
+			if (uniF > 0) {
+				osc1.startAtPhase();
+				osc2.startAtPhase();
+			}
+			uniSnap = 1f;
 			playing1 = osc1;
 			playing2 = osc2;
 			filter1.trigger(frequency, velocity);
@@ -633,7 +718,7 @@ public class AnalogSynthVoice {
 			pendingGlideFrom = AnalogSynth.lastTriggeredFrequency;
 			AnalogSynth.lastTriggeredFrequency = frequency;
 			pendingKey = P.IS[P.TURING_KEY];
-			if (pendingKey) pendingStep = turing.keyStep();
+			if (pendingKey) pendingStep = nextStep();
 			envelope.queueNoteOn(velocity, pendingTrigger);
 		}
 	}
@@ -671,6 +756,7 @@ public class AnalogSynthVoice {
 		VarHandle.fullFence();
 		final OscillatorBase osc1 = osc1(P.VAL_OSC1_MODE);
 		final OscillatorBase osc2 = osc2(P.VAL_OSC2_MODE);
+		osc1.startPhase = osc2.startPhase = uniPhase;
 		legato(osc1, playing1, osc1_fm, osc1_gran, osc1_west, osc1_modal, frequency, velocity);
 		legato(osc2, playing2, osc2_fm, osc2_gran, osc2_west, osc2_modal, frequency, velocity);
 		playing1 = osc1;
@@ -852,7 +938,16 @@ public class AnalogSynthVoice {
 		lfo.turing = lfo2.turing = tm; // its oscillators and LFO rates read it from its LFOs
 		// this chunk's depths from the slots
 		sources(scale, via, viaInv, lfoVal0, lfo2Val0, modEnvelope.outValue, env2OutForMix, tm);
+		dep[PITCH1_CELL] = dep[PITCH2_CELL] = 0f; // last chunk's detune, where no slot writes
 		ModMatrix.fillVoice(dep, touched, scale, via, viaInv);
+		// unison: the detune joins both oscillators' pitch (0 for a voice alone)
+		final float uniStep = nframes / (UNI_SECONDS * P.SAMPLE_RATE_HZ) + uniSnap * 1e3f;
+		final float uniSnapGain = uniSnap;
+		uniSnap = 0f;
+		uniPitch = OscillatorBase.glideStep(uniPitch,
+				uniOffset * P.unisonCents(P.VAL[P.UNISON_DETUNE]) * (1f / 1200f / P.PITCH_OCTAVES), uniStep * UNI_PITCH_SPAN);
+		dep[PITCH1_CELL] += uniPitch;
+		dep[PITCH2_CELL] += uniPitch;
 		final float[] d = dep;
 		// Per-voice effective LFO amounts: base knob + additive modulations (each
 		// LFO's amount also by both LFOs, from the amounts without those terms),
@@ -1001,6 +1096,12 @@ public class AnalogSynthVoice {
 		final float[] outL = outbuffers[0];
 		final float[] outR = outbuffers[1];
 		final float width = 1 - ModMatrix.sum01(P.VAL[P.SPREAD], d, ModMatrix.R_SPREAD * ModMatrix.W, sv);
+		// unison: Spread places the voices too, at equal power
+		final float pan = uniPan * (1f - width);
+		gainL0 = gainL1 + uniSnapGain * (uniLevel * (float) Math.sqrt(1f - pan) - gainL1);
+		gainR0 = gainR1 + uniSnapGain * (uniLevel * (float) Math.sqrt(1f + pan) - gainR1);
+		gainL1 = OscillatorBase.glideStep(gainL0, uniLevel * (float) Math.sqrt(1f - pan), uniStep);
+		gainR1 = OscillatorBase.glideStep(gainR0, uniLevel * (float) Math.sqrt(1f + pan), uniStep);
 		final int rl = ModMatrix.R_LEVEL * ModMatrix.W;
 		final float modVol = d[rl + ModMatrix.C_LFO1];
 		final float lfo2Vol = lfo2Val0 * mod2Amount * d[rl + ModMatrix.C_LFO2]

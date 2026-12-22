@@ -162,8 +162,9 @@ public class WestOscillator extends OscillatorBase implements IPitchBendReceiver
 	@Override
 	public void trigger(final float frequency, final float velocity) {
 		super.trigger(frequency, velocity);
-		pc = 0;
-		pm = 0;
+		pc = startPhase - Math.round(startPhase); // ±0.5
+		final float m = startPhase * ratio(P.VAL[ratioIx]); // as far on in time as the sine (FmOscillator)
+		pm = m - Math.round(m);
 		pf = 0;
 		dcY = 0;
 		decayEnv = 1;

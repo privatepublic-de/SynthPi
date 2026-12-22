@@ -18,9 +18,9 @@
 
 import { ENGINE_PATHS, OSC_ENGINES, PAGES, hiddenEngines } from "./layout.js";
 
-const GHOST_CLASS = { split: "split-only", digital: "digital-only", flanger: "flanger-only", lpg: "lpg-only" };
+const GHOST_CLASS = { split: "split-only", digital: "digital-only", flanger: "flanger-only", lpg: "lpg-only", unison: "unison-only", spread: "spread-only" };
 // what an inactive (ghost) fader shows in its empty track
-const GHOST_WHY = { split: "Off in Serial routing", digital: "Digital only", flanger: "Flanger only", lpg: "Off in VCA mode" };
+const GHOST_WHY = { split: "Off in Serial routing", digital: "Digital only", flanger: "Flanger only", lpg: "Off in VCA mode", unison: "Needs Unison", spread: "Off in Serial routing" };
 const VIEW_ICON = {
 	pad: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 4 V20 M4 12 H20"/><circle cx="15" cy="9" r="2"/></svg>',
 };
@@ -311,7 +311,7 @@ function module(mod, role) {
 }
 
 function page(p) {
-	let style = p.matrix ? "" : `grid-template-columns: repeat(${p.cols}, minmax(0, 1fr))`;
+	let style = p.matrix ? "" : `grid-template-columns: ${p.piCols || "repeat(" + p.cols + ", minmax(0, 1fr))"}`;
 	if (p.piRows) style += `; grid-template-rows: ${p.piRows}`;
 	else if (p.rows) style += `; grid-template-rows: repeat(${p.rows}, minmax(0, 1fr))`;
 	const body = p.matrix ? "" : p.modules.map((m) => module(m)).join("");

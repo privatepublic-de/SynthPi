@@ -1447,6 +1447,10 @@ function wireGhosts() {
 	socket.onParam("/amp/lpg/mode", (v) => {
 		document.body.dataset.ampMode = ["vca", "lpg", "lp"][Math.round(Math.max(0, Math.min(1, v)) * 2)] || "vca";
 	});
+	// Unison: from 2 voices (one step of 7 up)
+	socket.onParam("/osc/unison", (v) => {
+		document.body.dataset.unison = Math.round(v * 7) > 0 ? "on" : "off";
+	});
 	socket.onParam("/filter/parallel", (v) => {
 		document.body.dataset.filterRouting = ["serial", "parallel", "perosc"][Math.round(v * 2)] || "serial";
 	});

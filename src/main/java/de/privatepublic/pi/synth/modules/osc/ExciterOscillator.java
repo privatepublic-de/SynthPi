@@ -156,6 +156,8 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		float ramp = -1;
 		final float rampinc = 2f / len;
 		float prevnoise = 0;
+		// unison: the burst turned round the string, or the voices' attacks add up to one much louder
+		int at = Math.min((int) (startPhase * len), len - 1);
 		for (int i = 0; i < len; ++i) {
 			float val = ramp * sawvol * .67f;
 			// noise with a simple lowpass (zero mean)
@@ -169,7 +171,8 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 			val += FastCalc.sin2pi(q2) * sinevol * 0.34f + FastCalc.sin2pi(quotient) * sinevol * .67f;
 			// fade out over the burst
 			val *= (1 - quotient);
-			dly[start + i] = val;
+			dly[start + at] = val;
+			at = at + 1 < len ? at + 1 : 0;
 			ramp += rampinc;
 		}
 		// everything before the burst is the silence before the note

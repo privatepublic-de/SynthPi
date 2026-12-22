@@ -74,6 +74,8 @@ public class FancyParam {
 		NAME[P.OSC2_SUB_DIVIDE] = "Osc 2 Sub Divide";
 		NAME[P.OSC2_SUB_WAVE] = "Osc 2 Sub Wave";
 		NAME[P.OSC_MONO] = "MONO";
+		NAME[P.UNISON] = "Unison";
+		NAME[P.UNISON_DETUNE] = "Unison Detune";
 		NAME[P.OSC_MODE] = "Osc 1 Engine";
 		NAME[P.OSC2_MODE] = "Osc 2 Engine";
 		NAME[P.EXC1_DAMPING] = "Osc 1 Damping";
@@ -405,6 +407,17 @@ public class FancyParam {
 			// the slide's length whatever the interval (OscillatorBase.trigger: VALX seconds)
 			final float t = value * value * value * value * 1000;
 			result = t < .05f ? "Off" : ms(t);
+			break;
+		}
+		case P.UNISON: {
+			// what plays: no more than Settings' Polyphony
+			final int voices = Math.min(P.unisonVoices(value), P.POLYPHONY);
+			result = voices > 1 ? String.valueOf(voices) : "Off";
+			break;
+		}
+		case P.UNISON_DETUNE: {
+			final float cents = P.unisonCents(value);
+			result = "±" + (cents < 9.95f ? FORMAT_FLOAT : FORMAT_INT).format(cents) + " ¢";
 			break;
 		}
 		case P.TURING_LAG: {

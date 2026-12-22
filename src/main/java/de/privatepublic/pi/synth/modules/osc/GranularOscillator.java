@@ -264,7 +264,8 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 		// legato during an engine switch), which must never find a null sample
 		for (int g = 0; g < GRAINS; g++) gOn[g] = false;
 		head = 0;
-		spawnWait = 0;
+		// unison: the first grain up to a cycle later, so the voices' grains don't add up
+		spawnWait = startPhase * P.SAMPLE_RATE_HZ / Math.max(effectiveFrequency, 20f);
 		vph = 0;
 		fresh = true;
 		syncCorrection = 0;

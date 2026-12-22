@@ -262,7 +262,7 @@ public class P {
 	public static final int SLOT2_DEPTH = 398;
 
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 467;
+	public static final int PARAM_STORE_SIZE = 469;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -1054,6 +1054,24 @@ public class P {
 	public static final int MODAL1_META = 465;
 	public static final int MODAL2_META = 466;
 
+	/** Unison: how many voices play each note, 1..8 on eight even steps
+	 * ({@link #unisonVoices}); in poly the voices are shared out in groups of that many. 0 = 1 voice: off, as in older patches. */
+	public static final int UNISON = 467;
+	/** Unison: how far apart the voices are tuned ({@link #unisonCents}). */
+	public static final int UNISON_DETUNE = 468;
+	/** the outermost unison voices at full Detune, in cents either way */
+	private static final float UNISON_CENTS = 50f;
+
+	/** The Unison fader's voices, before the Polyphony setting caps them. */
+	public static int unisonVoices(final float val) {
+		return 1 + Math.round(Math.max(0f, Math.min(1f, val)) * (POLYPHONY_MAX - 1));
+	}
+
+	/** The outermost unison voices' distance from the note at Detune {@code val}, in cents. */
+	public static float unisonCents(final float val) {
+		return val * val * UNISON_CENTS;
+	}
+
 
 	// Mod wheel as independent matrix source (indices 160-173).
 	// Wheel signal = VAL[MOD_WHEEL] (0..1). Depth knobs are bipolar (0.5 = no mod).
@@ -1135,6 +1153,7 @@ public class P {
 		MODAL1_TIMBRE,
 		MODAL2_TIMBRE,
 		LPG_COLOR,
+		UNISON_DETUNE,
 		// the slots' depths: an edit ramps, a patch load doesn't (setAll)
 		SLOT_FIRST + 2, SLOT_FIRST + 7, SLOT_FIRST + 12, SLOT_FIRST + 17, SLOT_FIRST + 22, SLOT_FIRST + 27,
 		SLOT_FIRST + 32, SLOT_FIRST + 37, SLOT_FIRST + 42, SLOT_FIRST + 47, SLOT_FIRST + 52, SLOT_FIRST + 57
@@ -1205,6 +1224,8 @@ public class P {
 		OSC_PATH[OSC2_AM] = "/osc/2/am";
 		OSC_PATH[OSC_GLIDE_RATE] = "/osc/gliderate";
 		OSC_PATH[OSC_MONO] = "/osc/mono";
+		OSC_PATH[UNISON] = "/osc/unison";
+		OSC_PATH[UNISON_DETUNE] = "/osc/unison/detune";
 //		OSC_PATH[UNUSED_RELIC] = "/osc/mode/va";
 		OSC_PATH[OSC_MODE] = "/osc/mode"; // OSC 1
 		OSC_PATH[OSC2_MODE] = "/osc/2/mode";
@@ -1782,6 +1803,7 @@ public class P {
 			// the lowpass gate: VCA (off); a medium vactrol, opening to ~5 kHz
 			d[LPG_RESPONSE] = .4f;
 			d[LPG_COLOR] = .7f;
+			d[UNISON_DETUNE] = .5f; // unheard until Unison is on
 			// LFO 2: off (amount 0), a few Hz, every depth neutral
 			d[LFO2_RATE] = .5f;
 			d[MOD_LFO2_PITCH_AMOUNT] = .5f;

@@ -208,6 +208,14 @@ public class LFO {
 		currentWave = TABLES[(int)(P.VAL[paraIndexLfoType]*WAVE_COUNT_CALC)];
 	}
 	
+	/** Unison: goes on where {@code from} is, so a note's voices swing together. */
+	public void follow(final LFO from) {
+		indexOffset = from.indexOffset;
+		tableIndexIncrement = from.tableIndexIncrement;
+		syncOrigin = from.syncOrigin;
+		bufferValues[0] = from.bufferValues[0]; // what a note-on reads
+	}
+
 	/** A plain LFO without matrix modulation (chorus). */
 	public LFO(int paraIndexLfoRate, int paraIndexLfoType) {
 		init();

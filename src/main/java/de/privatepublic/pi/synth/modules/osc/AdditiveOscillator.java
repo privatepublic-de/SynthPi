@@ -204,6 +204,16 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 	}
 
 	@Override
+	public void startAtPhase() {
+		for (int k = 0; k < PARTIALS; k++) {
+			final double turn = 2 * Math.PI * startPhase * (k + 1);
+			re[k] = (float) Math.cos(turn);
+			im[k] = (float) Math.sin(turn);
+		}
+		fundPhase = startPhase;
+	}
+
+	@Override
 	public void onPitchBend() {
 		setTargetFrequency(frequency);
 	}

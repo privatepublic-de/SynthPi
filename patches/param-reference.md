@@ -241,6 +241,7 @@ Applies to every engine's OSC2 / string 2 (BlepOscillator, WaveTableOscillator, 
   - A tuned oscillator (OSC2, or OSC1 with `/osc/1/tuning`) starts at the previous note's *undetuned* frequency and uses the step size of the undetuned interval, but travels to its *detuned* target. With a coarse tuning it slides much longer (e.g. ~19× for a 1-semitone step with OSC2 +12 st).
   - A repeated note has step 0 and jumps.
 - **Mono** `/osc/mono` > 0: one voice. While other keys are held, a new key is legato (no envelope retrigger). Releasing a key returns to the last held key, legato (AnalogSynth.java:251-305).
+- **Unison** `/osc/unison`: n = `1 + round(v·7)` voices play each note, capped by Settings' Polyphony, taken at each note-on. In poly the voices are shared out in groups: `Polyphony / n` notes, rounded down (of 8: 2 → 4 notes, 3 and 4 → 2, from 5 one; of 6: 2 → 3 notes, 3 → 2, from 4 one). **Detune** `/osc/unison/detune`: the outermost voices ±`v²·50` ct (.5 = ±12.5), the inner ones closer together, live. Level 1/√n per voice, so the note keeps its loudness (plucked and struck engines gain up to ~6 dB at the attack). **Spread** places the voices left and right too, in every routing (0 = all in the middle). Voices share Glide, the Turing step, Random and the LFOs' phase; Drift is each voice's own.
 
 ## 5. FX
 
@@ -745,3 +746,5 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 448 | `/mtx/12/depth` | slot 12 | 0.5 |
 | 449 | `/mtx/12/via` | slot 12 | code 0 |
 | 450 | `/mtx/12/invert` | slot 12 | 0 |
+| 467 | `/osc/unison` | UNISON | 0 |
+| 468 | `/osc/unison/detune` | UNISON_DETUNE | 0.5 |

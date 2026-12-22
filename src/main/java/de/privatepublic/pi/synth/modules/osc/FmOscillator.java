@@ -128,8 +128,10 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 	@Override
 	public void trigger(final float frequency, final float velocity) {
 		super.trigger(frequency, velocity);
-		phC = 0;
-		phM = 0;
+		phC = startPhase;
+		// the modulator as far on in time as the carrier: the same wave, only later (its timbre and level stay)
+		final float pm = startPhase * ratio(P.VAL[ratioIx]);
+		phM = pm - (int) pm;
 		fb1 = 0;
 		fb2 = 0;
 		carPush = 0;

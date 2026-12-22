@@ -314,6 +314,11 @@ public class WaveTableOscillator extends OscillatorBase implements IPitchBendRec
 	}
 
 	@Override
+	public void startAtPhase() {
+		phase = startPhase;
+	}
+
+	@Override
 	public void onPitchBend() {
 		setTargetFrequency(frequency);
 	}

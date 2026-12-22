@@ -28,6 +28,16 @@ public abstract class OscillatorBase implements IOscillator {
 	protected float targetFrequency = 440;
 	/** Hz per sample towards the target; {@link #NO_GLIDE}: onto it at once */
 	protected float glideStepSize = NO_GLIDE;
+	/** Unison: where this voice's oscillator starts its cycle (0..1), so the
+	 * voices of a note don't start as one loud wave; 0 outside unison. The
+	 * voice sets it before each trigger. */
+	public float startPhase = 0f;
+
+	/** Unison, a note from silence: engines whose phase runs on from note to
+	 * note start at {@link #startPhase} instead (the others do in trigger). */
+	public void startAtPhase() {
+	}
+
 	/** Not 0: a legato note that comes (from the MIDI thread) while a buffer
 	 * renders has its pitch overwritten with the old one at the buffer's end,
 	 * and without a step the voice stayed there. */

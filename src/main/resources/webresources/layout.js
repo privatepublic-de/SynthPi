@@ -227,9 +227,11 @@ const tune = (n) => ({
 	],
 });
 // how the voice plays: Mono, OSC 2's hard sync to OSC 1, and Glide in the
-// second row, level with Mix's lower faders beside it
+// second row, level with Mix's lower faders beside it; Unison (how many
+// voices play each note, AnalogSynth.play: poly has 8 / that many notes) over its Detune. Voice
+// and Mix share three of the page's columns, two narrower ones each (inner)
 const GLIDE = {
-	id: "glide", title: "Voice", span: 1, piCol: "9",
+	id: "glide", title: "Voice", span: 1.5, inner: 2, piCol: "9",
 	controls: [
 		{
 			kind: "stack", col: 1,
@@ -239,6 +241,9 @@ const GLIDE = {
 			],
 		},
 		{ kind: "fader", path: "/osc/gliderate", label: "Glide", serverLabel: true, col: 1, row: 2 },
+		// the count is taken at each note; how wide the voices stand is the AMP page's Spread
+		{ kind: "fader", path: "/osc/unison", label: "Unison", steps: 8, col: 2 },
+		{ kind: "fader", path: "/osc/unison/detune", label: "Detune", serverLabel: true, ghost: "unison", col: 2, row: 2 },
 	],
 };
 
@@ -477,7 +482,7 @@ const modalBody = (n) => ({
 // everything that goes into the filters: the oscillators' balance, ring
 // modulation, noise and the input gain (2×2)
 const OSC_MIX = {
-	id: "oscmix", title: "Mix", span: 2, piCol: "10 / span 2",
+	id: "oscmix", title: "Mix", span: 1.5, inner: 2, piCol: "10",
 	controls: [
 		{ kind: "fader", path: "/osc/mix", label: "OSC 1·2", mix: true, col: 1, mod: MT.MIX },
 		{ kind: "fader", path: "/osc/2/am", label: "Ringmod", col: 2, mod: MT.RING },
@@ -487,7 +492,7 @@ const OSC_MIX = {
 };
 
 /** An oscillator's block. The OSC page has 11 columns: the two blocks, then
- * Mono, Sync 2 and Glide, and the sources' mix on the right. Of the blocks,
+ * Voice (Mono, Unison, Sync 2, Glide) and the sources' mix on the right. Of the blocks,
  * the selected one five columns wide (its engine's controls and what belongs
  * beside them), the other three (its engine's controls alone, all in use),
  * fader.css .oscblock. A block's engine controls take three columns: modules
@@ -507,6 +512,8 @@ const oscBlock = (n) => ({
 export const PAGES = [
 	{
 		id: "osc", tab: "OSC", tint: "catosc", cols: 11,
+		// the last three as two, for Voice and Mix
+		piCols: "repeat(8, minmax(0, 1fr)) repeat(2, minmax(0, 1.5fr))",
 		modules: [oscBlock(1), oscBlock(2), GLIDE, OSC_MIX],
 	},
 	{
@@ -538,7 +545,8 @@ export const PAGES = [
 	},
 	{
 		// the voice's output stage, after the filters: how they combine,
-		// their stereo spread (per voice, so only with two filter paths),
+		// their stereo spread (of a voice's two filter paths, and of a
+		// unison's voices),
 		// then the amp (VCA or lowpass gate) and its envelope
 		id: "amp", tab: "AMP", tint: "cat4", cols: 11,
 		modules: [
@@ -549,7 +557,7 @@ export const PAGES = [
 					// the three options over a drawing of the signal flow (routing.js)
 					{ kind: "routing", path: "/filter/parallel", label: "Routing", options: ["Serial", "Parallel", "Per OSC"], col: "1 / span 4", tall: true },
 					{ kind: "fader", path: "/filter/parallelmix", label: "Filter 1·2", mix: true, ghost: "split", col: 5, mod: MT.FILTER_MIX },
-					{ kind: "fader", path: "/fx/spread", label: "Spread", ghost: "split", col: 5, row: 2, mod: MT.SPREAD },
+					{ kind: "fader", path: "/fx/spread", label: "Spread", ghost: "spread", col: 5, row: 2, mod: MT.SPREAD },
 				],
 			},
 			{
