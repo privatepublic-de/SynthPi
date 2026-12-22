@@ -188,6 +188,37 @@ public class P {
 			return NORMAL;
 		}
 	}
+	/** How a MIDI keyboard's aftertouch is read, of the channel and of a key
+	 * (settings.json "pressurecurve", by {@link PressureCurve#key}). */
+	public static volatile PressureCurve PRESSURE_CURVE = PressureCurve.NORMAL;
+
+	/** The hard ones are steeper than the velocity's: their flat start is what
+	 * leaves out the pressure of a finger that only holds its key (CME Xkey:
+	 * 3–40 of 127, which Harder takes to 0–4). Both ends stay where they are. */
+	public enum PressureCurve {
+		SOFTER("softer", .5), SOFT("soft", .7), NORMAL("normal", 1), HARD("hard", 2), HARDER("harder", 3);
+
+		public final String key;
+		private final double exponent;
+
+		PressureCurve(final String key, final double exponent) {
+			this.key = key;
+			this.exponent = exponent;
+		}
+
+		/** @param pressure 0-127 */
+		public int apply(final int pressure) {
+			return (int) Math.round(127 * Math.pow(pressure / 127d, exponent));
+		}
+
+		/** the curve of that key, NORMAL for an unknown one */
+		public static PressureCurve of(final String key) {
+			for (final PressureCurve c : values()) {
+				if (c.key.equals(key)) return c;
+			}
+			return NORMAL;
+		}
+	}
 	/** Internal tempo in BPM (settings.json "tempo"): synced LFOs, loops and
 	 * delay run at it while no MIDI clock is followed ({@link
 	 * de.privatepublic.pi.synth.sync.ClockInput}). Offline renders keep the

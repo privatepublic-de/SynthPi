@@ -1798,6 +1798,7 @@ public class PresetHandler {
 		settings.put(K.PREF_MIDI_CLOCK_FOLLOW.key(), P.MIDI_CLOCK_FOLLOW);
 		settings.put(K.PREF_PROGRAM_FROM_0.key(), P.PROGRAM_FROM_0);
 		settings.put(K.PREF_VELOCITY_CURVE.key(), P.VELOCITY_CURVE.key);
+		settings.put(K.PREF_PRESSURE_CURVE.key(), P.PRESSURE_CURVE.key);
 		settings.put(K.PREF_AUDIO_DEVICE_NAME.key(), P.AUDIO_DEVICE_NAME);
 		settings.put(K.PREF_DISPLAY_BRIGHTNESS.key(), DisplayDimmer.getBrightnessPercent());
 		// UI shows the brightness control only when a backlight is controlled
@@ -1970,6 +1971,9 @@ public class PresetHandler {
 		if (settings.has(K.PREF_PROGRAM_FROM_0.key())) {
 			P.PROGRAM_FROM_0 = settings.getBoolean(K.PREF_PROGRAM_FROM_0.key());
 		}
+		if (settings.has(K.PREF_PRESSURE_CURVE.key())) {
+			P.PRESSURE_CURVE = P.PressureCurve.of(settings.getString(K.PREF_PRESSURE_CURVE.key()));
+		}
 		if (settings.has(K.PREF_VELOCITY_CURVE.key())) {
 			P.VELOCITY_CURVE = P.VelocityCurve.of(settings.getString(K.PREF_VELOCITY_CURVE.key()));
 		}
@@ -2137,6 +2141,7 @@ public class PresetHandler {
 		/** the defaults the mapping list started from (missing: 1) */
 		PREF_MIDI_CC_DEFAULTS("midi_cc_defaults"),
 		PREF_VELOCITY_CURVE("velocitycurve"),
+		PREF_PRESSURE_CURVE("pressurecurve"),
 		PREF_MIDI_PORT_CONFIGS("midiports"),
 		PREF_AUDIO_DEVICE_NAME("audiodevicename"),
 		PREF_TEMPO("tempo"),

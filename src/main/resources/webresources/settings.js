@@ -168,6 +168,9 @@ class Settings {
 		const curveOptions = ["Softer", "Soft", "Normal", "Hard", "Harder", "Fixed"].map((n) =>
 			`<option value="${n.toLowerCase()}" ${(s.velocitycurve || "normal") === n.toLowerCase() ? "selected" : ""}>${n}</option>`).join("");
 
+		const pressureOptions = ["Softer", "Soft", "Normal", "Hard", "Harder"].map((n) =>
+			`<option value="${n.toLowerCase()}" ${(s.pressurecurve || "normal") === n.toLowerCase() ? "selected" : ""}>${n}</option>`).join("");
+
 		const devices = s.audiodevices || [];
 		const deviceOptions = [
 			`<option value="" ${!s.audiodevicename ? "selected" : ""}>System Default</option>`,
@@ -222,6 +225,7 @@ class Settings {
 				</div>
 				<div class="set-tab" data-tab="midi" role="tabpanel">
 					<label class="setting-row">${name("Velocity Curve", "Soft: less force for loud notes. For MIDI keyboards, not the keys on screen")}<select name="velocitycurve">${curveOptions}</select></label>
+					<label class="setting-row">${name("Pressure Curve", "Hard: a finger that only holds its key does little, leaning on it still does all")}<select name="pressurecurve">${pressureOptions}</select></label>
 					<label class="setting-row">${name("Pitch Bend Range")}<select name="pitchbendrange">${bendOptions}</select></label>
 					<label class="setting-row">${name("Standard Pitch Bend", "On for macOS. Switch it if bends jump or go the wrong way")}${sw("pitchbendfix", s.pitchbendfix)}</label>
 					<label class="setting-row">${name("Follow MIDI Clock", "Synced LFOs, loops and delay follow a MIDI clock, not the tempo button")}${sw("midiclock", s.midiclock !== false)}</label>
@@ -385,6 +389,7 @@ class Settings {
 			audiodevicename: device,
 			limiterenabled: get("limiterenabled").checked,
 			velocitycurve: get("velocitycurve").value,
+			pressurecurve: get("pressurecurve").value,
 			midiclock: get("midiclock").checked,
 			programfrom0: get("programfrom0").checked,
 		};

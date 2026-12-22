@@ -410,7 +410,7 @@ public class MidiHandler {
 					return;
 				}
 			}
-			s_receiver.send(withVelocityCurve(msg), timeStamp);
+			s_receiver.send(withPressureCurve(withVelocityCurve(msg)), timeStamp);
 		}
 
 		@Override
@@ -426,6 +426,25 @@ public class MidiHandler {
 		if (sm.getCommand() != ShortMessage.NOTE_ON || sm.getData2() == 0) return msg;
 		try {
 			return new ShortMessage(ShortMessage.NOTE_ON, sm.getChannel(), sm.getData1(), curve.apply(sm.getData2()));
+		} catch (InvalidMidiDataException e) {
+			return msg; // can't happen
+		}
+	}
+
+	/** Aftertouch from a MIDI port, the channel's or a key's, with Settings' Pressure Curve applied. */
+	private static MidiMessage withPressureCurve(final MidiMessage msg) {
+		final P.PressureCurve curve = P.PRESSURE_CURVE;
+		if (curve == P.PressureCurve.NORMAL || !(msg instanceof ShortMessage)) return msg;
+		final ShortMessage sm = (ShortMessage) msg;
+		try {
+			switch (sm.getCommand()) {
+			case ShortMessage.CHANNEL_PRESSURE:
+				return new ShortMessage(ShortMessage.CHANNEL_PRESSURE, sm.getChannel(), curve.apply(sm.getData1()), 0);
+			case ShortMessage.POLY_PRESSURE:
+				return new ShortMessage(ShortMessage.POLY_PRESSURE, sm.getChannel(), sm.getData1(), curve.apply(sm.getData2()));
+			default:
+				return msg;
+			}
 		} catch (InvalidMidiDataException e) {
 			return msg; // can't happen
 		}
