@@ -29,7 +29,7 @@
     {"index": 17, "val": 0.311167, "path": "/amp/env/4"},
     {"index": 18, "val": 0.435906, "path": "/osc/mix"},
     {"index": 22, "val": 0.402423, "path": "/mod/1/rate"},
-    {"index": 23, "val": 0.881307, "path": "/amp/volume"},
+    {"index": 23, "val": 0.808402, "path": "/amp/volume"},
     {"index": 24, "val": 1.0, "path": "/amp/velocity"},
     {"index": 25, "val": 1.0, "path": "/filter/1/velocity"},
     {"index": 26, "val": 0.0, "path": "/osc/2/sync"},
