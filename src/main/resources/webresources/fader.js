@@ -37,7 +37,8 @@ import { initNoteStrip } from "./notestrip.js";
 
 const OSC_KEY = "synthpi.fader.osc";
 const PAGE_KEY = "synthpi.fader.page";
-const DESK_PANES_KEY = "synthpi.desk.panes";
+const DESK_PANES_KEY = "synthpi.desk.panes"; // one or two panes: their pages
+const DESK_LAST_KEY = "synthpi.desk.last"; // three or more: the last pane's page
 // window height from which the desktop stacks two rows of panes
 const DESK_TWO_ROWS_H = 940;
 
@@ -588,63 +589,91 @@ function store(key, value) {
 /**
  * Page tabs. Pi: one pane (the top bar's tabs, the pages in #main), one page
  * at a time. Desktop: as many panes as the window fits (deskGrid: up to
- * three columns, two rows; layout-render.js buildDeskPanes makes them all),
- * each with its own tabs; a page lives in one pane at a time and moves into
- * the pane that shows it. Choosing a page another pane shows swaps the two.
- * Returns the panes in use (a getter: the count follows the window) and
- * show(pane, id).
+ * three columns, two rows; layout-render.js buildDeskPanes makes them all);
+ * a page lives in one pane at a time and moves into the pane that shows it.
+ * One or two panes: each has all the tabs, and choosing a page the other
+ * shows swaps the two. From three on the order is fixed: the panes show the
+ * pages in tab order under a title drawn like the chosen tab, and only the last one chooses,
+ * among the pages left (none left with six panes: a title too).
+ * Returns the panes in use (a getter: the count follows the window), whether
+ * their order is fixed, and show(pane, id).
  */
 function initTabs(isDesk) {
 	const pages = [...document.querySelectorAll(".page")];
 	const byId = (id) => pages.find((p) => p.dataset.page === id);
 	const all = isDesk
-		? [...document.querySelectorAll(".pane")].map((el) => ({ el, nav: el.querySelector("nav"), body: el.querySelector(".pane-body"), page: null }))
+		? [...document.querySelectorAll(".pane")].map((el) => ({ el, title: el.querySelector(".pane-title"), nav: el.querySelector("nav"), body: el.querySelector(".pane-body"), page: null }))
 		: [{ el: null, nav: document.getElementById("tabs"), body: null, page: null }];
 	let panes = isDesk ? [] : all;
-	const key = isDesk ? DESK_PANES_KEY : PAGE_KEY;
+	const isFixed = () => panes.length > 2;
+	const ids = [...all[0].nav.querySelectorAll("button")].map((b) => b.dataset.page);
+	// (the OSC page was one page per engine once: "oscx", "add", …)
+	const resolve = (id) => (ids.includes(id) ? id : /^(osc|add)/.test(id) ? "osc" : null);
+	const saved = (key) => (store(key) || "").split(",").map(resolve).filter(Boolean);
 	const refresh = () => {
-		for (const pane of panes) {
+		const fixed = isFixed();
+		panes.forEach((pane, i) => {
+			const titled = fixed && (i < panes.length - 1 || panes.length === ids.length);
+			if (pane.title) {
+				pane.title.hidden = !titled;
+				pane.nav.hidden = titled;
+				const tab = [...pane.nav.children].find((t) => t.dataset.page === pane.page);
+				pane.title.firstChild.textContent = tab.textContent;
+				pane.title.className = `pane-title ${byId(pane.page).classList[1]}`;
+			}
 			pane.nav.querySelectorAll("button").forEach((t) => {
 				const elsewhere = panes.some((q) => q !== pane && q.page === t.dataset.page);
+				t.hidden = fixed && elsewhere;
 				t.classList.toggle("on", t.dataset.page === pane.page);
 				t.classList.toggle("elsewhere", elsewhere);
-				t.title = elsewhere ? "Shown in another pane: click to swap the two" : "";
+				t.title = elsewhere ? "Shown in the other pane: click to swap the two" : "";
 			});
-		}
+		});
 		pages.forEach((p) => p.classList.toggle("shown", panes.some((q) => q.page === p.dataset.page)));
-		store(key, panes.map((q) => q.page).join(","));
 		fitLabels();
 	};
 	const place = (pane, id) => {
 		pane.page = id;
-		if (pane.body) pane.body.appendChild(byId(id));
+		const page = byId(id);
+		if (pane.body && page.parentNode !== pane.body) pane.body.appendChild(page);
+	};
+	if (!isDesk) {
+		const show = (pane, id) => {
+			if (pane.page === id) return;
+			place(pane, id);
+			store(PAGE_KEY, id);
+			refresh();
+		};
+		all[0].nav.querySelectorAll("button").forEach((t) => t.addEventListener("click", () => show(all[0], t.dataset.page)));
+		place(all[0], saved(PAGE_KEY)[0] || "osc");
+		refresh();
+		return { panes, fixed: false, show };
+	}
+	// two choices, each kept while the window has the other kind of layout:
+	// the pages of the one or two free panes, and the last pane's
+	const free = [...new Set([...saved(DESK_PANES_KEY), ...ids])].slice(0, 2);
+	let last = saved(DESK_LAST_KEY)[0];
+	const arrange = () => {
+		const n = panes.length;
+		const rest = ids.slice(n - 1);
+		const want = isFixed() ? [...ids.slice(0, n - 1), rest.includes(last) ? last : rest[0]] : free;
+		panes.forEach((pane, i) => place(pane, want[i]));
+		refresh();
 	};
 	const show = (pane, id) => {
 		if (pane.page === id) return;
-		const other = panes.find((q) => q !== pane && q.page === id);
-		if (other) place(other, pane.page);
-		place(pane, id);
-		refresh();
+		if (isFixed()) {
+			last = id;
+			store(DESK_LAST_KEY, id);
+		} else {
+			const i = panes.indexOf(pane);
+			if (free[1 - i] === id) free[1 - i] = pane.page;
+			free[i] = id;
+			store(DESK_PANES_KEY, free.join(","));
+		}
+		arrange();
 	};
 	all.forEach((pane) => pane.nav.querySelectorAll("button").forEach((t) => t.addEventListener("click", () => show(pane, t.dataset.page))));
-	// pages for panes that have none yet: the saved ones first, then the
-	// tabs in order
-	const ids = [...all[0].nav.querySelectorAll("button")].map((b) => b.dataset.page);
-	// (the OSC page was one page per engine once: "oscx", "add", …)
-	const resolve = (id) => (ids.includes(id) ? id : /^(osc|add)/.test(id) ? "osc" : null);
-	const saved = (store(key) || "").split(",").map(resolve).filter(Boolean);
-	const fill = () => {
-		for (const pane of panes) {
-			if (pane.page) continue;
-			const id = [...saved, ...ids].find((x) => !panes.some((q) => q.page === x));
-			if (id) place(pane, id);
-		}
-	};
-	if (!isDesk) {
-		place(all[0], saved[0] || "osc");
-		refresh();
-		return { get panes() { return panes; }, show };
-	}
 	const main = document.getElementById("main");
 	const layout = () => {
 		const { cols, rows } = deskGrid();
@@ -652,16 +681,14 @@ function initTabs(isDesk) {
 		main.style.setProperty("--cols", String(cols));
 		main.style.setProperty("--rows", String(rows));
 		all.forEach((pane, i) => {
-			const used = i < n;
-			pane.el.hidden = !used;
+			pane.el.hidden = i >= n;
 			pane.el.classList.toggle("c1", i % cols === 0);
 			pane.el.classList.toggle("r1", i < cols);
-			if (!used) pane.page = null;
+			if (i >= n) pane.page = null;
 		});
 		if (n === panes.length) return;
 		panes = all.slice(0, n);
-		fill();
-		refresh();
+		arrange();
 	};
 	layout();
 	let timer = 0;
@@ -672,7 +699,7 @@ function initTabs(isDesk) {
 			fitLabels(); // the columns changed, also with the same panes
 		}, 150);
 	});
-	return { get panes() { return panes; }, show };
+	return { get panes() { return panes; }, get fixed() { return isFixed(); }, show };
 }
 
 /** A fader's name too wide for its column (the Pi's font runs wider, a
@@ -735,7 +762,7 @@ function wirePaneZoom() {
 	const ro = new ResizeObserver((entries) => {
 		for (const { target, contentRect: r } of entries) {
 			const z = Math.max(1, Math.min(r.width / PI_PAGE_W, r.height / PI_PAGE_H, PANE_ZOOM_MAX));
-			target.style.setProperty("--pz", String(Math.floor(z * 20) / 20));
+			target.parentElement.style.setProperty("--pz", String(Math.floor(z * 20) / 20));
 		}
 	});
 	document.querySelectorAll(".pane-body").forEach((b) => ro.observe(b));

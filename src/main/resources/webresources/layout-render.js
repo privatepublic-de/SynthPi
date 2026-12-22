@@ -335,12 +335,12 @@ export function buildFaderPages(nav, main, before) {
 	before.insertAdjacentHTML("beforebegin", PAGES.map(page).join(""));
 }
 
-/** Desktop: `count` panes, each with the page tabs and a body, into
+/** Desktop: `count` panes, each with a title, the page tabs and a body, into
  * `container`; the pages go into the first pane (fader.js initTabs moves
  * each into the pane that shows it). */
 export function buildDeskPanes(container, count) {
 	let html = "";
-	for (let i = 0; i < count; i++) html += `<div class="pane" data-pane="${i}"><nav class="tabs">${tabs()}</nav><div class="pane-body"></div></div>`;
+	for (let i = 0; i < count; i++) html += `<div class="pane" data-pane="${i}"><h2 class="pane-title" hidden><span></span></h2><nav class="tabs">${tabs()}</nav><div class="pane-body"></div></div>`;
 	container.insertAdjacentHTML("afterbegin", html);
 	container.querySelector(".pane-body").innerHTML = PAGES.map(page).join("");
 }

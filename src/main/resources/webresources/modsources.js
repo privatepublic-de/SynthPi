@@ -92,14 +92,15 @@ const redraw = socket.batched(() => {
 
 let tabsRef = null; // fader.js initTabs: the panes
 
-/** the MTX page: in the pane that shows it, else in another pane than the
- * one tapped in (the Pi: its only one); flash: slot numbers to point at */
+/** the MTX page: in the pane that shows it, else in the one that chooses
+ * its page: the last where the order is fixed, with two the one not tapped
+ * in, the Pi's only one; flash: slot numbers to point at */
 export function showInMatrix(from, flash = []) {
 	const panes = tabsRef.panes;
 	let pane = panes.find((p) => p.page === "mtx");
 	if (!pane) {
 		const here = panes.find((p) => !p.el || p.el.contains(from));
-		pane = panes.find((p) => p !== here) ?? here;
+		pane = tabsRef.fixed ? panes.at(-1) : (panes.find((p) => p !== here) ?? here);
 		tabsRef.show(pane, "mtx");
 	}
 	pointAt(flash);

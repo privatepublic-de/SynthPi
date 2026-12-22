@@ -1,7 +1,8 @@
 /* Desktop UI (index.html, body.fui.desk): the Pi's pages (fader.css), as
    many at a time as the window fits (fader.js deskGrid: up to 3 columns ×
-   2 rows). Each pane has its own tabs; a page shows in one pane at a time
-   (fader.js initTabs swaps them). Only the frame differs from the Pi:
+   2 rows). One or two panes have all the tabs each; from three on the
+   pages stand in tab order under titles and only the last pane has tabs
+   (fader.js initTabs). Only the frame differs from the Pi:
    panes, the keyboard row and mouse niceties. */
 
 body.fui.desk {
@@ -52,8 +53,8 @@ body.fui.desk {
 .desk .pane:not(.r1) {
   border-top: 1px solid var(--line);
 }
-.desk .pane:not(.c1) .tabs {
-  border-left: 1px solid var(--line);
+.desk .pane:not(.c1) > :is(.tabs, .pane-title) {
+  box-shadow: inset 1px 0 0 var(--line); /* takes no width: the names stay on their line */
 }
 .desk .pane-body {
   flex: 1;
@@ -78,9 +79,28 @@ body.fui.desk {
 .desk .tabs {
   flex: 0 0 var(--tabs-h);
   align-items: center;
-  padding: 0 var(--gap);
+  padding: 0 calc(var(--gap) * var(--pz, 1));
+}
+/* one line down each pane's left side: the tab's or title's text starts
+   where the names in the module headers under it do (--name-x from the
+   module's edge, in the page's px; the page is zoomed, this row is not, so
+   it counts the zoom in) */
+.desk {
+  --name-x: 12px;
+}
+.desk .mod:not(.one-col, .oscblock) > header:not(.untitled, .percol, .tabbed) {
+  padding-left: var(--name-x);
+}
+.desk .mod.oscblock > header,
+.desk .mod:not(.one-col) > header.tabbed {
+  padding-left: 4px; /* as far as the badge and the tabs stand from the top */
+}
+.desk .mod > header.tabbed .seg.itabs button:first-child {
+  padding-left: calc(var(--name-x) - 5px); /* less the 4 px above and its border */
 }
 .desk .tabs button {
+  width: auto;
+  padding: 0 calc(var(--name-x) * var(--pz, 1) - 1px); /* less its border */
   height: 32px;
   border: 1px solid transparent;
   border-radius: 6px;
@@ -92,7 +112,34 @@ body.fui.desk {
 :where(html:not(.touch-input)) .desk .tabs button:not(.on):hover {
   border-color: color-mix(in srgb, var(--color) 50%, transparent);
 }
-/* a page another pane shows: underlined in its colour (open, not
+/* fixed panes (three or more): the page's name where the tabs would be,
+   drawn like the chosen tab, but no button */
+.desk .pane-title {
+  flex: 0 0 var(--tabs-h);
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0 calc(var(--gap) * var(--pz, 1));
+}
+.desk .pane-title span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 0 calc(var(--name-x) * var(--pz, 1));
+  height: 32px;
+  border-radius: 6px;
+  background: var(--color);
+  color: #1a1715;
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  cursor: default;
+}
+.desk :is(.tabs, .tabs button, .pane-title)[hidden] {
+  display: none;
+}
+/* a page the other of two free panes shows: underlined in its colour (open, not
    disabled); choosing it swaps the two panes */
 .desk .tabs button.elsewhere:not(.on) {
   box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--color) 55%, transparent);
@@ -107,6 +154,17 @@ body.fui.desk {
 /* the slots' end button: this font runs narrower than the Pi's */
 .desk .mslot {
   --more-w: 58px;
+}
+.fui.desk .mslot > .slot-name:not(.slot-tgt) {
+  padding-left: var(--name-x); /* on the pane's line too */
+}
+
+/* two panes in a window up to about 1400 px: the LFO's header has no room
+   for its live bar beside the tabs, it would slip behind the next module */
+@container (max-width: 150px) {
+  .desk .mod > header .lfo-live {
+    display: none;
+  }
 }
 
 /* keyboard row: in the page's flow under the panes, its colours */
