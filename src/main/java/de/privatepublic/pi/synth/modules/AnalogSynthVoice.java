@@ -125,16 +125,24 @@ public class AnalogSynthVoice {
 	/** a legato note's filter tracking and Key without Glide: short, but no click */
 	private static final float MIN_FOLLOW_SECONDS = .003f;
 	private float noteVelocity = 0f;
-	/** the Pressure source: the channel's or this note's key's, whichever is higher; and the key's part, smoothed */
-	private float pressure = 0f, keyPressure = 0f;
+	/** the Pressure source: the channel's or this note's key's, whichever is higher; and the key's part, smoothed in two stages */
+	private float pressure = 0f, keyPressure = 0f, keyPressure1 = 0f;
+	/** each stage's time. A keyboard may stay silent at first and then start with a jump (CME Xkey: 217 ms
+	 * after each note-on, then steps every 16 ms): 5 ms, as the channel's, made that a second attack. */
+	private static final float KEY_PRESSURE_SECONDS = .03f;
+	static float keyPressureCoef(final int nframes) {
+		return 1f - (float) Math.exp(-nframes / (KEY_PRESSURE_SECONDS * P.SAMPLE_RATE_HZ));
+	}
 
 	/** Pressure for the next audio buffer, before any voice renders (audio
 	 * thread). The key is the one the voice sounds, so it follows a legato
 	 * line, and a unison's voices share it. No branch: the warm-up plays no
 	 * aftertouch. @return the key's part */
-	float pressureStep() {
-		final float k = keyPressure + (P.KEY_PRESSURE[lastMidiNote] - keyPressure) * P.PRESSURE_COEF;
-		keyPressure = (k + 1e-12f) - 1e-12f; // ends at 0, not in denormals
+	float pressureStep(final float coef) {
+		final float k1 = keyPressure1 + (P.KEY_PRESSURE[lastMidiNote] - keyPressure1) * coef;
+		keyPressure1 = (k1 + 1e-12f) - 1e-12f; // ends at 0, not in denormals
+		final float k = keyPressure + (keyPressure1 - keyPressure) * coef;
+		keyPressure = (k + 1e-12f) - 1e-12f;
 		pressure = Math.max(P.CHANNEL_PRESSURE, keyPressure);
 		return keyPressure;
 	}
@@ -311,7 +319,7 @@ public class AnalogSynthVoice {
 			final float freq = pendingFreq;
 			noteVelocity = pendingVelocity;
 			// the old note faded out: nothing left of the pressure on its key
-			keyPressure = 0f;
+			keyPressure = keyPressure1 = 0f;
 			pressure = P.CHANNEL_PRESSURE;
 			if (pendingKey) { // the voice was sounding: as keyStep(false), the step taken at note-on
 				turingHeld = pendingStep;
@@ -703,7 +711,7 @@ public class AnalogSynthVoice {
 		keyNorm = keyNormTo = keyNormOf(frequency);
 		if (envelope.state==State.REST) {
 			// from silence: nothing left of the pressure on the key before
-			keyPressure = 0f;
+			keyPressure = keyPressure1 = 0f;
 			pressure = P.CHANNEL_PRESSURE;
 			if (P.IS[P.TURING_KEY]) keyStep(true);
 			final OscillatorBase osc1 = osc1(P.VAL_OSC1_MODE);

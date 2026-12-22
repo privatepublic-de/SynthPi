@@ -368,8 +368,6 @@ public class P {
 	 * MIDI thread; 0 for a key that is up. A voice takes its key's, smoothed, or
 	 * the channel's, whichever is higher (AnalogSynthVoice.pressureStep). */
 	public static final float[] KEY_PRESSURE = new float[128];
-	/** the share of its way a pressure goes per audio buffer */
-	public static final float PRESSURE_COEF = 0.25f;
 	/** What everything there is once (FX, the global LFOs) reads as Pressure: the
 	 * channel's, or the hardest pressed key's if that is higher. Set by the
 	 * audio thread at each buffer's start (AnalogSynth.process). */
@@ -2084,8 +2082,8 @@ public class P {
 		ModMatrix.step();
 		// Smooth CHANNEL_PRESSURE toward its target. One-pole low-pass (per audio
 		// buffer ~= 375 Hz at default settings) to take the edge off MIDI 7-bit
-		// staircase (each voice smooths its key's the same way, pressureStep).
-		CHANNEL_PRESSURE += (CHANNEL_PRESSURE_TARGET - CHANNEL_PRESSURE) * PRESSURE_COEF;
+		// staircase (each voice smooths its key's itself, slower: pressureStep).
+		CHANNEL_PRESSURE += (CHANNEL_PRESSURE_TARGET - CHANNEL_PRESSURE) * 0.25f;
 	}
 	
 	

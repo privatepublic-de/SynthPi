@@ -410,7 +410,8 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		// once per audio buffer on the assembled stereo output.
 		clearStep();
 		float pressure = P.CHANNEL_PRESSURE;
-		for (int v = 0; v < P.POLYPHONY_MAX; v++) pressure = Math.max(pressure, voices[v].pressureStep());
+		final float keyCoef = AnalogSynthVoice.keyPressureCoef(nframes);
+		for (int v = 0; v < P.POLYPHONY_MAX; v++) pressure = Math.max(pressure, voices[v].pressureStep(keyCoef));
 		P.PRESSURE_GLOBAL = pressure;
 		final int chunkLen = P.CONTROL_BUFFER_SIZE;
 		TempoClock.beginBuffer(); // MIDI clock: beat position for synced LFOs, loops, delay
