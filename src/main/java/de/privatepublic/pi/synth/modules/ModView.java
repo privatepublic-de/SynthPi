@@ -19,7 +19,8 @@ import de.privatepublic.pi.synth.modules.mod.ModMatrix;
  * via's reach (0..1, inverted or not); live, the newest voice's value times
  * its via's value. Slots on another engine's controls count for nothing.
  *
- * One voice is shown: the newest held one, else the newest still sounding.
+ * One voice is shown: the last note played until it is silent, then the newest
+ * one still held (AnalogSynth.shownVoice).
  * An LFO faster than {@link #FAST_HZ} would only alias at thirty values a second:
  * the mark takes its middle, the range shows how far it goes.
  */
@@ -89,7 +90,7 @@ public final class ModView {
 
 	private static AnalogSynthVoice shownVoice() {
 		final AnalogSynth e = engine;
-		return e == null ? null : e.newestVoice();
+		return e == null ? null : e.shownVoice();
 	}
 
 	/** One state of the sources and of the slots' depths: each source's low and

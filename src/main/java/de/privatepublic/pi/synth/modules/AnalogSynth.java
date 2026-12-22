@@ -301,16 +301,27 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		}
 	}
 	
-	/** for the display only (ModView): the newest held voice, else the newest
-	 * still sounding, null in silence */
-	AnalogSynthVoice newestVoice() {
-		AnalogSynthVoice best = null;
+	/** the voice {@link #shownVoice} shows, and the note it was picked for */
+	private AnalogSynthVoice shown;
+	private long shownNote = 0;
+
+	/** for the display only (ModView, one thread at a time): the last note
+	 * played, held or not, until it is silent; then the newest one still held,
+	 * until that is silent; else null. Never another note's tail: letting go
+	 * of a chord would step the display through its voices. */
+	synchronized AnalogSynthVoice shownVoice() {
+		AnalogSynthVoice held = null;
 		for (int i = 0; i < P.POLYPHONY; i++) {
 			final AnalogSynthVoice v = voices[i];
 			if (!v.isActive()) continue;
-			if (best == null || (v.isHeld() == best.isHeld() ? v.lastTriggered > best.lastTriggered : v.isHeld())) best = v;
+			if (v.lastTriggered > shownNote) {
+				shown = v;
+				shownNote = v.lastTriggered;
+			}
+			if (v.isHeld() && (held == null || v.lastTriggered > held.lastTriggered)) held = v;
 		}
-		return best;
+		if (shown == null || !shown.isActive()) shown = held; // shownNote stays: only a newer note takes over
+		return shown;
 	}
 
 	/** All Sound Off: set from any thread, handled at the start of the next {@link #process}. */
