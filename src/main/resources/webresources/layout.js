@@ -238,7 +238,7 @@ const GLIDE = {
 				{ path: "/osc/2/sync", label: "Sync 2", tip: "OSC 2 restarts with every cycle of OSC 1" },
 			],
 		},
-		{ kind: "fader", path: "/osc/gliderate", label: "Glide", col: 1, row: 2 },
+		{ kind: "fader", path: "/osc/gliderate", label: "Glide", serverLabel: true, col: 1, row: 2 },
 	],
 };
 

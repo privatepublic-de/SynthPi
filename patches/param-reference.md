@@ -237,7 +237,7 @@ Applies to every engine's OSC2 / string 2 (BlepOscillator, WaveTableOscillator, 
 - **`/osc/2/keytrack`** = 0: OSC2 is fixed at C4 = 261.6 Hz (plus tuning). **BLEP only** (BlepOscillator.java:109-117).
 - **`/osc/2/tuning`** `round(c·24)` st, plus fine VALXC·100 ct. Applies to OSC2 / string 2 in all modes (`P.detuneCents`; `OscillatorBase.setTargetFrequency`). **`/osc/1/tuning`** (and `/fine`) the same for OSC1 / string 1, each against the played key, at note-on and on a change (no per-sample cost, no matrix column: Pitch moves both). OSC2 synced follows OSC1's tuned cycles; OSC1's sub divides them.
 - **Glide** `/osc/gliderate` > 0: linear in Hz, from the last triggered note (global, also in poly) (OscillatorBase.java:57-79).
-  - **OSC1** untuned takes **v⁴ seconds** whatever the interval: .5 = 62 ms, .6 = 130 ms, .7 = 240 ms, .8 = 410 ms, .9 = 656 ms.
+  - **OSC1** untuned takes **v⁴ seconds** whatever the interval: .5 = 62 ms, .6 = 130 ms, .7 = 240 ms, .8 = 410 ms, .9 = 656 ms, 1 = 1 s. Label: that time, "Off" below 0.05 ms.
   - A tuned oscillator (OSC2, or OSC1 with `/osc/1/tuning`) starts at the previous note's *undetuned* frequency and uses the step size of the undetuned interval, but travels to its *detuned* target. With a coarse tuning it slides much longer (e.g. ~19× for a 1-semitone step with OSC2 +12 st).
   - A repeated note has step 0 and jumps.
 - **Mono** `/osc/mono` > 0: one voice. While other keys are held, a new key is legato (no envelope retrigger). Releasing a key returns to the last held key, legato (AnalogSynth.java:251-305).

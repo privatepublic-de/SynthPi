@@ -401,6 +401,12 @@ public class FancyParam {
 		case P.TURING_LENGTH:
 			result = TuringMachine.lengthOf(value) + " steps";
 			break;
+		case P.OSC_GLIDE_RATE: {
+			// the slide's length whatever the interval (OscillatorBase.trigger: VALX seconds)
+			final float t = value * value * value * value * 1000;
+			result = t < .05f ? "Off" : ms(t);
+			break;
+		}
 		case P.TURING_LAG: {
 			final float ms = TuringMachine.lagMs(value);
 			if (ms <= 0) result = "Off";
