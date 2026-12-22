@@ -175,7 +175,7 @@ export function pick(kind, current, { source = 0, target = 0 } = {}) {
 
 /** why slot s plays nothing now, as a sentence, or "" */
 function silentWhy(s) {
-	const why = idleWhy(s.source, s.target);
+	const why = idleWhy(s.source, s.target, s.via);
 	return why ? `Plays nothing now: ${why}` : isMuted(s.source) ? `Plays nothing now: ${sourceName(s.source)} Depth is 0 (MOD page)` : "";
 }
 
@@ -280,7 +280,7 @@ export function slotRow(n) {
 function update(row) {
 	const s = slots[row.n - 1];
 	const why = silentWhy(s);
-	const note = idleNote(s.source, s.target);
+	const note = idleNote(s.source, s.target, s.via);
 	const key = `${s.source} ${s.target} ${s.via} ${s.invert} ${why} ${note.source} ${note.target}`;
 	if (key === row.key) return;
 	const targetChanged = row.key.split(" ")[1] !== String(s.target);

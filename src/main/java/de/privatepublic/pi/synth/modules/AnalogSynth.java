@@ -641,6 +641,10 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 					tk.voice.triggerFreq(tk.midiNoteNumber, tk.frequency, tk.velocity, timeStamp);
 					lastTriggeredFrequency = tk.frequency;
 				}
+				// a chord held while Mono came on (its switch, a mono patch): each key's voice ends with its key
+				if (!P.PEDAL && releasedKey != null && !Key.isHeld(releasedKey.voice)) {
+					releasedKey.voice.noteOff();
+				}
 			}
 			else {
 				if (!P.PEDAL) {
@@ -657,7 +661,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 	public void onPedalUp() {
 //		log.debug("Killing notes");
 		for (int i=0;i<voices.length;++i) {
-			if (!Key.keyIsPressed(voices[i])) {
+			if (!Key.isHeld(voices[i])) {
 				voices[i].noteOff();
 			}
 		}
@@ -753,9 +757,11 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 			return keyCount;
 		}
 
-		public static boolean keyIsPressed(AnalogSynthVoice voice) {
+		/** The key of the note {@code voice} plays is down (a key whose voice was
+		 * taken for another note doesn't hold that one: it hung for good). */
+		public static boolean isHeld(AnalogSynthVoice voice) {
 			for (int i = 0; i < keyCount; i++) {
-				if (KEY_POOL[i].voice == voice) return true;
+				if (KEY_POOL[i].voice == voice && KEY_POOL[i].midiNoteNumber == voice.lastMidiNote) return true;
 			}
 			return false;
 		}

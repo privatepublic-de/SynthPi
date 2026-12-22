@@ -6,7 +6,7 @@
   "hint": "a modal body to start from: Geometry spaces its partials (plate, string, bar, bell, glass), Damping sets the ring, Exciter picks what strikes it; the wheel is a gentle vibrato",
   "showcases": "the same stiff bar (Geometry 60) on both oscillators, OSC 1 heard, struck by a mallet, ringing about 6 s, struck off-centre (Position 30), Brightness 60, no Contour, both filters off, no effects",
   "origin": "Bank inits: Init Modal",
-  "version": 25,
+  "version": 26,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

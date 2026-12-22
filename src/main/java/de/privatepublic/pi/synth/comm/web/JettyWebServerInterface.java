@@ -90,7 +90,7 @@ public class JettyWebServerInterface {
 				container.addMapping(SOCKET_PATH, (req, resp, cb) -> new SynthSocket());
 			});
 			wsHandler.setHandler(new WebResourceHandler());
-			server.setHandler(wsHandler);
+			server.setHandler(new SameOrigin(wsHandler));
 
 			try {
 				server.start();
@@ -108,6 +108,45 @@ public class JettyWebServerInterface {
 		}
 	}
 
+
+	/**
+	 * Refuses what another web site's page sends: the control socket (which
+	 * browsers open across sites without asking) and every request that may
+	 * change something. A page of this synth, one of this machine
+	 * (tools/patches.py's bank editor) and programs, which name no Origin, pass.
+	 */
+	private static final class SameOrigin extends Handler.Wrapper {
+
+		SameOrigin(Handler handler) {
+			super(handler);
+		}
+
+		@Override
+		public boolean handle(Request request, Response response, Callback callback) throws Exception {
+			final boolean reads = "GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod());
+			final boolean guarded = !reads || Request.getPathInContext(request).startsWith(SOCKET_PATH);
+			final String origin = request.getHeaders().get(HttpHeader.ORIGIN);
+			if (guarded && origin != null && !isOwn(origin, request.getHeaders().get(HttpHeader.HOST))) {
+				log.warn("Refused {} from a page of {}", Request.getPathInContext(request), origin);
+				Response.writeError(request, response, callback, 403, "Another site's page");
+				return true;
+			}
+			return super.handle(request, response, callback);
+		}
+
+		private static boolean isOwn(String origin, String host) {
+			final java.net.URI o;
+			try {
+				o = new java.net.URI(origin);
+			} catch (java.net.URISyntaxException e) {
+				return false;
+			}
+			final String name = o.getHost(); // null: "null", a file or a sandboxed frame
+			if (name == null) return false;
+			return o.getRawAuthority().equalsIgnoreCase(host)
+					|| name.equalsIgnoreCase("localhost") || name.equals("127.0.0.1") || name.equals("[::1]");
+		}
+	}
 
 	public static class WebResourceHandler extends Handler.Abstract {
 

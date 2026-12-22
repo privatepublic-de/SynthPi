@@ -7,7 +7,7 @@
   "hint": "hold wide chords; the wheel brings in the second oscillator with ring modulation and noise",
   "showcases": "wine glass grains; the wheel moves six controls at once: Width, OSC 1·2, Ringmod, Noise, vibrato and Level",
   "origin": "Pi user patch 2026-12-21: Spheres (Wine Glass for the author's loop)",
-  "version": 25,
+  "version": 26,
   "date": 1797615515352,
   "samples": ["Wine Glass.wav", ""],
   "params": [

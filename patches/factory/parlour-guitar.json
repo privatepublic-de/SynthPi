@@ -6,7 +6,7 @@
   "hint": "fingerpicked lines and chords on a small wooden guitar; the box keeps its own low resonances, so every note is coloured a little differently; the wheel mutes the strings with the palm",
   "showcases": "two engines: an Exciter string on OSC 1 is heard and also drives a Modal body on OSC 2 (Geometry 0, short, dense resonances like a wooden box); Key to Pitch 2 at full negative depth cancels the keyboard, so the box keeps one pitch",
   "origin": "Modal pilot 2026-12-21: Parlour Guitar",
-  "version": 25,
+  "version": 26,
   "date": 1797889403923,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

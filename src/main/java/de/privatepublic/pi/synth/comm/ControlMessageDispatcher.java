@@ -269,6 +269,8 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 					// on delete send saveinfo again to update ui list
 					session.sendText("/saveinfo="+PresetHandler.patchSaveInfo().toString(), Callback.NOOP);
 				}
+				// ids are positions: every page steps and loads by the new list (refused: its list was old)
+				sendToAll("/patchlist="+PresetHandler.listPatchFiles(false));
 				break;
 			case OSC1_TOGGLE_WAVESET:
 			case OSC2_TOGGLE_WAVESET:

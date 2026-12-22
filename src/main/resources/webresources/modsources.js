@@ -20,7 +20,7 @@ import { SOURCES, slots, isUsed, isRouted, idleWhy, isMuted, sourceName, depthLa
 export { isMuted };
 
 /** a slot that moves something now */
-export const isLive = (s) => isRouted(s) && !idleWhy(s.source, s.target) && !isMuted(s.source);
+export const isLive = (s) => isRouted(s) && !idleWhy(s.source, s.target, s.via) && !isMuted(s.source);
 
 const watchers = new Map(); // source code → [cb]
 /** cb({ routed, muted }) now and on every change of source code */

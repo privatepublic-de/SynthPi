@@ -81,9 +81,9 @@ public class ModalOscillator extends OscillatorBase implements IPitchBendReceive
 		return 10f * (float) Math.pow(20, Math.max(0, Math.min(1, v)));
 	}
 
-	/** Geometry's value text: what the spacing sounds like, and the value */
+	/** Geometry's value text: what the spacing sounds like, and the value (short: the fader's cap is 50 px wide) */
 	public static String geometryName(final float g) {
-		final String n = g < .2f ? "Plate" : g < .25f ? "Squeezed" : g <= .3f ? "Harmonic" : g < .55f ? "Stiff"
+		final String n = g < .2f ? "Plate" : g < .25f ? "Tight" : g <= .3f ? "String" : g < .55f ? "Stiff"
 				: g < .8f ? "Bar" : g < .92f ? "Bell" : "Glass";
 		return n + " " + Math.round(Math.max(0, Math.min(1, g)) * 100);
 	}

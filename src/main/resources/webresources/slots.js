@@ -136,10 +136,10 @@ const EXCITE_READS = new Set([1, 2, 5, 7, 8, 9, 11, 15]);
 /**
  * Why a slot plays nothing now, or "" when it plays: another engine's
  * control, Excite from a source it doesn't read,
- * a global target from a per-voice source. The slot stays in the patch and
+ * a global target from a per-voice source or via. The slot stays in the patch and
  * plays again when that changes.
  */
-export function idleWhy(source, target) {
+export function idleWhy(source, target, via = 0) {
 	const key = engineKeyOf(target);
 	if (key) {
 		const osc = oscOf(target);
@@ -149,6 +149,7 @@ export function idleWhy(source, target) {
 		return "";
 	}
 	if (isGlobalTarget(target) && source && !isGlobalSource(source)) return "synth-wide targets (FX, Out Volume, Turing) take global sources only";
+	if (isGlobalTarget(target) && via && !isGlobalSource(via)) return "synth-wide targets (FX, Out Volume, Turing) take global vias only";
 	// what the faders show as ghosts (layout.js ghost): the lowpass gate's
 	// controls as VCA, the two paths' mix and spread in Serial routing
 	if ((target === T.RESPONSE || target === T.COLOR) && ampMode === 0) return "Off in VCA mode (Amp module)";
@@ -157,11 +158,12 @@ export function idleWhy(source, target) {
 }
 /** …in a word, beside the end that is why: { source, target }, "" for none.
  * An LFO at Depth 0 too (isMuted) */
-export function idleNote(source, target) {
+export function idleNote(source, target, via = 0) {
 	const note = { source: isMuted(source) ? "Depth 0" : "", target: "" };
-	if (!idleWhy(source, target)) return note;
+	if (!idleWhy(source, target, via)) return note;
 	const key = engineKeyOf(target);
 	if (key && key !== engineOf(oscOf(target))) note.target = OSC_ENGINES.find((e) => e.key === key).name;
+	else if (isGlobalTarget(target) && isGlobalSource(source)) note.target = "Via Not Read";
 	else if (key || isGlobalTarget(target)) note.source = "Not Read";
 	else note.target = target === T.RESPONSE || target === T.COLOR ? "VCA" : "Serial";
 	return note;
@@ -252,7 +254,7 @@ for (const n of [1, 2]) {
 export function isMuted(code) {
 	const d = LFO_DEPTH[code];
 	if (!d || lfoDepth[code] > 0) return false;
-	return !slots.some((s) => s.target === d[1] && isRouted(s) && !idleWhy(s.source, s.target));
+	return !slots.some((s) => s.target === d[1] && isRouted(s) && !idleWhy(s.source, s.target, s.via));
 }
 
 // the engines decide which slots are idle

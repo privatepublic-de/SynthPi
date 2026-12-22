@@ -207,7 +207,9 @@ public class AnalogSynthVoice {
 		else osc.trigger(frequency, velocity);
 	}
 
-	private float pendingFreq;
+	/** The note waiting for the old one's fade: trigger's, or a legato note's
+	 * that came during the fade (triggerFreq), from the MIDI thread */
+	private volatile float pendingFreq;
 	private float pendingVelocity;
 	/** A queued note's Glide start and Turing step, taken at its note-on (in
 	 * the order notes are played: two voice threads start queued notes in
@@ -220,22 +222,23 @@ public class AnalogSynthVoice {
 		public void run() {
 			final OscillatorBase osc1 = osc1(P.VAL_OSC1_MODE);
 			final OscillatorBase osc2 = osc2(P.VAL_OSC2_MODE);
+			final float freq = pendingFreq;
 			noteVelocity = pendingVelocity;
 			if (pendingKey) { // the voice was sounding: as keyStep(false), the step taken at note-on
 				turingHeld = pendingStep;
 				if (P.VAL[P.TURING_LAG] <= 0) turingOut = turingHeld;
 			}
-			final float octs = (float)(Math.log(pendingFreq / 440.0) / Math.log(2.0)) / 4f;
+			final float octs = (float)(Math.log(freq / 440.0) / Math.log(2.0)) / 4f;
 			keyNorm = octs < -1f ? -1f : (octs > 1f ? 1f : octs);
 			random = (float) (rng.nextDouble() * 2 - 1);
 			fillNoteDepths();
 			osc1.glideFrom = osc2.glideFrom = pendingGlideFrom;
-			osc1.trigger(pendingFreq, pendingVelocity);
-			osc2.trigger(pendingFreq, pendingVelocity);
+			osc1.trigger(freq, pendingVelocity);
+			osc2.trigger(freq, pendingVelocity);
 			playing1 = osc1;
 			playing2 = osc2;
-			filter1.trigger(pendingFreq, pendingVelocity);
-			filter2.trigger(pendingFreq, pendingVelocity);
+			filter1.trigger(freq, pendingVelocity);
+			filter2.trigger(freq, pendingVelocity);
 			scaleAmpEnv(pendingVelocity);
 			envelope.noteOn(pendingVelocity);
 			modEnvelope.noteOn(P.IS[P.MOD_ENV1_VEL_SENS] ? pendingVelocity : 1);
@@ -247,6 +250,9 @@ public class AnalogSynthVoice {
 			// The fence pairs with noteOff's (another thread): one of the two
 			// sees the other's write. The warm-up's settle tours take this too.
 			VarHandle.fullFence();
+			// a legato note that came in just now: its pitch (no if: the same pitch changes nothing)
+			osc1.retune(pendingFreq);
+			osc2.retune(pendingFreq);
 			if (released) noteOff();
 		}
 	};
@@ -628,6 +634,14 @@ public class AnalogSynthVoice {
 		lastMidiNote = midiNote;
 		lastTriggered = timestamp;
 		if (P.IS[P.TURING_KEY]) keyStep(false); // legato: a new note, a new step
+		// the voice may still wait for an older note's fade: then this is the
+		// note to start after it (it was the one before, and stayed). Written
+		// always, before the oscillators: whichever thread is first, this pitch stays
+		pendingVelocity = velocity;
+		pendingGlideFrom = AnalogSynth.lastTriggeredFrequency;
+		pendingStep = turingHeld;
+		pendingFreq = frequency;
+		VarHandle.fullFence();
 		final OscillatorBase osc1 = osc1(P.VAL_OSC1_MODE);
 		final OscillatorBase osc2 = osc2(P.VAL_OSC2_MODE);
 		legato(osc1, playing1, osc1_fm, osc1_gran, osc1_west, osc1_modal, frequency, velocity);

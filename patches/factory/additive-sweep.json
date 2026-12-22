@@ -7,7 +7,7 @@
   "hint": "hold a chord and let it sweep; the wheel adds vibrato",
   "showcases": "LFO 2 sweeps the Formant of OSC 1",
   "origin": "Pi user patch 2026-12-21: Additive Sweep",
-  "version": 25,
+  "version": 26,
   "date": 1797170192452,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

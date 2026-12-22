@@ -6,7 +6,7 @@
   "hint": "chords up high, let the partials glitter; the wheel adds vibrato",
   "showcases": "Env 1 moves the Comb and LFO 2 the Formant of both Additive oscillators, in opposite directions",
   "origin": "Pi user patch 2026-12-21: Sparkle",
-  "version": 25,
+  "version": 26,
   "date": 1796681852953,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

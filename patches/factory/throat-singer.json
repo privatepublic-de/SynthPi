@@ -7,7 +7,7 @@
   "hint": "hold one or two low notes: a tight, buzzing voice with a whistled overtone above it; play the whistle with the wheel, from overtone to overtone; pressure opens the mouth",
   "showcases": "OSC 1 a VA saw with a little of its sub, heard mostly through a Modal body on OSC 2 that stands for the throat: a closed tube (Position 50) fixed at 494 Hz by Key to Pitch 2, its odd partials the formants 0.5, 1.5 and 2.5 kHz; Env 1 opens it at the start of each note; Filter 1, a narrow band-pass beside the open Filter 2, whistles one overtone",
   "origin": "Modal pilot 2026-12-21: Throat Singer",
-  "version": 25,
+  "version": 26,
   "date": 1797889404154,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

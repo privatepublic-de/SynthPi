@@ -6,7 +6,7 @@
   "hint": "a filter swell and a small scoop on each note; play harder for brighter",
   "showcases": "the Brass style of the Init picker: everything but the oscillators, on any engine (draft, not heard yet)",
   "origin": "Style templates, 2026-12-12",
-  "version": 25,
+  "version": 26,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -273,13 +273,21 @@
     {"index": 448, "val": 0.5, "path": "/mtx/12/depth"},
     {"index": 449, "val": 0.0, "path": "/mtx/12/via"},
     {"index": 450, "val": 0.0, "path": "/mtx/12/invert"},
+    {"index": 451, "val": 0.6},
     {"index": 452, "val": 0.6},
+    {"index": 453, "val": 0.6},
     {"index": 454, "val": 0.6},
-    {"index": 456, "val": 0.7},
+    {"index": 455, "val": 0.3},
+    {"index": 456, "val": 0.3},
+    {"index": 457, "val": 0.3},
     {"index": 458, "val": 0.3},
+    {"index": 459, "val": 0.0},
     {"index": 460, "val": 0.0},
+    {"index": 461, "val": 0.6},
     {"index": 462, "val": 0.6},
+    {"index": 463, "val": 0.5},
     {"index": 464, "val": 0.5},
+    {"index": 465, "val": 0.5},
     {"index": 466, "val": 0.5}
   ]
 }

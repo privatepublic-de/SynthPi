@@ -6,7 +6,7 @@
   "hint": "single plucks with space around them; the wheel adds vibrato and moves the balance of the two samples",
   "showcases": "the Dan Tranh and its glide, each played once as grains; the wheel also moves OSC 1·2",
   "origin": "Pi user patch 2026-12-21: Behind You",
-  "version": 25,
+  "version": 26,
   "date": 1797681850106,
   "samples": ["Dan Tranh.wav", "Dan Tranh Glide.wav"],
   "params": [

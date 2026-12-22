@@ -26,7 +26,12 @@ public abstract class OscillatorBase implements IOscillator {
 	 * notes glide in the order they were played, whichever voice thread starts them. */
 	public float glideFrom = 440f;
 	protected float targetFrequency = 440;
-	protected float glideStepSize = 0;
+	/** Hz per sample towards the target; {@link #NO_GLIDE}: onto it at once */
+	protected float glideStepSize = NO_GLIDE;
+	/** Not 0: a legato note that comes (from the MIDI thread) while a buffer
+	 * renders has its pitch overwritten with the old one at the buffer's end,
+	 * and without a step the voice stayed there. */
+	private static final float NO_GLIDE = Float.MAX_VALUE;
 
 	/** The voice's modulation depths (ModMatrix): filled each control chunk
 	 * ({@link #dep}) and at note-on / off ({@link #noteDep}, Excite). Shared
@@ -208,19 +213,32 @@ public abstract class OscillatorBase implements IOscillator {
 		final OscillatorBase from = handover;
 		if (from != null) {
 			effectiveFrequency = from.effectiveFrequency;
-			glideStepSize = from.effectiveFrequency == from.targetFrequency ? 0 : from.glideStepSize;
+			glideStepSize = from.effectiveFrequency == from.targetFrequency ? NO_GLIDE : from.glideStepSize;
 		}
 		else if (P.IS[P.OSC_GLIDE_RATE]) {
-			effectiveFrequency = glideFrom;
-			glideStepSize = Math.abs((glideFrom-frequency)/(P.SAMPLE_RATE_HZ*P.VALX[P.OSC_GLIDE_RATE]));
+			// from the note before as this oscillator plays it (its Tune, a fixed
+			// pitch without Key Follow), so both oscillators arrive together
+			glideStepSize = NO_GLIDE;
+			setTargetFrequency(glideFrom);
+			final float start = effectiveFrequency;
+			setTargetFrequency(frequency);
+			effectiveFrequency = start;
+			final float step = Math.abs((start-targetFrequency)/(P.SAMPLE_RATE_HZ*P.VALX[P.OSC_GLIDE_RATE]));
+			glideStepSize = step + NO_GLIDE * (1f - Math.signum(step)); // the same note again: NO_GLIDE, without an if
 		}
 		else {
-			glideStepSize = 0;
+			glideStepSize = NO_GLIDE;
 		}
 		setTargetFrequency(frequency);
 
 	}
 	
+	/** The note's pitch, changed without striking it again (a glide goes on to it). */
+	public final void retune(final float frequency) {
+		this.frequency = frequency;
+		setTargetFrequency(frequency);
+	}
+
 	protected void setTargetFrequency(final float frequency) {
 		final float detunecents = P.detuneCents(isSecond);
 		if (detunecents!=0) {
@@ -229,7 +247,7 @@ public abstract class OscillatorBase implements IOscillator {
 		else {
 			targetFrequency = frequency;
 		}
-		if (glideStepSize==0) {
+		if (glideStepSize==NO_GLIDE) {
 			effectiveFrequency = targetFrequency;
 		}
 	}

@@ -6,8 +6,11 @@ import de.privatepublic.pi.synth.modules.osc.Contour;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -238,9 +241,12 @@ public class PresetHandler {
 	 *       keep their engines ({@link #modeFrom23}).</li>
 	 *   <li>25 — Off appended (an oscillator a sound doesn't need): engine
 	 *       values in eighths (n/8, were n/7), {@link #modeFrom24}.</li>
+	 *   <li>26 — OSC 2's Modal Damping turned round (up = more damping) after
+	 *       patches had been saved with the old default, .7 (now a 0.3 s thud):
+	 *       .3, as long as the patch doesn't play it (OSC 2 isn't Modal).</li>
 	 * </ul>
 	 */
-	public static final int CURRENT_PATCH_VERSION = 25;
+	public static final int CURRENT_PATCH_VERSION = 26;
 
 	/** What the last format 23 conversion did (the load's notice, the audit). */
 	public static volatile GridSlots.Report lastMigration = null;
@@ -363,6 +369,10 @@ public class PresetHandler {
 			// also before the format 23 step
 			v[P.OSC_MODE] = modeFrom24(v[P.OSC_MODE]);
 			v[P.OSC2_MODE] = modeFrom24(v[P.OSC2_MODE]);
+		}
+		if (version < 26 && P.selectedOscillatorMode(v[P.OSC2_MODE]) != P.OscillatorMode.MODAL
+				&& Math.abs(v[P.MODAL2_DAMPING] - .7f) < 1e-4f) {
+			v[P.MODAL2_DAMPING] = .3f;
 		}
 		lastMigration = null;
 		if (version < 23) {
@@ -883,12 +893,12 @@ public class PresetHandler {
 				JSONArray userJson = null;
 				long ustamp = stamp;
 				try {
-					final JSONArray stored = readContent(userDataInputStream());
+					final JSONArray stored = readUserFile();
 					userJson = withUserSlots(stored);
 					if (userJson != stored) {
 						// patches got their bank and slot: keep them
 						try {
-							FileUtils.write(userDataFile(), userJson.toString(2), "utf-8");
+							writeSafely(userDataFile(), userJson.toString(2));
 							ustamp = userFileStamp();
 						} catch (IOException e) {
 							log.error("Could not write user patch slots", e);
@@ -896,6 +906,8 @@ public class PresetHandler {
 					}
 				} catch (FileNotFoundException e) {
 					log.warn("No user patches file found!");
+				} catch (IOException e) {
+					log.error("Could not read the user patches", e);
 				}
 				l = new PatchLists(factoryJson, factory, fstamp, userJson, ustamp);
 				patchLists = l;
@@ -1190,6 +1202,10 @@ public class PresetHandler {
 			userData = readUserPatches();
 		} catch (FileNotFoundException e) {
 			userData = new JSONArray();
+		} catch (IOException e) {
+			log.error("Could not read the user patches", e);
+			notSaved("Not deleted: can't read your patches");
+			return false;
 		}
 
 		final int deleteIndex;
@@ -1211,7 +1227,7 @@ public class PresetHandler {
 		
 		// write file
 		try {
-			FileUtils.write(userDataFile(), userData.toString(2), "utf-8");
+			writeSafely(userDataFile(), userData.toString(2));
 			invalidatePatchLists();
 			// later user patches move up one place
 			final String loaded = P.LAST_LOADED_PATCH_ID;
@@ -1258,6 +1274,10 @@ public class PresetHandler {
 			userData = readUserPatches();
 		} catch (FileNotFoundException e) {
 			userData = new JSONArray();
+		} catch (IOException e) {
+			log.error("Could not read the user patches", e);
+			notSaved("Not saved: can't read your patches");
+			return false;
 		}
 		JSONObject patch = createJSONFromCurrentPatch(name, tags);
 
@@ -1317,7 +1337,7 @@ public class PresetHandler {
 		
 		// write file
 		try {
-			FileUtils.write(userDataFile(), new JSONArray(list).toString(2), "utf-8");
+			writeSafely(userDataFile(), new JSONArray(list).toString(2));
 			invalidatePatchLists();
 			log.info("Saved patch: {} to user data",name);
 			SynthPi.uiMessage("Saved patch: "+name);
@@ -1329,6 +1349,7 @@ public class PresetHandler {
 			ControlMessageDispatcher.INSTANCE.updateAllParams();
 		} catch (IOException e) {
 			log.error("Error writing patch file", e);
+			notSaved("Not saved: can't write the file");
 		}
 		return false;
 	}
@@ -1435,8 +1456,57 @@ public class PresetHandler {
 	}
 
 	/** The user patch file, sorted, every patch with a bank and slot of its own. */
-	private static JSONArray readUserPatches() throws FileNotFoundException {
-		return withUserSlots(readContent(userDataInputStream()));
+	private static JSONArray readUserPatches() throws IOException {
+		return withUserSlots(readUserFile());
+	}
+
+	/** The user patch file, sorted. A damaged one is set aside, never written
+	 * over, and counts as none (FileNotFoundException). */
+	private static JSONArray readUserFile() throws IOException {
+		final File f = userDataFile();
+		if (!f.exists()) {
+			throw new FileNotFoundException(f.getPath());
+		}
+		final String data = FileUtils.readFileToString(f, "utf-8");
+		try {
+			return sorted(new JSONArray(data));
+		} catch (JSONException e) {
+			setAside(f, "Your patches file was damaged", e);
+			throw new FileNotFoundException(f.getPath());
+		}
+	}
+
+	/** Moves a file that can't be read out of the way (name.damaged-date.json,
+	 * for a rescue by hand) and says so. */
+	private static void setAside(File f, String what, Exception why) throws IOException {
+		final String name = f.getName().replaceFirst("\\.json$", "")
+				+ new java.text.SimpleDateFormat("'.damaged-'yyyyMMdd-HHmmss'.json'").format(new java.util.Date());
+		Files.move(f.toPath(), new File(f.getParentFile(), name).toPath());
+		log.error("{}: {}. Kept as {}", what, why.toString(), name);
+		SynthPi.uiMessage(what + ", kept as " + name + ".");
+		startNotice = what;
+	}
+
+	private static volatile String startNotice = null;
+
+	/** A damaged file found since the last call, for the next page that connects, or null. */
+	public static synchronized String takeStartNotice() {
+		final String n = startNotice;
+		startNotice = null;
+		return n;
+	}
+
+	/** Writes a file in one step: the new content goes to the disk under
+	 * another name first, so a power cut leaves the old file or the new one,
+	 * never half of it. */
+	private static synchronized void writeSafely(File file, String content) throws IOException {
+		final File target = file.exists() ? file.getCanonicalFile() : file; // through a link
+		final File tmp = new File(target.getParentFile(), target.getName() + ".new");
+		try (FileOutputStream out = new FileOutputStream(tmp)) {
+			out.write(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+			out.getFD().sync();
+		}
+		Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
 	}
 
 	/**
@@ -1529,22 +1599,21 @@ public class PresetHandler {
 		try {
 			String data = IOUtils.toString(in, "utf-8");
 			result = new JSONArray(data);
-			// ids are positions in this order: slot (factory bank),
-			// then primary type, then name
-			List<JSONObject> list = new ArrayList<JSONObject>();
-			for (int i=0;i<result.length();i++) {
-				list.add(result.getJSONObject(i));
-			}
-			Collections.sort(list, PATCH_ORDER);
-			return new JSONArray(list);
+			return sorted(result);
 		} catch (Exception e) {
 			log.error("Could not read patch file", e);
 		} 
 		return result;
 	}
 	
-	private static InputStream userDataInputStream() throws FileNotFoundException {
-		return new FileInputStream(userDataFile());
+	/** ids are positions in this order: slot (factory bank), then primary type, then name */
+	private static JSONArray sorted(JSONArray patches) {
+		final List<JSONObject> list = new ArrayList<JSONObject>();
+		for (int i=0;i<patches.length();i++) {
+			list.add(patches.getJSONObject(i));
+		}
+		Collections.sort(list, PATCH_ORDER);
+		return new JSONArray(list);
 	}
 	
 	private static File userDataFile() {
@@ -1604,12 +1673,19 @@ public class PresetHandler {
 	
 	public static void loadSettings() {
 		try {
-			String jsonString = IOUtils.toString(new FileInputStream(userSettingsFile()), "utf-8");
-			updateSettings(jsonString);
-		} catch (FileNotFoundException e) {
-			log.info("No user settings found!");
+			final File f = userSettingsFile();
+			if (!f.exists()) {
+				log.info("No user settings found!");
+				return;
+			}
+			final String jsonString = FileUtils.readFileToString(f, "utf-8");
+			try {
+				updateSettings(jsonString);
+			} catch (JSONException e) {
+				setAside(f, "The settings file was damaged", e);
+			}
 		} catch (IOException e) {
-			log.warn("Error reading user settings {}\n{}", userSettingsFile(), e);
+			log.warn("Error reading user settings {}", userSettingsFile(), e);
 		}
 	}
 	
@@ -1638,7 +1714,7 @@ public class PresetHandler {
 					? new JSONObject(FileUtils.readFileToString(f, "utf-8"))
 					: new JSONObject();
 			settings.put(K.PREF_TEMPO.key(), P.TEMPO_BPM);
-			FileUtils.write(f, settings.toString(2), "utf-8");
+			writeSafely(f, settings.toString(2));
 		} catch (IOException | JSONException e) {
 			log.warn("Error saving the tempo to {}: {}", userSettingsFile(), e.toString());
 		}
@@ -1654,7 +1730,7 @@ public class PresetHandler {
 		settings.put(K.PREF_MIDI_CC_VALUE.key(), MidiHandler.CC_PARAM_VALUE);
 		// write file
 		try {
-			FileUtils.write(userSettingsFile(), settings.toString(2), "utf-8");
+			writeSafely(userSettingsFile(), settings.toString(2));
 			log.info("Saved settings to {}", userSettingsFile());
 			SynthPi.uiMessage("Saved settings");
 		} catch (IOException e) {
@@ -1704,7 +1780,7 @@ public class PresetHandler {
 			P.FIX_STRANGE_MIDI_PITCH_BEND = !settings.getBoolean(K.PREF_PITCH_BEND_FIX.key());
 		}
 		if (settings.has(K.PREF_POLYPHONY_VOICES.key())) {
-			P.POLYPHONY = settings.getInt(K.PREF_POLYPHONY_VOICES.key());
+			P.POLYPHONY = Math.max(1, Math.min(P.POLYPHONY_MAX, settings.getInt(K.PREF_POLYPHONY_VOICES.key())));
 		}
 		if (settings.has(K.PREF_TRANSFER_PERFORMANCE_DATA.key())) {
 			P.HTTP_SEND_PERFORMACE_DATA = settings.getBoolean(K.PREF_TRANSFER_PERFORMANCE_DATA.key());
@@ -1713,7 +1789,12 @@ public class PresetHandler {
 			P.LIMITER_ENABLED = settings.getBoolean(K.PREF_LIMITER_ENABLED.key());
 		}
 		if (settings.has(K.PREF_AUDIO_BUFFER_SIZE.key())) {
-			P.SAMPLE_BUFFER_SIZE = settings.getInt(K.PREF_AUDIO_BUFFER_SIZE.key());
+			final int frames = settings.getInt(K.PREF_AUDIO_BUFFER_SIZE.key());
+			if (frames >= 16 && frames <= 4096 && frames % P.CONTROL_BUFFER_SIZE == 0) {
+				P.SAMPLE_BUFFER_SIZE = frames;
+			} else {
+				log.warn("Audio buffer size {} ignored", frames);
+			}
 		}
 		if (settings.has(K.PREF_VOICE_THREADS.key())) { // read at start (the engine's worker), a change restarts
 			P.VOICE_THREADS = Math.max(1, Math.min(2, settings.getInt(K.PREF_VOICE_THREADS.key())));
@@ -1781,7 +1862,7 @@ public class PresetHandler {
 		}
 		current.put(K.RECENT_MIDI_BANK.key(), currentBank);
 		try {
-			FileUtils.write(userRecentFile(), current.toString(2), "utf-8");
+			writeSafely(userRecentFile(), current.toString(2));
 		} catch (JSONException | IOException e) {
 			log.warn("Error writing current patch to {}: {}", userRecentFile(), e);
 		}

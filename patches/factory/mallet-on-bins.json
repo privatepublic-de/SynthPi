@@ -6,7 +6,7 @@
   "hint": "rhythms and single hits; vibrato wobbles in after the hit, the wheel adds more",
   "showcases": "two strings with noise and ring modulation in the attack from Env 1",
   "origin": "Pi user patch 2026-12-21: Mallet On Bins",
-  "version": 25,
+  "version": 26,
   "date": 1796515828671,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

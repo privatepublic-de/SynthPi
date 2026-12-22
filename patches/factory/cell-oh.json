@@ -7,7 +7,7 @@
   "hint": "slow lines like a cello, harder notes are brighter; vibrato comes in by itself, the wheel adds more",
   "showcases": "a string with LFO 2 on Excite and noise like a bow; Env 2 brings the vibrato in",
   "origin": "Pi user patch 2026-12-21: Cell-oh",
-  "version": 25,
+  "version": 26,
   "date": 1796942196572,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

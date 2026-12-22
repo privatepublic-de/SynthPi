@@ -1561,6 +1561,11 @@ body.notestrip-open .page[data-page="fx"] .mod {
   overflow: hidden;
   font-variant-numeric: tabular-nums;
 }
+/* Modal's Geometry names its value ("String 27"): the longest fit the cap in
+   the Pi's wide font only a size down */
+.tf[data-osc$="/modal/geometry"] .tf-cap {
+  font-size: 11px;
+}
 /* a fine tune in cents (layout.js `cents`: the oscillators' Fine): a trim
    beside Semi, so its cap is held back, a warm grey with a tint of
    the colour and a hairline edge, and its track carries a scale of cents, hairlines from the

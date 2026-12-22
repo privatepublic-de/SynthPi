@@ -199,6 +199,9 @@ class Patches {
 			try {
 				this._renderPatchList(JSON.parse(value));
 				this.listJSON = value;
+				// ids are positions: in a new list the loaded patch is found by its slot
+				this.currentId = null;
+				this._markCurrent();
 			} catch (e) {
 				console.error("malformed /patchlist payload", e);
 			}
