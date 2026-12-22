@@ -4,6 +4,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -409,11 +410,25 @@ public class MidiHandler {
 					return;
 				}
 			}
-			s_receiver.send(msg, timeStamp);
+			s_receiver.send(withVelocityCurve(msg), timeStamp);
 		}
 
 		@Override
 		public void close() { }
+	}
+
+	/** A note-on from a MIDI port with Settings' Velocity Curve applied
+	 * (notes from the screen have a velocity chosen by eye and stay). */
+	private static MidiMessage withVelocityCurve(final MidiMessage msg) {
+		final P.VelocityCurve curve = P.VELOCITY_CURVE;
+		if (curve == P.VelocityCurve.NORMAL || !(msg instanceof ShortMessage)) return msg;
+		final ShortMessage sm = (ShortMessage) msg;
+		if (sm.getCommand() != ShortMessage.NOTE_ON || sm.getData2() == 0) return msg;
+		try {
+			return new ShortMessage(ShortMessage.NOTE_ON, sm.getChannel(), sm.getData1(), curve.apply(sm.getData2()));
+		} catch (InvalidMidiDataException e) {
+			return msg; // can't happen
+		}
 	}
 
 	// -------------------------------------------------------------------------
@@ -461,6 +476,8 @@ public class MidiHandler {
 						P.setFromMIDI(param_selected, data2);
 						ControlMessageDispatcher.INSTANCE.update(param_selected);
 						ControlMessageDispatcher.INSTANCE.updateSelectedParam(param_selected);
+					} else if (data1 == CC_EXPRESSION && INDEX_OF_MIDI_CC[data1] == P.UNUSED) {
+						P.EXPRESSION = data2 / 127f;
 					} else {
 						P.setFromMIDI(INDEX_OF_MIDI_CC[data1], data2);
 						if (data1 == CC_OSC2_DETUNE || data1 == CC_OSC2_DETUNE_FINE) {
@@ -525,43 +542,12 @@ public class MidiHandler {
 	private static final int CC_RESET_ALL_CONTROLLERS = 121;
 	private static final int CC_LOCAL_CONTROL = 122;
 
-	// Controller numbers for iControl-32 default mapping
-	private static final int CC_VOLUME = 7;
-	private static final int CC_FILTER_FREQ = 73;
-	private static final int CC_FILTER_RESONANCE = 9;
-	private static final int CC_FILTER_ENV_DEPTH = 10;
-	private static final int CC_FILTER_TYPE = 72;
-
-	private static final int CC_FILTER_ENV_A = 79;
-	private static final int CC_FILTER_ENV_D = 78;
-	private static final int CC_FILTER_ENV_S = 26;
-	private static final int CC_FILTER_ENV_R = 27;
-
-	private static final int CC_OSC1_WAVE = 14;
-	private static final int CC_OSC2_WAVE = 15;
-	private static int CC_OSC2_DETUNE = 16;
+	private static int CC_OSC2_DETUNE = -1;
+	private static int CC_OSC2_DETUNE_FINE = -1;
 	public static final int CC_OSC2_DETUNE_VALUE_RANGE = 127;
-	private static final int CC_OSC_NOISE_LEVEL = 20;
-	private static int CC_OSC2_DETUNE_FINE = 17;
 
-	private static final int CC_AMP_ENV_A = 74;
-	private static final int CC_AMP_ENV_D = 71;
-	private static final int CC_AMP_ENV_S = 18;
-	private static final int CC_AMP_ENV_R = 107;
-
-	private static final int CC_AMP_OSC_MIX = 28;
-
-	private static final int CC_SET_OSC_SYNC = 108;
-	private static final int CC_SET_OSC_MONO = 109;
-	private static final int CC_SET_AMP_VEL = 110;
-	private static final int CC_SET_FILTER1_VEL = 111;
-
-	private static final int CC_MOD_RATE = 19;
-	private static final int CC_MOD_DEPTH_FILTER1 = 22;
-	private static final int CC_MOD_DEPTH_PITCH = 25;
-
-	private static final int CC_OSC_RINGMOD = 70;
-	private static final int CC_OSC_PORTAMENTO_TIME = 5;
+	/** Expression pedal, unless a parameter was learned on it. */
+	private static final int CC_EXPRESSION = 11;
 
 	public static int CC_PARAM_SELECT = 26;
 	public static int CC_PARAM_VALUE = 27;
@@ -654,43 +640,73 @@ public class MidiHandler {
 
 	private static final int[] INDEX_OF_MIDI_CC = new int[128];
 	static {
-		INDEX_OF_MIDI_CC[CC_VOLUME] = P.VOLUME;
-		INDEX_OF_MIDI_CC[CC_MOD_WHEEL] = P.MOD_WHEEL;
-		INDEX_OF_MIDI_CC[CC_FILTER_FREQ] = P.FILTER1_FREQ;
-		INDEX_OF_MIDI_CC[CC_FILTER_RESONANCE] = P.FILTER1_RESONANCE;
-		INDEX_OF_MIDI_CC[CC_FILTER_TYPE] = P.FILTER1_TYPE;
-		INDEX_OF_MIDI_CC[CC_FILTER_ENV_A] = P.FILTER1_ENV_A;
-		INDEX_OF_MIDI_CC[CC_FILTER_ENV_D] = P.FILTER1_ENV_D;
-		INDEX_OF_MIDI_CC[CC_FILTER_ENV_S] = P.FILTER1_ENV_S;
-		INDEX_OF_MIDI_CC[CC_FILTER_ENV_R] = P.FILTER1_ENV_R;
-		INDEX_OF_MIDI_CC[CC_FILTER_ENV_DEPTH] = P.FILTER1_ENV_DEPTH;
-		INDEX_OF_MIDI_CC[CC_OSC1_WAVE] = P.OSC1_WAVE;
-		INDEX_OF_MIDI_CC[CC_OSC2_WAVE] = P.OSC2_WAVE;
-		INDEX_OF_MIDI_CC[CC_OSC2_DETUNE] = P.OSC2_TUNING;
-		INDEX_OF_MIDI_CC[CC_OSC_NOISE_LEVEL] = P.OSC_NOISE_LEVEL;
-		INDEX_OF_MIDI_CC[CC_AMP_ENV_A] = P.AMP_ENV_A;
-		INDEX_OF_MIDI_CC[CC_AMP_ENV_D] = P.AMP_ENV_D;
-		INDEX_OF_MIDI_CC[CC_AMP_ENV_S] = P.AMP_ENV_S;
-		INDEX_OF_MIDI_CC[CC_AMP_ENV_R] = P.AMP_ENV_R;
-		INDEX_OF_MIDI_CC[CC_AMP_OSC_MIX] = P.OSC_1_2_MIX;
-		INDEX_OF_MIDI_CC[CC_OSC2_DETUNE_FINE] = P.OSC2_TUNING_FINE;
-		INDEX_OF_MIDI_CC[CC_OSC_RINGMOD] = P.OSC2_AM;
-		INDEX_OF_MIDI_CC[CC_OSC_PORTAMENTO_TIME] = P.OSC_GLIDE_RATE;
-		INDEX_OF_MIDI_CC[CC_MOD_RATE] = P.MOD_RATE;
-		// slots 1 and 2: LFO 1 → Cutoff 1 and LFO 1 → Pitch in the Inits and defaults
-		INDEX_OF_MIDI_CC[CC_MOD_DEPTH_FILTER1] = P.SLOT1_DEPTH;
-		INDEX_OF_MIDI_CC[CC_MOD_DEPTH_PITCH] = P.SLOT2_DEPTH;
-		INDEX_OF_MIDI_CC[CC_SET_OSC_SYNC] = P.OSC2_SYNC;
-		INDEX_OF_MIDI_CC[CC_SET_OSC_MONO] = P.OSC_MONO;
-		INDEX_OF_MIDI_CC[CC_SET_AMP_VEL] = P.AMP_ENV_VELOCITY_SENS;
-		INDEX_OF_MIDI_CC[CC_SET_FILTER1_VEL] = P.FILTER1_ENV_VELOCITY_SENS;
+		loadDefaultMappings(INDEX_OF_MIDI_CC);
+	}
 
+	/** settings.json: which defaults its mapping list started from. */
+	public static final int DEFAULTS_VERSION = 2;
+
+	/** The defaults before version 2 (2026-12-22), by CC. */
+	private static final int[] DEFAULTS_1 = {
+		0, 1, 0, 45, 0, 31, 0, 23, 18, 22, 8, 0, 29, 47, 38, 34, 4, 46, 16, 22, 39, 36, 62, 53,
+		54, 60, 12, 13, 56, 55, 59, 393, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 7, 17, 14, 6, 15, 16, 3,
+		61, 398, 26, 24, 25, 44, 0, 37, 5, 48, 27, 4, 49, 0, 66, 65, 46, 0, 0, 0, 0, 0, 0, 0,
+		63, 64, 51, 52, 10, 11, 8, 13, 12, 50, 28, 9, 40, 41, 35, 43, 42, 33, 0, 0, 0, 82, 83,
+		0, 32, 0 };
+
+	/**
+	 * A mapping list stored with older defaults: what was learned (differs from
+	 * the old default) stays, everything else becomes today's default, unless
+	 * its parameter was learned on another CC.
+	 */
+	public static void migrateMappings() {
+		final int[] now = new int[INDEX_OF_MIDI_CC.length];
+		loadDefaultMappings(now);
+		final boolean[] kept = new boolean[now.length];
+		final Set<Integer> learned = new HashSet<>();
+		for (int cc = 0; cc < now.length; cc++) {
+			kept[cc] = INDEX_OF_MIDI_CC[cc] != DEFAULTS_1[cc] && !isDefault1Moved(cc);
+			if (kept[cc] && INDEX_OF_MIDI_CC[cc] != P.UNUSED) learned.add(INDEX_OF_MIDI_CC[cc]);
+		}
+		for (int cc = 0; cc < now.length; cc++) {
+			if (!kept[cc]) INDEX_OF_MIDI_CC[cc] = learned.contains(now[cc]) ? P.UNUSED : now[cc];
+		}
+		findDetuneControllers();
+		log.info("MIDI CC mapping moved to the new defaults, {} learned kept", learned.size());
+	}
+
+	/** The old default on a cell of the grid reads as a slot's depth or as nothing (PresetHandler.ccTarget). */
+	private static boolean isDefault1Moved(final int cc) {
+		return INDEX_OF_MIDI_CC[cc] == PresetHandler.ccTarget(-1, DEFAULTS_1[cc]);
+	}
+
+	/** Settings' Controller Assignments: forgets what was learned. */
+	public static void resetMappings() {
+		loadDefaultMappings(INDEX_OF_MIDI_CC);
+		CC_PARAM_SELECT = 26;
+		CC_PARAM_VALUE = 27;
+		log.info("MIDI CC mapping back to the defaults");
+	}
+
+	private static void findDetuneControllers() {
+		CC_OSC2_DETUNE = CC_OSC2_DETUNE_FINE = -1;
+		for (int cc = 0; cc < INDEX_OF_MIDI_CC.length; cc++) {
+			if (INDEX_OF_MIDI_CC[cc] == P.OSC2_TUNING) CC_OSC2_DETUNE = cc;
+			else if (INDEX_OF_MIDI_CC[cc] == P.OSC2_TUNING_FINE) CC_OSC2_DETUNE_FINE = cc;
+		}
+	}
+
+	private static void loadDefaultMappings(final int[] map) {
+		Arrays.fill(map, P.UNUSED);
+		map[CC_MOD_WHEEL] = P.MOD_WHEEL;
 		InputStream in = MidiHandler.class.getResourceAsStream("/midimaps/default.map");
 		try {
 			List<String> lines = IOUtils.readLines(in, "utf-8");
 			for (String line : lines) {
+				if (line.isBlank()) continue;
 				if (line.startsWith("#")) {
-					if (line.startsWith("##")) {
+					if (line.startsWith("##") && map == INDEX_OF_MIDI_CC) {
 						log.info("Loading MIDI CC map: {}", line);
 					}
 				} else {
@@ -703,12 +719,7 @@ public class MidiHandler {
 							Class<?> t = f.getType();
 							if (t == int.class) {
 								int pindex = f.getInt(null);
-								INDEX_OF_MIDI_CC[ccno] = pindex;
-								if (pindex == P.OSC2_TUNING) {
-									CC_OSC2_DETUNE = ccno;
-								} else if (pindex == P.OSC2_TUNING_FINE) {
-									CC_OSC2_DETUNE_FINE = ccno;
-								}
+								map[ccno] = pindex;
 							} else {
 								throw new Exception("Wrong parameter key error");
 							}
@@ -723,6 +734,7 @@ public class MidiHandler {
 		} catch (UncheckedIOException e) {
 			log.error("Error loading midi parameter mapping - using basic default!");
 		}
+		if (map == INDEX_OF_MIDI_CC) findDetuneControllers();
 	}
 
 	public static int[] getMidiMappings() {
@@ -765,6 +777,8 @@ public class MidiHandler {
 
 	private void storeLearnedCCNumber(int ccNumber) {
 		if (isLearnMode) {
+			PresetHandler.saveSettingsSoon(); // (written once the last one is learned)
+			if (ccNumber == CC_EXPRESSION) P.EXPRESSION = 1; // the pedal does something else from now on
 			if (learnParameterIndex == -1 && CC_PARAM_SELECT != ccNumber) {
 				CC_PARAM_SELECT = ccNumber;
 				INDEX_OF_MIDI_CC[ccNumber] = P.UNUSED;
@@ -780,6 +794,7 @@ public class MidiHandler {
 					}
 				}
 				INDEX_OF_MIDI_CC[ccNumber] = learnParameterIndex;
+				findDetuneControllers();
 				log.info("Learned MIDI CC #{}", ccNumber);
 				SynthPi.uiMessage("Mapped MIDI CC#" + ccNumber + " to " + FancyParam.nameOf(learnParameterIndex));
 			}

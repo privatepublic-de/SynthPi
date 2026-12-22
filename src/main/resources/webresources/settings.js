@@ -165,6 +165,9 @@ class Settings {
 		const bufferOptions = [32, 64, 96, 128, 256, 512].map((n) =>
 			`<option value="${n}" ${s.audiobuffersize === n ? "selected" : ""}>${n} samples</option>`).join("");
 
+		const curveOptions = ["Softer", "Soft", "Normal", "Hard", "Harder", "Fixed"].map((n) =>
+			`<option value="${n.toLowerCase()}" ${(s.velocitycurve || "normal") === n.toLowerCase() ? "selected" : ""}>${n}</option>`).join("");
+
 		const devices = s.audiodevices || [];
 		const deviceOptions = [
 			`<option value="" ${!s.audiodevicename ? "selected" : ""}>System Default</option>`,
@@ -218,10 +221,15 @@ class Settings {
 					<label class="setting-row">${name("Two-Core Rendering", "Half the voices on a second core, for heavy patches. The synth restarts for it")}${sw("voicethreads", s.voicethreads === 2)}</label>
 				</div>
 				<div class="set-tab" data-tab="midi" role="tabpanel">
+					<label class="setting-row">${name("Velocity Curve", "Soft: less force for loud notes. For MIDI keyboards, not the keys on screen")}<select name="velocitycurve">${curveOptions}</select></label>
 					<label class="setting-row">${name("Pitch Bend Range")}<select name="pitchbendrange">${bendOptions}</select></label>
 					<label class="setting-row">${name("Standard Pitch Bend", "On for macOS. Switch it if bends jump or go the wrong way")}${sw("pitchbendfix", s.pitchbendfix)}</label>
 					<label class="setting-row">${name("Follow MIDI Clock", "Synced LFOs, loops and delay follow a MIDI clock, not the tempo button")}${sw("midiclock", s.midiclock !== false)}</label>
 					<label class="setting-row">${name("Program Numbers From 0", "Slots count 0–127, like MIDI program changes")}${sw("programfrom0", s.programfrom0)}</label>
+					<div class="setting-row">
+						${name("Controller Assignments", "Back to the standard ones, forgetting what MIDI Learn set")}
+						<span class="system-buttons"><button type="button" class="cc-reset">Reset</button></span>
+					</div>
 				</div>
 				<div class="set-tab" data-tab="inputs" role="tabpanel">
 					${portsSection}
@@ -248,6 +256,11 @@ class Settings {
 				}
 			});
 		}
+		content.querySelector(".cc-reset").addEventListener("click", async () => {
+			if (await modal.ask("Reset all controller assignments?\nWhat you set with MIDI Learn is forgotten.", "Reset")) {
+				socket.send("/command/learn/reset", 1);
+			}
+		});
 		const more = content.querySelector(".ports-more");
 		if (more) {
 			more.addEventListener("click", () => {
@@ -371,6 +384,7 @@ class Settings {
 			voicethreads: threads,
 			audiodevicename: device,
 			limiterenabled: get("limiterenabled").checked,
+			velocitycurve: get("velocitycurve").value,
 			midiclock: get("midiclock").checked,
 			programfrom0: get("programfrom0").checked,
 		};

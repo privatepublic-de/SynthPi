@@ -59,6 +59,7 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 		SEQ_START("/command/sequence/start"),
 		MIDI_LEARN_START("/command/learn/start"),
 		MIDI_LEARN_STOP("/command/learn/stop"),
+		MIDI_LEARN_RESET("/command/learn/reset"),
 		LOAD_SETTINGS("/command/settings/load"),
 		SAVE_SETTINGS("/command/settings/save"),
 		SYSTEM_POWEROFF("/command/system/poweroff"),
@@ -301,6 +302,10 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 				break;
 			case MIDI_LEARN_STOP:
 				MidiHandler.INSTANCE.stopLearnMode();
+				break;
+			case MIDI_LEARN_RESET:
+				MidiHandler.resetMappings();
+				PresetHandler.saveSettingsSoon();
 				break;
 			case LOAD_SETTINGS:
 				session.sendText("/settings="+PresetHandler.settingsJSON(), Callback.NOOP);

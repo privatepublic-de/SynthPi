@@ -319,6 +319,8 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 	 * then the chorus (the Flanger's feedback rings on), delay and reverb lines are emptied. */
 	private final int soundOffFrames = Math.max(1, (int) (P.SAMPLE_RATE_HZ * 0.04f));
 	/** Frames left in the All Sound Off fade (audio thread only). */
+	/** P.EXPRESSION as played: ramped on the audio thread */
+	private float expression = P.EXPRESSION;
 	private int soundOffLeft = 0;
 	/** Patch switch: the output dips for 2 × this (10 ms out, 10 ms in), and
 	 * the delay and reverb lines are emptied at the bottom (silent for the
@@ -439,6 +441,18 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		bassBooster.process(nframes, outputs);
 		stagePeak(2, outputL, outputR, nframes);
 		if (!isClearing(chorus)) chorus.process(nframes, outputs);
+		// the expression pedal, squared (as MIDI asks), at most 20 ms for its way:
+		// before the delay and the reverb, so their tails ring on. No branch: 1
+		// leaves every sample as it is.
+		final float exprFrom = expression;
+		final float exprStep = nframes / (.02f * P.SAMPLE_RATE_HZ);
+		expression = exprFrom + Math.max(-exprStep, Math.min(exprStep, P.EXPRESSION - exprFrom));
+		final float exprInc = (expression * expression - exprFrom * exprFrom) / nframes;
+		for (int i = 0; i < nframes; i++) {
+			final float g = exprFrom * exprFrom + exprInc * i;
+			outputL[i] *= g;
+			outputR[i] *= g;
+		}
 		stagePeak(3, outputL, outputR, nframes);
 		// Select between tape and digital delay based on P.DELAY_TYPE.
 		// On a swap, the newly-selected delay is emptied (a slice per buffer,

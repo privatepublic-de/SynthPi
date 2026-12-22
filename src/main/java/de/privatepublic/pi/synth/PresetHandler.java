@@ -1797,6 +1797,7 @@ public class PresetHandler {
 		settings.put(K.PREF_LIMITER_ENABLED.key(), P.LIMITER_ENABLED);
 		settings.put(K.PREF_MIDI_CLOCK_FOLLOW.key(), P.MIDI_CLOCK_FOLLOW);
 		settings.put(K.PREF_PROGRAM_FROM_0.key(), P.PROGRAM_FROM_0);
+		settings.put(K.PREF_VELOCITY_CURVE.key(), P.VELOCITY_CURVE.key);
 		settings.put(K.PREF_AUDIO_DEVICE_NAME.key(), P.AUDIO_DEVICE_NAME);
 		settings.put(K.PREF_DISPLAY_BRIGHTNESS.key(), DisplayDimmer.getBrightnessPercent());
 		// UI shows the brightness control only when a backlight is controlled
@@ -1851,27 +1852,36 @@ public class PresetHandler {
 	});
 	private static ScheduledFuture<?> pendingSave = null;
 
-	/** Saves the settings quietly a moment after the last call (the tempo, while it is dragged). */
+	/** Saves the tempo and the CC mapping quietly a moment after the last call
+	 * (the tempo is dragged, learning goes from control to control). */
 	public static synchronized void saveSettingsSoon() {
 		if (pendingSave != null) {
 			pendingSave.cancel(false);
 		}
-		pendingSave = SAVE_LATER.schedule(PresetHandler::saveTempo, 2, TimeUnit.SECONDS);
+		pendingSave = SAVE_LATER.schedule(PresetHandler::saveTempoAndMappings, 2, TimeUnit.SECONDS);
 	}
 
-	/** Writes only the tempo into settings.json: the live values may hold
+	/** Writes only the tempo and the CC mapping into settings.json: the live values may hold
 	 * command line overrides that must not end up in the file. */
-	private static synchronized void saveTempo() {
+	private static synchronized void saveTempoAndMappings() {
 		try {
 			final File f = userSettingsFile();
 			final JSONObject settings = f.exists()
 					? new JSONObject(FileUtils.readFileToString(f, "utf-8"))
 					: new JSONObject();
 			settings.put(K.PREF_TEMPO.key(), P.TEMPO_BPM);
+			putMappings(settings);
 			writeSafely(f, settings.toString(2));
 		} catch (IOException | JSONException e) {
-			log.warn("Error saving the tempo to {}: {}", userSettingsFile(), e.toString());
+			log.warn("Error saving the tempo and CC mapping to {}: {}", userSettingsFile(), e.toString());
 		}
+	}
+
+	private static void putMappings(final JSONObject settings) {
+		settings.put(K.PREF_MIDI_CC_MAPPING_LIST.key(), Arrays.asList(ArrayUtils.toObject(MidiHandler.getMidiMappings())));
+		settings.put(K.PREF_MIDI_CC_DEFAULTS.key(), MidiHandler.DEFAULTS_VERSION);
+		settings.put(K.PREF_MIDI_CC_SELECT.key(), MidiHandler.CC_PARAM_SELECT);
+		settings.put(K.PREF_MIDI_CC_VALUE.key(), MidiHandler.CC_PARAM_VALUE);
 	}
 
 	public static synchronized void saveSettings() {
@@ -1879,9 +1889,7 @@ public class PresetHandler {
 		// not in settingsJSONObject: the settings dialog sends back what it
 		// was given, which would undo a tempo changed meanwhile
 		settings.put(K.PREF_TEMPO.key(), P.TEMPO_BPM);
-		settings.put(K.PREF_MIDI_CC_MAPPING_LIST.key(), Arrays.asList(ArrayUtils.toObject(MidiHandler.getMidiMappings())));
-		settings.put(K.PREF_MIDI_CC_SELECT.key(), MidiHandler.CC_PARAM_SELECT);
-		settings.put(K.PREF_MIDI_CC_VALUE.key(), MidiHandler.CC_PARAM_VALUE);
+		putMappings(settings);
 		// write file
 		try {
 			writeSafely(userSettingsFile(), settings.toString(2));
@@ -1962,6 +1970,9 @@ public class PresetHandler {
 		if (settings.has(K.PREF_PROGRAM_FROM_0.key())) {
 			P.PROGRAM_FROM_0 = settings.getBoolean(K.PREF_PROGRAM_FROM_0.key());
 		}
+		if (settings.has(K.PREF_VELOCITY_CURVE.key())) {
+			P.VELOCITY_CURVE = P.VelocityCurve.of(settings.getString(K.PREF_VELOCITY_CURVE.key()));
+		}
 		if (settings.has(K.PREF_MIDI_CLOCK_FOLLOW.key())) {
 			ClockInput.setFollow(settings.getBoolean(K.PREF_MIDI_CLOCK_FOLLOW.key()));
 		}
@@ -1980,6 +1991,9 @@ public class PresetHandler {
 				for (int i=0;i<ja.length();i++) {
 					MidiHandler.getMidiMappings()[i] = ccTarget(i, ja.getInt(i));
 				}
+				if (settings.optInt(K.PREF_MIDI_CC_DEFAULTS.key(), 1) < MidiHandler.DEFAULTS_VERSION) {
+					MidiHandler.migrateMappings();
+				}
 			} catch (JSONException | ArrayIndexOutOfBoundsException e) {
 				log.warn("Error reading midi mappings", e);
 			}
@@ -1989,11 +2003,11 @@ public class PresetHandler {
 	/** A stored CC mapping as it is now: a CC on a cell of the old grid
 	 * (patch format 22) is gone with the grid, but for the two the default
 	 * map moved: LFO 1 on Cutoff 1 and on Pitch are slots 1 and 2. */
-	private static int ccTarget(final int cc, final int index) {
+	public static int ccTarget(final int cc, final int index) {
 		if (index <= 0 || index >= P.PARAM_STORE_SIZE || !GridSlots.isCell(index)) return index;
 		if (index == P.MOD_FILTER1_AMOUNT) return P.SLOT1_DEPTH;
 		if (index == P.MOD_PITCH_AMOUNT) return P.SLOT2_DEPTH;
-		log.info("MIDI CC {} was learned on a cell of the old modulation grid: dropped (route it in a slot and learn the slot's depth)", cc);
+		if (cc >= 0) log.info("MIDI CC {} was learned on a cell of the old modulation grid: dropped (route it in a slot and learn the slot's depth)", cc);
 		return P.UNUSED;
 	}
 
@@ -2119,6 +2133,9 @@ public class PresetHandler {
 		PREF_DISPLAY_BRIGHTNESS("displaybrightness"),
 		PREF_MIDI_CC_SELECT("midi_cc_select"),
 		PREF_MIDI_CC_VALUE("midi_cc_value"),
+		/** the defaults the mapping list started from (missing: 1) */
+		PREF_MIDI_CC_DEFAULTS("midi_cc_defaults"),
+		PREF_VELOCITY_CURVE("velocitycurve"),
 		PREF_MIDI_PORT_CONFIGS("midiports"),
 		PREF_AUDIO_DEVICE_NAME("audiodevicename"),
 		PREF_TEMPO("tempo"),

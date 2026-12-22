@@ -151,6 +151,43 @@ public class P {
 	public static boolean LIMITER_ENABLED = true;
 	/** Settings' Program Numbers From 0: slots are shown as the MIDI program number (0-127), else counted from 1. */
 	public static boolean PROGRAM_FROM_0 = false;
+
+	/** The expression pedal (CC 11), 0..1: the level before the delay and the
+	 * reverb, so their tails ring on. The synth's, not the patch's; back to 1
+	 * with Reset All Controllers and Panic. Ramped in AnalogSynth. */
+	public static volatile float EXPRESSION = 1;
+
+	/** How a MIDI keyboard's velocities are read (settings.json "velocitycurve",
+	 * by {@link VelocityCurve#key}). */
+	public static volatile VelocityCurve VELOCITY_CURVE = VelocityCurve.NORMAL;
+
+	public enum VelocityCurve {
+		SOFTER("softer", .5), SOFT("soft", .7), NORMAL("normal", 1), HARD("hard", 1.4), HARDER("harder", 2), FIXED("fixed", 0);
+
+		/** what Fixed plays */
+		private static final int FIXED_VELOCITY = 100;
+		public final String key;
+		private final double exponent;
+
+		VelocityCurve(final String key, final double exponent) {
+			this.key = key;
+			this.exponent = exponent;
+		}
+
+		/** @param velocity 1-127 */
+		public int apply(final int velocity) {
+			if (this == FIXED) return FIXED_VELOCITY;
+			return Math.max(1, (int) Math.round(127 * Math.pow(velocity / 127d, exponent)));
+		}
+
+		/** the curve of that key, NORMAL for an unknown one */
+		public static VelocityCurve of(final String key) {
+			for (final VelocityCurve c : values()) {
+				if (c.key.equals(key)) return c;
+			}
+			return NORMAL;
+		}
+	}
 	/** Internal tempo in BPM (settings.json "tempo"): synced LFOs, loops and
 	 * delay run at it while no MIDI clock is followed ({@link
 	 * de.privatepublic.pi.synth.sync.ClockInput}). Offline renders keep the
@@ -2133,6 +2170,7 @@ public class P {
 	
 	public static void resetPerformanceControllers() {
 		set(P.MOD_WHEEL, 0);
+		EXPRESSION = 1;
 		P.VAL[P.PITCH_BEND] = 0;
 		P.VAL_RAW_MIDI[P.PITCH_BEND] = 8192; // 0 - 8192 - 16383
 		P.PITCH_BEND_FACTOR = 1;

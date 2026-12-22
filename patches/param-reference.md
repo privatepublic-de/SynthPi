@@ -73,7 +73,7 @@ Design and decisions: `patches/MODMATRIX.md`. Engine: `modules/mod/ModMatrix.jav
 - Depth used = `VALXC(depth) · via01`; `via01` = 1 for none, the unipolar sources as they are, the bipolar ones (LFOs, Key, Turing, Random, Drift) as (x + 1) / 2 (an LFO as via: its shape as named, without its Depth knob); Invert: 1 − via01. Read at the chunk's start.
 - Two slots on the same source and target add up. A slot with target 0, source 0 or depth .5 does nothing.
 - A change of source, target, via or invert fades the slot out over 6 buffers, takes the new codes, fades in over 6 (`ModMatrix.step`); a patch load takes them at once.
-- Defaults (P): slot 1 LFO 1 → Cutoff 1 and slot 2 LFO 1 → Pitch, both at depth .5. The default CC map moves those two depths (`SLOT1_DEPTH` 393, CC 31; `SLOT2_DEPTH` 398, CC 79; CC 22 and 25 by code). The Inits and the style templates keep them there; migrated patches list their real routings from slot 1.
+- Defaults (P): slot 1 LFO 1 → Cutoff 1 and slot 2 LFO 1 → Pitch, both at depth .5. The default CC map moves those two depths (`SLOT1_DEPTH` 393, CC 16; `SLOT2_DEPTH` 398, CC 17). The Inits and the style templates keep them there; migrated patches list their real routings from slot 1.
 - `/command/slot=<n> <source> <target> <depth> <via> <invert>` sets a whole slot.
 
 **Sources** (codes):
