@@ -92,11 +92,6 @@
 			<version>2.0.0</version>
 		</dependency>
 		<dependency>
-			<groupId>org.jaudiolibs</groupId>
-			<artifactId>audioservers-javasound</artifactId>
-			<version>2.0.0</version>
-		</dependency>
-		<dependency>
 			<groupId>org.json</groupId>
 			<artifactId>json</artifactId>
 			<version>20250517</version>
@@ -148,11 +143,6 @@
 			<dependency>
 				<groupId>org.jaudiolibs</groupId>
 				<artifactId>audioservers-jack</artifactId>
-				<version>2.0.0</version>
-			</dependency>
-			<dependency>
-				<groupId>org.jaudiolibs</groupId>
-				<artifactId>audioservers-javasound</artifactId>
 				<version>2.0.0</version>
 			</dependency>
 		</dependencies>

@@ -1,14 +1,6 @@
 # SynthPi on Raspberry Pi: roadmap
 
-Status of the standalone rework (branch `feat/raspi-standalone`):
-
-| Done (untested on hardware) | Next |
-|---|---|
-| Fresh OS setup, systemd services, cage + Chromium kiosk | Flash new SD card, run `deploy.sh --setup`, tune on the real screen |
-| Touch fader page, kiosk mode, backlight dimming | Optimise layout and touch on the 7" display |
-| MK2 patch converter, MK2 bass booster in master | A/B the converted patches against the old Pi by ear |
-
-The two features below come after that.
+The standalone setup, the touch UI and network MIDI run on a Raspberry Pi 4B (2026-12). Below are the plans for network MIDI and updates, with what is done and what is open.
 
 ---
 

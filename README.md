@@ -22,7 +22,7 @@ A polyphonic software synthesizer in Java, played over MIDI and controlled from 
 - **Unison** in mono and in poly, glide, two filters in series, in parallel or one per oscillator, and a lowpass gate
 - **Modulation**: 12 free routings from two LFOs, five envelopes, a Turing machine, velocity, pressure, random and more
 - **Effects**: overdrive, chorus / ensemble / flanger, tape or digital delay, room or plate reverb
-- **157 factory patches** in four banks, a random patch generator, and your own patches with tags and backup
+- **Over 140 factory patches** in four banks, starting points for your own, a random patch generator, and your own patches with tags and backup
 - **MIDI**: learn, clock sync, bank and program changes, expression pedal, velocity curves
 
 ## Run it
@@ -55,7 +55,7 @@ Your patches, samples and settings are in `~/synthpi/`.
 
 ### Mac app
 
-These build a self-contained app that needs no Java, as `dist/arm64/SynthPi.dmg` or `dist/x64/SynthPi.dmg`:
+These build a self-contained app that needs no Java, as `dist/arm64/SynthPi-1.0.0.dmg` or `dist/x64/SynthPi-1.0.0.dmg`:
 
 ```sh
 mvn verify -P macos-arm64

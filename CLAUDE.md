@@ -15,10 +15,10 @@ This is a Maven project targeting Java 21.
 mvn package
 java -jar target/SynthPi-1.0.0-SNAPSHOT-boxed.jar [options]
 
-# macOS DMG — Apple Silicon → dist/arm64/SynthPi.dmg
+# macOS DMG — Apple Silicon → dist/arm64/SynthPi-1.0.0.dmg
 mvn verify -P macos-arm64
 
-# macOS DMG — Intel Mac → dist/x64/SynthPi.dmg
+# macOS DMG — Intel Mac → dist/x64/SynthPi-1.0.0.dmg
 mvn verify -P macos-x64
 ```
 

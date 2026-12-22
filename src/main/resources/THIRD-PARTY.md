@@ -110,11 +110,10 @@ Bundled unmodified in the boxed jar. Where there is a choice, SynthPi uses the o
 | Library | Licence |
 |---|---|
 | JAudioLibs AudioServers API 2.0.0 | MIT, © 2020 Neil C Smith |
-| JAudioLibs AudioServers JavaSound 2.0.0 | GPL 2 only with linking exception (as FreeverbOp above), © 2020 Neil C Smith |
 | JAudioLibs AudioServers JACK 2.0.0 | LGPL 2.1 or later, © 2020 Neil C Smith |
 | JNAJack 1.4.0 | LGPL 2.1 or later, © 2012 Neil C Smith, some methods © 2012 Chuck Ritola |
 | Java Native Access 5.19.1 | LGPL 2.1 or later, or **Apache 2.0** |
-| Eclipse Jetty 12.0.21 | EPL 2.0 or **Apache 2.0** |
+| Eclipse Jetty 12.0.21 | EPL 2.0 or **Apache 2.0**, notice in `Jetty-NOTICE.txt` |
 | Apache Commons CLI 1.11.0, IO 2.22.0, Lang 3.20.0 | Apache 2.0, © The Apache Software Foundation. This product includes software developed at The Apache Software Foundation (https://www.apache.org/). |
 | JSON-java 20250517 | Public domain |
 | Logback 1.5.18 | EPL 1.0 or **LGPL 2.1** |
