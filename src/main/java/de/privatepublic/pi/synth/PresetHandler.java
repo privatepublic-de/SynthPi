@@ -1179,7 +1179,17 @@ public class PresetHandler {
 		}
 	}
 	
+	/** Held while the user patches are read, changed and written back: two
+	 * browsers, or a save during a backup's load, must not lose a patch. */
+	private static final Object EDITING = new Object();
+
 	public static boolean saveCurrentOrDeletePatch(String json) {
+		synchronized (EDITING) {
+			return saveOrDelete(json);
+		}
+	}
+
+	private static boolean saveOrDelete(String json) {
 		JSONObject meta = new JSONObject(json);
 		if (meta.getString(K.UI_ACTION.key()).equals(K.UI_ACTION_DELETE.key())) {
 			return deletePatch(meta.getString(K.UI_OVERWRITE_ID.key()), meta.optString(K.UI_OVERWRITE_NAME.key(), null));
@@ -1247,6 +1257,150 @@ public class PresetHandler {
 			log.error("Error writing patch file", e);
 		}
 		return false;
+	}
+
+	public static File patchDir() {
+		return PATCH_DIR;
+	}
+
+	/** The stored user patches for a backup; none stored: an empty list. */
+	public static JSONArray userPatchesForBackup() throws IOException {
+		synchronized (EDITING) {
+			try {
+				return readUserPatches();
+			} catch (FileNotFoundException e) {
+				return new JSONArray();
+			}
+		}
+	}
+
+	/** Run between the checks and the write of {@link #addPatches}; returns the samples that failed. */
+	interface SampleStore {
+		List<String> run() throws IOException;
+	}
+
+	/** What {@link #addPatches} did; {@code moved}: added, but not in the slot they had. */
+	record Added(int added, int moved, int skipped, int unreadable, List<String> badSamples) {}
+
+	/**
+	 * Adds a backup's patches to the user patches, replacing none: one that is
+	 * here already (name, tags, values, samples) is skipped, the others keep
+	 * their slot or, where it is taken, get the next free one.
+	 * {@code renamed}: samples that got another name here. Refused as a whole,
+	 * before anything is written, if a newer synth made it or slots run out.
+	 */
+	static Added addPatches(final JSONArray incoming, final java.util.Map<String, String> renamed, final SampleStore samples) throws IOException {
+		synchronized (EDITING) {
+			JSONArray userData;
+			try {
+				userData = readUserPatches();
+			} catch (FileNotFoundException e) {
+				userData = new JSONArray();
+			}
+			final java.util.Set<String> here = new java.util.HashSet<>();
+			final boolean[] used = new boolean[USER_BANKS * BANK_SLOTS];
+			final List<JSONObject> list = new ArrayList<>();
+			for (int i = 0; i < userData.length(); i++) {
+				final JSONObject p = userData.getJSONObject(i);
+				list.add(p);
+				final int at = userSlot(p);
+				if (at >= 0) used[at] = true;
+				try {
+					here.add(fingerprint(new Patch(p)));
+				} catch (JSONException e) {
+					// unreadable: stays as it is
+				}
+			}
+			final List<JSONObject> fresh = new ArrayList<>();
+			int skipped = 0, unreadable = 0;
+			for (int i = 0; i < incoming.length(); i++) {
+				final JSONObject p = incoming.optJSONObject(i);
+				if (p != null && p.optInt("version", 1) > CURRENT_PATCH_VERSION) {
+					throw new PatchBackup.RefusedException("a newer version of SynthPi made it");
+				}
+				if (p == null || !readable(p)) {
+					unreadable++;
+					continue;
+				}
+				final JSONArray names = p.optJSONArray(K.PATCH_SAMPLES.key());
+				for (int osc = 0; names != null && osc < names.length(); osc++) {
+					final String n = names.optString(osc, "");
+					names.put(osc, renamed.getOrDefault(n, n));
+				}
+				if (here.contains(fingerprint(new Patch(p)))) skipped++;
+				else fresh.add(p);
+			}
+			if (fresh.isEmpty() && skipped == 0 && unreadable > 0) {
+				throw new PatchBackup.RefusedException("its patches can't be read");
+			}
+			int free = 0;
+			for (boolean u : used) if (!u) free++;
+			if (fresh.size() > free) {
+				throw new PatchBackup.RefusedException("it needs " + fresh.size() + " free slots, and " + free + " are left");
+			}
+			// first those whose slot is free, then the others around them
+			final List<JSONObject> homeless = new ArrayList<>();
+			for (JSONObject p : fresh) {
+				final int at = userSlot(p);
+				if (at >= 0 && !used[at]) used[at] = true;
+				else homeless.add(p);
+			}
+			for (JSONObject p : homeless) {
+				int at = Math.max(0, userSlot(p)) / BANK_SLOTS * BANK_SLOTS; // from the start of its bank
+				while (used[at]) at = (at + 1) % used.length;
+				used[at] = true;
+				p.put(K.PATCH_BANK.key(), at / BANK_SLOTS + 1);
+				p.put(K.PATCH_SLOT.key(), at % BANK_SLOTS);
+			}
+			final List<String> bad = samples.run();
+			if (!fresh.isEmpty()) {
+				final int li = userIndex(P.LAST_LOADED_PATCH_ID);
+				final JSONObject loaded = li >= 0 && li < list.size() ? list.get(li) : null;
+				list.addAll(fresh);
+				Collections.sort(list, PATCH_ORDER);
+				writeSafely(userDataFile(), new JSONArray(list).toString(2));
+				invalidatePatchLists();
+				// ids are positions: the loaded patch may have moved down
+				for (int i = 0; loaded != null && i < list.size(); i++) {
+					if (list.get(i) == loaded) P.LAST_LOADED_PATCH_ID = "u" + i;
+				}
+				SynthPi.uiMessage("Added " + fresh.size() + " patches from a file.");
+				ControlMessageDispatcher.INSTANCE.sendToAll("/patchlist=" + listPatchFiles(false));
+			}
+			return new Added(fresh.size(), homeless.size(), skipped, unreadable, bad);
+		}
+	}
+
+	/** A user patch's place, (bank − 1) · 128 + slot, or -1. */
+	private static int userSlot(final JSONObject p) {
+		final int b = p.optInt(K.PATCH_BANK.key(), 0), s = p.optInt(K.PATCH_SLOT.key(), -1);
+		return b >= 1 && b <= USER_BANKS && s >= 0 && s < BANK_SLOTS ? (b - 1) * BANK_SLOTS + s : -1;
+	}
+
+	/** What makes two stored patches the same sound: name, tags, values (in
+	 * today's format), samples. Not the slot or the date. */
+	private static String fingerprint(final Patch p) {
+		return p.name + "\n" + Arrays.toString(p.tags) + Arrays.toString(p.samples) + Arrays.toString(patchValues(p));
+	}
+
+	/** Whether a patch from a file is one: a name, and values the engine
+	 * takes. Its name loses control characters (a line break would end a
+	 * message to the browsers). */
+	private static boolean readable(final JSONObject p) {
+		try {
+			final String name = p.getString(K.PATCH_NAME.key()).replaceAll("\\p{Cntrl}", " ").trim();
+			if (name.isEmpty() || name.length() > 200 || p.optInt("version", 1) < 1) return false;
+			p.put(K.PATCH_NAME.key(), name);
+			final JSONArray params = p.getJSONArray(K.PATCH_PARAMS_LIST.key());
+			for (int i = 0; i < params.length(); i++) {
+				final double v = params.getJSONObject(i).getDouble(K.PATCH_PARAM_VAL.key());
+				if (!(v >= 0 && v <= 1)) return false;
+				params.getJSONObject(i).getInt(K.PATCH_PARAM_INDEX.key());
+			}
+			return params.length() > 0;
+		} catch (JSONException e) {
+			return false;
+		}
 	}
 
 	/** Position of a "u&lt;n&gt;" id, or -1. */

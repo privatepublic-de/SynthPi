@@ -228,12 +228,22 @@ public final class SampleLibrary {
 	 * wanted that name (a replaced file). Not the audio thread.
 	 */
 	public static Sample store(final String name, final File upload) throws IOException {
+		return store(name, upload, false);
+	}
+
+	/** {@link #store} for a sample from a backup: a longer one is taken, and
+	 * played cut, as when it was copied into the folder. */
+	public static Sample restore(final String name, final File file) throws IOException {
+		return store(name, file, true);
+	}
+
+	private static Sample store(final String name, final File upload, final boolean cut) throws IOException {
 		if (!isValidName(name)) throw new WavReader.WavException("not a plain .wav file name");
 		if (isBundled(name)) throw new WavReader.WavException("that name belongs to a built-in sample");
 		final Sample s;
 		try (InputStream in = new java.io.BufferedInputStream(new FileInputStream(upload), 1 << 16)) {
 			final WavReader.Decoded d = WavReader.read(in, MAX_SECONDS);
-			if (d.truncated()) throw new WavReader.WavException("longer than " + (int) MAX_SECONDS + " s: trim it first");
+			if (d.truncated() && !cut) throw new WavReader.WavException("longer than " + (int) MAX_SECONDS + " s: trim it first");
 			s = SampleBuilder.build(name, d, engineRate > 0 ? engineRate : 48000);
 		}
 		DIR.mkdirs();

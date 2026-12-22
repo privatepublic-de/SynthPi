@@ -207,6 +207,9 @@ public class JettyWebServerInterface {
 			if (SampleHttp.handle(target, request, response, callback)) {
 				return true; // the Granular engine's samples: list, outline, upload
 			}
+			if (BackupHttp.handle(target, request, response, callback)) {
+				return true; // your patches and samples as a file (Settings)
+			}
 			if (WifiHttp.handle(target, request, response, callback)) {
 				return true; // the Pi's Wi-Fi (Settings), changed from its own screen only
 			}
@@ -259,6 +262,7 @@ public class JettyWebServerInterface {
 			"banks.js",
 			"initpicker.js",
 			"settings.js",
+			"backup.js",
 			"credits.js",
 			"credits.json",
 			"wifi.js",

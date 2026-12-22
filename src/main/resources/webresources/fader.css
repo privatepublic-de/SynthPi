@@ -2986,8 +2986,8 @@ body.desk #settingswindow {
 }
 .set-tabs button {
   height: 40px;
-  min-width: 92px;
-  padding: 0 14px;
+  min-width: 84px;
+  padding: 0 10px;
   font: inherit;
   font-size: 17px;
   font-weight: normal;
@@ -3218,6 +3218,17 @@ body.desk #settingswindow {
   border-color: #b5524a;
   background: color-mix(in srgb, #b5524a 22%, var(--surface-hi));
   color: #f6c9c4;
+}
+
+#settingswindow .system-buttons button:disabled {
+  color: var(--ink-off);
+}
+/* the Backup tab: what the last load did */
+#settingswindow .backup-message {
+  margin: 14px 0 0;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--ink);
 }
 
 /* Brightness: a horizontal fader, its value beside it */

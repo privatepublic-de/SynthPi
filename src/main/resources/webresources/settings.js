@@ -13,6 +13,7 @@ import { socket } from "./socket.js";
 import * as modal from "./modal.js";
 import { Wifi } from "./wifi.js";
 import { fillCredits } from "./credits.js";
+import { Backup } from "./backup.js";
 
 class Settings {
 	constructor() {
@@ -47,6 +48,7 @@ class Settings {
 		// the Wi-Fi view (wifi.js) lives in the dialog too, with its own fields
 		this.wifi = new Wifi(this.modalEl);
 		this.wifi.onRow = () => this._showTab(this._tab); // System may come or go with it
+		this.backup = new Backup(this.modalEl);
 		const ours = (e) => !e.target.closest(".wifi-view");
 		this.modalEl.addEventListener("input", (e) => ours(e) && (this._dirty = true));
 		this.modalEl.addEventListener("change", (e) => ours(e) && this._changed(e));
@@ -83,6 +85,7 @@ class Settings {
 		modal.open(this.modalEl);
 		socket.send("/command/settings/load", 1);
 		this.wifi.refresh();
+		this.backup.refresh();
 		this._pollLoad();
 	}
 
@@ -223,10 +226,12 @@ class Settings {
 				<div class="set-tab" data-tab="inputs" role="tabpanel">
 					${portsSection}
 				</div>
+				<div class="set-tab" data-tab="backup" role="tabpanel"></div>
 				<div class="set-tab credits" data-tab="credits" role="tabpanel"></div>
 			</div>
 		`;
 		fillCredits(content.querySelector(".credits"));
+		this.backup.fill();
 		this.wifi.fillRow();
 		this._fillLoad();
 		if (!this._load) this._pollLoad(); // the first form comes after open()
@@ -400,7 +405,7 @@ function pct(v) {
 	return ((v - 10) / 90).toFixed(3);
 }
 
-const TABS = [["system", "System"], ["sound", "Sound"], ["midi", "MIDI"], ["inputs", "Inputs"], ["credits", "Credits"]];
+const TABS = [["system", "System"], ["sound", "Sound"], ["midi", "MIDI"], ["inputs", "Inputs"], ["backup", "Backup"], ["credits", "Credits"]];
 
 function range(start, endExclusive) {
 	const out = [];
