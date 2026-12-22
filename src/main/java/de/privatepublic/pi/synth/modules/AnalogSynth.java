@@ -596,10 +596,10 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 				}
 				if (selectedVoice==null) {
 					// now use weighting
-					float min = Float.MAX_VALUE;
+					double min = Double.MAX_VALUE;
 					selectedVoice = voices[0];
 					for (int i=0;i<P.POLYPHONY;++i) {
-						float weight = voices[i].captureWeight(timeStamp);
+						final double weight = voices[i].captureWeight(timeStamp, Key.isHeld(voices[i]));
 						if (weight<=min) {
 							selectedVoice = voices[i];
 							min = weight;
@@ -701,7 +701,8 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		/** 0..1, after the velocity curve */
 		public float velocity;
 
-		private static final int MAX_KEYS = P.POLYPHONY_MAX + 4;
+		/** every note there is: a key pushed out of a full list never ended its note */
+		private static final int MAX_KEYS = 128;
 		private static final Key[] KEY_POOL = new Key[MAX_KEYS];
 		private static int keyCount = 0;
 

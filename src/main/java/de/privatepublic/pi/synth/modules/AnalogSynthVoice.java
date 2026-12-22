@@ -522,7 +522,11 @@ public class AnalogSynthVoice {
 		}
 	}
 	
-	public float captureWeight(long timestamp) {
+	/** How much a new note would take away with this voice, the lowest first:
+	 * free, fading out (its level), then sounding with its key up (the pedal
+	 * holds it, or a strike rings), then with its key down ({@code keyDown});
+	 * of those the oldest first, so a bass note held stays under a pedalled run. */
+	public double captureWeight(final long timestamp, final boolean keyDown) {
 		if (envelope.state==State.REST) {
 			return lpgLevel > LPG_END ? lpgLevel : 0; // the gate still rings: as a release
 		}
@@ -530,10 +534,10 @@ public class AnalogSynthVoice {
 			return envelope.outValue;
 		}
 		if (envelope.state==State.QUEUE) {
-			return Float.MAX_VALUE; // don't use queued voice
+			return Double.MAX_VALUE; // don't use queued voice
 		}
-		// use hold time
-		return timestamp-lastTriggered;
+		final double seconds = Math.min((timestamp - lastTriggered) * 1e-9, 9e5);
+		return (keyDown ? 3e6 : 1e6) - seconds;
 	}
 	
 	// for the display only (ModView, read by P's timer)
