@@ -69,7 +69,7 @@ public class DigitalDelay extends DelayBase {
 		final float lfoAdd = LFO.GLOBAL.bufferedValueAt(0) * P.VAL[P.MOD_AMOUNT_BASE] * ModMatrix.G[DT + ModMatrix.C_LFO1]
 				+ LFO.GLOBAL2.bufferedValueAt(0) * P.VAL[P.LFO2_AMOUNT_BASE] * ModMatrix.G[DT + ModMatrix.C_LFO2]
 					+ P.TURING_GLOBAL * ModMatrix.G[DT + ModMatrix.C_TURING];
-		final float pressAdd = P.CHANNEL_PRESSURE * ModMatrix.G[DT + ModMatrix.C_PRESS];
+		final float pressAdd = P.PRESSURE_GLOBAL * ModMatrix.G[DT + ModMatrix.C_PRESS];
 		final float wheelAdd = P.VAL[P.MOD_WHEEL] * ModMatrix.G[DT + ModMatrix.C_WHEEL];
 		final int limit = rateLimit(freeUnder, under);
 		final float baseL  = baseRate(P.DELAY_RATE, freeUnder, under);

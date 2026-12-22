@@ -135,7 +135,7 @@ public class MultiModeFilter {
 					+ MAX_STABLE_FREQUENCY * filterEnv.outValue * envAmount
 					+ MAX_STABLE_FREQUENCY * modEnv1Val * d[r + ModMatrix.C_ENV1]
 					+ MAX_STABLE_FREQUENCY * env2Val    * d[r + ModMatrix.C_ENV2]
-					+ MAX_STABLE_FREQUENCY * P.CHANNEL_PRESSURE * d[r + ModMatrix.C_PRESS]
+					+ MAX_STABLE_FREQUENCY * src[ModMatrix.C_PRESS] * d[r + ModMatrix.C_PRESS]
 					+ MAX_STABLE_FREQUENCY * keyNorm   * d[r + ModMatrix.C_KEY]
 					+ MAX_STABLE_FREQUENCY * velocity  * d[r + ModMatrix.C_VEL]
 					+ MAX_STABLE_FREQUENCY * P.VAL[P.MOD_WHEEL] * d[r + ModMatrix.C_WHEEL]
@@ -150,7 +150,7 @@ public class MultiModeFilter {
 		// range (min / max, no branch: most patches never reach the limits)
 		final float res = Math.max(0f, Math.min(1f, P.VAL[p_resonance]
 				+ ModMatrix.rowSum(d, rowReso, lfoVal * modAmount, lfo2Val * mod2Amount,
-					modEnv1Val, env2Val, velocity, keyNorm, turingVal)));
+					modEnv1Val, env2Val, src[ModMatrix.C_PRESS], velocity, keyNorm, turingVal)));
 
 		if (type==FilterType.LOWPASS24) {
 			float g = (float) Math.tan(Math.PI * Math.min(frq, MAX_WARP_FREQUENCY) / P.SAMPLE_RATE_HZ);

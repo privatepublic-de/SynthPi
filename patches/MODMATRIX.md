@@ -45,7 +45,7 @@ A patch has **12 slots**. Each slot is five parameters:
 | 3 | Env 1 | per voice | 0..1 | per sample (`modEnvBuf`) | `modEnvelope` |
 | 4 | Env 2 | per voice | 0..1 | per chunk | `env2.outValue` (chunk start at the filters, chunk end at oscillators and noise, as today) |
 | 5 | Wheel | global | 0..1 | as it arrives | `P.VAL[MOD_WHEEL]` |
-| 6 | Pressure | global | 0..1 | per buffer, smoothed (`P.java:2027`) | `P.CHANNEL_PRESSURE` |
+| 6 | Pressure | per voice; global twin | 0..1 | per buffer, smoothed | `AnalogSynthVoice.pressure`: the channel's or its own key's (polyphonic aftertouch), whichever is higher; global targets: `P.PRESSURE_GLOBAL`, the hardest pressed key's |
 | 7 | Velocity | per voice | 0..1 | note-on | `noteVelocity` |
 | 8 | Key | per voice | −1..1 (±4 oct around A4) | note-on | `keyNorm` (`OscillatorBase:166`) |
 | 9 | Turing | per voice with Key, else global | −1..1 | per chunk | `turingOut` / `P.TURING_GLOBAL` (`AnalogSynthVoice:625-627`) |

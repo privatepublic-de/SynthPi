@@ -125,6 +125,19 @@ public class AnalogSynthVoice {
 	/** a legato note's filter tracking and Key without Glide: short, but no click */
 	private static final float MIN_FOLLOW_SECONDS = .003f;
 	private float noteVelocity = 0f;
+	/** the Pressure source: the channel's or this note's key's, whichever is higher; and the key's part, smoothed */
+	private float pressure = 0f, keyPressure = 0f;
+
+	/** Pressure for the next audio buffer, before any voice renders (audio
+	 * thread). The key is the one the voice sounds, so it follows a legato
+	 * line, and a unison's voices share it. No branch: the warm-up plays no
+	 * aftertouch. @return the key's part */
+	float pressureStep() {
+		final float k = keyPressure + (P.KEY_PRESSURE[lastMidiNote] - keyPressure) * P.PRESSURE_COEF;
+		keyPressure = (k + 1e-12f) - 1e-12f; // ends at 0, not in denormals
+		pressure = Math.max(P.CHANNEL_PRESSURE, keyPressure);
+		return keyPressure;
+	}
 
 	/** The modulation depths (ModMatrix), filled each control chunk on the
 	 * audio thread; and the note table, filled at note-on and note-off (on
@@ -297,6 +310,9 @@ public class AnalogSynthVoice {
 			final OscillatorBase osc2 = osc2(P.VAL_OSC2_MODE);
 			final float freq = pendingFreq;
 			noteVelocity = pendingVelocity;
+			// the old note faded out: nothing left of the pressure on its key
+			keyPressure = 0f;
+			pressure = P.CHANNEL_PRESSURE;
 			if (pendingKey) { // the voice was sounding: as keyStep(false), the step taken at note-on
 				turingHeld = pendingStep;
 				if (P.VAL[P.TURING_LAG] <= 0) turingOut = turingHeld;
@@ -642,6 +658,7 @@ public class AnalogSynthVoice {
 	float driftValue() { return drift; }
 	float gateValue() { return lpgVactrol; }
 	float noteVelocity() { return noteVelocity; }
+	float pressureValue() { return pressure; }
 	float turingValue() { return P.IS[P.TURING_KEY] ? turingOut : P.TURING_GLOBAL; }
 	LFO lfo(final int n) { return n == 1 ? lfo : lfo2; }
 	MultiModeFilter filter(final int n) { return n == 1 ? filter1 : filter2; }
@@ -685,6 +702,9 @@ public class AnalogSynthVoice {
 		releasedI = 0;
 		keyNorm = keyNormTo = keyNormOf(frequency);
 		if (envelope.state==State.REST) {
+			// from silence: nothing left of the pressure on the key before
+			keyPressure = 0f;
+			pressure = P.CHANNEL_PRESSURE;
 			if (P.IS[P.TURING_KEY]) keyStep(true);
 			final OscillatorBase osc1 = osc1(P.VAL_OSC1_MODE);
 			final OscillatorBase osc2 = osc2(P.VAL_OSC2_MODE);
@@ -817,7 +837,7 @@ public class AnalogSynthVoice {
 		v[ModMatrix.S_ENV1] = env1;
 		v[ModMatrix.S_ENV2] = env2v;
 		v[ModMatrix.S_WHEEL] = P.VAL[P.MOD_WHEEL];
-		v[ModMatrix.S_PRESS] = P.CHANNEL_PRESSURE;
+		v[ModMatrix.S_PRESS] = pressure;
 		v[ModMatrix.S_VEL] = noteVelocity;
 		v[ModMatrix.S_KEY] = (keyNorm + 1f) * .5f;
 		v[ModMatrix.S_TURING] = (tm + 1f) * .5f;
@@ -862,14 +882,14 @@ public class AnalogSynthVoice {
 		envelope.strike = P.IS[P.AMP_ENV_STRIKE];
 		final float tm = P.IS[P.TURING_KEY] ? turingHeld : P.TURING_GLOBAL;
 		envelope.attackScale = timeFactor(ModMatrix.rowSum(noteDep, ModMatrix.R_AMP_ATTACK * ModMatrix.W, lfoLast, lfo2Last,
-				modEnvelope.outValue, env2.outValue, velocity, keyNorm, tm));
+				modEnvelope.outValue, env2.outValue, pressure, velocity, keyNorm, tm));
 		envelope.timeScale = timeFactor(ModMatrix.rowSum(noteDep, ModMatrix.R_AMP_TIME * ModMatrix.W, lfoLast, lfo2Last,
-				modEnvelope.outValue, env2.outValue, velocity, keyNorm, tm));
+				modEnvelope.outValue, env2.outValue, pressure, velocity, keyNorm, tm));
 		// Env 1 and 2 Time: their Decay and Release, as Amp Time
 		modEnvelope.timeScale = timeFactor(ModMatrix.rowSum(noteDep, ModMatrix.R_ENV1_TIME * ModMatrix.W, lfoLast, lfo2Last,
-				modEnvelope.outValue, env2.outValue, velocity, keyNorm, tm));
+				modEnvelope.outValue, env2.outValue, pressure, velocity, keyNorm, tm));
 		env2.timeScale = timeFactor(ModMatrix.rowSum(noteDep, ModMatrix.R_ENV2_TIME * ModMatrix.W, lfoLast, lfo2Last,
-				modEnvelope.outValue, env2.outValue, velocity, keyNorm, tm));
+				modEnvelope.outValue, env2.outValue, pressure, velocity, keyNorm, tm));
 	}
 
 	/** 2^(±6 octaves); no shortcut for 0: a branch the warm-up never takes
@@ -958,7 +978,7 @@ public class AnalogSynthVoice {
 		final float amount1 = P.VAL[P.MOD_AMOUNT_BASE]
 				+ modEnvelope.outValue * d[r1 + ModMatrix.C_ENV1]
 				+ env2OutForMix       * d[r1 + ModMatrix.C_ENV2]
-				+ P.CHANNEL_PRESSURE  * d[r1 + ModMatrix.C_PRESS]
+				+ pressure            * d[r1 + ModMatrix.C_PRESS]
 				+ P.VAL[P.MOD_WHEEL]  * d[r1 + ModMatrix.C_WHEEL]
 				+ keyNorm             * d[r1 + ModMatrix.C_KEY]
 				+ noteVelocity        * d[r1 + ModMatrix.C_VEL]
@@ -967,7 +987,7 @@ public class AnalogSynthVoice {
 		final float amount2 = P.VAL[P.LFO2_AMOUNT_BASE]
 				+ modEnvelope.outValue * d[r2 + ModMatrix.C_ENV1]
 				+ env2OutForMix       * d[r2 + ModMatrix.C_ENV2]
-				+ P.CHANNEL_PRESSURE  * d[r2 + ModMatrix.C_PRESS]
+				+ pressure            * d[r2 + ModMatrix.C_PRESS]
 				+ P.VAL[P.MOD_WHEEL]  * d[r2 + ModMatrix.C_WHEEL]
 				+ keyNorm             * d[r2 + ModMatrix.C_KEY]
 				+ noteVelocity        * d[r2 + ModMatrix.C_VEL]
@@ -992,7 +1012,7 @@ public class AnalogSynthVoice {
 		sv[ModMatrix.C_ENV1] = modEnvelope.outValue;
 		sv[ModMatrix.C_ENV2] = env2OutForMix;
 		sv[ModMatrix.C_WHEEL] = P.VAL[P.MOD_WHEEL];
-		sv[ModMatrix.C_PRESS] = P.CHANNEL_PRESSURE;
+		sv[ModMatrix.C_PRESS] = pressure;
 		sv[ModMatrix.C_VEL] = noteVelocity;
 		sv[ModMatrix.C_KEY] = keyNorm;
 		sv[ModMatrix.C_TURING] = tm;
@@ -1011,7 +1031,7 @@ public class AnalogSynthVoice {
 		final float mixMod = lfoVal0 * modAmount * d[rm + ModMatrix.C_LFO1]
 				+ modEnvelope.outValue * d[rm + ModMatrix.C_ENV1]
 				+ env2OutForMix * d[rm + ModMatrix.C_ENV2]
-				+ P.CHANNEL_PRESSURE * d[rm + ModMatrix.C_PRESS]
+				+ pressure * d[rm + ModMatrix.C_PRESS]
 				+ keyNorm * d[rm + ModMatrix.C_KEY]
 				+ noteVelocity * d[rm + ModMatrix.C_VEL]
 				+ P.VAL[P.MOD_WHEEL] * d[rm + ModMatrix.C_WHEEL]
@@ -1045,7 +1065,7 @@ public class AnalogSynthVoice {
 		final float keyNoiseBase = keyNorm * d[rn + ModMatrix.C_KEY];
 		final float velNoiseBase = noteVelocity * d[rn + ModMatrix.C_VEL];
 		final float wheelNoiseBase = P.VAL[P.MOD_WHEEL] * d[rn + ModMatrix.C_WHEEL] + d[rn + ModMatrix.C_NEW];
-		final float pressNoiseBase = P.CHANNEL_PRESSURE * pressNoiseAmt;
+		final float pressNoiseBase = pressure * pressNoiseAmt;
 		RouteFilters filterRoute = filtersAllOff;
 		if (filter1on || filter2on) {
 			switch(P.VAL_FILTER_ROUTING) {
@@ -1210,7 +1230,7 @@ public class AnalogSynthVoice {
 			// Pre-mix noise (all sources) and envelope*LFO into working buffers.
 			final float env2NoiseTerm = env2Snap * env2NoiseAmt;
 			// the level's sources apart from LFO 1, LFO 2, Turing, the wheel and Env 1
-			final float levelRest = env2Snap * d[rl + ModMatrix.C_ENV2] + P.CHANNEL_PRESSURE * d[rl + ModMatrix.C_PRESS]
+			final float levelRest = env2Snap * d[rl + ModMatrix.C_ENV2] + pressure * d[rl + ModMatrix.C_PRESS]
 					+ noteVelocity * d[rl + ModMatrix.C_VEL] + keyNorm * d[rl + ModMatrix.C_KEY] + d[rl + ModMatrix.C_NEW];
 			for (int i=0; i<nframes; i++) {
 				noiseX2 += noiseX1;
@@ -1245,8 +1265,8 @@ public class AnalogSynthVoice {
 			// am_buffer is fully overwritten by OSC1 each buffer, no per-sample reset needed.
 		}
 		// what its LFOs' rates read (and the global pair's, if this voice is the last)
-		lfo.setVoice(d, modEnvelope.outValue, env2.outValue, keyNorm, noteVelocity);
-		lfo2.setVoice(d, modEnvelope.outValue, env2.outValue, keyNorm, noteVelocity);
+		lfo.setVoice(d, modEnvelope.outValue, env2.outValue, pressure, keyNorm, noteVelocity);
+		lfo2.setVoice(d, modEnvelope.outValue, env2.outValue, pressure, keyNorm, noteVelocity);
 		rendered = 1;
 		// both rendered above before either advances (cross rate modulation)
 		lfo.nextBufferSlice(nframes);

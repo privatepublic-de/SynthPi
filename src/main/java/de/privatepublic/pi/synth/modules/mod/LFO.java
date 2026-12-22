@@ -110,14 +110,14 @@ public class LFO {
 	// once, so not through statics): a voice sets its own pair's each chunk
 	// before advancing them; the global pair gets what the last voice left
 	// (AnalogSynth.globalsFromLastVoice), as it read the statics before.
-	/** the voice's modulation table, envelopes, key and velocity (the rate's sources) */
+	/** the voice's modulation table, envelopes, pressure, key and velocity (the rate's sources) */
 	public float[] vDepths = new float[ModMatrix.SIZE];
-	public float vEnv1, vEnv2, vKey, vVel;
+	public float vEnv1, vEnv2, vPress, vKey, vVel;
 	/** the voice's effective LFO 1 / LFO 2 amounts and its Turing value (its
 	 * oscillators read them from their LFO 1, the rate code from either) */
 	public float amount1 = 1f, amount2 = 0f, turing = 0f;
-	public void setVoice(final float[] d, final float env1, final float env2, final float key, final float vel) {
-		vDepths = d; vEnv1 = env1; vEnv2 = env2; vKey = key; vVel = vel;
+	public void setVoice(final float[] d, final float env1, final float env2, final float press, final float key, final float vel) {
+		vDepths = d; vEnv1 = env1; vEnv2 = env2; vPress = press; vKey = key; vVel = vel;
 	}	/** MIDI clock sync and key trig (Retrig) switches, -1 = none (chorus). */
 	private final int paraIndexSync, paraIndexReset;
 	/** Beat position of phase 0 while synced: 0 (the bar, shared by all voices)
@@ -244,7 +244,7 @@ public class LFO {
 			final int r = rateRow;
 			tableIndexIncrement = FastCalc.ensureRange(
 				tableIndexIncrement
-					+ P.CHANNEL_PRESSURE * d[r + ModMatrix.C_PRESS] * FREQ_RANGE
+					+ vPress * d[r + ModMatrix.C_PRESS] * FREQ_RANGE
 					+ bufferValues[0] * ownAmount * d[r + colSelf] * FREQ_RANGE
 					+ P.VAL[P.MOD_WHEEL] * d[r + ModMatrix.C_WHEEL] * FREQ_RANGE
 					+ vEnv1 * d[r + ModMatrix.C_ENV1] * FREQ_RANGE

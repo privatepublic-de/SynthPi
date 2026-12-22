@@ -311,7 +311,7 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 		final float lfo2Val = lfo2.bufferedValueAt(0);
 		final float tmv = lfo.turing;
 		final float env2v = env2Val;
-		final float pressure = P.CHANNEL_PRESSURE;
+		final float pressure = src[ModMatrix.C_PRESS];
 		final float kn = keyNorm;
 		final float nv = noteVelocity;
 		final float wh = P.VAL[P.MOD_WHEEL];

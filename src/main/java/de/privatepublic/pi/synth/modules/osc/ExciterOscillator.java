@@ -277,7 +277,7 @@ public class ExciterOscillator extends OscillatorBase implements IPitchBendRecei
 		final float lfo2Val = lfo2.bufferedValueAt(0);
 		final float tmv = lfo.turing; // Turing machine: control rate as LFO 2
 		final float env2v = env2Val;
-		final float pressure = P.CHANNEL_PRESSURE;
+		final float pressure = src[ModMatrix.C_PRESS];
 		final float kn = keyNorm;
 		final float wh = P.VAL[P.MOD_WHEEL];
 		// Pitch, exponential (P.PITCH_OCTAVES at full depth): LFO 1 and Env 1 per sample, the rest per chunk

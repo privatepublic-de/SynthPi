@@ -237,7 +237,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 	}
 
 	private static void setGlobalInputs(final LFO g) {
-		g.setVoice(LFO.rateDepths, P.MOD_ENV1_GLOBAL, P.MOD_ENV2_GLOBAL, P.KEY_NORM_GLOBAL, LFO.velocityNow);
+		g.setVoice(LFO.rateDepths, P.MOD_ENV1_GLOBAL, P.MOD_ENV2_GLOBAL, P.PRESSURE_GLOBAL, P.KEY_NORM_GLOBAL, LFO.velocityNow);
 		g.amount1 = P.MOD_AMOUNT_COMBINED;
 		g.amount2 = P.MOD2_AMOUNT_COMBINED;
 		g.turing = P.TURING_VOICE;
@@ -409,6 +409,9 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		// per-buffer rate (~375 Hz) — without changing the FX chain, which still runs
 		// once per audio buffer on the assembled stereo output.
 		clearStep();
+		float pressure = P.CHANNEL_PRESSURE;
+		for (int v = 0; v < P.POLYPHONY_MAX; v++) pressure = Math.max(pressure, voices[v].pressureStep());
+		P.PRESSURE_GLOBAL = pressure;
 		final int chunkLen = P.CONTROL_BUFFER_SIZE;
 		TempoClock.beginBuffer(); // MIDI clock: beat position for synced LFOs, loops, delay
 		for (int chunkStart = 0; chunkStart < nframes; chunkStart += chunkLen) {
@@ -726,6 +729,13 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		}
 	}
 	
+	/** Only a key that is down has pressure: a message after its note-off
+	 * would stay with the note (and its next voice). */
+	@Override
+	public void onKeyPressure(int note, float pressure) {
+		if (Key.isDown(note)) P.KEY_PRESSURE[note] = pressure;
+	}
+
 	@Override
 	public void onPedalUp() {
 //		log.debug("Killing notes");
@@ -782,6 +792,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		}
 
 		public static Key pressKey(int midiNo, AnalogSynthVoice voice, float velocity) {
+			P.KEY_PRESSURE[midiNo] = 0f;
 			final int slot = keyCount < MAX_KEYS ? keyCount++ : MAX_KEYS - 1;
 			final Key k = KEY_POOL[slot];
 			k.midiNoteNumber = midiNo;
@@ -792,6 +803,7 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		}
 
 		public static Key releaseKey(int midiNo) {
+			P.KEY_PRESSURE[midiNo] = 0f;
 			Key removek = null;
 			int removeIdx = -1;
 			for (int i = 0; i < keyCount; i++) {
@@ -821,6 +833,14 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 
 		public static void releaseAll() {
 			keyCount = 0;
+			java.util.Arrays.fill(P.KEY_PRESSURE, 0f);
+		}
+
+		public static boolean isDown(int midiNo) {
+			for (int i = 0; i < keyCount; i++) {
+				if (KEY_POOL[i].midiNoteNumber == midiNo) return true;
+			}
+			return false;
 		}
 
 		public static int pressedKeyCount() {

@@ -551,7 +551,7 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 			final boolean[] syncOnFrameBuffer, final float[] am_buffer,
 			final float[] modEnvBuf, final float[] outBuf) {
 		// Hoist all P.* reads at chunk boundary.
-		final float channelPressure = P.CHANNEL_PRESSURE;
+		final float channelPressure = src[ModMatrix.C_PRESS];
 		final float modAmount = lfo.amount1;
 		// LFO 2: its amount times each depth, hoisted
 		final float mod2Amount = lfo.amount2;
@@ -637,7 +637,7 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 			final boolean[] syncOnFrameBuffer, final float[] am_buffer,
 			final float[] modEnvBuf, final float[] outBuf) {
 		// Hoist
-		final float channelPressure = P.CHANNEL_PRESSURE;
+		final float channelPressure = src[ModMatrix.C_PRESS];
 		final float wh = P.VAL[P.MOD_WHEEL];
 		final float modAmount = lfo.amount1;
 		// LFO 2: its amount times each depth, hoisted

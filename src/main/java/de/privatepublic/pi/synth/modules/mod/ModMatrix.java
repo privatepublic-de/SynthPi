@@ -391,16 +391,16 @@ public final class ModMatrix {
 	}
 
 	/** Row {@code r} (× W) summed in the grid's source order, plus
-	 * the newer sources: the LFOs with their amounts, the wheel and pressure
-	 * as they are now. */
+	 * the newer sources: the LFOs with their amounts, the wheel
+	 * as it is now. */
 	public static float rowSum(final float[] d, final int r, final float lfo, final float lfo2, final float env1,
-			final float env2, final float velocity, final float key, final float turing) {
+			final float env2, final float pressure, final float velocity, final float key, final float turing) {
 		return lfo * d[r + C_LFO1]
 			+ lfo2 * d[r + C_LFO2]
 			+ env1 * d[r + C_ENV1]
 			+ env2 * d[r + C_ENV2]
 			+ P.VAL[P.MOD_WHEEL] * d[r + C_WHEEL]
-			+ P.CHANNEL_PRESSURE * d[r + C_PRESS]
+			+ pressure * d[r + C_PRESS]
 			+ velocity * d[r + C_VEL]
 			+ key * d[r + C_KEY]
 			+ turing * d[r + C_TURING]
@@ -446,7 +446,7 @@ public final class ModMatrix {
 		v[S_LFO1] = (1f - LFO.GLOBAL.bufferedValueAt(0)) * .5f;
 		v[S_LFO2] = (1f - LFO.GLOBAL2.bufferedValueAt(0)) * .5f;
 		v[S_WHEEL] = P.VAL[P.MOD_WHEEL];
-		v[S_PRESS] = P.CHANNEL_PRESSURE;
+		v[S_PRESS] = P.PRESSURE_GLOBAL;
 		v[S_TURING] = (P.TURING_GLOBAL + 1f) * .5f;
 		vi[S_LFO1] = 1f - v[S_LFO1];
 		vi[S_LFO2] = 1f - v[S_LFO2];
@@ -459,7 +459,7 @@ public final class ModMatrix {
 		sg[C_LFO1] = LFO.GLOBAL.bufferedValueAt(0) * P.VAL[P.MOD_AMOUNT_BASE];
 		sg[C_LFO2] = LFO.GLOBAL2.bufferedValueAt(0) * P.VAL[P.LFO2_AMOUNT_BASE];
 		sg[C_WHEEL] = P.VAL[P.MOD_WHEEL];
-		sg[C_PRESS] = P.CHANNEL_PRESSURE;
+		sg[C_PRESS] = P.PRESSURE_GLOBAL;
 		sg[C_TURING] = P.TURING_GLOBAL;
 	}
 

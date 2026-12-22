@@ -345,7 +345,7 @@ public class MidiHandler {
 			break;
 		case CC_RESET_ALL_CONTROLLERS:
 			P.resetPerformanceControllers();
-			P.CHANNEL_PRESSURE_TARGET = 0;
+			P.releasePressure();
 			ControlMessageDispatcher.INSTANCE.update(P.MOD_WHEEL);
 			releasePedal();
 			break;
@@ -521,6 +521,10 @@ public class MidiHandler {
 					}
 				} else if (command == ShortMessage.CHANNEL_PRESSURE) {
 					P.CHANNEL_PRESSURE_TARGET = data1 / 127f;
+				} else if (command == ShortMessage.POLY_PRESSURE) {
+					for (IMidiNoteReceiver rc : noteReceivers) {
+						rc.onKeyPressure(data1, data2 / 127f);
+					}
 				}
 			}
 		}

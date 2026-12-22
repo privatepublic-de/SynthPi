@@ -200,7 +200,7 @@ public final class ModView {
 		s.set(ENV1, v.env1Value());
 		s.set(ENV2, v.env2Value());
 		s.set(WHEEL, P.VAL[P.MOD_WHEEL]);
-		s.set(PRESS, P.CHANNEL_PRESSURE);
+		s.set(PRESS, v.pressureValue());
 		s.set(VEL, v.noteVelocity());
 		s.set(KEY, v.keyNorm());
 		s.set(TURING, v.turingValue());
@@ -511,7 +511,7 @@ public final class ModView {
 			final float g1 = LFO.GLOBAL.viewHz() > FAST_HZ ? LFO.GLOBAL.viewMiddle() : LFO.GLOBAL.bufferedValueAt(0);
 			final float g2 = LFO.GLOBAL2.viewHz() > FAST_HZ ? LFO.GLOBAL2.viewMiddle() : LFO.GLOBAL2.bufferedValueAt(0);
 			s.set(WHEEL, P.VAL[P.MOD_WHEEL]);
-			s.set(PRESS, P.CHANNEL_PRESSURE);
+			s.set(PRESS, P.PRESSURE_GLOBAL);
 			s.set(LFO1, -g1 * P.VAL[P.MOD_AMOUNT_BASE]);
 			s.set(LFO2, -g2 * P.VAL[P.LFO2_AMOUNT_BASE]);
 			s.set(TURING, P.TURING_GLOBAL);
@@ -520,7 +520,7 @@ public final class ModView {
 			via[LFO1] = (1 - g1) * .5f;
 			via[LFO2] = (1 - g2) * .5f;
 			via[WHEEL] = P.VAL[P.MOD_WHEEL];
-			via[PRESS] = P.CHANNEL_PRESSURE;
+			via[PRESS] = P.PRESSURE_GLOBAL;
 			via[TURING] = (P.TURING_GLOBAL + 1) * .5f;
 			s.via = via;
 			s.slots();

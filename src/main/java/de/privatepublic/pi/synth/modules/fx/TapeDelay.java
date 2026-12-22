@@ -70,7 +70,7 @@ public class TapeDelay extends DelayBase {
 				baseRate + baseRate*0.5f*(LFO.GLOBAL.bufferedValueAt(0) * P.VAL[P.MOD_AMOUNT_BASE] * ModMatrix.G[DT + ModMatrix.C_LFO1]
 					+ LFO.GLOBAL2.bufferedValueAt(0) * P.VAL[P.LFO2_AMOUNT_BASE] * ModMatrix.G[DT + ModMatrix.C_LFO2]
 					+ P.TURING_GLOBAL * ModMatrix.G[DT + ModMatrix.C_TURING])
-				+ baseRate*0.5f*P.CHANNEL_PRESSURE*ModMatrix.G[DT + ModMatrix.C_PRESS]
+				+ baseRate*0.5f*P.PRESSURE_GLOBAL*ModMatrix.G[DT + ModMatrix.C_PRESS]
 				+ baseRate*0.5f*P.VAL[P.MOD_WHEEL]*ModMatrix.G[DT + ModMatrix.C_WHEEL]));
 		final float mix = ModMatrix.global01(P.VAL[P.DELAY_WET], ModMatrix.G_DELAY_MIX);
 		final float wet = mix * mix; // v² (format 10; was v)

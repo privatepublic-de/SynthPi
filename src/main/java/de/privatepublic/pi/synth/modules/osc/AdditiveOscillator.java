@@ -326,7 +326,7 @@ public class AdditiveOscillator extends OscillatorBase implements IPitchBendRece
 		final float lfo2Val = lfo2.bufferedValueAt(0);
 		final float tmv = lfo.turing; // Turing machine: control rate as LFO 2
 		env2v = env2Val;
-		pressure = P.CHANNEL_PRESSURE;
+		pressure = src[ModMatrix.C_PRESS];
 		wheel = P.VAL[P.MOD_WHEEL];
 		// Pitch, exponential (P.PITCH_OCTAVES at full depth): LFO 1 and Env 1 per block, the rest per chunk
 		pitchBend = P.PITCH_BEND_FACTOR;

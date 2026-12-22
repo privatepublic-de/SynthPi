@@ -364,6 +364,22 @@ public class P {
 	public static float CHANNEL_PRESSURE = 0;
 	/** Raw target for channel pressure; smoothed into {@link #CHANNEL_PRESSURE} by {@link #interpolate()}. */
 	public static float CHANNEL_PRESSURE_TARGET = 0;
+	/** Polyphonic aftertouch: each held key's own pressure, 0..1, raw, from the
+	 * MIDI thread; 0 for a key that is up. A voice takes its key's, smoothed, or
+	 * the channel's, whichever is higher (AnalogSynthVoice.pressureStep). */
+	public static final float[] KEY_PRESSURE = new float[128];
+	/** the share of its way a pressure goes per audio buffer */
+	public static final float PRESSURE_COEF = 0.25f;
+	/** What everything there is once (FX, the global LFOs) reads as Pressure: the
+	 * channel's, or the hardest pressed key's if that is higher. Set by the
+	 * audio thread at each buffer's start (AnalogSynth.process). */
+	public static float PRESSURE_GLOBAL = 0;
+
+	/** No key is pressed into the keyboard any more, whatever a lost message says. */
+	public static void releasePressure() {
+		CHANNEL_PRESSURE_TARGET = 0;
+		java.util.Arrays.fill(KEY_PRESSURE, 0f);
+	}
 	/** Last-active-voice snapshot of mod envelope 1 output, for global LFO rate modulation. */
 	public static float MOD_ENV1_GLOBAL = 0f;
 	/** Last-active-voice snapshot of mod envelope 2 output, for global LFO rate modulation. */
@@ -2068,9 +2084,8 @@ public class P {
 		ModMatrix.step();
 		// Smooth CHANNEL_PRESSURE toward its target. One-pole low-pass (per audio
 		// buffer ~= 375 Hz at default settings) to take the edge off MIDI 7-bit
-		// staircase. Only matters once Phase 5 wires CHANNEL_PRESSURE into the
-		// modulation matrix; until then it's an inert state update.
-		CHANNEL_PRESSURE += (CHANNEL_PRESSURE_TARGET - CHANNEL_PRESSURE) * 0.25f;
+		// staircase (each voice smooths its key's the same way, pressureStep).
+		CHANNEL_PRESSURE += (CHANNEL_PRESSURE_TARGET - CHANNEL_PRESSURE) * PRESSURE_COEF;
 	}
 	
 	
