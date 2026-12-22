@@ -20,6 +20,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import de.privatepublic.pi.synth.AppWindow;
+import de.privatepublic.pi.synth.FancyParam;
 import de.privatepublic.pi.synth.P;
 import de.privatepublic.pi.synth.SynthPiAudioClient;
 import de.privatepublic.pi.synth.modules.osc.WaveTables;
@@ -33,6 +34,7 @@ public class JettyWebServerInterface {
 	private static final String SOCKET_PATH = "/oscsocket";
 	private static final String STATUS_PATH = "/status";
 	private static final String WAVESETS_PATH = "/wavesets.json";
+	private static final String TEXTS_PATH = "/value-texts.json";
 	private static JettyWebServerInterface INSTANCE;
 
 	public static void init() {
@@ -141,6 +143,21 @@ public class JettyWebServerInterface {
 				response.getHeaders().put(HttpHeader.CONTENT_TYPE, "application/json");
 				response.getHeaders().put(HttpHeader.CONTENT_LENGTH, bytes.length);
 				response.getHeaders().put(HttpHeader.CACHE_CONTROL, "no-cache");
+				response.write(true, ByteBuffer.wrap(bytes), callback);
+				return true;
+			}
+			if (target.equals(TEXTS_PATH)) {
+				// every value a fader can show, for its fine scale (fader.js)
+				final String path = Request.extractQueryParameters(request).getValue("path");
+				final int index = path == null ? -1 : java.util.Arrays.asList(P.OSC_PATH).indexOf(path);
+				if (index < 0) {
+					Response.writeError(request, response, callback, 404, "No such parameter");
+					return true;
+				}
+				final byte[] bytes = FancyParam.textsJson(index).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+				response.getHeaders().put(HttpHeader.CONTENT_TYPE, "application/json");
+				response.getHeaders().put(HttpHeader.CONTENT_LENGTH, bytes.length);
+				response.getHeaders().put(HttpHeader.CACHE_CONTROL, "no-store");
 				response.write(true, ByteBuffer.wrap(bytes), callback);
 				return true;
 			}

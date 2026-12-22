@@ -1467,6 +1467,32 @@ body.notestrip-open .page[data-page="fx"] .mod {
 .drag-bubble .db-fine[hidden] {
   display: none;
 }
+/* fine control's ruler beside the fader (fader.js fineScale) and the pointer
+   on it, level with the finger: under the bubble, no transition */
+.fine-scale,
+.fine-pointer {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 399;
+  pointer-events: none;
+}
+.fine-scale[hidden],
+.fine-pointer[hidden] {
+  display: none;
+}
+.fine-pointer {
+  width: 16px; /* fader.js POINTER */
+  height: 6px;
+  margin-top: -3px;
+  background: var(--color);
+  box-shadow: 0 0 0 2px var(--plate);
+}
+.fine-pointer.horiz {
+  width: 6px;
+  height: 16px;
+  margin: 0 0 0 -3px;
+}
 /* stepped faders (data-steps): a tick where the cap's centre sits at each
    step, across the track and over the fill, under the cap */
 .tf-tick {

@@ -70,6 +70,9 @@ const FINE = [
 	[FINE_FAR, 1 / 8, "×⅛"],
 	[FINE_NEAR, 1 / 4, "×¼"],
 ];
+// back to the faster zone only this far inside its border, so a finger
+// resting on the border doesn't flip between the two
+const FINE_HOLD = 6;
 // WebKit (cog on the Pi) turns a touch drag that runs off the fader into
 // wheel events, which moved the fader against the drag (down past the bottom
 // raised it). Wheel input is ignored while a touch is down and for
@@ -141,6 +144,7 @@ const dragBubble = {
 		// the page's colour (--color is set on the page, the bubble is on the body)
 		this.el.style.setProperty("--color", getComputedStyle(fader.el).getPropertyValue("--color"));
 		this.name.textContent = fader.labelEl.textContent;
+		this.keep = null;
 		this.text(fader.capValue());
 		this.fine("");
 		this.el.hidden = false;
@@ -148,7 +152,10 @@ const dragBubble = {
 		return true;
 	},
 	text(t) {
+		if (this.value.textContent === t) return;
 		this.value.textContent = t;
+		// a wider text grows over the fine scale: place it again
+		if (this.keep) this.move(this.at, this.keep);
 	},
 	/** the fine control's speed ("×¼"), "" at full speed */
 	fine(t) {
@@ -157,8 +164,14 @@ const dragBubble = {
 		this.fineEl.textContent = t;
 		this.fineEl.hidden = !t;
 	},
-	/** above the finger, kept on screen; beside it where there's no room above */
-	move(e) {
+	/** above the finger, kept on screen; beside it where there's no room above;
+	 * clear of the fine scale (keep: where that is) while it shows, on the
+	 * track's other side where the screen's edge leaves no room; only over a
+	 * horizontal fader at the top of the screen it covers some of the scale,
+	 * beside the pointer */
+	move(e, keep = null) {
+		this.at = e;
+		this.keep = keep;
 		const w = this.el.offsetWidth;
 		const h = this.el.offsetHeight;
 		const gap = 56; // clears a fingertip
@@ -168,6 +181,15 @@ const dragBubble = {
 			y = Math.max(4, e.clientY - h / 2);
 			x = e.clientX + gap / 2 + w < innerWidth ? e.clientX + gap / 2 : e.clientX - gap / 2 - w;
 		}
+		if (keep) {
+			if (!keep.horiz && keep.out > 0) {
+				x = Math.max(x, keep.far + 8);
+				if (x + w > innerWidth - 4) x = keep.other - 8 - w;
+			} else if (!keep.horiz) {
+				x = Math.min(x, keep.far - 8 - w);
+				if (x < 4) x = keep.other + 8;
+			} else if (keep.out > 0) y = Math.max(4, keep.track - 10 - h); // finger under the fader: over it
+		}
 		x = Math.min(Math.max(4, x), innerWidth - w - 4);
 		this.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
 	},
@@ -176,11 +198,213 @@ const dragBubble = {
 	},
 };
 
+const UNITS = { s: 1000, k: 1000, kHz: 1000 }; // against ms and Hz
+const NOTES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+
+/** the number a value's text stands for, null for a name ("Off", "1/8T");
+ * cents: ¢ as a share of a semitone (a pitch depth changes to st) */
+function numberOf(text, mix, cents) {
+	const note = /^([A-G]♯?)(-?\d+)$/.exec(text);
+	if (note) return NOTES.indexOf(note[1]) + 12 * Number(note[2]);
+	const m = /^(?:[↑↓] )?([+\-−×÷]*)(\d+(?:\.\d+)?)\s*([^\d\s/:]*)$/.exec(mix ? text.split(/[/:]/)[0] : text);
+	if (!m) return null;
+	const x = Number(m[2]) * (UNITS[m[3]] || (cents && m[3] === "¢" ? 0.01 : 1));
+	return /[-−]/.test(m[1]) ? -x : x;
+}
+
+/** a value's text as short as the fine scale's numbers: "1.50 s" → "1.5s",
+ * "200 Hz" → "200" */
+function shortText(text) {
+	const m = /^(?:[↑↓] )?([+\-−×÷]*)(\d+)(\.\d+)?\s*(s|k|kHz)?(?: ?(?:Hz|ms|%|¢|st|steps))?$/.exec(text);
+	return m ? m[1] + m[2] + (m[3] || "").replace(/\.?0+$/, "") + (m[4] ? m[4][0] : "") : text;
+}
+
+/** the steps a scale may count in, each a multiple of the one before */
+const DECADES = [];
+for (let k = -2; k < 5; k++) DECADES.push(10 ** k, 5 * 10 ** k);
+const SEMITONES = [0.01, 0.05, 0.1, 0.5, 1, 6, 12, 24];
+
+/**
+ * The marks (sorted by .at, a screen position; .x their numbers) that fit
+ * with gap px between them. Each stretch counts in the smallest step (1, 5,
+ * 10, 50 … or semitones, octaves) that leaves the gap there, as on a slide
+ * rule: curved faders are dense at one end. The ends and the centre always.
+ */
+function thinned(marks, gap, steps) {
+	const keep = [];
+	const last = marks.length - 1;
+	marks.forEach((m, i) => {
+		let rank = m.rest || i === 0 || i === last ? 99 : 0;
+		if (!rank && m.x !== null) {
+			// how fast the numbers run here
+			const [a, b] = [marks[i - 1], marks[i + 1]];
+			const slope = Math.abs((b.x ?? m.x) - (a.x ?? m.x)) / (b.at - a.at);
+			const on = (step) => Math.abs(m.x / step - Math.round(m.x / step)) < 1e-4;
+			const k = steps.findIndex((step) => step >= slope * gap);
+			if (k < 0 || !on(steps[k])) return;
+			rank = 1;
+			while (k + rank < steps.length && on(steps[k + rank])) rank++;
+		}
+		// where the step changes two may still crowd: the rounder one stays
+		while (keep.length && m.at - keep[keep.length - 1].at < gap - 1) {
+			if (keep[keep.length - 1].rank >= rank) return;
+			keep.pop();
+		}
+		keep.push({ ...m, rank });
+	});
+	return keep;
+}
+
+/**
+ * The fine scale: while the finger moves a fader slowly (FINE), a ruler
+ * stands beside the track on the finger's side, drawn as large as the finger
+ * moves (twice as large at ×⅛ as at ×¼). It has a tick for every value the
+ * fader can show and none between them (semitones, ms, a depth's 0.1 steps:
+ * TouchFader._loadMarks), some of them long and numbered; where they'd crowd
+ * only the round ones. The centre is a bold line. A notch in the colour
+ * marks where the drag started; in the ×¼ zone a dashed line, labelled,
+ * marks where ×⅛ begins. The ruler stands still under the moving finger,
+ * only its pointer moves, from value to value (a transform): the canvas is
+ * drawn on a zone change and where a detent takes the value, not per move (Pi
+ * repaints cost audio). One for all faders, on the body in screen px, like the
+ * bubble; with two faders dragged at once it stays with the first that needs
+ * it (owner), or their moves would redraw it in turns.
+ */
+const RULE_GAP = 2; // between the cap's edge and the ruler
+const ruleWidth = (horiz) => (horiz ? 34 : 46); // the numbers stand beside the ticks, or under them
+const POINTER = 16; // the pointer's length (fader.css .fine-pointer)
+const fineScale = {
+	el: null,
+	owner: null, // the fader it shows for, null: hidden
+	/** out: +1 right of / under the track, -1 left of / above it */
+	show(fader, e, out) {
+		if (this.owner && this.owner !== fader) return;
+		if (!this.el) {
+			this.el = document.createElement("canvas");
+			this.el.className = "fine-scale";
+			this.pointer = document.createElement("div");
+			this.pointer.className = "fine-pointer";
+			for (const el of [this.el, this.pointer]) {
+				el.setAttribute("aria-hidden", "true");
+				document.body.appendChild(el);
+			}
+		}
+		const { horiz, scale, marks } = fader;
+		const at = horiz ? e.clientX : e.clientY; // the finger along the fader
+		// the way pos grows on the screen, and where pos 0 lies
+		const dir = (fader.mix ? -1 : 1) * (horiz ? 1 : -1);
+		const zero = at - dir * fader._hand(fader.pos);
+		const track = fader.side[out > 0 ? 1 : 0];
+		if (!this.owner || out !== this.out || scale !== this.scale || marks !== this.marks || Math.abs(zero - this.zero) > 1) {
+			Object.assign(this, { out, scale, zero, marks, dir });
+			this.rect = {
+				horiz, out, track,
+				far: track + out * (fader.ruleAt + ruleWidth(horiz)), // the ruler's outer edge
+				other: fader.side[out > 0 ? 0 : 1] - out * fader.ruleAt, // past the cap on the track's other side
+			};
+			this._draw(fader, track);
+		}
+		// over the ticks, not the numbers: the side away from the fingertip
+		const near = out > 0 ? track + fader.ruleAt : track - fader.ruleAt - POINTER;
+		const on = this._along(fader, fader._markPos(fader.value));
+		const [x, y] = horiz ? [on, near] : [near, on];
+		this.pointer.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+		if (!this.owner) {
+			this.el.hidden = this.pointer.hidden = false;
+			this.owner = fader;
+		}
+	},
+	hide(fader) {
+		if (this.owner !== fader) return;
+		this.el.hidden = this.pointer.hidden = true;
+		this.owner = null;
+	},
+	/** a finger pos on the screen */
+	_along(fader, pos) {
+		return this.zero + this.dir * fader._hand(pos);
+	},
+	_draw(fader, track) {
+		const { horiz, steps, scale } = fader;
+		const { out } = this;
+		const style = getComputedStyle(fader.el);
+		const css = (name) => style.getPropertyValue(name).trim();
+		// something off (an idle slot, a filter) has a colour too dark for a thin mark
+		const own = css("--color");
+		const color = own && own !== css("--unlit") ? own : css("--ink");
+		this.pointer.classList.toggle("horiz", horiz);
+		this.pointer.style.setProperty("--color", color);
+		const screen = horiz ? innerWidth : innerHeight;
+		const wide = FINE_FAR + 18; // across: the track's edge to the ×⅛ border's label
+		const [w, h] = horiz ? [screen, wide] : [wide, screen];
+		const dpr = devicePixelRatio || 1;
+		this.el.width = Math.round(w * dpr); // clears it
+		this.el.height = Math.round(h * dpr);
+		this.el.style.width = `${w}px`;
+		this.el.style.height = `${h}px`;
+		const near = Math.round(out > 0 ? track : track - wide);
+		this.el.style.transform = horiz ? `translate(0, ${near}px)` : `translate(${near}px, 0)`;
+		const g = this.el.getContext("2d");
+		g.scale(dpr, dpr);
+		g.textAlign = "center";
+		g.textBaseline = "middle";
+		// a rectangle: a0..a1 px out from the track, s0..s1 along the screen
+		const box = (fill, a0, a1, s0, s1) => {
+			const a = out > 0 ? a0 : wide - a1;
+			g.fillStyle = fill;
+			if (horiz) g.fillRect(s0, a, s1 - s0, a1 - a0);
+			else g.fillRect(a, s0, a1 - a0, s1 - s0);
+		};
+		const write = (text, fill, a, s) => {
+			const across = out > 0 ? a : wide - a;
+			g.fillStyle = fill;
+			g.fillText(text, horiz ? s : across, horiz ? across : s);
+		};
+		const along = (pos) => this._along(fader, pos);
+		const [A0, A1] = [fader.ruleAt, fader.ruleAt + ruleWidth(horiz)];
+		const [s0, s1] = [along(0), along(steps ? fader.travel : fader.span)].sort((a, b) => a - b).map(Math.round);
+		box(css("--page-bg"), A0 - 3, A1 + 3, s0 - 5, s1 + 5);
+		box(css("--line"), A0, A1, s0 - 2, s1 + 2);
+		box(css("--plate"), A0 + 2, A1 - 2, s0, s1);
+		const [ink, inkDim, inkOff] = [css("--ink"), css("--ink-dim"), css("--ink-off")];
+		if (this.marks) {
+			const marks = this.marks.map((m) => ({ ...m, at: along(m.pos) })).sort((a, b) => a.at - b.at);
+			const tick = (m, len, thick, fill) => {
+				const s = Math.round(m.at - thick / 2);
+				if (s > -thick && s < screen) box(fill, A0 + 2, A0 + 2 + len, s, s + thick);
+			};
+			for (const m of thinned(marks, 5, fader.markSteps)) tick(m, m.rank > 1 ? 8 : 6, 1, inkDim);
+			g.font = `11px ${css("--font-cond")}`;
+			const room = horiz ? 40 : A1 - A0 - 18;
+			const width = (m) => g.measureText(shortText(m.text)).width;
+			for (const m of thinned(marks, horiz ? 40 : 14, fader.markSteps)) {
+				tick(m, m.rest ? 14 : 10, m.rest ? 4 : 2, ink);
+				const half = horiz ? width(m) / 2 : 6;
+				if (width(m) > room) continue;
+				// inside the ruler: an end's number would stick out
+				const s = Math.min(Math.max(m.at, s0 + half + 2), s1 - half - 2);
+				if (s > -20 && s < screen + 20) write(shortText(m.text), ink, horiz ? A1 - 9 : A0 + 15 + room / 2, s);
+			}
+		}
+		// where the drag started: a notch from the outer edge
+		const from = Math.round(along(fader._markPos(fader.from)));
+		box(color, A1 - 4, A1 + 3, from - 3, from + 3);
+		if (scale !== FINE[0][1]) {
+			const [b0, b1] = [Math.max(s0, 0), Math.min(s1, screen)];
+			for (let s = b0; s < b1; s += 12) box(inkOff, FINE_FAR - 1, FINE_FAR + 1, s, Math.min(s + 6, b1));
+			// its name, at the top (left) end of what shows
+			const [tw, th] = horiz ? [20, 34] : [34, 20]; // across, along
+			box(css("--plate"), FINE_FAR - tw / 2, FINE_FAR + tw / 2, b0 + 4, b0 + 4 + th);
+			g.font = `13px ${css("--font-cond")}`;
+			write(FINE[0][2], inkDim, FINE_FAR, b0 + 4 + th / 2);
+		}
+	},
+};
+
 /**
  * Touch fader, vertical; .horiz: horizontal (left = 0). Drag is relative (moves from the current value, the
  * first touch never jumps; past an end it holds until the finger comes back);
  * double-tap resets to centre (bipolar) or 0; the finger beside the fader
- * moves it slower (fine control, FINE), and the small twitch of a lifting
+ * moves it slower (fine control, FINE, with a ruler: fineScale), and the small twitch of a lifting
  * finger is taken back (lift-off settle, LIFT_MS); the
  * mouse wheel (desktop) moves it in 0..127 steps, with Shift one at a time.
  * data-push-return (the pitch wheels: the keyboard row, the note strip): springs back
@@ -371,7 +595,14 @@ class TouchFader {
 		this.fineOn = !this.pushReturn && !(e.pointerType === "mouse" && document.body.classList.contains("desk"));
 		const r = this.track.getBoundingClientRect(); // screen px, zoom included
 		this.side = this.horiz ? [r.top, r.bottom] : [r.left, r.right];
+		// where the fine scale starts beside the track: past the cap's overhang
+		const cap = this.cap.getBoundingClientRect();
+		this.ruleAt = RULE_GAP + Math.round(Math.max(0, this.horiz ? r.top - cap.top : r.left - cap.left));
 		this.scale = 1;
+		this.out = 0; // the finger's side of the track: 1 right / under, -1 left / above
+		this.from = this.value;
+		this.marks = null; // the values it can show, asked for when fine control starts
+		this.marksAsked = false;
 		// recent moves for the settle: time, raw finger travel so far, value after it
 		this.hist = [[now, 0, this.value]];
 		this.travelled = 0;
@@ -382,14 +613,118 @@ class TouchFader {
 		if (!this.fineOn) return 1;
 		const c = this.horiz ? e.clientY : e.clientX;
 		const d = Math.max(this.side[0] - c, c - this.side[1], 0);
-		for (const [at, scale, text] of FINE) {
-			if (d > at) {
-				if (this.bubble) dragBubble.fine(text);
-				return scale;
+		if (d) this.out = c > this.side[1] ? 1 : -1;
+		const zone = FINE.find(([at, scale]) => d > at - (this.scale <= scale ? FINE_HOLD : 0));
+		if (this.bubble) dragBubble.fine(zone ? zone[2] : "");
+		this.scale = zone ? zone[1] : 1;
+		return this.scale;
+	}
+
+	/** the stretches of the finger's range: length, and whether the value holds there */
+	_stretches() {
+		if (this.steps) return [[this.travel, false]];
+		const ends = [END_DETENT, true];
+		if (!this.mid) return [ends, [this.travel, false], ends];
+		return [ends, [this.travel / 2, false], [this.mid, true], [this.travel / 2, false], ends];
+	}
+
+	/** finger travel from pos 0 to pos at the speed now: slow where the value
+	 * moves; the detents keep their size, stretched they'd be dead ways of up
+	 * to 80 px */
+	_hand(pos) {
+		if (pos <= 0) return pos / this.scale;
+		let h = 0;
+		for (const [len, holds] of this._stretches()) {
+			const speed = holds ? 1 : this.scale;
+			if (pos <= len) return h + pos / speed;
+			h += len / speed;
+			pos -= len;
+		}
+		return h + pos / this.scale;
+	}
+
+	/** _hand backwards */
+	_unhand(h) {
+		if (h <= 0) return h * this.scale;
+		let pos = 0;
+		for (const [len, holds] of this._stretches()) {
+			const speed = holds ? 1 : this.scale;
+			if (h <= len / speed) return pos + h * speed;
+			h -= len / speed;
+			pos += len;
+		}
+		return pos + h * this.scale;
+	}
+
+	/** Finds the values this fader can show, for the fine scale: its texts
+	 * over the whole range, from the synth where that names them
+	 * (/value-texts.json, asked once a drag: a Sync or Type changes them). */
+	async _loadMarks() {
+		if (this.marksAsked) return;
+		this.marksAsked = true;
+		const drag = this.hist;
+		let runs = []; // [from value, text]
+		if (this.serverLabel) {
+			try {
+				const t = await (await fetch(`/value-texts.json?path=${encodeURIComponent(this.path)}`)).json();
+				runs = t.from.map((v, k) => [v, formatLabel(t.text[k])]);
+			} catch (_e) {
+				return; // the ruler stays without ticks
+			}
+			if (this.hist !== drag) return; // released meanwhile
+		} else {
+			const n = 2048;
+			for (let i = 0; i <= n; i++) {
+				const text = this._textOf(i / n);
+				if (!runs.length || runs[runs.length - 1][1] !== text) runs.push([i / n, text]);
 			}
 		}
-		if (this.bubble) dragBubble.fine("");
-		return 1;
+		const marks = [];
+		const mark = (v, from, to, text) => {
+			const rest = this.bipolar && from <= 0.5 && to > 0.5;
+			marks.push({ v: rest ? 0.5 : v, to, text, rest });
+		};
+		if (this.steps) {
+			// one per step, by the text at it
+			for (let i = 0; i < this.steps; i++) {
+				const v = i / (this.steps - 1);
+				let k = runs.length - 1;
+				while (k > 0 && runs[k][0] > v + 1e-6) k--;
+				mark(v, v, (i + 0.5) / (this.steps - 1), runs[k][1]);
+			}
+		} else {
+			// each text's middle; the ends at their ends. What only shows within
+			// half a step of an end can't be reached (_valueOf)
+			const lo = 1 / 254;
+			for (let k = 0; k < runs.length; k++) {
+				const from = runs[k][0];
+				const to = k + 1 < runs.length ? runs[k + 1][0] : 1 + 1e-6;
+				if ((k && to <= lo) || (to <= 1 && from >= 1 - lo)) continue;
+				mark(k === 0 ? 0 : to > 1 ? 1 : (from + to) / 2, from, to, runs[k][1]);
+			}
+		}
+		const semis = marks.some((m) => / st$/.test(m.text));
+		for (const m of marks) {
+			m.pos = this._inner(m.v);
+			m.x = numberOf(m.text, this.mix, semis);
+		}
+		this.markSteps = semis || marks.some((m) => /^[A-G]♯?-?\d+$/.test(m.text)) ? SEMITONES : DECADES;
+		this.marks = marks;
+	}
+
+	/** a value's place on the fine scale: the detents' inner edges at the
+	 * ends, the middle of the centre's */
+	_inner(v) {
+		if (this.steps) return this._posOf(v);
+		if (v <= 0) return END_DETENT;
+		if (v >= 1) return this.span - END_DETENT;
+		return this._posOf(v);
+	}
+
+	/** where the fine scale marks v: at the tick of the text it shows */
+	_markPos(v) {
+		const m = this.marks?.find((k) => v < k.to);
+		return m ? m.pos : this._inner(v);
 	}
 
 	/** the value to keep on release: the one before a lift-off twitch */
@@ -414,7 +749,6 @@ class TouchFader {
 		if (!this.active) return;
 		const dir = this.mix ? -1 : 1; // mix: up = towards the first source (0)
 		const c = this._coord(e);
-		if (this.bubble) dragBubble.move(e);
 		const step = Math.abs(c - this.last);
 		this.moved += step;
 		this.travelled += step;
@@ -422,7 +756,8 @@ class TouchFader {
 		// value only leaves the end once the finger is back where it got
 		// there. A clamped pos turned any jitter beyond the end (the panel
 		// edge, a finger rolling) straight into movement off the end.
-		this.pos += dir * (c - this.last) * this._fineScale(e);
+		const by = dir * (c - this.last);
+		this.pos = this._fineScale(e) === 1 ? this.pos + by : this._unhand(this._hand(this.pos) + by);
 		this.last = c;
 		const v = this._valueOf(this.pos);
 		if (this.fineOn) {
@@ -431,7 +766,17 @@ class TouchFader {
 			// keep what the settle looks back on, and a little more
 			while (h.length > 2 && h[1][0] < h[h.length - 1][0] - LIFT_MS - SETTLE_MS - 50) h.shift();
 		}
-		if (v === this.value) return;
+		if (v !== this.value) this._arrive(v);
+		if (!this.bubble) return;
+		if (this.scale < 1) {
+			this._loadMarks();
+			fineScale.show(this, e, this.out);
+		} else fineScale.hide(this);
+		dragBubble.move(e, fineScale.owner === this ? fineScale.rect : null);
+	}
+
+	/** the drag reached another value */
+	_arrive(v) {
 		// arriving at an end (or the centre) snaps into its detent: leaving it
 		// takes the whole detent's travel, however briefly the finger got there
 		if (this.steps) {
@@ -450,7 +795,10 @@ class TouchFader {
 		window.removeEventListener("pointermove", this._onMove, true);
 		window.removeEventListener("pointerup", this._onEnd, true);
 		window.removeEventListener("pointercancel", this._onEnd, true);
-		if (this.bubble) dragBubble.hide();
+		if (this.bubble) {
+			dragBubble.hide();
+			fineScale.hide(this);
+		}
 		this.bubble = false;
 		const tap = this.moved < TAP_SLOP && performance.now() - this.downAt < TAP_GAP_MS;
 		this.lastTap = tap ? performance.now() : 0;
@@ -549,21 +897,23 @@ class TouchFader {
 		}
 		this.el.setAttribute("aria-valuenow", String(Math.round(127 * v)));
 		if (this.serverLabel) return this._valueText();
+		this.cap.textContent = this._textOf(v);
+		if (this.bipolar && isDepth(this.path)) this.capText = depthLabel(this.path, v); // with its unit: bubble, aria
+		this._valueText();
+	}
+
+	/** the cap's text for a value the synth doesn't name */
+	_textOf(v) {
 		if (this.mix) {
 			const p = Math.round(v * 100);
-			this.cap.textContent = `${100 - p}:${p}`;
-		} else if (this.bipolar && isDepth(this.path)) {
-			this.cap.textContent = depthText(this.path, v); // as the engine applies it
-			this.capText = depthLabel(this.path, v); // with its unit: bubble, aria
-		} else if (this.bipolar && curvedText(this.path, v) !== null) {
-			this.cap.textContent = curvedText(this.path, v); // Env Amount, Stretch
-		} else if (this.bipolar) {
-			const p = Math.round((v - 0.5) * 200);
-			this.cap.textContent = p > 0 ? `+${p}` : `${p}`;
-		} else {
-			this.cap.textContent = Math.round(127 * v);
+			return `${100 - p}:${p}`;
 		}
-		this._valueText();
+		if (!this.bipolar) return String(Math.round(127 * v));
+		if (isDepth(this.path)) return depthText(this.path, v); // as the engine applies it
+		const curved = curvedText(this.path, v); // Env Amount, Stretch
+		if (curved !== null) return curved;
+		const p = Math.round((v - 0.5) * 200);
+		return p > 0 ? `+${p}` : `${p}`;
 	}
 
 	/** draws its value again: a slot's depth reads in other units on another target */

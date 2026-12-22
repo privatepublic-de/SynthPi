@@ -336,7 +336,36 @@ public class FancyParam {
 	}
 
 	public static String valueOf(int paramindex) {
-		final float value = P.TARGET_VAL[paramindex];
+		return valueOf(paramindex, P.TARGET_VAL[paramindex]);
+	}
+
+	/** Every text a fader can show, for the fine scale's ticks (fader.js
+	 * fineScale): {"from": [value, ...], "text": [...]}, each text from its
+	 * value up to the next one's. As the switches (Sync, a Type) are set now. */
+	public static String textsJson(final int paramindex) {
+		final int n = 2048;
+		final org.json.JSONArray from = new org.json.JSONArray();
+		final org.json.JSONArray text = new org.json.JSONArray();
+		String last = null;
+		for (int i = 0; i <= n; i++) {
+			final float v = i / (float) n;
+			final String t = valueOf(paramindex, v);
+			if (t.equals(last)) continue;
+			// where between the two samples it changes
+			float lo = i == 0 ? v : v - 1f / n, hi = v;
+			for (int k = 0; k < 8 && lo < hi; k++) {
+				final float mid = (lo + hi) / 2;
+				if (valueOf(paramindex, mid).equals(last)) lo = mid; else hi = mid;
+			}
+			from.put(Math.round(hi * 1e6) / 1e6);
+			text.put(last = t);
+		}
+		return new org.json.JSONObject().put("from", from).put("text", text).toString();
+	}
+
+	/** the text for a value the parameter may not have now (synchronized: the
+	 * formats aren't thread-safe, and MIDI and web threads both come here) */
+	public static synchronized String valueOf(final int paramindex, final float value) {
 		if (P.isSlotParam(paramindex)) {
 			return slotValue(paramindex, value);
 		}
@@ -345,7 +374,7 @@ public class FancyParam {
 		switch (paramindex) {
 		case P.OSC1_TUNING:
 		case P.OSC2_TUNING:
-			result = Math.round(P.VALC[paramindex]*24)+" st";
+			result = Math.round((value-.5f)*2*24)+" st";
 			break;
 		case P.MOD_RATE:
 		case P.LFO2_RATE:
@@ -353,7 +382,7 @@ public class FancyParam {
 				result = NoteValues.LABEL[NoteValues.lfoIndex(value)];
 				break;
 			}
-			calculatedVal = LFO.LOW_FREQ * (float)Math.pow(LFO.HI_FREQ / LFO.LOW_FREQ, P.VAL[paramindex]);
+			calculatedVal = LFO.LOW_FREQ * (float)Math.pow(LFO.HI_FREQ / LFO.LOW_FREQ, value);
 			if (calculatedVal < 10) {
 				result = FORMAT_FLOAT2.format(calculatedVal) + " Hz";
 			}
@@ -390,7 +419,7 @@ public class FancyParam {
 			break;
 		case P.MOD_LFO_TYPE:
 		case P.LFO2_TYPE:
-			result = LFO.WAVE_NAMES[(int)(P.VAL[paramindex]*LFO.WAVE_COUNT_CALC)];
+			result = LFO.WAVE_NAMES[(int)(value*LFO.WAVE_COUNT_CALC)];
 			break;
 		case P.FILTER1_FREQ:
 		case P.FILTER2_FREQ:
@@ -739,7 +768,7 @@ public class FancyParam {
 				result = NoteValues.LABEL[NoteValues.delayIndex(value)];
 				break;
 			}
-			float freq = 2000.0f*(.001f+.999f*P.VALX[paramindex]);
+			float freq = 2000.0f*(.001f+.999f*value*value*value*value);
 			millis = Math.round(freq);
 			if (millis<10) {
 				result = FORMAT_FLOAT2.format(freq) + " ms";
