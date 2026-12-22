@@ -154,7 +154,6 @@ function fillNote() {
 	const v = sheet.view;
 	const shown = sheet.rows.filter((r) => r.el.isConnected && r.el.closest(".modsheet"));
 	const silent = [1, 2].filter((c) => isMuted(c) && shown.some((r) => slots[r.n - 1].source === c));
-	shown.forEach((r) => r.el.classList.toggle("muted", isMuted(slots[r.n - 1].source)));
 	const names = silent.map(sourceName);
 	sheet.note.textContent = !names.length ? ""
 		: v.kind === "source" ? `${names[0]} Depth is 0 (MOD page): these routings do nothing.`

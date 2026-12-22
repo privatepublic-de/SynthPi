@@ -1695,243 +1695,179 @@ body:not([data-amp-mode="lpg"], [data-amp-mode="lp"]) .lpg-only .tf-why {
   opacity: 0.4;
 }
 /* ---- MTX: the 12 modulation slots (slotlist.js) ----------------------------
-   The Pi: two columns of six rows, slots 1–6 left. A row, two lines: its
-   number, Source → Target and ✕; the Depth, the Via and ↕ (Invert). An
-   empty slot is "+ Route" across it; a slot that plays nothing now (another
-   engine's control) is dimmed, still editable. No transitions. */
+   Two columns of six rows, slots 1–6 left. A row is one surface: its
+   Source → Target line as plain text, the Depth fader under it, a button as
+   tall as the row at its end (the via's name, or …). Nothing in it is boxed
+   but the fader's cap, its one patch of colour. The three buttons and the
+   fader fill the row without gaps, so the touch areas are larger than what
+   is drawn. No transitions. */
 .page.mtx {
-  --slot-h: 30px; /* a chip's height: the touch size */
   grid-template-columns: minmax(0, 1fr);
 }
 .slotlist {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: repeat(6, minmax(0, 1fr));
+  grid-template-rows: repeat(6, minmax(0, 72px));
   grid-auto-flow: column;
-  gap: var(--gap);
+  gap: 4px var(--gap);
   min-height: 0;
 }
 .mslot {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 4px;
+  --more-w: 66px;
+  display: grid;
+  /* the target starts at the fader's centre line */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--more-w);
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
-  padding: 0 6px;
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: 6px;
   outline: 2px solid transparent;
+  outline-offset: -2px;
 }
-.slot-l1,
-.slot-l2 {
+.fui .mslot > button {
   display: flex;
+  min-width: 0;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}
+:where(html:not(.touch-input)) .fui .mslot > button:hover {
+  background: var(--surface-hi);
+}
+.fui .mslot > .slot-name {
   align-items: center;
   gap: 5px;
-  min-width: 0;
-}
-.fui .slot-n {
-  flex: 0 0 22px;
-  height: 22px;
-  margin: 0;
-  padding: 0;
-  color: var(--ink-dim);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  font: inherit;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  cursor: default;
-}
-/* a dimmed row's number: ringed and at full ink, a tap tells why */
-.fui :is(.mslot.idle, .mslot.muted) .slot-n {
-  color: var(--ink);
-  border: 1px dashed var(--ink-dim);
-  cursor: pointer;
-}
-/* its touch area takes the row's height, not only the ring */
-.fui :is(.mslot.idle, .mslot.muted) .slot-n::before {
-  content: "";
-  position: absolute;
-  inset: -10px -5px;
-}
-.fui .slot-n {
-  position: relative;
-}
-/* the reason, over the Depth line (slotlist.js toggleWhy) */
-.mslot {
-  position: relative;
-}
-.slot-why {
-  position: absolute;
-  left: 6px;
-  right: 6px;
-  display: flex;
-  align-items: center;
-  padding: 0 8px;
-  color: var(--ink);
-  background: var(--surface-hi);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  font-size: 12px;
-  line-height: 1.15;
-  padding-block: 2px;
-  overflow: hidden;
-  cursor: pointer;
-}
-.slot-why[hidden] {
-  display: none;
-}
-.fui .slot-chip {
-  flex: 1 1 0;
-  min-width: 0;
-  height: var(--slot-h);
-  margin: 0;
-  padding: 0 8px;
-  color: var(--ink);
-  background: var(--surface-hi);
-  border: 1px solid transparent;
-  border-radius: 6px;
-  font: inherit;
-  font-size: 14px;
+  padding-left: 10px;
+  font-size: 15px;
   text-align: left;
   white-space: nowrap;
+}
+.slot-name > span {
   overflow: hidden;
   text-overflow: ellipsis;
-  cursor: pointer;
 }
-.fui .slot-tgt {
-  flex-grow: 1.2;
-}
-/* an idle slot names its target's engine: "Formant 1 · Additive" */
-.fui .mslot.idle .slot-tgt {
-  flex-grow: 1.6;
-  padding: 0 5px;
+/* why the slot is silent, beside the end that silences it; where it is
+   narrow it gives way before the name does */
+.slot-name > small {
+  flex: 0 1000 auto;
+  overflow: hidden;
+  color: var(--ink-off);
   font-size: 12px;
 }
-.fui .slot-tgt[data-engine] {
-  color: var(--eng);
-  border-color: color-mix(in srgb, var(--eng) 55%, transparent);
-}
-.slot-to {
-  flex: none;
-  color: var(--ink-off);
-  font-size: 13px;
-}
-.fui .slot-x,
-.fui .slot-inv {
-  flex: 0 0 34px;
-  height: var(--slot-h);
-  margin: 0;
-  padding: 0;
-  color: var(--ink-dim);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  font-size: 20px;
-  line-height: 1;
-  cursor: pointer;
-}
-.fui .slot-inv {
-  font-size: 16px;
-  border-color: var(--line);
-}
-.fui .slot-inv.on {
-  color: #1a1715;
-  background: var(--color);
-  border-color: var(--color);
-}
-.fui .slot-inv:disabled {
-  opacity: 0.3;
-  cursor: default;
-}
-.fui .slot-via {
-  flex: 0 0 34%;
-  font-size: 13px;
-}
-.fui .slot-via.none {
-  color: var(--ink-off);
-}
-/* the depth: a horizontal fader, its value on the cap, no name */
-.mslot .tf.horiz {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.mslot .tf.horiz label {
+.slot-name > small:empty,
+.slot-more > small:empty {
   display: none;
 }
-.mslot .tf.horiz .tf-track {
-  height: calc(var(--slot-h) - 6px);
+.fui .mslot > .slot-tgt {
+  padding-left: 0;
 }
-.mslot .tf.horiz .tf-cap {
-  line-height: calc(var(--slot-h) + 2px);
+.slot-src::after {
+  content: "→";
+  flex: none;
+  margin: 0 5px 0 auto;
+  color: var(--ink-off);
   font-size: 13px;
 }
-.mslot .tf.horiz .tf-mid,
-.modsheet .tf.horiz .tf-mid {
+.fui .mslot > .slot-tgt[data-engine] {
+  color: var(--eng);
+}
+.fui .mslot > .slot-more {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
+}
+.slot-more > small {
+  color: var(--ink-off);
+  font-size: 11px;
+}
+.fui .mslot > .slot-more.none {
+  color: var(--ink-off);
+  font-size: 20px;
+}
+/* the depth: a thin line to drag along, its value on the cap, no name. The
+   whole lower half of the row takes the finger */
+.mslot > .tf.horiz {
+  grid-column: 1 / span 2;
+  grid-row: 2;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 6px;
+}
+.mslot > .tf.horiz > label {
+  display: none;
+}
+.mslot > .tf.horiz .tf-track {
+  height: 6px;
+}
+.mslot > .tf.horiz .tf-cap {
+  top: 50%;
+  bottom: auto;
+  width: 56px;
+  height: 22px;
+  margin-top: -11px;
+  left: calc(var(--v, 0) * (100% - 56px));
+  font-size: 13px;
+  line-height: 22px;
+}
+.mslot > .tf.horiz .tf-mid {
   left: 50%;
   right: auto;
-  top: -3px;
-  bottom: -3px;
+  top: -4px;
+  bottom: -4px;
   width: 2px;
   height: auto;
   margin: 0 0 0 -1px;
 }
-.fui .slot-add {
+/* an empty slot: a quiet frame, a tap routes it; the next free one says
+   + Route in a clearer one */
+.fui .mslot > .slot-add,
+.fui .mslot.empty > :not(.slot-add) {
   display: none;
-  height: calc(var(--slot-h) + 8px);
-  margin: 0;
-  color: var(--ink-dim);
-  background: transparent;
-  border: 1px dashed var(--line);
-  border-radius: 6px;
-  font: inherit;
-  font-size: 14px;
-  cursor: pointer;
-}
-.mslot.empty > .slot-l1,
-.mslot.empty > .slot-l2 {
-  display: none;
-}
-.fui .mslot.empty > .slot-add {
-  display: block;
 }
 .mslot.empty {
   background: transparent;
-  border: 1px solid var(--surface);
+}
+.fui .mslot.empty > .slot-add {
+  display: flex;
+  grid-column: 1 / -1;
+  grid-row: 1 / span 2;
+  align-items: center;
+  justify-content: center;
+  color: transparent;
+  border: 1px solid var(--surface-hi);
+  font-size: 15px;
+}
+.fui .mslot.empty.next > .slot-add {
+  color: var(--ink-dim);
+  border-color: var(--line);
 }
 /* plays nothing now (another engine's control, an LFO at Depth 0): its
-   colour goes out, as a filter's that is off (--unlit), and its chips are
-   dashed outlines, as a label only silent sources reach. No fading: the
-   Pi's panel turned faded names into a blur, these stay legible. */
-.fui :is(.mslot.idle, .mslot.muted) {
+   colour goes out, as a filter's that is off (--unlit), and its names step
+   back. No fading: the Pi's panel turned faded names into a blur. */
+.fui .mslot.silent {
   --color: var(--unlit);
   --on-color: var(--ink);
 }
-.fui :is(.mslot.idle, .mslot.muted) .slot-chip {
-  color: var(--ink-dim);
-  background: transparent;
-  border: 1px dashed var(--line);
-}
-.fui :is(.mslot.idle, .mslot.muted) .slot-tgt[data-engine] {
-  color: color-mix(in srgb, var(--eng) 75%, var(--ink-dim));
-  border-color: color-mix(in srgb, var(--eng) 45%, transparent);
-}
-.fui :is(.mslot.idle, .mslot.muted) :is(.slot-to, .slot-x, .slot-inv) {
+.fui .mslot.silent > .slot-name,
+.fui .mslot.silent > .slot-more {
   color: var(--ink-off);
 }
-/* pointed at from the overview or a routing sheet's Open Matrix */
+/* pointed at from a routing sheet's Open Matrix */
 .mslot.pointed {
   outline-color: var(--color);
-}
-/* the Pi with the note strip open: the rows lose ~106 px */
-body.notestrip-open .page.mtx {
-  --slot-h: 26px;
-}
-body.notestrip-open .mslot {
-  gap: 2px;
 }
 
 /* the routing sheet's rows are slot rows: the end it was opened from left out */
@@ -1940,14 +1876,32 @@ body.notestrip-open .mslot {
   flex-direction: column;
   gap: 6px;
 }
+/* one end is the sheet's own, so a row is one line: the other end, the
+   Depth, the via */
 .modsheet .mslot {
-  --slot-h: 30px;
-  padding: 5px 6px;
+  grid-template-columns: 132px minmax(0, 1fr) var(--more-w);
+  grid-template-rows: 44px;
 }
-.modsheet:not(.by-src) .slot-tgt,
-.modsheet:not(.by-src) .slot-to,
-.modsheet.by-src .slot-src,
-.modsheet.by-src .slot-to {
+.modsheet .mslot > .tf.horiz {
+  grid-column: 2;
+  grid-row: 1;
+}
+.fui .modsheet .mslot > .slot-more {
+  grid-row: 1;
+}
+.fui .modsheet .mslot > .slot-name {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+  padding-left: 10px;
+}
+.modsheet .slot-name > span {
+  max-width: 100%;
+}
+.modsheet .slot-src::after,
+.fui .modsheet:not(.by-src) .mslot > .slot-tgt,
+.fui .modsheet.by-src .mslot > .slot-src {
   display: none;
 }
 .modsheet-sec {
@@ -1968,6 +1922,7 @@ body.notestrip-open .mslot {
 }
 .modsheet-chips-l {
   flex: 0 0 100%;
+  margin-top: 4px;
   color: var(--ink-dim);
   font-size: 13px;
 }
@@ -1998,7 +1953,7 @@ body.notestrip-open .mslot {
   font-size: 13px;
 }
 
-/* the picker: a source, a target or a via (slotlist.js pick) */
+/* the picker: a source, a target, a slot's options (slotlist.js) */
 .slotpick {
   display: none;
   position: fixed;
@@ -2108,6 +2063,32 @@ body.notestrip-open .mslot {
   border-radius: 6px;
   font: inherit;
   font-size: 13px;
+  cursor: pointer;
+}
+
+/* a slot's options */
+.slotpick-why {
+  margin-bottom: 8px;
+  color: var(--ink);
+  font-size: 14px;
+}
+.slotpick-hint {
+  align-self: center;
+  margin-left: 8px;
+  color: var(--ink-dim);
+  font-size: 13px;
+}
+.fui .slotpick-clear {
+  display: block;
+  height: 40px;
+  margin: 10px 0 0 90px;
+  padding: 0 16px;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 14px;
   cursor: pointer;
 }
 

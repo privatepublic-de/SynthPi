@@ -2,7 +2,7 @@
    many at a time as the window fits (fader.js deskGrid: up to 3 columns ×
    2 rows). Each pane has its own tabs; a page shows in one pane at a time
    (fader.js initTabs swaps them). Only the frame differs from the Pi:
-   panes, the keyboard row, mouse niceties and the matrix overview. */
+   panes, the keyboard row and mouse niceties. */
 
 body.fui.desk {
   --tabs-h: 40px;
@@ -104,133 +104,9 @@ body.fui.desk {
 }
 
 
-/* ---- MTX page: the slot list, the overview beside it (slotlist.js) ------ */
-/* The list in one column of twelve rows that scrolls; the overview: rows
-   the 14 sources, columns the targets in use, a cell a small depth bar. */
-.desk .page.mtx {
-  --slot-h: 28px;
-  grid-template-columns: minmax(330px, 1fr) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
-}
-.desk .slotlist {
-  grid-row: 1 / span 2;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: none;
-  grid-auto-rows: 64px;
-  grid-auto-flow: row;
-  overflow-y: auto;
-  padding-right: 2px;
-}
-.slot-over {
-  grid-row: 1;
-  grid-column: 2;
-  align-self: start;
-  display: grid;
-  column-gap: 3px;
-  row-gap: 3px;
-  align-items: end;
-  min-width: 0;
-  max-height: 100%;
-  overflow: auto;
-  padding-bottom: 4px;
-}
-.slot-over-col {
-  min-width: 0;
-  padding-bottom: 2px;
-  color: var(--ink-dim);
-  font-size: 11px;
-  line-height: 13px;
-  text-align: center;
-  overflow-wrap: anywhere;
-  border-bottom: 1px solid var(--line);
-}
-.slot-over-col[data-engine] {
-  color: var(--eng);
-}
-/* no routings: beside the sources, from their top */
-.slot-over-empty {
-  grid-column: 2;
-  grid-row: 2 / span 15;
-  align-self: start;
-  padding: 2px 6px 0 14px;
-  color: var(--ink-off);
-  font-size: 13px;
-  line-height: 1.4;
-}
-.fui .slot-over-src {
-  grid-column: 1; /* each source its own row, with or without targets */
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  height: 20px;
-  margin: 0;
-  padding: 0 4px 0 2px;
-  color: var(--ink-dim);
-  background: transparent;
-  border: 0;
-  border-radius: 4px;
-  font: inherit;
-  font-size: 12px;
-  text-align: left;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.fui .slot-over-src > .mc {
-  min-width: 15px;
-  height: 15px;
-  font-size: 10px;
-}
-:where(html:not(.touch-input)) .slot-over-src:hover {
-  color: var(--ink);
-  background: var(--surface);
-}
-.slot-over-cell {
-  position: relative;
-  height: 20px;
-  margin: 0;
-  padding: 0;
-  background: var(--surface);
-  border: 0;
-  border-radius: 3px;
-}
-.slot-over-cell {
-  cursor: pointer;
-}
-.slot-over-cell.free {
-  background: transparent;
-}
-.slot-over-full {
-  grid-column: 2;
-  align-self: end;
-  color: var(--ink-dim);
-  font-size: 13px;
-}
-.slot-over-full[hidden] {
-  display: none;
-}
-.slot-over-cell::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: 1px;
-  background: var(--line);
-}
-/* the depth: up from the middle (positive) or down (negative) */
-.slot-over-cell > i {
-  position: absolute;
-  left: 25%;
-  right: 25%;
-  background: var(--color);
-  border-radius: 1px;
-}
-.slot-over-cell.idle > i {
-  opacity: 0.4;
-}
-:where(html:not(.touch-input)) .slot-over-cell:hover {
-  outline: 1px solid var(--color);
+/* the slots' end button: this font runs narrower than the Pi's */
+.desk .mslot {
+  --more-w: 58px;
 }
 
 /* keyboard row: in the page's flow under the panes, its colours */

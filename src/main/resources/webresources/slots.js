@@ -87,15 +87,14 @@ const VOICE_NAMES = {
 	[T.TURING_RATE]: "Turing Rate", [T.TURING_CHANCE]: "Turing Chance", [T.TURING_JITTER]: "Turing Jitter",
 };
 
-/** a target's name: "Cutoff 1", "Formant 1"; withEngine: "Formant 1 · Additive" */
-export function targetName(code, withEngine = false) {
+/** a target's name: "Cutoff 1", "Formant 1" */
+export function targetName(code) {
 	if (!code) return "None";
 	if (VOICE_NAMES[code]) return VOICE_NAMES[code];
 	const key = engineKeyOf(code);
 	const name = key && ENGINE_TARGETS[key][kOf(code)];
 	if (!name) return `Target ${code}`;
-	const osc = oscOf(code);
-	return withEngine ? `${name} ${osc} · ${OSC_ENGINES.find((e) => e.key === key).name}` : `${name} ${osc}`;
+	return `${name} ${oscOf(code)}`;
 }
 
 /** the picker's groups, left to right: [title, codes]; the oscillators'
@@ -155,6 +154,17 @@ export function idleWhy(source, target) {
 	if ((target === T.RESPONSE || target === T.COLOR) && ampMode === 0) return "Off in VCA mode (Amp module)";
 	if ((target === T.FILTER_MIX || target === T.SPREAD) && routing === 0) return "Off in Serial routing (Filters module)";
 	return "";
+}
+/** …in a word, beside the end that is why: { source, target }, "" for none.
+ * An LFO at Depth 0 too (isMuted) */
+export function idleNote(source, target) {
+	const note = { source: isMuted(source) ? "Depth 0" : "", target: "" };
+	if (!idleWhy(source, target)) return note;
+	const key = engineKeyOf(target);
+	if (key && key !== engineOf(oscOf(target))) note.target = OSC_ENGINES.find((e) => e.key === key).name;
+	else if (key || isGlobalTarget(target)) note.source = "Not Read";
+	else note.target = target === T.RESPONSE || target === T.COLOR ? "VCA" : "Serial";
+	return note;
 }
 let ampMode = 0;
 let routing = 0;

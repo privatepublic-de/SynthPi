@@ -679,7 +679,7 @@ export const PAGES = [
 			},
 		],
 	},
-	// MTX: the 12 modulation slots (slotlist.js), the desktop with an overview
+	// MTX: the 12 modulation slots (slotlist.js)
 	{ id: "mtx", tab: "MTX", tint: "catv", cols: 10, matrix: true, modules: [] },
 ];
 

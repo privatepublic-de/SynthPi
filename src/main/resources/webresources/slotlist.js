@@ -1,23 +1,25 @@
 // The modulation slots on screen: a slot's row (the MTX page's list, the
-// routing sheet's rows), the picker for a source, a target or a via, and the
-// desktop's overview of the routings in use.
+// routing sheet's rows), the picker for a source or a target, and a slot's
+// options (Via, Invert, Clear Slot).
 //
-// A row, two lines: its number, Source and Target chips and ✕; the Depth as
-// a horizontal fader, the Via chip and ↕ (Invert, greyed without a via). An
-// empty slot is "+ Route" across its row. A row whose slot plays nothing
-// now (another engine's control, slots.js idleWhy) keeps its values, names
-// its target with the engine and is drawn dimmed, still editable; its number
-// is ringed, and a tap on it shows why over the Depth line for a while.
+// A row is one surface with three places to touch: the Source → Target line
+// (each name opens its picker; plain text, no boxes), the Depth as one
+// horizontal fader under it, and the button at its end, as tall as the row,
+// which opens the options. That button names the via when there is one and
+// shows … when there is none: few routings use a via, so a row without one
+// draws nothing for it. Empty slots are quiet frames, any of them
+// a tap away from a routing; the next free one says "+ Route". A row whose slot plays nothing now keeps its values and stays
+// editable, its colour gone; the end that silences it says why in a word
+// ("Odd/Even 2 Additive", "LFO 1 Depth 0"), its options in a sentence.
 //
 // Rows are built once per place and kept (their faders subscribe for good);
 // what changes is redrawn from the slots (slots.js onSlots), touching only
 // what changed: the Pi repaints nothing else. No transitions.
 
-import { socket } from "./socket.js";
 import { OSC_ENGINES } from "./layout.js";
 import {
 	SLOTS, SOURCES, slots, slotPath, sourceName, targetName, targetGroups, engineKeyOf, isGlobalTarget,
-	isGlobalSource, idleWhy, isMuted, isUsed, freeSlot, setSlot, clearSlot, onSlots, depthLabel, newDepth,
+	isGlobalSource, idleWhy, idleNote, isMuted, isUsed, freeSlot, setSlot, clearSlot, onSlots, depthLabel, newDepth,
 } from "./slots.js";
 
 let makeFader = null;
@@ -29,7 +31,7 @@ function text(el, t) {
 
 // ---- the picker ---------------------------------------------------------------
 
-const picker = { el: null, body: null, title: null, resolve: null, others: false };
+const picker = { el: null, body: null, title: null, resolve: null, others: false, slot: 0, drawn: "" };
 
 function buildPicker() {
 	const el = document.createElement("div");
@@ -51,12 +53,13 @@ function buildPicker() {
 
 function done(value) {
 	picker.el.classList.remove("shown");
+	picker.slot = 0;
 	const r = picker.resolve;
 	picker.resolve = null;
 	r?.(value);
 }
 
-function chip(label, value, { on, off, why, engine, dim } = {}) {
+function chip(label, value, { on, off, why, engine, dim, tap } = {}) {
 	const b = document.createElement("button");
 	b.type = "button";
 	b.className = "slotpick-c";
@@ -68,7 +71,7 @@ function chip(label, value, { on, off, why, engine, dim } = {}) {
 		b.disabled = true;
 		b.title = why;
 	}
-	b.addEventListener("click", () => done(value));
+	b.addEventListener("click", () => (tap ?? done)(value));
 	return b;
 }
 
@@ -81,18 +84,16 @@ function group(title, chips, cls = "") {
 	return g;
 }
 
-/** the sources as chips; via: with None first; globalOnly: the others disabled */
-function fillSources(current, { via, globalOnly }) {
-	const chips = SOURCES.map((s) =>
+/** the sources as chips, for a routing's source or a slot's via; globalOnly: the others disabled */
+const sourceChips = (current, globalOnly, tap) =>
+	SOURCES.map((s) =>
 		chip(s.name, s.code, {
 			on: s.code === current,
 			off: globalOnly && !s.global,
 			why: "Synth-wide targets (FX, Out Volume, Turing) take global sources only: LFO 1, LFO 2, Wheel, Pressure, Turing",
+			tap,
 		}),
 	);
-	if (via) chips.unshift(chip("None", 0, { on: current === 0 }));
-	picker.body.replaceChildren(group(via ? "Scaled by" : "Sources", chips, "wide"));
-}
 
 /** the targets by group; source: the routing's source (a per-voice one can't
  * reach the FX); the other engines' targets behind a switch, dimmed */
@@ -107,7 +108,7 @@ function fillTargets(current, source) {
 		const key = g.engine;
 		const other = key && !g.now;
 		const chips = g.codes.map((c) =>
-			chip(key ? targetName(c) : targetName(c), c, {
+			chip(targetName(c), c, {
 				on: c === current,
 				engine: key || undefined,
 				dim: other,
@@ -155,19 +156,81 @@ function fillTargets(current, source) {
 }
 
 /**
- * Opens the picker: kind "source" | "via" | "target". Resolves with the
- * picked code, or null when closed without a pick.
+ * Opens the picker: kind "source" | "target". Resolves with the picked code,
+ * or null when closed without a pick.
  */
 export function pick(kind, current, { source = 0, target = 0 } = {}) {
 	if (!picker.el) buildPicker();
 	picker.resolve?.(null);
-	picker.title.textContent = kind === "target" ? "Target" : kind === "via" ? "Via" : "Source";
+	picker.slot = 0;
+	picker.title.textContent = kind === "target" ? "Target" : "Source";
 	picker.more.hidden = true;
 	if (kind === "target") fillTargets(current, source);
-	else fillSources(current, { via: kind === "via", globalOnly: target && isGlobalTarget(target) });
+	else picker.body.replaceChildren(group("Sources", sourceChips(current, target && isGlobalTarget(target)), "wide"));
 	picker.el.classList.add("shown");
 	return new Promise((resolve) => (picker.resolve = resolve));
 }
+
+// ---- a slot's options ---------------------------------------------------------
+
+/** why slot s plays nothing now, as a sentence, or "" */
+function silentWhy(s) {
+	const why = idleWhy(s.source, s.target);
+	return why ? `Plays nothing now: ${why}` : isMuted(s.source) ? `Plays nothing now: ${sourceName(s.source)} Depth is 0 (MOD page)` : "";
+}
+
+/** Slot n's options in the picker's box: the via, its Invert, Clear Slot. It
+ * stays open while they are set, so a via and its Invert are one visit. */
+function openOptions(n) {
+	if (!picker.el) buildPicker();
+	picker.resolve?.(null);
+	picker.resolve = null;
+	picker.slot = n;
+	picker.drawn = "";
+	picker.more.hidden = true;
+	drawOptions();
+	picker.el.classList.add("shown");
+}
+
+function drawOptions() {
+	const n = picker.slot;
+	if (!n) return;
+	const s = slots[n - 1];
+	if (!isUsed(s)) return done(null); // cleared, here or elsewhere
+	const why = silentWhy(s);
+	const key = `${n} ${s.source} ${s.target} ${s.via} ${s.invert} ${why}`;
+	if (key === picker.drawn) return; // a depth step
+	picker.drawn = key;
+	picker.title.textContent = `${sourceName(s.source)} → ${targetName(s.target)}`;
+	const setVia = (via) => setSlot(n, { via, invert: via ? s.invert : false });
+	const vias = [chip("None", 0, { on: !s.via, tap: setVia }), ...sourceChips(s.via, isGlobalTarget(s.target), setVia)];
+	const setInvert = (invert) => setSlot(n, { invert });
+	const inv = group("Invert", [
+		chip("Off", false, { on: !!s.via && !s.invert, off: !s.via, why: "Pick a via first", tap: setInvert }),
+		chip("On", true, { on: !!s.via && s.invert, off: !s.via, why: "Pick a via first", tap: setInvert }),
+	]);
+	const hint = document.createElement("span");
+	hint.className = "slotpick-hint";
+	const via = sourceName(s.via);
+	hint.textContent = !s.via ? "A via scales the depth: the wheel fading in vibrato, for example"
+		: s.invert ? `Full depth with ${via} at its lowest, none at its top`
+		: `Full depth with ${via} at its top, none at its lowest`;
+	inv.lastChild.appendChild(hint);
+	const clear = document.createElement("button");
+	clear.type = "button";
+	clear.className = "slotpick-clear";
+	clear.textContent = "Clear Slot";
+	clear.addEventListener("click", () => {
+		done(null);
+		clearSlot(n);
+	});
+	const parts = [group("Via", vias, "wide"), inv, clear];
+	if (why) parts.unshift(Object.assign(document.createElement("div"), { className: "slotpick-why", textContent: why }));
+	picker.body.replaceChildren(...parts);
+}
+onSlots(drawOptions);
+
+// ---- a new routing --------------------------------------------------------------
 
 /** a new routing in slot n: source, then target (either may be given) */
 export async function route(n, { source = 0, target = 0 } = {}) {
@@ -180,46 +243,19 @@ export async function route(n, { source = 0, target = 0 } = {}) {
 
 // ---- a slot's row -------------------------------------------------------------
 
-// the one row showing its reason, and when it goes again (no animation)
-let shownWhy = null;
-let whyTimer = 0;
-function hideWhy() {
-	clearTimeout(whyTimer);
-	if (shownWhy) shownWhy.el.querySelector(".slot-why").hidden = true;
-	shownWhy = null;
-}
-function toggleWhy(row) {
-	const was = shownWhy === row;
-	hideWhy();
-	if (was) return;
-	const box = row.el.querySelector(".slot-why");
-	const l2 = row.el.querySelector(".slot-l2");
-	box.textContent = row.why;
-	box.style.top = `${l2.offsetTop}px`;
-	box.style.minHeight = `${l2.offsetHeight}px`;
-	box.hidden = false;
-	shownWhy = row;
-	whyTimer = setTimeout(hideWhy, 5000);
-}
-
 /** One row for slot n (built once, redrawn by update()). */
 export function slotRow(n) {
 	const el = document.createElement("div");
 	el.className = "mslot";
 	el.dataset.n = String(n);
 	el.innerHTML =
-		`<div class="slot-l1"><button type="button" class="slot-n" tabindex="-1">${n}</button>` +
-		'<button type="button" class="slot-chip slot-src"></button><span class="slot-to">→</span>' +
-		'<button type="button" class="slot-chip slot-tgt"></button>' +
-		`<button type="button" class="slot-x" aria-label="Clear slot ${n}" title="Clear this slot">×</button></div>` +
-		'<div class="slot-l2"><div class="tf horiz slot-depth" data-bipolar></div>' +
-		'<button type="button" class="slot-chip slot-via"></button>' +
-		'<button type="button" class="slot-inv" title="Invert the via: full depth with it at 0, none at its top">↕</button></div>' +
-		`<button type="button" class="slot-add">+ Route</button>` +
-		'<div class="slot-why" role="status" hidden></div>';
+		'<button type="button" class="slot-name slot-src"><span></span><small></small></button>' +
+		'<button type="button" class="slot-name slot-tgt"><span></span><small></small></button>' +
+		'<div class="tf horiz slot-depth" data-bipolar></div>' +
+		'<button type="button" class="slot-more"><small></small><span></span></button>' +
+		'<button type="button" class="slot-add">+ Route</button>';
 	const fader = el.querySelector(".slot-depth");
 	fader.dataset.osc = slotPath(n, "depth");
-	fader.dataset.label = `Slot ${n} Depth`;
 	const tf = makeFader(fader);
 	const s = slots[n - 1];
 	const q = (c) => el.querySelector(c);
@@ -231,22 +267,11 @@ export function slotRow(n) {
 		const v = await pick("target", s.target, { source: s.source });
 		if (v) setSlot(n, { target: v });
 	});
-	q(".slot-via").addEventListener("click", async () => {
-		const v = await pick("via", s.via, { target: s.target });
-		if (v !== null) setSlot(n, { via: v, invert: v ? s.invert : false });
-	});
-	q(".slot-inv").addEventListener("click", () => s.via && setSlot(n, { invert: !s.invert }));
-	q(".slot-x").addEventListener("click", () => clearSlot(n));
+	q(".slot-more").addEventListener("click", () => openOptions(n));
 	q(".slot-add").addEventListener("click", () => route(n));
-	// a dimmed row's number (ringed) shows why it plays nothing, over its
-	// Depth line: touch has no hover text
-	q(".slot-n").addEventListener("click", () => {
-		if (row.why) toggleWhy(row);
-	});
-	q(".slot-why").addEventListener("click", () => hideWhy());
-	// chips and buttons are no fader drags, and no outside tap of a sheet
+	// buttons are no fader drags, and no outside tap of a sheet
 	el.querySelectorAll("button").forEach((b) => b.addEventListener("pointerdown", (e) => e.stopPropagation()));
-	const row = { el, n, tf, key: "", why: "" };
+	const row = { el, n, tf, key: "" };
 	row.update = () => update(row);
 	update(row);
 	return row;
@@ -254,43 +279,38 @@ export function slotRow(n) {
 
 function update(row) {
 	const s = slots[row.n - 1];
-	const why = idleWhy(s.source, s.target);
-	const muted = isMuted(s.source);
-	const key = `${s.source} ${s.target} ${s.via} ${s.invert} ${why} ${muted}`;
+	const why = silentWhy(s);
+	const note = idleNote(s.source, s.target);
+	const key = `${s.source} ${s.target} ${s.via} ${s.invert} ${why} ${note.source} ${note.target}`;
 	if (key === row.key) return;
 	const targetChanged = row.key.split(" ")[1] !== String(s.target);
 	row.key = key;
 	const el = row.el;
-	const used = isUsed(s);
-	el.classList.toggle("empty", !used);
-	el.classList.toggle("idle", !!why);
-	el.classList.toggle("muted", muted);
-	row.why = why ? `Plays nothing now: ${why}` : muted ? `Plays nothing now: ${sourceName(s.source)} Depth is 0 (MOD page)` : "";
-	el.title = row.why;
-	const num = el.querySelector(".slot-n");
-	num.tabIndex = row.why ? 0 : -1;
-	if (row.why) num.setAttribute("aria-label", `Slot ${row.n}: why it plays nothing`);
-	else num.removeAttribute("aria-label");
-	if (shownWhy === row) {
-		if (row.why) text(el.querySelector(".slot-why"), row.why);
-		else hideWhy();
-	}
-	text(el.querySelector(".slot-src"), sourceName(s.source));
+	el.classList.toggle("empty", !isUsed(s));
+	el.classList.toggle("silent", !!why);
+	el.title = why;
+	const source = sourceName(s.source);
+	const target = targetName(s.target);
+	const src = el.querySelector(".slot-src");
+	text(src.firstChild, source);
+	text(src.lastChild, note.source);
 	const tgt = el.querySelector(".slot-tgt");
-	text(tgt, targetName(s.target, !!why && !!engineKeyOf(s.target)));
+	text(tgt.firstChild, target);
+	text(tgt.lastChild, note.target);
 	const eng = engineKeyOf(s.target);
 	if (eng) tgt.dataset.engine = eng;
 	else delete tgt.dataset.engine;
-	const via = el.querySelector(".slot-via");
-	text(via, s.via ? `via ${sourceName(s.via)}` : "via —");
-	via.classList.toggle("none", !s.via);
-	const inv = el.querySelector(".slot-inv");
-	inv.classList.toggle("on", s.invert && !!s.via);
-	inv.disabled = !s.via;
-	inv.setAttribute("aria-pressed", String(s.invert && !!s.via));
+	const more = el.querySelector(".slot-more");
+	text(more.firstChild, !s.via ? "" : s.invert ? "via inv." : "via");
+	text(more.lastChild, s.via ? sourceName(s.via) : "…");
+	more.classList.toggle("none", !s.via);
+	more.setAttribute("aria-label", `${source} → ${target}${s.via ? ` via ${sourceName(s.via)}${s.invert ? ", inverted" : ""}` : ""}: via, invert, clear`);
+	more.title = "Via, Invert, Clear Slot";
+	// the drag bubble's name
+	row.tf.labelEl.textContent = `${source} → ${target}`;
 	// the depth reads in st on a pitch target, % elsewhere: redraw its cap
 	if (targetChanged) row.tf.redraw?.();
-	row.tf.el.setAttribute("aria-label", `Slot ${row.n} Depth, ${depthLabel(s.target, s.depth)}`);
+	row.tf.el.setAttribute("aria-label", `${source} → ${target}, Depth`);
 }
 
 // ---- the MTX page ---------------------------------------------------------------
@@ -309,112 +329,11 @@ export function pointAt(ns) {
 	pointTimer = setTimeout(() => page.querySelectorAll(".mslot.pointed").forEach((r) => r.classList.remove("pointed")), 1500);
 }
 
-/** the desktop's overview: rows the sources, columns the targets in use */
-function overview(page) {
-	const map = document.createElement("div");
-	map.className = "slot-over";
-	page.appendChild(map);
-	const full = document.createElement("div");
-	full.className = "slot-over-full";
-	full.textContent = "All 12 slots are used: clear one (×) to route more";
-	page.appendChild(full);
-	let built = ""; // the routings drawn: rebuilt only when they change, depths painted in place
-	let cells = []; // [{ cell, bar, src, target }]
-	const addTarget = (src) => {
-		const n = freeSlot();
-		if (n) route(n, { source: src.code });
-	};
-	const build = (used, targets) => {
-		map.replaceChildren();
-		cells = [];
-		// no routings: the sources in one column, the hint beside them
-		map.style.gridTemplateColumns = targets.length ? `max-content repeat(${targets.length}, minmax(28px, 64px))` : "max-content minmax(0, 260px)";
-		map.appendChild(Object.assign(document.createElement("span"), { className: "slot-over-corner" }));
-		targets.forEach((t) => {
-			const h = document.createElement("span");
-			h.className = "slot-over-col";
-			h.textContent = targetName(t);
-			const eng = engineKeyOf(t);
-			if (eng) h.dataset.engine = eng;
-			map.appendChild(h);
-		});
-		if (!targets.length) {
-			const e = document.createElement("span");
-			e.className = "slot-over-empty";
-			e.textContent = "No routings yet. Tap + Route in a slot, or a source's name here to give it a target.";
-			map.appendChild(e);
-		}
-		for (const src of SOURCES) {
-			const name = document.createElement("button");
-			name.type = "button";
-			name.className = "slot-over-src";
-			name.dataset.modSrc = src.name; // its count badge (modsources.js)
-			name.innerHTML = `<span></span><span class="mc">0</span>`;
-			name.firstChild.textContent = src.name;
-			name.title = `${src.name}: + Target`;
-			name.addEventListener("click", () => addTarget(src));
-			map.appendChild(name);
-			targets.forEach((t) => {
-				const cell = document.createElement("button");
-				cell.type = "button";
-				cell.className = "slot-over-cell";
-				const here = used.filter((s) => s.source === src.code && s.target === t).map((s) => s.n);
-				if (here.length) {
-					const bar = document.createElement("i");
-					cell.appendChild(bar);
-					cells.push({ cell, bar, ns: here });
-					cell.addEventListener("click", () => pointAt(here));
-				} else {
-					cell.classList.add("free");
-					cell.title = `${src.name}: + Target`;
-					cell.addEventListener("click", () => addTarget(src));
-				}
-				map.appendChild(cell);
-			});
-		}
-		document.dispatchEvent(new CustomEvent("mod-sources-redraw")); // the new names' badges
-	};
-	const paint = () => {
-		for (const { cell, bar, ns } of cells) {
-			const here = ns.map((n) => slots[n - 1]);
-			const d = here.reduce((a, s) => a + (s.depth - 0.5), 0);
-			bar.style.top = d > 0 ? `${50 - Math.min(0.5, d) * 100}%` : "50%";
-			bar.style.height = `${Math.min(0.5, Math.abs(d)) * 100}%`;
-			cell.classList.toggle("idle", here.every((s) => !!idleWhy(s.source, s.target)));
-			cell.title = here
-				.map((s) => `Slot ${s.n}: ${sourceName(s.source)} → ${targetName(s.target)} ${depthLabel(s.target, s.depth)}${s.via ? ` via ${sourceName(s.via)}` : ""}`)
-				.join("\n");
-		}
-	};
-	const draw = () => {
-		const used = slots.filter(isUsed);
-		const targets = [...new Set(used.map((s) => s.target))].sort((a, b) => order(a) - order(b));
-		const key = JSON.stringify(used.map((s) => [s.n, s.source, s.target]));
-		if (key !== built) {
-			built = key;
-			build(used, targets);
-		}
-		paint();
-		full.hidden = !!freeSlot();
-	};
-	onSlots(draw);
-	socket.onParam("/osc/mode", draw);
-	socket.onParam("/osc/2/mode", draw);
-	draw();
-}
-
-/** targets in the picker's order, for the overview's columns */
-function order(code) {
-	const all = targetGroups().flatMap((g) => g.codes);
-	const i = all.indexOf(code);
-	return i < 0 ? 9999 : i;
-}
-
 /**
- * The MTX page: the 12 slots as a list (the Pi: two columns of six rows),
- * the desktop's overview beside it. fader(el) makes el a TouchFader.
+ * The MTX page: the 12 slots as a list, two columns of six on both screens.
+ * fader(el) makes el a TouchFader.
  */
-export function initSlotList(isDesk, fader) {
+export function initSlotList(fader) {
 	makeFader = fader;
 	const page = document.querySelector('.page[data-page="mtx"]');
 	const list = document.createElement("div");
@@ -426,8 +345,15 @@ export function initSlotList(isDesk, fader) {
 		rows.push(r);
 		list.appendChild(r.el);
 	}
-	onSlots(() => rows.forEach((r) => r.update()));
-	if (isDesk) overview(page);
+	const draw = () => {
+		const next = freeSlot();
+		rows.forEach((r) => {
+			r.update();
+			r.el.classList.toggle("next", r.n === next); // the empty slot that says + Route
+		});
+	};
+	onSlots(draw);
+	draw();
 }
 
 /** makeFader for rows built elsewhere (the routing sheet) */

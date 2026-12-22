@@ -2,8 +2,8 @@
 //  - fader.html: the Raspberry Pi 800×480 touchscreen. Pages of modules on a
 //    fixed column grid, large vertical faders with relative drag.
 //  - index.html (body.desk): the desktop. The same pages in two panes side
-//    by side, each with its own tabs, plus the on-screen keyboard, MIDI
-//    learn and an overview of the whole matrix on the MTX page.
+//    by side, each with its own tabs, plus the on-screen keyboard and
+//    MIDI learn.
 // Shared: socket / controls / patch & settings dialogs, Out strip, envelope
 // graphs, scopes.
 
@@ -1086,7 +1086,7 @@ document.addEventListener("DOMContentLoaded", () => {
 	if (isDesk) buildDeskPanes(document.getElementById("main"), 6);
 	else buildFaderPages(document.getElementById("tabs"), document.getElementById("main"), document.getElementById("outstrip"));
 	[...document.querySelectorAll(".tf")].forEach((el) => new TouchFader(el));
-	initSlotList(isDesk, (el) => new TouchFader(el)); // the MTX page
+	initSlotList((el) => new TouchFader(el)); // the MTX page
 	document.querySelectorAll(".toggle").forEach((el) => new Toggle(el));
 	document.querySelectorAll(".select").forEach((el) => new Select(el));
 	document.querySelectorAll(".pick").forEach((el) => new PickChip(el));

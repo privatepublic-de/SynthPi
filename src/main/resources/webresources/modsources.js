@@ -1,7 +1,7 @@
 // Modulation marks, from the slots (slots.js).
 //
 // Every element naming a source ([data-mod-src]: the LFO and Env tabs, the
-// Turing title, the desktop overview's rows) carries a count badge (.mc):
+// Turing title) carries a count badge (.mc):
 // how many slots it feeds; filled (.mod-live) while one of them moves
 // something, outlined (.mod-dim) while all are silent (an LFO at Depth 0
 // that nothing modulates, a slot on another engine's control, a depth at
@@ -35,7 +35,7 @@ const info = (code) => {
 	return { count: mine.length, routed: mine.length > 0, live: mine.some(isLive), muted: isMuted(code) };
 };
 
-let srcEls = null; // source name → its elements, collected again when the overview rebuilt its names
+let srcEls = null; // source name → its elements
 
 function refreshSources() {
 	if (!srcEls) {
@@ -109,10 +109,5 @@ export function initModSources(tabs) {
 	tabsRef = tabs;
 	collectTargets();
 	onSlots(redraw);
-	// the desktop overview rebuilt its source names: their badges
-	document.addEventListener("mod-sources-redraw", () => {
-		srcEls = null;
-		redraw();
-	});
 	redraw();
 }
