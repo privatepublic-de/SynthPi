@@ -1,6 +1,6 @@
 # Third-party code in SynthPi
 
-Code copied or ported into SynthPi's own sources, with its notices. The samples are listed in `audio/samples/SOURCES.md`, everyone credited in `webresources/credits.json`.
+SynthPi itself is under the GNU GPL, version 3 or later (`LICENSE`). This lists the code of others in it, with its notices; the licence texts are in `licenses/` (in the jar: `legal/`). The samples are listed in `audio/samples/SOURCES.md`, everyone credited in `webresources/credits.json`.
 
 ## Mutable Instruments Elements and stmlib
 
@@ -99,17 +99,44 @@ OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
 IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
+## MinBLEP generation
+
+Ported to Java in `MinBLEP.java`. By Daniel Werner, public domain. Source: http://www.experimentalscene.com/articles/minbleps.php
+
 ## Libraries
 
-Bundled unmodified in the boxed jar:
+Bundled unmodified in the boxed jar. Where there is a choice, SynthPi uses the one in bold.
 
 | Library | Licence |
 |---|---|
-| JAudioLibs AudioServers 2.0.0 | MIT |
-| JNAJack 1.4.0 | LGPL |
-| Java Native Access 5.19.1 | LGPL 2.1 or later, or Apache 2.0 |
-| Eclipse Jetty 12.0.21 | EPL 2.0 or Apache 2.0 |
-| Apache Commons CLI 1.11.0, IO 2.22.0, Lang 3.20.0 | Apache 2.0 |
+| JAudioLibs AudioServers API 2.0.0 | MIT, © 2020 Neil C Smith |
+| JAudioLibs AudioServers JavaSound 2.0.0 | GPL 2 only with linking exception (as FreeverbOp above), © 2020 Neil C Smith |
+| JAudioLibs AudioServers JACK 2.0.0 | LGPL 2.1 or later, © 2020 Neil C Smith |
+| JNAJack 1.4.0 | LGPL 2.1 or later, © 2012 Neil C Smith, some methods © 2012 Chuck Ritola |
+| Java Native Access 5.19.1 | LGPL 2.1 or later, or **Apache 2.0** |
+| Eclipse Jetty 12.0.21 | EPL 2.0 or **Apache 2.0** |
+| Apache Commons CLI 1.11.0, IO 2.22.0, Lang 3.20.0 | Apache 2.0, © The Apache Software Foundation. This product includes software developed at The Apache Software Foundation (https://www.apache.org/). |
 | JSON-java 20250517 | Public domain |
-| Logback 1.5.18 | EPL 1.0 or LGPL 2.1 |
-| SLF4J 2.0.17 | MIT |
+| Logback 1.5.18 | EPL 1.0 or **LGPL 2.1** |
+| SLF4J 2.0.17 | MIT, © 2004-2022 QOS.ch Sarl (Switzerland) |
+
+The MIT licence, for the two libraries under it:
+
+```
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to use,
+copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the
+Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN
+AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```

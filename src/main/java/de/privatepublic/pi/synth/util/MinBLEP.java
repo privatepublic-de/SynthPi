@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 
 
 // java port of: http://www.experimentalscene.com/articles/minbleps.php
+// (Daniel Werner, public domain)
 public class MinBLEP {
 
 	private static org.slf4j.Logger log = LoggerFactory.getLogger(MinBLEP.class);

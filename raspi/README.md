@@ -1,9 +1,6 @@
 # SynthPi on Raspberry Pi (standalone)
 
-> **Status: draft, not yet tested on hardware.**
-
-Target: Raspberry Pi 3B, HiFiBerry DAC+, official 7" DSI touchscreen
-(mounted upside down, as on the old install).
+Runs on a Raspberry Pi 4B (eight voices) with a HiFiBerry DAC+ and the official 7" DSI touchscreen, mounted upside down. A Pi 3B works too, but heavy patches need fewer voices: set Polyphony to 6 in Settings.
 
 The setup runs with no desktop environment:
 
@@ -14,12 +11,12 @@ The setup runs with no desktop environment:
 
 ## Touch UI
 
-`fader.html` shows one page per section (OSC, MIX, FLT, AMP, FX, MOD, MTX) with large vertical faders.
+`fader.html` shows one page per section (OSC, FLT, AMP, FX, MOD, MTX) with large vertical faders.
 - A drag moves a fader relative to its current value, so a touch never makes it jump.
 - A double tap resets a bipolar fader to the centre.
 - `?kiosk` hides the on-screen piano (on `index.html` too) and sends touch keep-alives for the backlight dimmer.
 
-The regular knob page `index.html` still works from any browser at `http://synthpi.local:31415/`.
+The desktop page `index.html` works from any browser at `http://synthpi.local:31415/`.
 
 ## Fresh install
 

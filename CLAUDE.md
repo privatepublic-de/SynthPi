@@ -114,7 +114,7 @@ Modulation marks (`modview.js`): faders and the XY pads show only how far their 
 
 The old mockup under `webresources/controls/` is the ancestor of the previous desktop page; it isn't served.
 
-**Credits** have one list, [credits.json](src/main/resources/webresources/credits.json) (`credits.js`): Settings' Credits tab shows all of it (links on the desktop only), the warm-up box and the Pi's `splash.html` (which fetches it from the synth, hence its CORS header) the `warmup` groups, one name every 4 s, swapped with the progress's once-a-second repaint, never animated on the Pi. New third-party code, samples or libraries go there, and code with its notice into `src/main/resources/THIRD-PARTY.md`.
+**Credits** have one list, [credits.json](src/main/resources/webresources/credits.json) (`credits.js`): Settings' Credits tab shows all of it (links on the desktop only), the warm-up box and the Pi's `splash.html` (which fetches it from the synth, hence its CORS header) the `warmup` groups, one name every 4 s, swapped with the progress's once-a-second repaint, never animated on the Pi. SynthPi is GPL 3 or later (`LICENSE`, texts for the parts of others in `licenses/`, all in the jar under `legal/`), so whatever is added must be compatible with it. New third-party code, samples or libraries go there, and code with its notice into `src/main/resources/THIRD-PARTY.md`.
 
 ### Raspberry Pi standalone
 

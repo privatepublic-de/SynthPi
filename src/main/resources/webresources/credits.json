@@ -1,11 +1,11 @@
 [
   {"title": "SynthPi", "warmup": true, "items": [
-    {"name": "Peter Witzel", "what": "Idea, design, code, sounds and the Broken Beat loop", "url": "https://github.com/privatepublic-de/SynthPi"},
+    {"name": "Peter Witzel", "what": "Idea, design, code, sounds and the Broken Beat loop", "licence": "GPL 3 or later", "url": "https://github.com/privatepublic-de/SynthPi"},
     {"name": "Claude, Anthropic", "what": "Pair programming: engines, interface and sounds", "url": "https://claude.com/claude-code"}
   ]},
   {"title": "Code and Designs", "warmup": true, "items": [
     {"name": "Émilie Gillet, Mutable Instruments", "what": "Elements: the Modal engine, the Plate reverb and the idea behind Contour", "licence": "MIT", "url": "https://github.com/pichenettes/eurorack"},
-    {"name": "Neil C. Smith, JAudioLibs", "what": "The Room reverb's code and the audio output layer", "licence": "GPL 2 with linking exception, MIT", "url": "https://github.com/jaudiolibs"},
+    {"name": "Neil C. Smith, JAudioLibs", "what": "The Room reverb's code and the audio output layer", "licence": "GPL 2 with linking exception, LGPL 2.1, MIT", "url": "https://github.com/jaudiolibs"},
     {"name": "Karl Helgason, RasmusDSP", "what": "The code the Room reverb derives from", "licence": "BSD"},
     {"name": "Jezar at Dreampoint", "what": "Freeverb, the original of the Room reverb"},
     {"name": "Andrew Simper, Cytomic", "what": "The form of the state-variable filter", "url": "https://cytomic.com"},
@@ -25,7 +25,7 @@
   {"title": "Libraries", "items": [
     {"name": "Eclipse Jetty", "what": "Web server and WebSockets", "licence": "EPL 2.0 or Apache 2.0", "url": "https://jetty.org"},
     {"name": "Apache Commons", "what": "CLI, IO and Lang", "licence": "Apache 2.0", "url": "https://commons.apache.org"},
-    {"name": "JNAJack", "what": "JACK audio, by Neil C. Smith", "licence": "LGPL", "url": "https://github.com/jaudiolibs/jnajack"},
+    {"name": "JNAJack", "what": "JACK audio, by Neil C. Smith", "licence": "LGPL 2.1", "url": "https://github.com/jaudiolibs/jnajack"},
     {"name": "Java Native Access", "what": "Native libraries from Java", "licence": "LGPL 2.1 or Apache 2.0", "url": "https://github.com/java-native-access/jna"},
     {"name": "JSON-java", "what": "Patches and settings files", "licence": "Public domain", "url": "https://github.com/stleary/JSON-java"},
     {"name": "Logback", "what": "Logging", "licence": "EPL 1.0 or LGPL 2.1", "url": "https://logback.qos.ch"},

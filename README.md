@@ -1,11 +1,75 @@
-#SynthPi
-Open source virtual analogue, additive organ and Karplus-Strong synthesizer engine in Java.
+# SynthPi
 
-All documentation and the user manual can be found here: [http://www.privatepublic.de/blog/software/synthpi-synthesizer/](http://www.privatepublic.de/blog/software/synthpi-synthesizer/).
+A polyphonic software synthesizer in Java, played over MIDI and controlled from any web browser. It runs on a Mac or PC, and as a standalone instrument on a Raspberry Pi with a touchscreen.
 
-SynthPi builds on the work of many others: Mutable Instruments' Elements, JAudioLibs, Versilian Studios' samples, the AKWF waveforms and more. They are all listed in [credits.json](src/main/resources/webresources/credits.json), which the synth shows while it warms up and in Settings' Credits tab. Notices of third-party code are in [THIRD-PARTY.md](src/main/resources/THIRD-PARTY.md), the samples' sources in [SOURCES.md](src/main/resources/audio/samples/SOURCES.md).
+![The desktop page: oscillators, filters, amp and effects side by side](screenshots/desktop.png)
 
-Build with `mvn package`. All dependencies (including JAudioLibs `audioservers` and `jnajack`) resolve from Maven Central — no manual installation step required.
+## What it does
+
+- **Eight voices, two oscillators each**, and every oscillator has an engine of its own:
+
+  | Engine | Sound |
+  |---|---|
+  | VA | Virtual analogue: sine, triangle, saw and pulse with variable shape, sync, ring modulation and a sub oscillator |
+  | West | Complex oscillator after the Buchla 259: FM, AM and a wavefolder |
+  | FM | Two pairs of operators with the eight waves of Yamaha's OPL3 |
+  | Additive | 24 partials (adjustable) with brightness, formant, comb and stretch |
+  | Table | Eight wavetable sets |
+  | Granular | Grains from a sample: 16 are built in, or upload your own WAV |
+  | Exciter | Plucked strings (Karplus-Strong) |
+  | Modal | Struck, blown and bowed resonators after Mutable Instruments Elements |
+
+- **Unison** in mono and in poly, glide, two filters in series, in parallel or one per oscillator, and a lowpass gate
+- **Modulation**: 12 free routings from two LFOs, five envelopes, a Turing machine, velocity, pressure, random and more
+- **Effects**: overdrive, chorus / ensemble / flanger, tape or digital delay, room or plate reverb
+- **157 factory patches** in four banks, a random patch generator, and your own patches with tags and backup
+- **MIDI**: learn, clock sync, bank and program changes, expression pedal, velocity curves
+
+## Run it
+
+You need Java 21 and Maven.
+
+```sh
+mvn package
+```
+
+```sh
+java -jar target/SynthPi-1.0.0-SNAPSHOT-boxed.jar
+```
+
+A small window opens and your browser shows the synth, at `http://localhost:31415/`. The first seconds are a warm-up. Then play the keys on screen, or tick your keyboard in Settings → Inputs.
+
+The page is open to every device on your network, without a password.
+
+`-help` lists all options. The most useful:
+
+| Option | |
+|---|---|
+| `-headless` | No window |
+| `-disablebrowserstart` | Don't open the browser |
+| `-httpport <port>` | Another port than 31415 |
+| `-audiobuffersize <n>` | Smaller: less latency. Larger: fewer dropouts |
+| `-usejackaudioserver` | Play through JACK |
+
+Your patches, samples and settings are in `~/synthpi/`.
+
+### Mac app
+
+These build a self-contained app that needs no Java, as `dist/arm64/SynthPi.dmg` or `dist/x64/SynthPi.dmg`:
+
+```sh
+mvn verify -P macos-arm64
+```
+
+```sh
+mvn verify -P macos-x64
+```
+
+### Raspberry Pi
+
+![The touchscreen page with the modulation matrix](screenshots/touchscreen.png)
+
+On a Pi with a 7" touchscreen SynthPi starts by itself, full screen, with a page made for fingers. A Pi 4 plays all eight voices. The setup, network MIDI from a Mac included, is in [raspi/README.md](raspi/README.md).
 
 ## MIDI controllers
 
@@ -27,3 +91,21 @@ What a MIDI keyboard moves without any setup. MIDI Learn (desktop page) puts any
 | 73 | Amp Attack | 120–123 | All Sound Off, Reset, All Notes Off |
 
 The rest (Filter 2, the envelopes, Unison and more) is in [default.map](src/main/resources/midimaps/default.map).
+
+## For developers
+
+- [CLAUDE.md](CLAUDE.md): how the code is built, from the audio thread to the web pages
+- [patches/param-reference.md](patches/param-reference.md): every parameter and what its values mean
+- [patches/BANKING.md](patches/BANKING.md): banks, slots and program changes
+
+There are no unit tests; the tools in `de.privatepublic.pi.synth.tools` play the engine offline and check it.
+
+## Licence
+
+Copyright © 2015–2026 Peter Witzel, PrivatePublic
+
+SynthPi is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed in the hope that it will be useful, but without any warranty. The full text is in [LICENSE](LICENSE).
+
+This covers the code, the factory patches and SynthPi's own samples. Parts by others keep their licences: the Room reverb ([Freeverb.java](src/main/java/de/privatepublic/pi/synth/modules/fx/Freeverb.java)) is GPL 2 only with a linking exception, the ports from Mutable Instruments are MIT, the recorded instruments are CC0. Notices are in [THIRD-PARTY.md](src/main/resources/THIRD-PARTY.md), licence texts in [licenses](licenses), the samples' sources in [SOURCES.md](src/main/resources/audio/samples/SOURCES.md).
+
+SynthPi builds on the work of many others. They are all named in [credits.json](src/main/resources/webresources/credits.json), which the synth shows in Settings' Credits tab.
