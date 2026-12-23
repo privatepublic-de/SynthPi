@@ -77,7 +77,7 @@ One idea per slot. **Status:** *pilot* = done and kept, *batch N* = built in tha
 | Low Saw Bass | VA | Bass | mono saw + sub, plucky ladder. Twist: velocity opens the double saw (Shape) | mac-00 pluck-synth-bass | batch 1 |
 | Solo Lead | VA | Lead | glide saw/pulse lead. Twist: pressure and wheel push it into sync growl | fac-15 classic-sync, mk2-58 sync-scream | batch 1 |
 | Brass Section | VA | Brass | filter-env brass, velocity bite, slight scoop. Twist: wheel = growl | fac-42 analog-brass-section, pi-27 big-brass | batch 1 |
-| String Machine | VA | Strings, Pad | ensemble strings, slow phasing chorus. Twist: Shape skews the triangles | fac-31 string-machine, mk2-37 string-phase | batch 1 |
+| String Machine | VA | Strings, Pad | 70s divide-down strings (Solina, Eminent): 4' saw + 8' saw from its Sub, high-passed, full Ensemble (re-voiced 2026-12-24) | fac-31 string-machine, mk2-37 string-phase | batch 1 |
 | Stage Tines | VA | Keys | Mk1-style tine e-piano (wish): sine bent by velocity (the bark), a tine ping. Twist: tremolo on the wheel | mac-03 ep-strong, pi-08 mellow-ep, ai-27 | batch 1 |
 | Upright Piano | Exciter | Keys | an upright that tries hard and slightly fails (wish): two strings per note, a damper. Twist: the wheel is the felt | ai-44 stretched-piano | batch 1 |
 | Jazz Organ | VA | Organ | jazz drawbars 16' 5 1/3' 8' (wish), key click. Twist: two fake rotors, the wheel speeds them up | ai-37 | batch 1 |
