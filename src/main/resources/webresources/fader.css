@@ -98,6 +98,14 @@ body {
   --color: var(--engine2);
   color: var(--color);
 }
+.tf[data-osc="/osc/1/level"] {
+  --color: var(--engine1);
+  color: var(--color);
+}
+.tf[data-osc="/osc/2/level"] {
+  --color: var(--engine2);
+  color: var(--color);
+}
 /* Off: the oscillator's block holds the word alone, in its middle */
 .mod.oscblock[data-engine="off"] {
   position: relative;
@@ -1525,21 +1533,6 @@ body.notestrip-open .page[data-page="fx"] .mod {
 .tf-end.bottom {
   bottom: 3px;
 }
-/* OSC 1·2: the fill towards an end in that oscillator's engine's colour, and
-   the cap blends into it on the way: neutral in the middle (--v 0.5), the
-   engine's own at the end. The ends stay plain text. */
-.tf[data-osc="/osc/mix"] .tf-cap {
-  background: color-mix(in oklab, var(--engine2) calc(max(0.5 - var(--v, 0.5), 0) * 200%), var(--color));
-}
-.tf[data-osc="/osc/mix"].to-first .tf-cap {
-  background: color-mix(in oklab, var(--engine1) calc(max(var(--v, 0.5) - 0.5, 0) * 200%), var(--color));
-}
-.tf[data-osc="/osc/mix"] .tf-fill {
-  background: color-mix(in srgb, var(--engine2) 58%, var(--track));
-}
-.tf[data-osc="/osc/mix"].to-first .tf-fill {
-  background: color-mix(in srgb, var(--engine1) 58%, var(--track));
-}
 /* Modal's Exciter on its last step, OSC 1 (OSC 1's signal strikes the
    body): the cap in OSC 1's engine's colour (--v is 1 only there) */
 .tf[data-osc="/osc/2/modal/exciter"] .tf-cap {
@@ -1663,6 +1656,8 @@ body[data-filter-routing="serial"] .split-only,
 body:not([data-delay-type="digital"]) .digital-only,
 body:not([data-chorus-type="flanger"]) .flanger-only,
 body:not([data-amp-mode="lpg"], [data-amp-mode="lp"]) .lpg-only,
+body[data-osc1="off"] .osc1-only,
+body[data-osc2="off"] .osc2-only,
 body:not([data-unison="on"]) .unison-only,
 body[data-filter-routing="serial"]:not([data-unison="on"]) .spread-only {
   pointer-events: none;
@@ -1675,6 +1670,8 @@ body[data-filter-routing="serial"] .tf.split-only > label,
 body:not([data-delay-type="digital"]) .tf.digital-only > label,
 body:not([data-chorus-type="flanger"]) .tf.flanger-only > label,
 body:not([data-amp-mode="lpg"], [data-amp-mode="lp"]) .tf.lpg-only > label,
+body[data-osc1="off"] .tf.osc1-only > label,
+body[data-osc2="off"] .tf.osc2-only > label,
 body:not([data-unison="on"]) .tf.unison-only > label,
 body[data-filter-routing="serial"]:not([data-unison="on"]) .tf.spread-only > label {
   opacity: 0.4; /* still legible on the Pi's panel, but clearly off */
@@ -1686,6 +1683,8 @@ body[data-filter-routing="serial"] .split-only .tf-track > :not(.tf-why),
 body:not([data-delay-type="digital"]) .digital-only .tf-track > :not(.tf-why),
 body:not([data-chorus-type="flanger"]) .flanger-only .tf-track > :not(.tf-why),
 body:not([data-amp-mode="lpg"], [data-amp-mode="lp"]) .lpg-only .tf-track > :not(.tf-why),
+body[data-osc1="off"] .osc1-only .tf-track > :not(.tf-why),
+body[data-osc2="off"] .osc2-only .tf-track > :not(.tf-why),
 body:not([data-unison="on"]) .unison-only .tf-track > :not(.tf-why),
 body[data-filter-routing="serial"]:not([data-unison="on"]) .spread-only .tf-track > :not(.tf-why) {
   display: none;
@@ -1694,6 +1693,8 @@ body[data-filter-routing="serial"] .split-only .tf-track,
 body:not([data-delay-type="digital"]) .digital-only .tf-track,
 body:not([data-chorus-type="flanger"]) .flanger-only .tf-track,
 body:not([data-amp-mode="lpg"], [data-amp-mode="lp"]) .lpg-only .tf-track,
+body[data-osc1="off"] .osc1-only .tf-track,
+body[data-osc2="off"] .osc2-only .tf-track,
 body:not([data-unison="on"]) .unison-only .tf-track,
 body[data-filter-routing="serial"]:not([data-unison="on"]) .spread-only .tf-track {
   background: transparent;
@@ -1718,6 +1719,8 @@ body[data-filter-routing="serial"] .split-only .tf-why,
 body:not([data-delay-type="digital"]) .digital-only .tf-why,
 body:not([data-chorus-type="flanger"]) .flanger-only .tf-why,
 body:not([data-amp-mode="lpg"], [data-amp-mode="lp"]) .lpg-only .tf-why,
+body[data-osc1="off"] .osc1-only .tf-why,
+body[data-osc2="off"] .osc2-only .tf-why,
 body:not([data-unison="on"]) .unison-only .tf-why,
 body[data-filter-routing="serial"]:not([data-unison="on"]) .spread-only .tf-why {
   display: flex;

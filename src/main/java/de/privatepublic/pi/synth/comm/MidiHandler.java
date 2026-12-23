@@ -551,7 +551,13 @@ public class MidiHandler {
 		public void close() { }
 
 		private void updateStatus(int ccNumber) {
-			ControlMessageDispatcher.INSTANCE.update(INDEX_OF_MIDI_CC[ccNumber]);
+			final int index = INDEX_OF_MIDI_CC[ccNumber];
+			if (index == P.OSC_1_2_MIX) { // the crossfade: no value of its own, it moved both levels
+				ControlMessageDispatcher.INSTANCE.update(P.OSC1_LEVEL);
+				ControlMessageDispatcher.INSTANCE.update(P.OSC2_LEVEL);
+				return;
+			}
+			ControlMessageDispatcher.INSTANCE.update(index);
 		}
 	}
 
@@ -581,11 +587,11 @@ public class MidiHandler {
 		P.OSC1_WAVE_SET,
 		P.OSC2_WAVE,
 		P.OSC2_WAVE_SET,
-		P.OSC_1_2_MIX,
+		P.OSC1_LEVEL,
 		P.OSC_NOISE_LEVEL,
 		P.OSC2_TUNING,
 		P.OSC2_TUNING_FINE,
-		P.OSC_GAIN,
+		P.OSC2_LEVEL,
 		P.OSC2_SYNC,
 		P.OSC2_AM,
 		P.OSC_GLIDE_RATE,

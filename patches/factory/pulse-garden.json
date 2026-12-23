@@ -7,7 +7,7 @@
   "hint": "hold chords; two loops at different speeds make the rhythm; the wheel speeds up the vowels",
   "showcases": "looping amp and filter envelopes out of step, LFO 2 gliding through the vowels and against them a resonant peak",
   "origin": "AI wild: Pulse Garden",
-  "version": 26,
+  "version": 27,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -27,7 +27,6 @@
     {"index": 15, "val": 0.424591, "path": "/amp/env/2"},
     {"index": 16, "val": 0.0, "path": "/amp/env/3"},
     {"index": 17, "val": 0.553341, "path": "/amp/env/4"},
-    {"index": 18, "val": 0.538289, "path": "/osc/mix"},
     {"index": 22, "val": 0.536078, "path": "/mod/1/rate"},
     {"index": 23, "val": 1.0, "path": "/amp/volume"},
     {"index": 24, "val": 1.0, "path": "/amp/velocity"},
@@ -69,7 +68,6 @@
     {"index": 70, "val": 1.0, "path": "/amp/env/loop"},
     {"index": 71, "val": 0.632456, "path": "/fx/delay/wet"},
     {"index": 72, "val": 0.125, "path": "/osc/mode"},
-    {"index": 73, "val": 1.0, "path": "/osc/gain"},
     {"index": 75, "val": 0.836282, "path": "/fx/reverb/oneknob"},
     {"index": 76, "val": 0.0, "path": "/fx/spread"},
     {"index": 80, "val": 0.657322, "path": "/fx/delay/rate"},
@@ -289,6 +287,10 @@
     {"index": 463, "val": 0.5},
     {"index": 464, "val": 0.5},
     {"index": 465, "val": 0.5},
-    {"index": 466, "val": 0.5}
+    {"index": 466, "val": 0.5},
+    {"index": 467, "val": 0.0, "path": "/osc/unison"},
+    {"index": 468, "val": 0.5, "path": "/osc/unison/detune"},
+    {"index": 469, "val": 0.902468, "path": "/osc/1/level"},
+    {"index": 470, "val": 0.930087, "path": "/osc/2/level"}
   ]
 }

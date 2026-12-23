@@ -7,7 +7,7 @@
   "hint": "hold single keys and chords: each key plays its own little riff; the wheel speeds it up and brightens it",
   "showcases": "a looping pluck envelope on glass waves while OSC 2 jumps a fifth on a square LFO whose rate drifts",
   "origin": "Bank batch 4: Two-Note Box",
-  "version": 26,
+  "version": 27,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -27,7 +27,6 @@
     {"index": 15, "val": 0.363714, "path": "/amp/env/2"},
     {"index": 16, "val": 0.0, "path": "/amp/env/3"},
     {"index": 17, "val": 0.370041, "path": "/amp/env/4"},
-    {"index": 18, "val": 0.5, "path": "/osc/mix"},
     {"index": 22, "val": 0.450772, "path": "/mod/1/rate"},
     {"index": 23, "val": 1.0, "path": "/amp/volume"},
     {"index": 24, "val": 1.0, "path": "/amp/velocity"},
@@ -69,7 +68,6 @@
     {"index": 70, "val": 1.0, "path": "/amp/env/loop"},
     {"index": 71, "val": 0.447214, "path": "/fx/delay/wet"},
     {"index": 72, "val": 0.125, "path": "/osc/mode"},
-    {"index": 73, "val": 0.8, "path": "/osc/gain"},
     {"index": 75, "val": 0.692506, "path": "/fx/reverb/oneknob"},
     {"index": 76, "val": 0.0, "path": "/fx/spread"},
     {"index": 80, "val": 0.657322, "path": "/fx/delay/rate"},
@@ -289,6 +287,10 @@
     {"index": 463, "val": 0.5},
     {"index": 464, "val": 0.5},
     {"index": 465, "val": 0.5},
-    {"index": 466, "val": 0.5}
+    {"index": 466, "val": 0.5},
+    {"index": 467, "val": 0.0, "path": "/osc/unison"},
+    {"index": 468, "val": 0.5, "path": "/osc/unison/detune"},
+    {"index": 469, "val": 0.733603, "path": "/osc/1/level"},
+    {"index": 470, "val": 0.733603, "path": "/osc/2/level"}
   ]
 }

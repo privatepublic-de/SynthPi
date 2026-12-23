@@ -74,7 +74,7 @@ export function engineKeyOf(code) {
 const kOf = (code) => ((code - OSC1_BASE) % (OSC2_BASE - OSC1_BASE)) % ENGINE_SPAN;
 
 const VOICE_NAMES = {
-	[T.PITCH]: "Pitch", [T.PITCH1]: "Pitch 1", [T.PITCH2]: "Pitch 2", [T.MIX]: "OSC 1·2", [T.RING]: "Ringmod",
+	[T.PITCH]: "Pitch", [T.PITCH1]: "Pitch 1", [T.PITCH2]: "Pitch 2", [T.OSC1_LEVEL]: "Level 1", [T.OSC2_LEVEL]: "Level 2", [T.MIX]: "OSC 1·2", [T.RING]: "Ringmod",
 	[T.NOISE]: "Noise", [T.CUTOFF1]: "Cutoff 1", [T.CUTOFF2]: "Cutoff 2", [T.RESO1]: "Reso 1", [T.RESO2]: "Reso 2",
 	[T.LFO1_DEPTH]: "LFO 1 Depth", [T.LFO1_RATE]: "LFO 1 Rate", [T.LFO2_DEPTH]: "LFO 2 Depth", [T.LFO2_RATE]: "LFO 2 Rate",
 	[T.LEVEL]: "Level", [T.AMP_ATTACK]: "Amp Attack", [T.AMP_TIME]: "Amp Decay/Release", [T.DELAY_TIME]: "Delay Time",
@@ -102,7 +102,7 @@ export function targetName(code) {
 const VOICE_GROUPS = [
 	["Pitch", [T.PITCH, T.PITCH1, T.PITCH2]],
 	["Filter", [T.CUTOFF1, T.CUTOFF2, T.RESO1, T.RESO2, T.ENV_AMOUNT1, T.ENV_AMOUNT2, T.DRIVE1, T.DRIVE2]],
-	["Level", [T.MIX, T.RING, T.NOISE, T.LEVEL, T.FILTER_MIX, T.SPREAD, T.COLOR, T.RESPONSE]],
+	["Level", [T.OSC1_LEVEL, T.OSC2_LEVEL, T.MIX, T.RING, T.NOISE, T.LEVEL, T.FILTER_MIX, T.SPREAD, T.COLOR, T.RESPONSE]],
 	["Mod", [T.LFO1_DEPTH, T.LFO1_RATE, T.LFO2_DEPTH, T.LFO2_RATE, T.TURING_RATE, T.TURING_CHANCE, T.TURING_JITTER]],
 	["Envelopes", [T.AMP_ATTACK, T.AMP_TIME, T.ENV1_TIME, T.ENV2_TIME]],
 	["FX", [T.DELAY_TIME, T.DELAY_FEEDBACK, T.DELAY_MIX, T.CHORUS_MIX, T.CHORUS_RATE, T.CHORUS_DEPTH, T.CHORUS_FEEDBACK,
@@ -157,6 +157,8 @@ export function idleWhy(source, target, via = 0) {
 	// places Unison's voices)
 	if ((target === T.RESPONSE || target === T.COLOR) && ampMode === 0) return "off in VCA mode (Amp module)";
 	if ((target === T.FILTER_MIX || (target === T.SPREAD && !unison)) && routing === 0) return "off in Serial routing (Filters module)";
+	const osc = target === T.OSC1_LEVEL ? 1 : target === T.OSC2_LEVEL ? 2 : 0;
+	if (osc && engineOf(osc) === "off") return `OSC ${osc} is off`;
 	return "";
 }
 /** …in a word, beside the end that is why: { source, target }, "" for none.
@@ -168,6 +170,7 @@ export function idleNote(source, target, via = 0) {
 	if (key && key !== engineOf(oscOf(target))) note.target = OSC_ENGINES.find((e) => e.key === key).name;
 	else if (isGlobalTarget(target) && isGlobalSource(source)) note.target = "Idle";
 	else if (key || isGlobalTarget(target)) note.source = "No Effect";
+	else if (target === T.OSC1_LEVEL || target === T.OSC2_LEVEL) note.target = "Off";
 	else note.target = target === T.RESPONSE || target === T.COLOR ? "VCA" : "Serial";
 	return note;
 }

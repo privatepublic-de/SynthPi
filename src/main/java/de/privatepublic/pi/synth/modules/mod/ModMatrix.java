@@ -67,6 +67,8 @@ public final class ModMatrix {
 	/** phase 3's voice targets */
 	public static final int T_ENV_AMOUNT1 = 17, T_ENV_AMOUNT2 = 18, T_DRIVE1 = 19, T_DRIVE2 = 20, T_FILTER_MIX = 21,
 			T_SPREAD = 22, T_COLOR = 23, T_RESPONSE = 24, T_ENV1_TIME = 25, T_ENV2_TIME = 26;
+	/** the oscillators' levels, before the crossfade T_MIX turns (OscLevels) */
+	public static final int T_OSC1_LEVEL = 28, T_OSC2_LEVEL = 29;
 	/** an oscillator's engine targets: OSC_BASE[osc] + ENGINE_SPAN · engine + k */
 	public static final int OSC1_BASE = 128, OSC2_BASE = 512, ENGINE_SPAN = 32, GLOBAL_BASE = 896;
 	public static final int T_DELAY_TIME = 896, T_DELAY_FEEDBACK = 897, T_DELAY_MIX = 898, T_CHORUS_MIX = 899,
@@ -128,6 +130,8 @@ public final class ModMatrix {
 		n[T_RESPONSE] = "LPG Response";
 		n[T_ENV1_TIME] = "Env 1 Decay/Release";
 		n[T_ENV2_TIME] = "Env 2 Decay/Release";
+		n[T_OSC1_LEVEL] = "Level 1";
+		n[T_OSC2_LEVEL] = "Level 2";
 	}
 
 	/** A target's name as the UI shows it ("Cutoff 1", "Formant 2 · Additive"), "None" for 0. */
@@ -168,9 +172,10 @@ public final class ModMatrix {
 			R_CUTOFF1 = 6, R_CUTOFF2 = 7, R_RESO1 = 8, R_RESO2 = 9, R_LFO1_DEPTH = 10, R_LFO1_RATE = 11,
 			R_LFO2_DEPTH = 12, R_LFO2_RATE = 13, R_LEVEL = 14, R_AMP_ATTACK = 15, R_AMP_TIME = 16,
 			R_ENV_AMOUNT1 = 17, R_ENV_AMOUNT2 = 18, R_DRIVE1 = 19, R_DRIVE2 = 20, R_FILTER_MIX = 21, R_SPREAD = 22,
-			R_COLOR = 23, R_RESPONSE = 24, R_ENV1_TIME = 25, R_ENV2_TIME = 26;
+			R_COLOR = 23, R_RESPONSE = 24, R_ENV1_TIME = 25, R_ENV2_TIME = 26,
+			R_OSC1_LEVEL = 27, R_OSC2_LEVEL = 28;
 	/** the first oscillator row; each oscillator has OSC_ROWS from R_OSC + OSC_ROWS · (osc − 1) */
-	public static final int R_OSC = 27, OSC_ROWS = 31;
+	public static final int R_OSC = 29, OSC_ROWS = 31;
 	public static final int O_VA_SHAPE = 0, O_TABLE_WAVE = 1, O_ADD = 2, O_EXC_EXCITE = 8, O_EXC_POSITION = 9,
 			O_FM_AMOUNT = 10, O_FM_FEEDBACK = 11, O_GRAN_POSITION = 12, O_GRAN_WIDTH = 13, O_WEST_TIMBRE = 14,
 			O_WEST_INDEX = 15, O_VA_SUB = 16, O_ADD_SHIMMER = 17, O_EXC_DAMPING = 18, O_EXC_DECAY = 19, O_FM_FINE = 20,
@@ -240,6 +245,8 @@ public final class ModMatrix {
 		for (int t = T_ENV_AMOUNT1; t <= T_ENV2_TIME; t++) {
 			ROW_A[t] = R_ENV_AMOUNT1 + (t - T_ENV_AMOUNT1);
 		}
+		ROW_A[T_OSC1_LEVEL] = R_OSC1_LEVEL;
+		ROW_A[T_OSC2_LEVEL] = R_OSC2_LEVEL;
 		for (int osc = 1; osc <= 2; osc++) {
 			final int r = R_OSC + OSC_ROWS * (osc - 1);
 			ROW_A[oscTarget(osc, P.OscillatorMode.BLEP, K_VA_SHAPE)] = r + O_VA_SHAPE;

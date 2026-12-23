@@ -80,7 +80,7 @@ What a MIDI keyboard moves without any setup. MIDI Learn (desktop page) puts any
 | 1 | Mod wheel | 74 | Filter 1 Cutoff |
 | 5 | Glide | 75 | Amp Decay |
 | 7 | Volume | 76 | LFO 1 Rate |
-| 8 | OSC 1·2 | 77 | LFO 1 Depth |
+| 8 | Crossfade between OSC 1 and OSC 2 (both Levels) | 77 | LFO 1 Depth |
 | 11 | Expression pedal | 79 | Amp Sustain |
 | 12 | Drive | 80 | Sync 2 |
 | 13 | Delay Feedback | 91 | Reverb Amount |

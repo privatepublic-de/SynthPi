@@ -61,6 +61,8 @@ public class Randomizer {
 
 	private static final int LP24 = 0, LP12 = 1, BP = 2, HP = 3, NOTCH = 4, ALLPASS = 5;
 
+	/** both oscillators' Gain before each had a level: the draws below are made for it (OscLevels) */
+	private static final float OLD_GAIN = .8f;
 	/** Share of the rolls that give OSC 2 an engine of its own. */
 	private static final float MIXED_SHARE = 1 / 3f;
 	/** Share of the single-engine rolls whose OSC 2 is Off */
@@ -135,10 +137,14 @@ public class Randomizer {
 		}
 
 		// OSC mix — vary rather than always 50/50
-		P.setDirectly(P.OSC_1_2_MIX, wild ? fullRange() : range(0.2f, 0.8f));
+		float mix = wild ? fullRange() : range(0.2f, 0.8f);
 		// an Off oscillator: the mix all on the one that plays
-		if (osc1 == P.OscillatorMode.OFF) P.setDirectly(P.OSC_1_2_MIX, 1);
-		if (osc2 == P.OscillatorMode.OFF) P.setDirectly(P.OSC_1_2_MIX, 0);
+		if (osc1 == P.OscillatorMode.OFF) mix = 1;
+		if (osc2 == P.OscillatorMode.OFF) mix = 0;
+		final float[] levels = new float[P.PARAM_STORE_SIZE];
+		OscLevels.setMix(levels, mix, OLD_GAIN);
+		P.setDirectly(P.OSC1_LEVEL, levels[P.OSC1_LEVEL]);
+		P.setDirectly(P.OSC2_LEVEL, levels[P.OSC2_LEVEL]);
 
 		// OSC2 fine detune — slight random offset from zero for fatness
 		P.setDirectly(P.OSC2_TUNING_FINE, range(0.44f, 0.56f));
@@ -313,7 +319,7 @@ public class Randomizer {
 		final boolean sub2 = osc1 != P.OscillatorMode.BLEP && osc2 == P.OscillatorMode.BLEP;
 		if (enable(archetype == Archetype.BASS ? .5f : .2f)) {
 			// after the OSC 1·2 mix (format 15): the old 0.1–0.4 under a typical mix
-			P.setDirectly(sub2 ? P.OSC2_SUB_VOLUME : P.OSC_SUB_VOLUME, range(0.07f, 0.28f));
+			P.setDirectly(sub2 ? P.OSC2_SUB_VOLUME : P.OSC_SUB_VOLUME, OscLevels.subFrom26(range(0.07f, 0.28f), OLD_GAIN));
 			// mostly an octave or two down, now and then a subharmonic (÷3, ÷5)
 			final float d = RANDOM.nextFloat();
 			P.setDirectly(sub2 ? P.OSC2_SUB_DIVIDE : P.OSC_SUB_DIVIDE, d < .55f ? 0f : d < .85f ? 2f / 3f : d < .93f ? 1f / 3f : 1f);

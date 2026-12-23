@@ -330,7 +330,7 @@ public class P {
 	public static final int SLOT2_DEPTH = 398;
 
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 469;
+	public static final int PARAM_STORE_SIZE = 471;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -348,7 +348,7 @@ public class P {
 	 * _____________________________
 	 * lowmix   1   1     1  0.25  0
 	 * highmix  0   0.25  1  1     1</pre>
-	 * Exception: OSC_1_2_MIX and FILTER_PARALLEL_MIX are a sine / cosine
+	 * Exception: FILTER_PARALLEL_MIX is a sine / cosine
 	 * equal-power pair: sin(π/2 · val) here, cos in {@link #VALMIXHIGH}
 	 * (see {@link #mixGain}).
 	 * @see VALMIXHIGH, VALXC
@@ -482,8 +482,10 @@ public class P {
 	public static final int AMP_ENV_S = 16;
 	/** Amp envelope release time */
 	public static final int AMP_ENV_R = 17;
-	/** Mix balance of oscillators 1 and 2. 
-	 * @see VALMIXLOW, VALMIXHIGH */
+	/** Until patch format 26 the mix of oscillators 1 and 2; since then the
+	 * levels are {@link #OSC1_LEVEL} and {@link #OSC2_LEVEL}. No path and no
+	 * stored value: read by the migrations, and the name of the crossfade
+	 * control for a CC ({@link OscLevels#crossfade}). */
 	public static final int OSC_1_2_MIX = 18;
 	/** Pitch bend amount */
 	public static final int PITCH_BEND = 19;
@@ -594,7 +596,8 @@ public class P {
 	public static final int DELAY_WET = 71;
 	/** OSC 1's engine; OSC 2's is {@link #OSC2_MODE} (one for both before patch format 16) */
 	public static final int OSC_MODE = 72;
-	public static final int OSC_GAIN = 73;
+	/** Both oscillators' Gain until patch format 26, only read by the migration (OscLevels) */
+	public static final int OSC_GAIN_V26 = 73;
 	public static final int MIDI_VELOCITY_CURVE = 74;
 	public static final int REVERB_ONE_KNOB = 75;
 	public static final int SPREAD = 76;
@@ -653,7 +656,7 @@ public class P {
 	public static final int OSC1_PULSE_WIDTH = 102;
 	/** BlepOscillator OSC2 pulse width (0..1) */
 	public static final int OSC2_PULSE_WIDTH = 103;
-	/** BlepOscillator sub-oscillator volume (0..1) */
+	/** BlepOscillator sub-oscillator level, the law of {@link #OSC1_LEVEL} */
 	public static final int OSC_SUB_VOLUME = 104;
 	/** BlepOscillator sub-oscillator divider, 4 steps 0, ⅓, ⅔, 1: ÷2 (−1 oct),
 	 * ÷3 (an octave and a fifth down), ÷4 (−2 oct), ÷5 (two octaves and a
@@ -1141,6 +1144,9 @@ public class P {
 	public static final int UNISON = 467;
 	/** Unison: how far apart the voices are tuned ({@link #unisonCents}). */
 	public static final int UNISON_DETUNE = 468;
+	/** The oscillators' levels, gain 0.75 · v⁴ each ({@link OscLevels}) */
+	public static final int OSC1_LEVEL = 469;
+	public static final int OSC2_LEVEL = 470;
 	/** the outermost unison voices at full Detune, in cents either way */
 	private static final float UNISON_CENTS = 50f;
 
@@ -1179,7 +1185,8 @@ public class P {
 		FILTER2_FREQ,
 		FILTER1_RESONANCE,
 		FILTER2_RESONANCE,
-		OSC_1_2_MIX,
+		OSC1_LEVEL,
+		OSC2_LEVEL,
 		OSC2_AM,
 		VOLUME,
 		OVERDRIVE,
@@ -1192,7 +1199,6 @@ public class P {
 		CHORUS_FEEDBACK,
 		FILTER_PARALLEL_MIX,
 		OSC_NOISE_LEVEL,
-		OSC_GAIN,
 		DELAY_WET,
 		DELAY_FEEDBACK,
 		DELAY_RATE_RIGHT,
@@ -1292,7 +1298,8 @@ public class P {
 		OSC_PATH[AMP_ENV_LOOP] = "/amp/env/loop";
 		
 		// oscillators
-		OSC_PATH[OSC_1_2_MIX] = "/osc/mix";
+		OSC_PATH[OSC1_LEVEL] = "/osc/1/level";
+		OSC_PATH[OSC2_LEVEL] = "/osc/2/level";
 		OSC_PATH[OSC_NOISE_LEVEL] = "/osc/noiselevel";
 		OSC_PATH[OSC1_WAVE] = "/osc/1/wave";
 		OSC_PATH[OSC1_WAVE_SET] = "/osc/1/waveset";
@@ -1311,7 +1318,6 @@ public class P {
 //		OSC_PATH[UNUSED_RELIC] = "/osc/mode/va";
 		OSC_PATH[OSC_MODE] = "/osc/mode"; // OSC 1
 		OSC_PATH[OSC2_MODE] = "/osc/2/mode";
-		OSC_PATH[OSC_GAIN] = "/osc/gain";
 		
 		// modulation
 		OSC_PATH[MOD_RATE] = "/mod/1/rate";
@@ -1689,12 +1695,13 @@ public class P {
 			d[OSC_MODE] = 0;
 			d[OSC2_MODE] = 0;
 			d[OSC_NOISE_LEVEL] = 0;
-			d[OSC_GAIN] = .8f;
+			d[OSC_GAIN_V26] = .8f;
 			d[OSC1_WAVE] = 0.3333334f;
 			d[OSC2_WAVE] = 0.5f;
 			d[OSC2_TUNING_FINE] = 0.66667f;
 			d[AMP_ENV_S] = 1;
 			d[OSC_1_2_MIX] = .5f;
+			OscLevels.setMix(d, .5f, .8f);
 			d[MOD_RATE] = .666667f;
 			d[MOD_FILTER1_AMOUNT] = .5f;
 			d[MOD_FILTER2_AMOUNT] = .5f;
@@ -2164,11 +2171,11 @@ public class P {
 		VALXC[index] = Math.signum(VALC[index])*(VALC[index]*VALC[index]*VALC[index]*VALC[index]);
 		IS[index] = (val>0);
 		VAL_RAW_MIDI[index] = (int)Math.round(val*127);
-		// Equal-power crossfade pair. The two mix faders (OSC 1·2, Filter 1·2)
-		// are a sine / cosine pair (-3 dB each at the centre, the far side
+		// Equal-power crossfade pair. The mix fader (Filter 1·2)
+		// is a sine / cosine pair (-3 dB each at the centre, the far side
 		// fading out gently towards either end: -34 dB at 1 %); the dry/wet
 		// blends (filter drive, overdrive) keep their steep-at-the-centre curve.
-		if (index==OSC_1_2_MIX || index==FILTER_PARALLEL_MIX) {
+		if (index==FILTER_PARALLEL_MIX) {
 			VALMIXLOW[index] = mixGain(val);
 			VALMIXHIGH[index] = mixGain(1-val);
 		}
@@ -2221,6 +2228,10 @@ public class P {
 	}
 	
 	public static void setFromMIDI(int index, int val) {
+		if (index==P.OSC_1_2_MIX) {
+			OscLevels.crossfade(val==64?.5f:val/127f);
+			return;
+		}
 		float v;
 		if (index==P.OSC2_TUNING) {
 			// consider range for midi device

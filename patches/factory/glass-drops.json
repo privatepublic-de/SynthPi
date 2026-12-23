@@ -6,7 +6,7 @@
   "hint": "single notes and wide intervals, let them drip; the wheel adds vibrato",
   "showcases": "Additive bells and grains of a wine glass: Env 1 moves OSC 1·2 between them, Env 2 the Bright",
   "origin": "Pi user patch 2026-12-21: Glass Drops",
-  "version": 26,
+  "version": 27,
   "date": 1797717802610,
   "samples": ["", "Wine Glass.wav"],
   "params": [
@@ -27,7 +27,6 @@
     {"index": 15, "val": 0.397635, "path": "/amp/env/2"},
     {"index": 16, "val": 1.0, "path": "/amp/env/3"},
     {"index": 17, "val": 0.426886, "path": "/amp/env/4"},
-    {"index": 18, "val": 0.0, "path": "/osc/mix"},
     {"index": 22, "val": 0.536078, "path": "/mod/1/rate"},
     {"index": 23, "val": 0.661813, "path": "/amp/volume"},
     {"index": 24, "val": 1.0, "path": "/amp/velocity"},
@@ -69,7 +68,6 @@
     {"index": 70, "val": 0.0, "path": "/amp/env/loop"},
     {"index": 71, "val": 0.372727, "path": "/fx/delay/wet"},
     {"index": 72, "val": 0.25, "path": "/osc/mode"},
-    {"index": 73, "val": 1.0, "path": "/osc/gain"},
     {"index": 75, "val": 0.590909, "path": "/fx/reverb/oneknob"},
     {"index": 76, "val": 0.0, "path": "/fx/spread"},
     {"index": 80, "val": 0.840909, "path": "/fx/delay/rate"},
@@ -289,6 +287,10 @@
     {"index": 463, "val": 0.5},
     {"index": 464, "val": 0.5},
     {"index": 465, "val": 0.5},
-    {"index": 466, "val": 0.5}
+    {"index": 466, "val": 0.5},
+    {"index": 467, "val": 0.0, "path": "/osc/unison"},
+    {"index": 468, "val": 0.5, "path": "/osc/unison/detune"},
+    {"index": 469, "val": 1.0, "path": "/osc/1/level"},
+    {"index": 470, "val": 0.0, "path": "/osc/2/level"}
   ]
 }

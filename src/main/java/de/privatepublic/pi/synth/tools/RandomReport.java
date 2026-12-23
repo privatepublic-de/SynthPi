@@ -160,8 +160,8 @@ public final class RandomReport {
 				21600 * Math.pow(v[fr], 4), v[rs]));
 		}
 		if (v[P.FILTER1_ON] > 0) b.append(String.format(Locale.ROOT, "env %.2f  ", v[P.FILTER1_ENV_DEPTH]));
-		b.append(String.format(Locale.ROOT, "route %.2f mix %.2f am %.2f sync %.0f wave %.2f/%.2f set %.2f/%.2f",
-			v[P.FILTER_PARALLEL], v[P.OSC_1_2_MIX], v[P.OSC2_AM], v[P.OSC2_SYNC], v[P.OSC1_WAVE], v[P.OSC2_WAVE], v[P.OSC1_WAVE_SET], v[P.OSC2_WAVE_SET]));
+		b.append(String.format(Locale.ROOT, "route %.2f levels %.2f/%.2f am %.2f sync %.0f wave %.2f/%.2f set %.2f/%.2f",
+			v[P.FILTER_PARALLEL], v[P.OSC1_LEVEL], v[P.OSC2_LEVEL], v[P.OSC2_AM], v[P.OSC2_SYNC], v[P.OSC1_WAVE], v[P.OSC2_WAVE], v[P.OSC1_WAVE_SET], v[P.OSC2_WAVE_SET]));
 		return b.toString();
 	}
 

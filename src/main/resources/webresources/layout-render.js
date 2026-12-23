@@ -18,9 +18,9 @@
 
 import { ENGINE_PATHS, OSC_ENGINES, PAGES, hiddenEngines } from "./layout.js";
 
-const GHOST_CLASS = { split: "split-only", digital: "digital-only", flanger: "flanger-only", lpg: "lpg-only", unison: "unison-only", spread: "spread-only" };
+const GHOST_CLASS = { split: "split-only", digital: "digital-only", flanger: "flanger-only", lpg: "lpg-only", unison: "unison-only", spread: "spread-only", osc1: "osc1-only", osc2: "osc2-only" };
 // what an inactive (ghost) fader shows in its empty track
-const GHOST_WHY = { split: "Off in Serial routing", digital: "Digital only", flanger: "Flanger only", lpg: "Off in VCA mode", unison: "Needs Unison", spread: "Off in Serial routing" };
+const GHOST_WHY = { split: "Off in Serial routing", digital: "Digital only", flanger: "Flanger only", lpg: "Off in VCA mode", unison: "Needs Unison", spread: "Off in Serial routing", osc1: "OSC 1 is off", osc2: "OSC 2 is off" };
 const VIEW_ICON = {
 	pad: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 4 V20 M4 12 H20"/><circle cx="15" cy="9" r="2"/></svg>',
 };

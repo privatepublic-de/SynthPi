@@ -6,6 +6,7 @@ import java.util.Arrays;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import de.privatepublic.pi.synth.OscLevels;
 import de.privatepublic.pi.synth.P;
 import de.privatepublic.pi.synth.modules.fx.MultiModeFilter;
 import de.privatepublic.pi.synth.modules.mod.EnvADSR;
@@ -1034,7 +1035,7 @@ public class AnalogSynthVoice {
 		}
 		lpgColor = ModMatrix.sum01(P.VAL[P.LPG_COLOR], d, ModMatrix.R_COLOR * ModMatrix.W, sv);
 		lpgResponse = ModMatrix.sum01(P.VAL[P.LPG_RESPONSE], d, ModMatrix.R_RESPONSE * ModMatrix.W, sv);
-		// Modulate the OSC 1/2 mix position so both oscillators move complementarily.
+		// OSC 1·2: turns the balance of the two levels, both oscillators moving complementarily
 		final int rm = ModMatrix.R_MIX * ModMatrix.W;
 		final float mixMod = lfoVal0 * modAmount * d[rm + ModMatrix.C_LFO1]
 				+ modEnvelope.outValue * d[rm + ModMatrix.C_ENV1]
@@ -1046,9 +1047,16 @@ public class AnalogSynthVoice {
 				+ lfo2Val0 * mod2Amount * d[rm + ModMatrix.C_LFO2]
 				+ tm * d[rm + ModMatrix.C_TURING]
 				+ d[rm + ModMatrix.C_NEW];
-		final float mixPos = Math.max(0f, Math.min(1f, P.VAL[P.OSC_1_2_MIX] + mixMod));
-		// Equal-power crossfade, P.mixGain — as P.setDirectly for the mix faders
-		final float gain = P.VALX[P.OSC_GAIN] * .75f;
+		// Level 1 and Level 2, then the crossfade: OscLevels.shifted, inline and
+		// without a branch
+		final float level1 = ModMatrix.sum01(P.VAL[P.OSC1_LEVEL], d, ModMatrix.R_OSC1_LEVEL * ModMatrix.W, sv);
+		final float level2 = ModMatrix.sum01(P.VAL[P.OSC2_LEVEL], d, ModMatrix.R_OSC2_LEVEL * ModMatrix.W, sv);
+		final double g1 = OscLevels.TOP * level1 * level1 * level1 * level1;
+		final double g2 = OscLevels.TOP * level2 * level2 * level2 * level2;
+		final double turn = Math.PI * .5 * Math.max(-OscLevels.SHIFT_MAX, Math.min(OscLevels.SHIFT_MAX, mixMod));
+		final double cos = Math.cos(turn), sin = Math.sin(turn);
+		final double x1 = Math.max(0, g1 * cos - g2 * sin), x2 = Math.max(0, g1 * sin + g2 * cos);
+		final double power = Math.sqrt(g1 * g1 + g2 * g2) / (Math.sqrt(x1 * x1 + x2 * x2) + 1e-20);
 		// A string is 12 dB quieter than the other engines' oscillators. Two of
 		// them are trimmed at the master (AnalogSynth: the filters' Drive and
 		// the Overdrive see them as they always did), one next to another
@@ -1056,11 +1064,11 @@ public class AnalogSynthVoice {
 		final boolean string1 = mode1 == P.OscillatorMode.EXITER;
 		final boolean string2 = mode2 == P.OscillatorMode.EXITER;
 		final float carrierTrim = string1 && !string2 ? P.EXCITER_OUTPUT_TRIM : 1f;
-		final float osc2Vol = P.mixGain(mixPos) * gain * (string2 && !string1 ? P.EXCITER_OUTPUT_TRIM : 1f) * on2;
-		final float osc1Vol = P.mixGain(1f - mixPos) * gain * carrierTrim * on1;
-		// the VA subs join after the mix, at their oscillator's full level
-		osc1_blep.subGain = gain * on1;
-		osc2_blep.subGain = gain * on2;
+		final float osc2Vol = (float) (x2 * power) * (string2 && !string1 ? P.EXCITER_OUTPUT_TRIM : 1f) * on2;
+		final float osc1Vol = (float) (x1 * power) * carrierTrim * on1;
+		// the VA subs join after the crossfade, at a level of their own
+		osc1_blep.subGain = OscLevels.TOP * on1;
+		osc2_blep.subGain = OscLevels.TOP * on2;
 		noiseLevel = P.VALX[P.OSC_NOISE_LEVEL];
 		final int rn = ModMatrix.R_NOISE * ModMatrix.W;
 		noiseModAmount = d[rn + ModMatrix.C_ENV1];

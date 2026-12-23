@@ -5,6 +5,7 @@ import java.util.SplittableRandom;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import de.privatepublic.pi.synth.OscLevels;
 import de.privatepublic.pi.synth.P;
 import de.privatepublic.pi.synth.comm.IPitchBendReceiver;
 import de.privatepublic.pi.synth.comm.MidiHandler;
@@ -579,8 +580,11 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 				pwModWheelDepth = dep[rs + ModMatrix.C_WHEEL];
 		final float pwLfo2 = mod2Amount * dep[rs + ModMatrix.C_LFO2] * lfo2Val + tmv * dep[rs + ModMatrix.C_TURING] + dep[rs + ModMatrix.C_NEW];
 		// the sub's level with its matrix row (Sub), for the chunk
-		final float subVol = ModMatrix.sum01(P.VAL[paramSubVolume], dep, row(ModMatrix.O_VA_SUB), src);
+		final float subPos = ModMatrix.sum01(P.VAL[paramSubVolume], dep, row(ModMatrix.O_VA_SUB), src);
+		final float subVol = subPos * subPos * subPos * subPos; // OscLevels, times subGain
 		final boolean subOn = subVol > 0f;
+		// its share of the ring carrier
+		final float subCarrier = Math.min(1f, subVol * OscLevels.SUB_CARRIER);
 		final float subWave = P.VAL[paramSubWave];
 		final int subN = subDivisor();
 		final float invN = 1f / subN;
@@ -611,12 +615,12 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 			final float val = generateSample(waveSel, p, dt, pw);
 			float subS = 0f;
 			if (subOn) {
-				subS = generateSubSample((sc + p) * invN, dt * invN, subWave) * subVol;
+				subS = generateSubSample((sc + p) * invN, dt * invN, subWave);
 			}
 			// the sub is part of the ring carrier, but it joins the voice after
-			// the OSC 1·2 mix, so it stays at full mix to OSC 2
-			am_buffer[sampleNo] = val + subS;
-			outBuf[sampleNo] = val * vol + subS * sg;
+			// OSC 1's level, at its own
+			am_buffer[sampleNo] = val + subS * subCarrier;
+			outBuf[sampleNo] = val * vol + subS * subVol * sg;
 			p += dt;
 			if (p >= 1f) {
 				p -= 1f;
@@ -674,7 +678,8 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		final float pwLfo2 = mod2Amount * d[rs + ModMatrix.C_LFO2] * lfo2Val + tmv * d[rs + ModMatrix.C_TURING] + d[rs + ModMatrix.C_NEW];
 
 		// the sub's level with its matrix row (Sub), for the chunk
-		final float subVol = ModMatrix.sum01(P.VAL[paramSubVolume], dep, row(ModMatrix.O_VA_SUB), src);
+		final float subPos = ModMatrix.sum01(P.VAL[paramSubVolume], dep, row(ModMatrix.O_VA_SUB), src);
+		final float subVol = subPos * subPos * subPos * subPos; // OscLevels, times subGain
 		final boolean subOn = subVol > 0f;
 		final float subWave = P.VAL[paramSubWave];
 		final int subN = subDivisor();
@@ -751,7 +756,7 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 				val = late;
 			}
 			raw = val;
-			// the sub joins after the ring and the OSC 1·2 mix: a steady low end
+			// the sub joins after the ring and the levels: a steady low end
 			outBuf[sampleNo] = val * (1 + ring*(am_buffer[sampleNo] - 1)) * vol + subS * sg;
 			p += dt;
 			if (p >= 1f) {

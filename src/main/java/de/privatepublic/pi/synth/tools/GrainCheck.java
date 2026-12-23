@@ -11,6 +11,7 @@ import java.util.Locale;
 import javax.sound.midi.ShortMessage;
 
 import de.privatepublic.pi.synth.modules.mod.ModMatrix;
+import de.privatepublic.pi.synth.OscLevels;
 import de.privatepublic.pi.synth.P;
 import de.privatepublic.pi.synth.modules.osc.GranularOscillator;
 import de.privatepublic.pi.synth.modules.AnalogSynth;
@@ -90,7 +91,7 @@ public final class GrainCheck {
 
 		System.out.println("\n== Level: a held C3 against Init VA's, OSC 1 alone (two detuned oscillators beat)");
 		final float[] va = P.defaultValues().clone();
-		va[P.OSC_1_2_MIX] = 0;
+		OscLevels.setMix(va, 0, .8f);
 		final double vaDb = rmsDb(render(va, new int[] { 48 }, 1.5, 0), (int) (.5 * sr));
 		for (String name : SampleLibrary.BUNDLED) {
 			final float[] v = granular(name, name);
@@ -108,7 +109,7 @@ public final class GrainCheck {
 		for (int note : new int[] { 36, 48, 60, 72, 84 }) {
 			final float[] v = granular(SampleLibrary.BUNDLED[0], SampleLibrary.BUNDLED[0]);
 			v[P.OSC_MODE] = P.modeValue(P.OscillatorMode.BLEP);
-			v[P.OSC_1_2_MIX] = 1;
+			OscLevels.setMix(v, 1, .8f);
 			v[P.OSC2_TUNING] = .5f + 7 / 48f; // a fifth up: sync is heard against another pitch
 			final float[] yp = render(v, new int[] { note }, 1.2, 0);
 			final double plain = rmsDb(yp, (int) (.4 * sr));
@@ -208,7 +209,7 @@ public final class GrainCheck {
 		}
 		{
 			final float[] v = granular(SampleLibrary.BUNDLED[0], SampleLibrary.BUNDLED[2]);
-			v[P.OSC_1_2_MIX] = .5f;
+			OscLevels.setMix(v, .5f, .8f);
 			v[P.OSC2_SYNC] = 1;
 			v[P.OSC2_AM] = .7f;
 			check("ring and sync, both Granular", render(v, new int[] { 48 }, 1, 0));
@@ -252,15 +253,15 @@ public final class GrainCheck {
 			for (String name : samples) {
 				final String base = SampleLibrary.displayName(name).replace(' ', '-');
 				float[] v = granular(name, name);
-				v[P.OSC_1_2_MIX] = .5f;
+				OscLevels.setMix(v, .5f, .8f);
 				save(wavDir, base + "-1-default-chord", render(v, new int[] { 48, 55, 60, 64 }, 5, 0));
-				v = granular(name, name); v[P.OSC_1_2_MIX] = .5f;
+				v = granular(name, name); OscLevels.setMix(v, .5f, .8f);
 				v[P.GRAN1_MOVEMENT] = v[P.GRAN2_MOVEMENT] = .6f; // slow
 				v[P.GRAN1_SPRAY] = v[P.GRAN2_SPRAY] = .35f;
 				v[P.GRAN1_WIDTH] = v[P.GRAN2_WIDTH] = .8f;
 				v[P.GRAN1_DENSITY] = v[P.GRAN2_DENSITY] = .55f;
 				save(wavDir, base + "-2-slow-spray-cloud", render(v, new int[] { 48, 60, 67 }, 6, 0));
-				v = granular(name, name); v[P.OSC_1_2_MIX] = .5f;
+				v = granular(name, name); OscLevels.setMix(v, .5f, .8f);
 				v[P.GRAN1_MOVEMENT] = v[P.GRAN2_MOVEMENT] = .5f; // freeze
 				v[P.GRAN1_POSITION] = v[P.GRAN2_POSITION] = .3f;
 				v[P.GRAN1_WIDTH] = v[P.GRAN2_WIDTH] = .3f;
@@ -278,7 +279,7 @@ public final class GrainCheck {
 		final float[] v = P.defaultValues().clone();
 		v[P.OSC_MODE] = v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.GRANULAR);
 		v[P.FILTER1_ON] = v[P.FILTER2_ON] = 0;
-		v[P.OSC_1_2_MIX] = 0; // OSC 1 alone: two detuned oscillators beat
+		OscLevels.setMix(v, 0, .8f); // OSC 1 alone: two detuned oscillators beat
 		sample1 = s1;
 		sample2 = s2;
 		return v;

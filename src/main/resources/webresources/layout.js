@@ -177,7 +177,7 @@ export const MT = {
 	LFO1_DEPTH: 10, LFO1_RATE: 11, LFO2_DEPTH: 12, LFO2_RATE: 13, LEVEL: 14, AMP_ATTACK: 15, AMP_TIME: 16,
 	PITCH1: 27, DELAY_TIME: 896,
 	ENV_AMOUNT1: 17, ENV_AMOUNT2: 18, DRIVE1: 19, DRIVE2: 20, FILTER_MIX: 21, SPREAD: 22, COLOR: 23, RESPONSE: 24,
-	ENV1_TIME: 25, ENV2_TIME: 26,
+	ENV1_TIME: 25, ENV2_TIME: 26, OSC1_LEVEL: 28, OSC2_LEVEL: 29,
 	DELAY_FEEDBACK: 897, DELAY_MIX: 898, CHORUS_MIX: 899, CHORUS_RATE: 900, CHORUS_DEPTH: 901, CHORUS_FEEDBACK: 902,
 	REVERB_AMOUNT: 903, OVERDRIVE: 904, OUT_VOLUME: 905, TURING_RATE: 906, TURING_CHANCE: 907, TURING_JITTER: 908,
 };
@@ -479,15 +479,16 @@ const modalBody = (n) => ({
 		},
 	],
 });
-// everything that goes into the filters: the oscillators' balance, ring
-// modulation, noise and the input gain (2×2)
+// everything that goes into the filters: the oscillators' levels, each in its
+// engine's colour, ring modulation and noise (2×2). OSC 1·2, a slot's
+// crossfade between the two levels, has no fader: both labels list it
 const OSC_MIX = {
 	id: "oscmix", title: "Mix", span: 1.5, inner: 2, piCol: "10",
 	controls: [
-		{ kind: "fader", path: "/osc/mix", label: "OSC 1·2", mix: true, col: 1, mod: MT.MIX },
-		{ kind: "fader", path: "/osc/2/am", label: "Ringmod", col: 2, mod: MT.RING },
-		{ kind: "fader", path: "/osc/noiselevel", label: "Noise", col: 1, row: 2, mod: MT.NOISE },
-		{ kind: "fader", path: "/osc/gain", label: "Gain", col: 2, row: 2 },
+		{ kind: "fader", path: "/osc/1/level", label: "Level 1", ghost: "osc1", col: 1, mod: [MT.OSC1_LEVEL, MT.MIX] },
+		{ kind: "fader", path: "/osc/2/level", label: "Level 2", ghost: "osc2", col: 2, mod: [MT.OSC2_LEVEL, MT.MIX] },
+		{ kind: "fader", path: "/osc/2/am", label: "Ringmod", col: 1, row: 2, mod: MT.RING },
+		{ kind: "fader", path: "/osc/noiselevel", label: "Noise", col: 2, row: 2, mod: MT.NOISE },
 	],
 };
 

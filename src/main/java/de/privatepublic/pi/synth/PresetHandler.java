@@ -244,9 +244,12 @@ public class PresetHandler {
 	 *   <li>26 — OSC 2's Modal Damping turned round (up = more damping) after
 	 *       patches had been saved with the old default, .7 (now a 0.3 s thud):
 	 *       .3, as long as the patch doesn't play it (OSC 2 isn't Modal).</li>
+	 *   <li>27 — a level per oscillator instead of the mix and Gain, and the VA
+	 *       subs' levels on the same law, no longer times Gain
+	 *       ({@link OscLevels#from26}).</li>
 	 * </ul>
 	 */
-	public static final int CURRENT_PATCH_VERSION = 26;
+	public static final int CURRENT_PATCH_VERSION = 27;
 
 	/** What the last format 23 conversion did (the load's notice, the audit). */
 	public static volatile GridSlots.Report lastMigration = null;
@@ -376,12 +379,15 @@ public class PresetHandler {
 		}
 		lastMigration = null;
 		if (version < 23) {
-			// last: reads the grid as format 22 has it (the engines as today's)
+			// reads the grid as format 22 has it (the engines as today's)
 			final GridSlots.Report r = GridSlots.toSlots(v);
 			lastMigration = r;
 			if (r.dropped > 0) {
 				log.warn("Patch format 23: {} ({})", r.notice(), String.join("; ", r.lines));
 			}
+		}
+		if (version < 27) {
+			OscLevels.from26(v);
 		}
 	}
 
@@ -2009,6 +2015,10 @@ public class PresetHandler {
 	 * (patch format 22) is gone with the grid, but for the two the default
 	 * map moved: LFO 1 on Cutoff 1 and on Pitch are slots 1 and 2. */
 	public static int ccTarget(final int cc, final int index) {
+		if (index == P.OSC_GAIN_V26) {
+			if (cc >= 0) log.info("MIDI CC {} was learned on Gain: dropped (each oscillator has its own Level now)", cc);
+			return P.UNUSED;
+		}
 		if (index <= 0 || index >= P.PARAM_STORE_SIZE || !GridSlots.isCell(index)) return index;
 		if (index == P.MOD_FILTER1_AMOUNT) return P.SLOT1_DEPTH;
 		if (index == P.MOD_PITCH_AMOUNT) return P.SLOT2_DEPTH;

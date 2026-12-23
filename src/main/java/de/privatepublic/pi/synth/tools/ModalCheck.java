@@ -11,6 +11,7 @@ import java.util.Locale;
 
 import javax.sound.midi.ShortMessage;
 
+import de.privatepublic.pi.synth.OscLevels;
 import de.privatepublic.pi.synth.P;
 import de.privatepublic.pi.synth.modules.AnalogSynth;
 import de.privatepublic.pi.synth.modules.osc.ModalOscillator;
@@ -128,7 +129,7 @@ public class ModalCheck {
 			final float[] v = modal(ModalOscillator.EXT, true);
 			v[P.MODAL2_DAMPING] = 0; // the longest ring
 			v[P.MODAL2_META] = 0;
-			v[P.OSC_GAIN] = 1;
+			OscLevels.setMix(v, 1, 1);
 			check("OSC 1 drive, Damping 1, Width 0, full level", render(v, new int[] { 24, 60, 103 }, 4.0));
 		}
 		System.out.println("  " + (problems == 0 ? "all finite and under 8" : "see PROBLEM lines"));
@@ -148,7 +149,7 @@ public class ModalCheck {
 		System.out.printf("  Init VA          %8.0f ns%n", va);
 		for (int e = 0; e < 5; e++) {
 			final float[] v = modal(e, false);
-			v[P.OSC_1_2_MIX] = .5f; // with OSC 1's VA
+			OscLevels.setMix(v, .5f, .8f); // with OSC 1's VA
 			System.out.printf("  Modal %-10s %8.0f ns (×%.2f)%n", ModalOscillator.EXCITER_NAMES[e], cost(v), cost(v) / va);
 		}
 
@@ -170,7 +171,7 @@ public class ModalCheck {
 		v[P.OSC_MODE] = P.modeValue(P.OscillatorMode.BLEP);
 		v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.MODAL);
 		v[P.MODAL2_EXCITER] = ModalOscillator.exciterValue(e, true);
-		v[P.OSC_1_2_MIX] = 1;
+		OscLevels.setMix(v, 1, .8f);
 		v[P.FILTER1_ON] = v[P.FILTER2_ON] = 0;
 		// no slot modulation: the defaults' LFO 1 on Pitch and Cutoff
 		v[P.SLOT1_DEPTH] = v[P.SLOT2_DEPTH] = .5f;

@@ -54,12 +54,12 @@ public class FancyParam {
 		NAME[P.AMP_ENV_LOOP] = "Amp Env Loop";
 		
 		// oscillators
-		NAME[P.OSC_1_2_MIX] = "OSC 1·2";
+		NAME[P.OSC1_LEVEL] = "Level 1";
+		NAME[P.OSC2_LEVEL] = "Level 2";
 		NAME[P.OSC1_PULSE_WIDTH] = "OSC 1 Shape";
 		NAME[P.OSC2_PULSE_WIDTH] = "OSC 2 Shape";
 		NAME[P.MOD_WHEEL] = "Wheel";
 		NAME[P.DELAY_TYPE] = "Delay Type";
-		NAME[P.OSC_GAIN] = "Gain";
 		NAME[P.OSC2_KEYTRACKING] = "OSC 2 Key Follow";
 		NAME[P.OSC_NOISE_LEVEL] = "Noise";
 		NAME[P.OSC1_WAVE] = "OSC 1 Wave";
@@ -771,7 +771,15 @@ public class FancyParam {
 			// quartic (VALXC), in per cent of full depth as the UI shows it
 			result = quarticPercent(value);
 			break;
-		case P.OSC_1_2_MIX:
+		case P.OSC1_LEVEL:
+		case P.OSC2_LEVEL:
+		case P.OSC_SUB_VOLUME:
+		case P.OSC2_SUB_VOLUME: {
+			// dB below the fader's top (OscLevels: v⁴)
+			final double db = -40 * Math.log10(Math.max(1e-9, value));
+			result = value <= 0 ? "Off" : db < .05 ? "0 dB" : MINUS + (db < 9.95 ? FORMAT_FLOAT.format(db) : FORMAT_INT.format(Math.round(db))) + " dB";
+			break;
+		}
 		case P.FILTER_PARALLEL_MIX:
 			// the fader's position, source 1 / source 2 (the gains follow
 			// P.mixGain: the far side is -34 dB at 99/1)

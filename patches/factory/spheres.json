@@ -7,7 +7,7 @@
   "hint": "hold wide chords; the wheel brings in the second oscillator with ring modulation and noise",
   "showcases": "wine glass grains; the wheel moves six controls at once: Width, OSC 1·2, Ringmod, Noise, vibrato and Level",
   "origin": "Pi user patch 2026-12-21: Spheres (Wine Glass for the author's loop)",
-  "version": 26,
+  "version": 27,
   "date": 1797615515352,
   "samples": ["Wine Glass.wav", ""],
   "params": [
@@ -28,7 +28,6 @@
     {"index": 15, "val": 0.496625, "path": "/amp/env/2"},
     {"index": 16, "val": 1.0, "path": "/amp/env/3"},
     {"index": 17, "val": 0.503424, "path": "/amp/env/4"},
-    {"index": 18, "val": 0.026577, "path": "/osc/mix"},
     {"index": 22, "val": 0.461721, "path": "/mod/1/rate"},
     {"index": 23, "val": 0.633037, "path": "/amp/volume"},
     {"index": 24, "val": 1.0, "path": "/amp/velocity"},
@@ -70,7 +69,6 @@
     {"index": 70, "val": 0.0, "path": "/amp/env/loop"},
     {"index": 71, "val": 0.0, "path": "/fx/delay/wet"},
     {"index": 72, "val": 0.625, "path": "/osc/mode"},
-    {"index": 73, "val": 0.9, "path": "/osc/gain"},
     {"index": 75, "val": 0.922706, "path": "/fx/reverb/oneknob"},
     {"index": 76, "val": 0.0, "path": "/fx/spread"},
     {"index": 80, "val": 0.66, "path": "/fx/delay/rate"},
@@ -290,6 +288,10 @@
     {"index": 463, "val": 0.5},
     {"index": 464, "val": 0.5},
     {"index": 465, "val": 0.5},
-    {"index": 466, "val": 0.5}
+    {"index": 466, "val": 0.5},
+    {"index": 467, "val": 0.0, "path": "/osc/unison"},
+    {"index": 468, "val": 0.5, "path": "/osc/unison/detune"},
+    {"index": 469, "val": 0.899804, "path": "/osc/1/level"},
+    {"index": 470, "val": 0.406787, "path": "/osc/2/level"}
   ]
 }

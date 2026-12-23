@@ -352,7 +352,7 @@ public class SynthPiAudioClient implements AudioClient {
 				P.setDirectly(P.FILTER1_ON, route[1]);
 				P.setDirectly(P.FILTER2_ON, route[2]);
 				// OSC 2's sub (VA), free on one pair and synced on the other
-				P.setDirectly(P.OSC2_SUB_VOLUME, .3f);
+				P.setDirectly(P.OSC2_SUB_VOLUME, .6f);
 				P.setDirectly(P.OSC2_SYNC, fx);
 				// West on OSC 2: its own modulator on one pair, OSC 1's on the other
 				P.setDirectly(P.WEST2_MODSRC, fx);
@@ -415,7 +415,8 @@ public class SynthPiAudioClient implements AudioClient {
 		ModMatrix.T_RESO1, ModMatrix.T_RESO2, ModMatrix.T_LFO1_DEPTH, ModMatrix.T_LFO1_RATE, ModMatrix.T_LFO2_DEPTH,
 		ModMatrix.T_LFO2_RATE, ModMatrix.T_LEVEL, ModMatrix.T_AMP_ATTACK, ModMatrix.T_AMP_TIME,
 		ModMatrix.T_ENV_AMOUNT1, ModMatrix.T_ENV_AMOUNT2, ModMatrix.T_DRIVE1, ModMatrix.T_DRIVE2, ModMatrix.T_FILTER_MIX,
-		ModMatrix.T_SPREAD, ModMatrix.T_COLOR, ModMatrix.T_RESPONSE, ModMatrix.T_ENV1_TIME, ModMatrix.T_ENV2_TIME };
+		ModMatrix.T_SPREAD, ModMatrix.T_COLOR, ModMatrix.T_RESPONSE, ModMatrix.T_ENV1_TIME, ModMatrix.T_ENV2_TIME,
+		ModMatrix.T_OSC1_LEVEL, ModMatrix.T_OSC2_LEVEL };
 	/** each engine's targets (k of ModMatrix.oscTarget), P.OscillatorMode order */
 	private static final int[][] SLOT_TOUR_ENGINE = { { 0, 1 }, { 0 }, { 0, 1, 2, 3, 4, 5, 6 }, { 0, 1, 2, 3 }, { 0, 1, 2 },
 		{ 0, 1, 2, 3, 4 }, { 0, 1, 2, 3 }, { 0, 1, 2, 3, 4 }, {} }; // Off: none
@@ -510,8 +511,8 @@ public class SynthPiAudioClient implements AudioClient {
 			{P.OSC2_SYNC, 1f, P.OSC2_TUNING, .7f},
 			{P.OSC2_SYNC, 0f, P.OSC2_AM, .4f},
 			{P.OSC2_AM, 0f, P.OSC_GLIDE_RATE, .3f},
-			{P.OSC_1_2_MIX, 0f},
-			{P.OSC_1_2_MIX, 1f},
+			{P.OSC2_LEVEL, 0f},
+			{P.OSC1_LEVEL, 0f, P.OSC2_LEVEL, .8f},
 		};
 		for (int pass = 0; pass < 2; pass++) {
 			P.setToDefaults();
@@ -621,10 +622,10 @@ public class SynthPiAudioClient implements AudioClient {
 				}
 				// Width swept through 0.5 and both ends, with sync and the sub
 				final int k = (int) (wave * 4); // 0..3
-				P.set(P.OSC_SUB_VOLUME, .5f);
+				P.set(P.OSC_SUB_VOLUME, .7f);
 				P.set(P.OSC_SUB_DIVIDE, k / 3f);
 				P.set(P.OSC_SUB_WAVE, ((k + pass) % 3) / 2f); // every wave over the two passes
-				P.set(P.OSC2_SUB_VOLUME, .5f);
+				P.set(P.OSC2_SUB_VOLUME, .7f);
 				P.set(P.OSC2_SUB_DIVIDE, (3 - k) / 3f);
 				P.set(P.OSC2_SUB_WAVE, ((k + pass + 1) % 3) / 2f);
 				P.set(P.OSC1_PULSE_WIDTH, .5f);

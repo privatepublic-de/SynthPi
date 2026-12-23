@@ -7,7 +7,7 @@
   "hint": "low bass lines; the wheel adds vibrato",
   "showcases": "VA with its sub oscillators dividing the note",
   "origin": "Pi user patch 2026-12-21: Subharmonic",
-  "version": 26,
+  "version": 27,
   "date": 1797890890639,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -27,7 +27,6 @@
     {"index": 15, "val": 0.397635, "path": "/amp/env/2"},
     {"index": 16, "val": 1.0, "path": "/amp/env/3"},
     {"index": 17, "val": 0.353553, "path": "/amp/env/4"},
-    {"index": 18, "val": 0.5, "path": "/osc/mix"},
     {"index": 22, "val": 0.536078, "path": "/mod/1/rate"},
     {"index": 23, "val": 0.637854, "path": "/amp/volume"},
     {"index": 24, "val": 1.0, "path": "/amp/velocity"},
@@ -69,7 +68,6 @@
     {"index": 70, "val": 0.0, "path": "/amp/env/loop"},
     {"index": 71, "val": 0.0, "path": "/fx/delay/wet"},
     {"index": 72, "val": 0.0, "path": "/osc/mode"},
-    {"index": 73, "val": 1.0, "path": "/osc/gain"},
     {"index": 75, "val": 0.645455, "path": "/fx/reverb/oneknob"},
     {"index": 76, "val": 0.0, "path": "/fx/spread"},
     {"index": 80, "val": 0.657322, "path": "/fx/delay/rate"},
@@ -85,7 +83,7 @@
     {"index": 91, "val": 0.0, "path": "/mod/env/2/loop"},
     {"index": 102, "val": 0.5, "path": "/osc/1/pw"},
     {"index": 103, "val": 0.5, "path": "/osc/2/pw"},
-    {"index": 104, "val": 0.628539, "path": "/osc/sub/volume"},
+    {"index": 104, "val": 0.890396, "path": "/osc/sub/volume"},
     {"index": 105, "val": 0.333333, "path": "/osc/sub/divide"},
     {"index": 106, "val": 0.5, "path": "/osc/sub/wave"},
     {"index": 113, "val": 1.0, "path": "/osc/2/keytrack"},
@@ -164,7 +162,7 @@
     {"index": 338, "val": 0.0, "path": "/fx/reverb/type"},
     {"index": 339, "val": 0.0, "path": "/osc/2/mode"},
     {"index": 340, "val": 0.625, "path": "/osc/1/exc/damping"},
-    {"index": 341, "val": 0.712617, "path": "/osc/2/sub/volume"},
+    {"index": 341, "val": 0.918785, "path": "/osc/2/sub/volume"},
     {"index": 342, "val": 1.0, "path": "/osc/2/sub/divide"},
     {"index": 343, "val": 1.0, "path": "/osc/2/sub/wave"},
     {"index": 344, "val": 0.0, "path": "/osc/1/gran/position"},
@@ -289,6 +287,10 @@
     {"index": 463, "val": 0.5},
     {"index": 464, "val": 0.5},
     {"index": 465, "val": 0.5},
-    {"index": 466, "val": 0.5}
+    {"index": 466, "val": 0.5},
+    {"index": 467, "val": 0.0, "path": "/osc/unison"},
+    {"index": 468, "val": 0.5, "path": "/osc/unison/detune"},
+    {"index": 469, "val": 0.917004, "path": "/osc/1/level"},
+    {"index": 470, "val": 0.917004, "path": "/osc/2/level"}
   ]
 }

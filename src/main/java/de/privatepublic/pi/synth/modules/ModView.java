@@ -1,6 +1,7 @@
 package de.privatepublic.pi.synth.modules;
 
 import de.privatepublic.pi.synth.modules.osc.GranularOscillator;
+import de.privatepublic.pi.synth.OscLevels;
 import de.privatepublic.pi.synth.P;
 import de.privatepublic.pi.synth.modules.fx.MultiModeFilter;
 import de.privatepublic.pi.synth.modules.mod.LFO;
@@ -402,6 +403,27 @@ public final class ModView {
 		out.put(param, base + sum[0] * P.PITCH_OCTAVES * perOctave, base + sum[1] * P.PITCH_OCTAVES * perOctave);
 	}
 
+	/** Level 1 and 2 with their rows, then the crossfade (OscLevels): each level
+	 * moves one way with either level and with the shift, so the corners hold the range */
+	private static void oscLevels(final Out out, final Sources s) {
+		if (!s.routed[ModMatrix.R_MIX] && !s.routed[ModMatrix.R_OSC1_LEVEL] && !s.routed[ModMatrix.R_OSC2_LEVEL]) return;
+		final float[] l1 = new float[2], l2 = new float[2], mix = new float[2];
+		s.sum(ModMatrix.R_OSC1_LEVEL, ALL, l1);
+		s.sum(ModMatrix.R_OSC2_LEVEL, ALL, l2);
+		s.sum(ModMatrix.R_MIX, ALL, mix);
+		double lo1 = 9, hi1 = 0, lo2 = 9, hi2 = 0;
+		for (int i = 0; i < 8; i++) {
+			final double p1 = clamp01(P.VAL[P.OSC1_LEVEL] + l1[i & 1]), p2 = clamp01(P.VAL[P.OSC2_LEVEL] + l2[i >> 1 & 1]);
+			final double[] g = OscLevels.shifted(OscLevels.TOP * p1 * p1 * p1 * p1, OscLevels.TOP * p2 * p2 * p2 * p2, mix[i >> 2]);
+			lo1 = Math.min(lo1, g[0]);
+			hi1 = Math.max(hi1, g[0]);
+			lo2 = Math.min(lo2, g[1]);
+			hi2 = Math.max(hi2, g[1]);
+		}
+		if (P.VAL_OSC1_MODE.sounds()) out.put(P.OSC1_LEVEL, OscLevels.fader(lo1), OscLevels.fader(hi1));
+		if (P.VAL_OSC2_MODE.sounds()) out.put(P.OSC2_LEVEL, OscLevels.fader(lo2), OscLevels.fader(hi2));
+	}
+
 	/** everything that moves with the voice */
 	private static void voiceTargets(final Out out, final Sources s, final float envLo1, final float envHi1, final float envLo2, final float envHi2,
 			final float track1, final float track2) {
@@ -417,7 +439,7 @@ public final class ModView {
 			out.put(P.OSC_NOISE_LEVEL, root4(P.VALX[P.OSC_NOISE_LEVEL] + sum[0]), root4(P.VALX[P.OSC_NOISE_LEVEL] + sum[1]));
 		}
 		plain(out, s, ModMatrix.R_RING, P.OSC2_AM);
-		plain(out, s, ModMatrix.R_MIX, P.OSC_1_2_MIX);
+		oscLevels(out, s);
 		quartic(out, s, ModMatrix.R_ENV_AMOUNT1, P.FILTER1_ENV_DEPTH);
 		quartic(out, s, ModMatrix.R_ENV_AMOUNT2, P.FILTER2_ENV_DEPTH);
 		plain(out, s, ModMatrix.R_DRIVE1, P.FILTER1_OVERLOAD);

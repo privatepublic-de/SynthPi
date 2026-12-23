@@ -215,7 +215,7 @@ function numberOf(text, mix, cents) {
 /** a value's text as short as the fine scale's numbers: "1.50 s" → "1.5s",
  * "200 Hz" → "200" */
 function shortText(text) {
-	const m = /^(?:[↑↓] )?([+\-−×÷]*)(\d+)(\.\d+)?\s*(s|k|kHz)?(?: ?(?:Hz|ms|%|¢|st|steps))?$/.exec(text);
+	const m = /^(?:[↑↓] )?([+\-−×÷]*)(\d+)(\.\d+)?\s*(s|k|kHz)?(?: ?(?:Hz|ms|%|¢|st|steps|dB))?$/.exec(text);
 	return m ? m[1] + m[2] + (m[3] || "").replace(/\.?0+$/, "") + (m[4] ? m[4][0] : "") : text;
 }
 
@@ -413,7 +413,7 @@ const fineScale = {
  * signed % for bipolar (a matrix depth: as the engine applies it, matrix.js depthText;
  * Pitch 2 in st; Env Amount and Stretch on their curves, curvedText),
  * "a : b" for mix faders.
- * Mix faders (OSC 1·2, Filter 1·2) are drawn centred and upside down: the
+ * The mix fader (Filter 1·2) is drawn centred and upside down: the
  * first source at the top ("1"), the second at the bottom ("2"); the value
  * sent is unchanged (0 = first source only).
  * data-steps N (FM Ratio and waves): a stepped fader. Step i is the value
@@ -527,7 +527,9 @@ class TouchFader {
 						this.cap.innerHTML = this.capGlyphs[t];
 						this.cap.title = t;
 					} else {
-						this.cap.textContent = t;
+						// a level's dB (Level 1 / 2, the Sub's): the number alone fits
+						// beside a range mark, the bubble and aria have the unit
+						this.cap.textContent = t.replace(/ dB$/, "");
 					}
 					this._valueText();
 				});

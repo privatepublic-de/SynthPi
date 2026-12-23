@@ -10,7 +10,7 @@ import de.privatepublic.pi.synth.modules.mod.ModMatrix;
  *
  * <p>The OSC part is every parameter under {@code /osc/} except Mono and
  * Glide, plus the modulation slots aimed at oscillator targets (Pitch 1,
- * Pitch 2, OSC 1·2, Ringmod, Noise and every engine's own controls), which
+ * Pitch 2, Level 1, Level 2, OSC 1·2, Ringmod, Noise and every engine's own controls), which
  * mean something else on every engine. Pitch (vibrato, pitch drops) is the
  * style's. Parameters without a path (the Turing step values) are the
  * style's too.
@@ -25,7 +25,7 @@ public final class PatchParts {
 
 	/** Slot targets (ModMatrix codes) that are the OSC part's, with every
 	 * engine target (codes OSC1_BASE up to GLOBAL_BASE). */
-	static final int[] OSC_SLOT_TARGETS = { 2, 3, 4, 5, 27 };
+	static final int[] OSC_SLOT_TARGETS = { 2, 3, 4, 5, 27, 28, 29 };
 
 	/** Whether a slot aimed at {@code target} (a code) is the OSC part's. */
 	public static boolean isOscTarget(final int target) {

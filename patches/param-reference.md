@@ -21,7 +21,7 @@ Paths relative to `src/main/java/de/privatepublic/pi/synth/`. `v` = raw 0..1 val
   - `/fx/delay/rate` and `/fx/delay/rateright` = .66, which is 381 ms.
   - `/mod/2/rate` = .5, which is 3.87 Hz.
 - **`/play/mod/wheel` has a path, so it is stored in the patch.** A nonzero value makes every wheel route live at load. PatchReport plays with the wheel at 0.
-- **Interpolated parameters** ramp over 12 buffers (~32 ms) on load (P.java:626-655,1261-1276). They are freq, res, mix, am, volume, overdrive, chorus, reverb, parallelmix, noise, gain, delay wet/fb/rateright, sub vol, pw, and the additive formant/focus/stretch/comb/shimmer.
+- **Interpolated parameters** ramp over 12 buffers (~32 ms) on load (P.java:626-655,1261-1276). They are freq, res, the oscillators' levels, am, volume, overdrive, chorus, reverb, parallelmix, noise, delay wet/fb/rateright, sub vol, pw, and the additive formant/focus/stretch/comb/shimmer.
 
 ## 1. Defaults after `P.setToDefaults()` (P.java:990-1188)
 
@@ -34,7 +34,7 @@ The modulation slots default to empty (depth 0.5), but slot 1 holds LFO 1 → Cu
 | /osc/1/wave · /osc/2/wave | .3333 · .5 | tri · saw (BLEP) |
 | /osc/2/tuning · /tuning/fine | .5 · .6667 | 0 st · +1.23 ct |
 | /osc/1/tuning · /tuning/fine | .5 · .5 | 0 st · 0 ct (params 362 · 363, from 2026-12-18; older patches have none: untuned) |
-| /osc/mix · /osc/gain | .5 · .8 | equal (gains sin / cos of π/2·mix, `P.mixGain`) · 0.307 per-osc scale |
+| /osc/1/level · /osc/2/level | .7336 · .7336 | gain 0.217 each, −5.4 dB below the top (0.75·v⁴) |
 | /osc/1/pw · /osc/2/pw | .5 · .5 | the plain wave: square pulse; sine / tri / saw unbent. The fader is "Shape" (bipolar, centre .5) and shapes every VA wave (clamped .05–.95): pulse width, sine phase distortion (peak at pw; steepness limited to 2 samples per half), triangle skew (peak at pw; near the ends a ramp), double saw (plus a copy |pw−.5| of a cycle later, RMS-levelled; ends ≈ octave saw) |
 | /osc/2/keytrack | 1 | on |
 | /amp/volume | .79 | ×0.623 (−4.1 dB) |
@@ -103,7 +103,8 @@ Global sources (the only ones a global target takes): LFO 1, LFO 2, Wheel, Press
 | 1 | Pitch | both oscillators, `f · 2^(4·Σ)` (`P.PITCH_OCTAVES`), LFO 1 and Env 1 per sample | ±48 semitones |
 | 27 | Pitch 1 | OSC 1 alone, same law | ±48 st |
 | 2 | Pitch 2 | OSC 2 alone, same law | ±48 st |
-| 3 | OSC 1·2 | raw mix fader + Σ, clamp 0..1, then the equal-power law | ±1 of the travel |
+| 28, 29 | Level 1, 2 | the fader + Σ, clamp 0..1, then 0.75·v⁴, before OSC 1·2 | ±1 |
+| 3 | OSC 1·2 | turns the balance of the two gains by π/2·Σ, equal power, stopping at one oscillator alone (`OscLevels.shifted`) | ±1: from one alone to the other |
 | 4 | Ringmod | `/osc/2/am` + Σ, clamp 0..1 (not read by an Exciter OSC 2) | ±1 |
 | 5 | Noise | `max(0, VALX(noise) + Σ)` | +1 level |
 | 6, 7 | Cutoff 1, 2 | `MAXF·(VALX(freq) + fenv·VALXC(envamt) + Σ additive) · keytrack · (1 + lfo1·d + lfo2·d + tm·d)`, clamp 20..21600 Hz; the five newer sources join the additive (Hz) part | additive: +21600 Hz linear; LFOs, Turing: ×0..×2 |
@@ -193,8 +194,13 @@ Engine targets (k): VA Shape 0 (Width, clamp .05–.95, per sample); Table Wave 
 ### 4.2 Gain staging (AnalogSynthVoice.java:565-570; AnalogSynth.java:172-181)
 
 ```
-gain    = (/osc/gain)⁴ · 0.75                      (.8 → .307, .9 → .492, .7 → .18)
-osc1Vol = √(.5(1−c_mix))·gain,  osc2Vol = √(.5(1+c_mix))·gain   (mix 0 = OSC1 only, 1 = OSC2 only)
+oscNVol = 0.75 · (/osc/n/level)⁴     (.8 → .307 = −3.9 dB below the top, .7336 → .217, .9 → .492, .7 → .18)
+```
+
+Before patch format 27 a mix and a Gain: Level 1 = gain·cos(π/2·mix)^¼, Level 2 = gain·sin(π/2·mix)^¼ (`OscLevels.setMix`).
+
+```
+sub     = 0.75 · (/osc/sub/volume)⁴   (its own, whatever the oscillator's level)
 ```
 
 Raw oscillator RMS:
@@ -209,16 +215,16 @@ Raw oscillator RMS:
 | Additive | .577 (Σa² normalised to .8165); raw peak can reach 3 | AdditiveOscillator.java:55,446-450 |
 | Exciter | burst peak ≤ 1, then decays | |
 
-- **Noise** (`/osc/noiselevel`): uniform ±0.5·v⁴, **not scaled by gain or mix**. It is **added to both osc buses**, so in serial / all-off routing it sums to ±1·v⁴ (AnalogSynthVoice.java:571,677-686).
+- **Noise** (`/osc/noiselevel`): uniform ±0.5·v⁴, **not scaled by the oscillators' levels**. It is **added to both osc buses**, so in serial / all-off routing it sums to ±1·v⁴ (AnalogSynthVoice.java:571,677-686).
 - **Master:** `(/amp/volume)⁴·1.6` (.79 → .623, .85 → .835, .9 → 1.05), **×4 with the Exciter on both oscillators** (in a mixed pair the ×4 is on the Exciter's own level and, on OSC 1, on the ring's carrier instead) (`P.EXCITER_OUTPUT_TRIM`, +12 dB, since patch format 12: its strings are that much quieter at full Gain; older Exciter patches load with Volume × 4^-¼). Then the limiter, then the soft clip (§11).
 
 ### 4.3 Sub oscillators (BLEP, one per oscillator)
 
-- `/osc/sub/volume`: linear VAL, added after the OSC 1·2 mix at OSC 1's full level (Gain, not osc1Vol: 1 = as loud as OSC 1 with the mix on OSC 1), so it stays at any mix. Format 15; before, it was added to OSC1 before osc1Vol and went silent with the mix on OSC 2 (migrated: × √(1 − mix)).
+- `/osc/sub/volume`: 0.75·v⁴, the levels' law, added after OSC 1's level: the same fader position as Level 1 is the same gain, and it stays when OSC 1 is turned down. Format 27; from 15 on linear and times Gain⁴ (migrated: gain·v^¼); before 15 it was added to OSC1 before osc1Vol and went silent with the mix on OSC 2 (migrated: × √(1 − mix)).
 - `/osc/sub/divide`: divisor N = 2 + round(3·VAL): 0 = ÷2 (−1 oct), ⅓ = ÷3 (−19 semitones, an octave and a fifth), ⅔ = ÷4 (−2 oct), 1 = ÷5 (−27.9 semitones, two octaves and a major third). A divider: OSC1's wraps are counted 0..N−1 and the sub's phase is (count + OSC1 phase) / N, so it stays locked to OSC1. Patch format 14; before, `/osc/sub/low` > 0 meant −2 oct (migrated to ⅔).
 - `/osc/sub/wave`: 3 steps, VAL < .25 naive triangle ±1, < .75 PolyBLEP saw ±1 (rising, its drop on an OSC1 wrap), else PolyBLEP square ±1. Was `/osc/sub/square` (0 triangle, 1 square, the same values; no format change).
-- It follows OSC1's modulated pitch, and it is part of the ring-mod carrier at its fader level (BlepOscillator.java processBuffer1st). With Per-Osc routing it goes through Filter 1 with OSC 1.
-- **OSC 2's own:** `/osc/2/sub/volume`, `/divide`, `/wave`, the same laws and values; it needs VA on OSC 2 (OSC 1 can have any engine). It divides OSC 2's cycles, so it follows Tune, Pitch 2 and Key Follow; with `/osc/2/sync` on it divides **OSC 1's** cycles (the pitch one hears) and holds still while OSC 2 is swept. After the mix at OSC 2's full level, **not ring-modulated**, through Filter 2 with Per-Osc routing. New with default 0, no format change.
+- It follows OSC1's modulated pitch, and it is part of the ring-mod carrier at min(1, v⁴ / 0.4096) (BlepOscillator.java processBuffer1st). With Per-Osc routing it goes through Filter 1 with OSC 1.
+- **OSC 2's own:** `/osc/2/sub/volume`, `/divide`, `/wave`, the same laws and values; it needs VA on OSC 2 (OSC 1 can have any engine). It divides OSC 2's cycles, so it follows Tune, Pitch 2 and Key Follow; with `/osc/2/sync` on it divides **OSC 1's** cycles (the pitch one hears) and holds still while OSC 2 is swept. At a level of its own, **not ring-modulated**, through Filter 2 with Per-Osc routing. New with default 0, no format change.
 
 ### 4.4 Ring (`/osc/2/am`)
 
@@ -343,7 +349,7 @@ Starting points (unmeasured; check with PatchReport):
 | Position | `/osc/n/exc/position` | pluck point β = v/2 (0 off, 1 = middle, notches even harmonics). A notch on the string's output, y = s − s(β·period ago), that fades in over v 0–.04; the level is fixed per note at the fader's value. Modulated by the PW n column: `v + Σ src·d` (Env 1/2 on VALC), followed in 2 ms |
 
 - String 2 is tuned by `/osc/2/tuning` and `/osc/2/tuning/fine`, string 1 by `/osc/1/tuning` and `/osc/1/tuning/fine`. Pitch-2 mods apply to string 2.
-- The two strings are mixed by `/osc/mix`.
+- The two strings are mixed by `/osc/1/level` and `/osc/2/level`.
 - LFO, Turing, Wheel, Velocity, Key → Wave n shift Excite **once at note-on** (the LFOs and Turing as their global values): a per-note timbre variation, no re-excitation (`ExciterOscillator.trigger`). Env 1 / 2 and Pressure don't reach it. The depth adds to VALC (±1), so a depth d moves Excite by d/2 of the fader travel.
 - Velocity has no effect inside the string. Use amp/filter velocity or vel → filter.
 - **Damping 0 + Decay 1 = a lossless loop that rings until the amp release.**
@@ -499,7 +505,6 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 15 | `/amp/env/2` | AMP_ENV_D | 0 |
 | 16 | `/amp/env/3` | CONTROL_BUFFER_SIZE | 1 |
 | 17 | `/amp/env/4` | AMP_ENV_R | 0 |
-| 18 | `/osc/mix` | OSC_1_2_MIX | 0.5 |
 | 22 | `/mod/1/rate` | MOD_RATE | 0.66667 |
 | 23 | `/amp/volume` | VOLUME | 0.79 |
 | 24 | `/amp/velocity` | AMP_ENV_VELOCITY_SENS | 0 |
@@ -541,7 +546,6 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 70 | `/amp/env/loop` | AMP_ENV_LOOP | 0 |
 | 71 | `/fx/delay/wet` | DELAY_WET | 0 |
 | 72 | `/osc/mode` | OSC_MODE | 0 |
-| 73 | `/osc/gain` | OSC_GAIN | 0.8 |
 | 75 | `/fx/reverb/oneknob` | REVERB_ONE_KNOB | 0 |
 | 76 | `/fx/spread` | SPREAD | 0 |
 | 80 | `/fx/delay/rate` | DELAY_RATE | 0.66 |
@@ -748,3 +752,5 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 450 | `/mtx/12/invert` | slot 12 | 0 |
 | 467 | `/osc/unison` | UNISON | 0 |
 | 468 | `/osc/unison/detune` | UNISON_DETUNE | 0.5 |
+| 469 | `/osc/1/level` | OSC1_LEVEL | 0.7336 |
+| 470 | `/osc/2/level` | OSC2_LEVEL | 0.7336 |

@@ -95,7 +95,7 @@ Layering needs one place that lists which parameters belong to the oscillator pa
 - **OSC part:**
   - `/osc/mode`;
   - everything on every engine's OSC page (waves, tuning, the per-engine parameters, FM 324–337);
-  - OSC 1·2 mix, Sync, ring mod;
+  - the oscillators' levels, Sync, ring mod;
   - matrix depths for oscillator targets (Shape, pitch per oscillator, FM index…), since those targets mean something different on each engine.
 - **Style part:** everything else. That includes velocity and key tracking, Polyphony/Mono/Glide, the clock Sync switches and the FX.
 - **Volume** is where the Inits are levelled against each other, so a style's Volume counts relative to Init VA's: the result is `Init volume × style volume ÷ Init VA volume`, capped at 1. Gain is v⁴, so an equal ratio is an equal dB offset. The Exciter had no headroom (Init Exciter at Gain and Volume 1.0), so patch format 12 raised its output ×4 at the master and lowered older Exciter patches' Volume to match (Init Exciter .707, the same sound).

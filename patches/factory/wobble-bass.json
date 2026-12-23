@@ -7,7 +7,7 @@
   "hint": "mono bass notes held long; the wheel sets the wobble speed and depth",
   "showcases": "saw and square on a driven ladder, an LFO wobbling the cutoff that restarts with each note, its rate drifting a little",
   "origin": "Bank batch 4: Wobble Bass",
-  "version": 26,
+  "version": 27,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -27,7 +27,6 @@
     {"index": 15, "val": 0.472871, "path": "/amp/env/2"},
     {"index": 16, "val": 0.944061, "path": "/amp/env/3"},
     {"index": 17, "val": 0.311167, "path": "/amp/env/4"},
-    {"index": 18, "val": 0.435906, "path": "/osc/mix"},
     {"index": 22, "val": 0.402423, "path": "/mod/1/rate"},
     {"index": 23, "val": 0.808402, "path": "/amp/volume"},
     {"index": 24, "val": 1.0, "path": "/amp/velocity"},
@@ -69,7 +68,6 @@
     {"index": 70, "val": 0.0, "path": "/amp/env/loop"},
     {"index": 71, "val": 0.0, "path": "/fx/delay/wet"},
     {"index": 72, "val": 0.0, "path": "/osc/mode"},
-    {"index": 73, "val": 0.8, "path": "/osc/gain"},
     {"index": 75, "val": 0.0, "path": "/fx/reverb/oneknob"},
     {"index": 76, "val": 0.0, "path": "/fx/spread"},
     {"index": 80, "val": 0.657322, "path": "/fx/delay/rate"},
@@ -85,7 +83,7 @@
     {"index": 91, "val": 0.0, "path": "/mod/env/2/loop"},
     {"index": 102, "val": 0.5, "path": "/osc/1/pw"},
     {"index": 103, "val": 0.5, "path": "/osc/2/pw"},
-    {"index": 104, "val": 0.232379, "path": "/osc/sub/volume"},
+    {"index": 104, "val": 0.555443, "path": "/osc/sub/volume"},
     {"index": 105, "val": 0.0, "path": "/osc/sub/divide"},
     {"index": 106, "val": 1.0, "path": "/osc/sub/wave"},
     {"index": 113, "val": 1.0, "path": "/osc/2/keytrack"},
@@ -289,6 +287,10 @@
     {"index": 463, "val": 0.5},
     {"index": 464, "val": 0.5},
     {"index": 465, "val": 0.5},
-    {"index": 466, "val": 0.5}
+    {"index": 466, "val": 0.5},
+    {"index": 467, "val": 0.0, "path": "/osc/unison"},
+    {"index": 468, "val": 0.5, "path": "/osc/unison/detune"},
+    {"index": 469, "val": 0.750514, "path": "/osc/1/level"},
+    {"index": 470, "val": 0.713424, "path": "/osc/2/level"}
   ]
 }
