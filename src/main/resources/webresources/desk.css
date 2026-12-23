@@ -26,7 +26,7 @@ body.fui.desk {
 .desk #topbar .textbtn.active {
   background: var(--tint-1);
   border-color: var(--tint-1);
-  color: #1a1715;
+  color: var(--on-fill);
 }
 
 /* panes and the Out strip: a grid of --cols × --rows panes (fader.js sets
@@ -130,7 +130,7 @@ body.fui.desk {
   height: 32px;
   border-radius: 6px;
   background: var(--color);
-  color: #1a1715;
+  color: var(--on-fill);
   font-size: 15px;
   font-weight: 400;
   letter-spacing: 0.04em;

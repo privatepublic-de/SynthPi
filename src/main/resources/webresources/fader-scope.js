@@ -48,6 +48,7 @@
 // pushes the shape after a wave parameter or the engine changed; never ask
 // for it by sending the wave value back: it would edit a patch loaded since.
 
+import { isDaylight, onDaylight } from "./daylight.js";
 import { socket } from "./socket.js";
 import { EXC_PATHS, ENGINE_PATHS, engineOf, modeKeyOf } from "./layout.js";
 import { fmCycle } from "./fm-wave.js";
@@ -62,7 +63,8 @@ const state = {
 	2: { wave: 0, set: 0, pw: 0.5, csv: null, formant: 0.5, focus: 0, nyq: null, lv: {} },
 };
 const DESK = document.body.classList.contains("desk");
-const LIVE = "#fff"; // as every live mark
+let LIVE; // the colour of every live mark (CSS --live)
+const readLive = () => (LIVE = getComputedStyle(document.documentElement).getPropertyValue("--live").trim() || "#fff");
 /** what the live line follows: key in state[n].lv -> path */
 const livePaths = (n) => ({
 	wave: `/osc/${n}/wave`, pw: `/osc/${n}/pw`, position: EXC_PATHS[n].position,
@@ -126,7 +128,7 @@ function drawSpectrumPad(ctx, W, H, color, mags, s, grid, ink) {
 		}
 		ctx.globalAlpha = 1;
 		if (numbered.has(k)) {
-			ctx.fillStyle = OCTAVES.has(k) ? "#fff" : ink;
+			ctx.fillStyle = OCTAVES.has(k) ? LIVE : ink;
 			ctx.fillText(String(k), xOf(i), 14);
 		}
 	}
@@ -145,7 +147,7 @@ function drawSpectrumPad(ctx, W, H, color, mags, s, grid, ink) {
 		}
 		ctx.stroke();
 	};
-	ctx.strokeStyle = "#fff";
+	ctx.strokeStyle = LIVE;
 	ctx.globalAlpha = 0.7;
 	ctx.lineWidth = 1.5;
 	ctx.setLineDash([4, 4]);
@@ -428,7 +430,7 @@ function drawWaveSet(canvas, ctx, W, H, color, s) {
 			g.fill();
 			g.restore();
 			stackPath(g, W, H, t, (i) => fr[i], fr.length);
-			g.globalAlpha = 0.2 + 0.4 * (1 - t);
+			g.globalAlpha = (isDaylight() ? 0.45 : 0.2) + 0.4 * (1 - t); // thin faint lines are lost on white
 			g.lineWidth = 0.8 + 0.6 * (1 - t);
 			g.stroke();
 		}
@@ -706,6 +708,11 @@ function scheduleRender() {
 }
 
 export function initFaderScopes() {
+	readLive();
+	onDaylight(() => {
+		readLive();
+		scheduleRender();
+	});
 	// the Wave Set picture's live line: its canvas alone is drawn again
 	for (const num of [1, 2]) {
 		document.querySelectorAll(`canvas[data-scope="${num}"][data-picture="set"]`).forEach((canvas) => {

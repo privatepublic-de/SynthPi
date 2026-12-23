@@ -14,6 +14,7 @@ import * as modal from "./modal.js";
 import { Wifi } from "./wifi.js";
 import { fillCredits } from "./credits.js";
 import { Backup } from "./backup.js";
+import { isDaylight, setDaylight } from "./daylight.js";
 
 class Settings {
 	constructor() {
@@ -50,7 +51,7 @@ class Settings {
 		this.wifi.onRow = () => this._showTab(this._tab); // System may come or go with it
 		this.backup = new Backup(this.modalEl);
 		const ours = (e) => !e.target.closest(".wifi-view");
-		this.modalEl.addEventListener("input", (e) => ours(e) && (this._dirty = true));
+		this.modalEl.addEventListener("input", (e) => ours(e) && e.target.name !== "daylight" && (this._dirty = true));
 		this.modalEl.addEventListener("change", (e) => ours(e) && this._changed(e));
 
 		socket.onCommand("/settings", (path, value) => {
@@ -127,6 +128,7 @@ class Settings {
 	}
 
 	_render(s) {
+		const first = !this._lastSettings;
 		this._lastSettings = s;
 
 		// Enabled ports first; the rest (e.g. the 16 VirMIDI subdevices on the
@@ -201,6 +203,13 @@ class Settings {
 					</span>
 				</label>` : "";
 
+		// this screen's own (daylight.js), never sent to the synth
+		const daylightRow = `
+				<label class="setting-row">
+					${name("Daylight Display", "Black on white, for bright rooms and sun. This screen only")}
+					${sw("daylight", isDaylight())}
+				</label>`;
+
 		// live values, filled by _pollLoad: never part of the /settings answer,
 		// which redraws the form whenever it changes
 		const loadRow = s.systemload ? `
@@ -209,11 +218,14 @@ class Settings {
 					<span class="load-values"><span class="load-temp"></span><span class="load-audio"></span></span>
 				</div>` : "";
 
+		// with nothing but the daylight switch on System (the Mac), open on Sound
+		if (first && !power && !brightnessRow && !loadRow) this._tab = "sound";
+
 		const content = this.modalEl.querySelector(".settings-content");
 		content.innerHTML = `
 			<div class="settings-form">
 				<div class="set-tab" data-tab="system" role="tabpanel">
-					${power || brightnessRow || loadRow ? `<section class="set-group set-system">${power}${brightnessRow}${loadRow}</section>` : ""}
+					<section class="set-group set-system">${power}${brightnessRow}${daylightRow}${loadRow}</section>
 					<div class="wifi-section"></div>
 				</div>
 				<div class="set-tab" data-tab="sound" role="tabpanel">
@@ -292,8 +304,7 @@ class Settings {
 		if (el && parseInt(el.value) !== this._lastSettings.displaybrightness) this._save();
 	}
 
-	/** Shows tab `key`, or the first one with something in it: System is
-	 * empty on the Mac (no power control, backlight or Wi-Fi). */
+	/** Shows tab `key`, or the first one with something in it. */
 	_showTab(key) {
 		const panels = Array.from(this.modalEl.querySelectorAll(".settings-content .set-tab"));
 		const has = (p) => p.dataset.tab !== "system" || p.querySelector(".setting-row");
@@ -315,6 +326,10 @@ class Settings {
 	async _changed(e) {
 		const el = e.target;
 		if (!el.name) return;
+		if (el.name === "daylight") {
+			setDaylight(el.checked);
+			return;
+		}
 		if (el.name === "displaybrightness") {
 			clearTimeout(this._brightnessTimer);
 			this._sendBrightness();

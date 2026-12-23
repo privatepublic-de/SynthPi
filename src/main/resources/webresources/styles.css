@@ -18,6 +18,7 @@
   --color-dark: #404048;
   --color-dim: #323239;
   --color-body: #211e1c;
+  --text: #ddd;
   --border-radius: 4px;
 }
 
@@ -25,7 +26,7 @@ body {
   font-size: 14px;
   font-family: sans-serif;
   background-color: var(--color-body);
-  color: #ddd;
+  color: var(--text);
   margin-bottom: 115px;
 }
 /* touchscreen kiosk: no pointer (the Pi's rotated display also flips the
@@ -44,7 +45,7 @@ body.kiosk {
 
 #patch-name {
   font-weight: bold;
-  color: #ddd;
+  color: var(--text);
 }
 
 body.connecting .row {
@@ -101,7 +102,7 @@ body.restarting.connecting .row {
 .modal-close {
   background: transparent;
   border: none;
-  color: #ddd;
+  color: var(--text);
   font-size: 20px;
   cursor: pointer;
   padding: 0 8px;
@@ -137,7 +138,7 @@ body.restarting.connecting .row {
   gap: 8px;
   padding: 4px 8px;
   background-color: var(--color-dim);
-  color: #ddd;
+  color: var(--text);
   text-decoration: none;
   border-radius: var(--border-radius);
   font-size: 13px;
@@ -396,7 +397,7 @@ body.learnmode {
 .ask-cancel {
   background: transparent;
   border: 1px solid var(--color-dark);
-  color: #ddd;
+  color: var(--text);
 }
 .ask-ok {
   background: var(--hi);

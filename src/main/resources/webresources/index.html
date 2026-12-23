@@ -8,6 +8,9 @@
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="fader.css" />
     <link rel="stylesheet" href="desk.css" />
+    <link rel="stylesheet" href="daylight.css" />
+    <!-- before the first paint, or the page would flash dark (daylight.js) -->
+    <script>try { if (localStorage.getItem("synthpi.daylight") === "1") document.documentElement.classList.add("daylight"); } catch {}</script>
     <script type="module" src="fader.js"></script>
   </head>
   <!-- Desktop UI. The Pi's pages (fader.html), built from layout.js by

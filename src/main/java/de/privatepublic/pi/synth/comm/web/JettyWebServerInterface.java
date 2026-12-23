@@ -279,6 +279,7 @@ public class JettyWebServerInterface {
 			"matrix.js",
 			"keyboard.js",
 			"kiosk.js",
+			"daylight.js",
 			"selectsheet.js",
 			"osk.js",
 			"fader-scope.js",
@@ -293,6 +294,7 @@ public class JettyWebServerInterface {
 			"fader.html",
 			"fader.js",
 			"fader.css",
+			"daylight.css",
 			// Desktop layout of the same modules (index.html)
 			"desk.css"
 		};

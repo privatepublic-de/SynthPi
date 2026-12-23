@@ -7,6 +7,9 @@
     <link rel="icon" type="image/png" href="img/favicon.png" />
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="fader.css" />
+    <link rel="stylesheet" href="daylight.css" />
+    <!-- before the first paint, or the page would flash dark (daylight.js) -->
+    <script>try { if (localStorage.getItem("synthpi.daylight") === "1") document.documentElement.classList.add("daylight"); } catch {}</script>
     <script type="module" src="fader.js"></script>
   </head>
   <!-- Touch fader UI for the 800×480 Raspberry Pi screen.

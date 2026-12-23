@@ -29,6 +29,21 @@
      Darker than any page colour, so off never outshines on; its text is light */
   --unlit: #6a625b;
   --unlit-line: #8d857d; /* curves: thin, so a step lighter */
+  /* daylight.css turns all of these round; no literal colours below, so it can */
+  --on-fill: #1a1715; /* text and marks on a control filled with its colour */
+  --live: #fff; /* live marks, the strongest contrast to a display */
+  --shared: #e2dbd2; /* what both oscillators share (.catosc) */
+  --need: #e9a23b;
+  --error: #f0b4ae;
+  --red: #d9483b;
+  --poweroff-ink: #f6c9c4;
+  --set-green: #4fb84f;
+  --led: #3f9a3f;
+  --led-note: #b6f5a8;
+  --tempo-held: #8c99a6; /* --tint-fx, desaturated */
+  --xy-grid: #36312d;
+  /* --faint (unset here): one opacity for everything dimmed, instead of each
+     one's own; daylight.css sets it */
   --gap: 6px;
   --head: 40px;
   /* every fader's track and cap, whatever its column's width (the MTX page's
@@ -74,7 +89,7 @@ body {
    module that belongs to an engine (an oscillator's, an extra: layout.js
    `engine`) takes that engine's, each oscillator's Tune its engine's */
 .catosc {
-  --color: #e2dbd2;
+  --color: var(--shared);
   color: var(--color);
 }
 [data-engine="blep"] { --eng: var(--eng-blep); }
@@ -126,7 +141,7 @@ body {
   place-items: center;
   pointer-events: none;
   color: var(--eng-off);
-  opacity: 0.6;
+  opacity: var(--faint, 0.6);
   font-size: 18px;
 }
 /* OSC 1 Off: what takes OSC 1's signal gets nothing (Ringmod, Sync 2,
@@ -134,7 +149,7 @@ body {
 body[data-osc1="off"] .tf[data-osc="/osc/2/am"] > label,
 body[data-osc1="off"] .tf[data-osc="/osc/2/am"] .tf-track,
 body[data-osc1="off"] .toggle:is([data-osc="/osc/2/sync"], [data-osc="/osc/2/west/modsrc"]) {
-  opacity: 0.45;
+  opacity: var(--faint, 0.45);
 }
 body[data-osc1="off"] .tf[data-osc="/osc/2/modal/exciter"] .tf-track {
   opacity: calc(1 - 0.55 * min(max((var(--v, 0) - 0.9) * 10, 0), 1));
@@ -298,7 +313,7 @@ body.fui {
    octagon with a slash read as a "not allowed" circle at 20 px, and a grey
    solid one as a badge: the red makes it a stop sign). The MIDI LED's red. */
 #topbar .panicbtn svg .fill {
-  fill: #d9483b;
+  fill: var(--red);
   stroke: none;
 }
 /* page tabs on the left, the patch group (and settings) on the right */
@@ -320,7 +335,7 @@ body.fui {
 #tabs button.on,
 .tabs button.on {
   background: var(--color);
-  color: #1a1715;
+  color: var(--on-fill);
 }
 
 /* ---- pages: fixed column grid ------------------------------------------- */
@@ -452,7 +467,7 @@ body.fui {
 .fui .seg-select .option.selected {
   background: var(--color);
   border-color: var(--color);
-  color: #1a1715;
+  color: var(--on-fill);
 }
 /* on/off switches on a display (the envelope graph's Velocity, Loop, Sync;
    in a column they are slide switches: .toggle.sw): the lamp
@@ -512,7 +527,7 @@ body.fui {
 }
 .fui .lamps .toggle.chip.selected::before {
   box-shadow: none;
-  background: radial-gradient(circle at 13px 50%, #1a1715 2.5px, transparent 3px), var(--color);
+  background: radial-gradient(circle at 13px 50%, var(--on-fill) 2.5px, transparent 3px), var(--color);
 }
 /* in a header: a one-row well */
 .fui .mod > header .lamps {
@@ -600,7 +615,7 @@ body.fui {
 .mod-live > .mc {
   border-color: var(--color);
   background: var(--color);
-  color: #1a1715;
+  color: var(--on-fill);
 }
 /* an LFO / Env tab's badge opens its routing sheet (modsheet.js): a
    touch area larger than the badge, inside the tab */
@@ -615,16 +630,16 @@ body.fui {
 }
 /* inside a filled (shown) tab: dark ink */
 .on > .mc {
-  border-color: rgba(26, 23, 21, 0.35);
-  color: rgba(26, 23, 21, 0.6);
+  border-color: color-mix(in srgb, var(--on-fill) 35%, transparent);
+  color: color-mix(in srgb, var(--on-fill) 60%, transparent);
 }
 .on.mod-dim > .mc {
-  border-color: #1a1715;
-  color: #1a1715;
+  border-color: var(--on-fill);
+  color: var(--on-fill);
 }
 .on.mod-live > .mc {
-  border-color: #1a1715;
-  background: #1a1715;
+  border-color: var(--on-fill);
+  background: var(--on-fill);
   color: var(--color);
 }
 /* a source's title (Env 1 / 2): a button listing its targets */
@@ -771,7 +786,7 @@ body.fui {
 }
 .pick-menu button.on {
   background: var(--color);
-  color: #1a1715;
+  color: var(--on-fill);
 }
 
 /* header chips are 30 px tall (about 6 mm on the panel): stretch their hit
@@ -823,7 +838,7 @@ body.fui {
 .fui .mod > header .seg.itabs button.on {
   background: var(--color);
   border-color: var(--color);
-  color: var(--on-color, #1a1715);
+  color: var(--on-color, var(--on-fill));
 }
 /* an instance that is switched off (a filter): its name dimmed, no lamp;
    shown, it is filled with the unlit colour (.mod.off-<n>) */
@@ -885,7 +900,7 @@ body[data-osc-sel="1"] .oscblock[data-osc-n="2"] { grid-column: 6 / span 3; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #1a1715;
+  color: var(--on-fill);
   background: var(--color);
   border: 0;
   border-radius: 4px;
@@ -956,7 +971,7 @@ body[data-osc-sel="1"] .oscblock[data-osc-n="2"] { grid-column: 6 / span 3; }
 }
 .fui .enginepick .pick-menu button.on {
   background: var(--eng);
-  color: #1a1715;
+  color: var(--on-fill);
 }
 .tuneval {
   font-size: 13px;
@@ -1125,7 +1140,7 @@ body:not(.same-engine) .both {
 }
 .sample-sheet.deleting .sample-sheet-head button.sample-delete-mode {
   background: var(--hi);
-  color: #1a1715;
+  color: var(--on-fill);
 }
 /* a sample's name, then (your own) how many patches play it */
 .sample-sheet .select-sheet-list button:has(.sp-label) {
@@ -1151,7 +1166,7 @@ body:not(.same-engine) .both {
   border: 1px solid currentColor;
 }
 .sample-sheet .sp-uses.none {
-  opacity: 0.5;
+  opacity: var(--faint, 0.5);
 }
 .sample-sheet .select-sheet-list button.on .sp-uses {
   color: inherit;
@@ -1161,7 +1176,7 @@ body:not(.same-engine) .both {
   box-shadow: inset 0 0 0 2px #c0504d;
 }
 .sample-sheet.deleting .select-sheet-list button:disabled {
-  opacity: 0.35;
+  opacity: var(--faint, 0.35);
 }
 
 /* a picture as the extra (Table's Wave Set, the Exciter's Ring) */
@@ -1211,7 +1226,7 @@ body:not(.same-engine) .both {
 }
 .fui .col .option.selected {
   background: var(--color);
-  color: var(--on-color, #1a1715);
+  color: var(--on-color, var(--on-fill));
 }
 /* switches in a column (layout-render switches()): the name on top like a
    fader's, under it a rounded frame with a pill in it: left and grey = off,
@@ -1285,7 +1300,7 @@ body:not(.same-engine) .both {
   left: auto;
   right: 2.5px;
   background: var(--color);
-  color: #1a1715;
+  color: var(--on-fill);
 }
 /* the note strip open: the page is a quarter shorter and option lists lose
    the most. Switches under one take a single line, the name beside a small
@@ -1361,7 +1376,7 @@ body.notestrip-open .page[data-page="fx"] .mod {
 }
 .fui .select.strip .option.selected {
   background: var(--color);
-  color: #1a1715;
+  color: var(--on-fill);
 }
 .fui .select.strip svg,
 .fui .col .option svg {
@@ -1546,7 +1561,7 @@ body.notestrip-open .page[data-page="fx"] .mod {
   /* --v: 0..1 set by fader.js; the cap travels the full track height */
   top: calc((1 - var(--v, 0)) * (100% - 26px));
   background: var(--color);
-  color: var(--on-color, #1a1715);
+  color: var(--on-color, var(--on-fill));
   border-radius: 5px;
   font-size: 13px;
   line-height: 26px;
@@ -1674,7 +1689,7 @@ body[data-osc1="off"] .tf.osc1-only > label,
 body[data-osc2="off"] .tf.osc2-only > label,
 body:not([data-unison="on"]) .tf.unison-only > label,
 body[data-filter-routing="serial"]:not([data-unison="on"]) .tf.spread-only > label {
-  opacity: 0.4; /* still legible on the Pi's panel, but clearly off */
+  opacity: var(--faint, 0.4); /* still legible on the Pi's panel, but clearly off */
 }
 /* a ghost fader: no track, no value, only an outline of where it goes and
    a short note at its top saying why (layout-render GHOST_WHY): an empty
@@ -1749,7 +1764,7 @@ body[data-filter-routing="serial"]:not([data-unison="on"]) .spread-only .tf-why 
 }
 /* Sync while OSC 2 ring-modulates: the engine skips it */
 .fui .toggle.idle {
-  opacity: 0.4;
+  opacity: var(--faint, 0.4);
 }
 /* ---- MTX: the 12 modulation slots (slotlist.js) ----------------------------
    Two columns of six rows, slots 1–6 left. A row is one surface: its
@@ -1997,7 +2012,7 @@ body[data-filter-routing="serial"]:not([data-unison="on"]) .spread-only .tf-why 
   cursor: pointer;
 }
 .fui .modsheet-chips button:disabled {
-  opacity: 0.35;
+  opacity: var(--faint, 0.35);
   cursor: default;
 }
 .modsheet-add {
@@ -2097,17 +2112,17 @@ body[data-filter-routing="serial"]:not([data-unison="on"]) .spread-only .tf-why 
   border-color: color-mix(in srgb, var(--eng) 45%, transparent);
 }
 .fui .slotpick-c.dim {
-  opacity: 0.6;
+  opacity: var(--faint, 0.6);
 }
 .fui .slotpick-c.on {
-  color: #1a1715;
+  color: var(--on-fill);
   background: var(--ink);
 }
 .fui .slotpick-c[data-engine].on {
   background: var(--eng);
 }
 .fui .slotpick-c:disabled {
-  opacity: 0.3;
+  opacity: var(--faint, 0.3);
   cursor: default;
 }
 .fui .slotpick-more {
@@ -2323,7 +2338,7 @@ body.desk #patchlistwindow[data-view="banks"] {
 .fui #patchlistwindow .patch-entry.current,
 .fui #patchlistwindow .patch-entry.current .category {
   background: var(--hi);
-  color: #1a1715;
+  color: var(--on-fill);
 }
 .fui .modal .patch-entry .category {
   min-width: 58px;
@@ -2344,7 +2359,7 @@ body.desk #patchlistwindow[data-view="banks"] {
 }
 .fui #patchlistwindow .patch-entry.current .meta,
 .fui #patchlistwindow .patch-entry.current .slot {
-  color: #1a1715;
+  color: var(--on-fill);
 }
 /* ---- tag chips: list filter and save dialog (patches.js) -----------------
    Both dialogs are 660 px wide inside and put the chips on one grid of 7
@@ -2378,7 +2393,7 @@ body.desk #patchlistwindow[data-view="banks"] {
 .fui .patch-view button.on {
   background: var(--hi);
   border-color: var(--hi);
-  color: #1a1715;
+  color: var(--on-fill);
 }
 .fui .patch-filter {
   flex: 0 0 auto;
@@ -2424,7 +2439,7 @@ body.desk #patchlistwindow[data-view="banks"] {
   padding: 0 5px;
   border-radius: 9px;
   background: var(--hi);
-  color: #1a1715;
+  color: var(--on-fill);
   font-size: 11px;
   line-height: 18px;
   text-align: center;
@@ -2467,7 +2482,7 @@ body.desk #patchlistwindow[data-view="banks"] {
   color: var(--ink-dim);
 }
 .fui .facet-tabs .tag-clear.zero {
-  opacity: 0.35;
+  opacity: var(--faint, 0.35);
 }
 /* the grid */
 .fui .tag-band,
@@ -2527,13 +2542,13 @@ body.desk #patchlistwindow[data-view="banks"] {
 .fui .tag.on {
   background: var(--hi);
   border-color: var(--hi);
-  color: #1a1715;
+  color: var(--on-fill);
 }
 .fui .tag.on .n {
   color: inherit;
 }
 .fui .tag.zero {
-  opacity: 0.38;
+  opacity: var(--faint, 0.38);
 }
 .fui .tag-band-labels {
   margin: 14px 0 0;
@@ -2610,7 +2625,7 @@ body.desk #patchlistwindow[data-view="banks"] {
   color: var(--ink-dim);
 }
 .fui .facet-tabs .src.zero {
-  opacity: 0.38;
+  opacity: var(--faint, 0.38);
 }
 
 /* Save is the browser's main action: filled in teal, so it
@@ -2721,7 +2736,7 @@ body.desk #tempowindow .tempo-hint::before {
 }
 #tempowindow .tempo-step:active {
   background: var(--tint-fx);
-  color: #1a1715;
+  color: var(--on-fill);
 }
 #tempowindow .tempo-step:disabled {
   color: var(--ink-off);
@@ -2740,7 +2755,7 @@ body.desk #tempowindow .tempo-hint::before {
 }
 #tempowindow .tempo-tap:active {
   background: var(--tint-fx);
-  color: #1a1715;
+  color: var(--on-fill);
 }
 #tempowindow .tempo-tap:disabled {
   color: var(--ink-off);
@@ -2852,8 +2867,8 @@ body.desk #tempowindow .tempo-hint::before {
 }
 .fui .save-tagsummary .tag.need {
   background: none;
-  border: 1.5px dashed #e9a23b;
-  color: #e9a23b;
+  border: 1.5px dashed var(--need);
+  color: var(--need);
 }
 .fui .save-auto {
   flex: none;
@@ -2877,7 +2892,7 @@ body.desk #tempowindow .tempo-hint::before {
   color: var(--ink-dim);
 }
 .fui #savepatchwindow .save-note.need {
-  color: #e9a23b;
+  color: var(--need);
 }
 .fui .save-form .save-note {
   grid-column: 2;
@@ -2914,7 +2929,7 @@ body.desk #tempowindow .tempo-hint::before {
   border-color: var(--hi);
 }
 #savepatchwindow button:disabled {
-  opacity: 0.45;
+  opacity: var(--faint, 0.45);
   cursor: default;
 }
 .fui .save-foot .save-note {
@@ -2979,7 +2994,7 @@ body.osk-open #savepatchwindow .save-replace-open {
 /* ---- instant press feedback (fader.js sets .pressed on pointerdown) ------- */
 .fui .pressed {
   background: color-mix(in srgb, var(--color, #888) 45%, var(--surface-hi)) !important;
-  color: #fff !important;
+  color: var(--live) !important;
   transform: scale(0.97);
 }
 #topbar .pressed {
@@ -2998,7 +3013,7 @@ body.osk-open #savepatchwindow .save-replace-open {
    green: Settings has no page colour. */
 #settingswindow {
   --ctl: 240px; /* the control column */
-  --set-on: #4fb84f;
+  --set-on: var(--set-green);
   box-sizing: border-box;
   width: 760px;
   max-width: calc(100vw - 24px);
@@ -3049,7 +3064,7 @@ body.desk #settingswindow {
   cursor: pointer;
 }
 .set-tabs button.on {
-  color: #1a1715;
+  color: var(--on-fill);
   background: var(--ink);
   border-color: var(--ink);
 }
@@ -3245,7 +3260,7 @@ body.desk #settingswindow {
   left: auto;
   right: 3px;
   background: var(--color);
-  color: #1a1715;
+  color: var(--on-fill);
 }
 
 /* buttons in the control column (Restart / Shut Down, Wi-Fi's Change, Forget) */
@@ -3268,7 +3283,7 @@ body.desk #settingswindow {
 #settingswindow .system-buttons .system-poweroff {
   border-color: #b5524a;
   background: color-mix(in srgb, #b5524a 22%, var(--surface-hi));
-  color: #f6c9c4;
+  color: var(--poweroff-ink);
 }
 
 #settingswindow .system-buttons button:disabled {
@@ -3489,7 +3504,7 @@ body.desk #settingswindow {
 }
 .select-sheet-list button.on {
   background: var(--hi);
-  color: #1a1715;
+  color: var(--on-fill);
 }
 .fui .ask-box {
   font-size: 16px;
@@ -3541,7 +3556,7 @@ body.osk-open #osk {
 }
 .osk-shift.on {
   background: var(--hi);
-  color: #1a1715;
+  color: var(--on-fill);
 }
 .osk-space {
   flex-grow: 4;
@@ -3555,7 +3570,7 @@ body.osk-open #osk {
 }
 .osk-done {
   background: var(--hi);
-  color: #1a1715;
+  color: var(--on-fill);
 }
 /* save dialog moves above the keyboard and shows only the form */
 body.osk-open #savepatchwindow {
@@ -3655,16 +3670,16 @@ body:not(.desk) #outstrip {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #d9483b;
+  background: var(--red);
 }
 body.connected #midi-led {
-  background: #3f9a3f;
+  background: var(--led);
 }
 body.desk.connected #midi-led:not(.on) {
   transition: background 0.2s; /* fade out only; lights up at once */
 }
 body.connected #midi-led.on {
-  background: #b6f5a8;
+  background: var(--led-note);
   transition: none;
 }
 .out-body {
@@ -3779,7 +3794,7 @@ body.desk #limiter > i {
   color: var(--tint-fx);
 }
 #outstrip .tempobtn.held svg.note {
-  color: #8c99a6; /* --tint-fx, desaturated */
+  color: var(--tempo-held); /* --tint-fx, desaturated */
 }
 
 /* ---- waveform / harmonics display in the OSC modules (fader-scope.js) ---- */
@@ -3853,7 +3868,7 @@ body.desk #limiter > i {
   top: 0;
   bottom: 0;
   width: 1.5px;
-  background: #fff;
+  background: var(--live);
 }
 .gran-live i {
   top: 25%;
@@ -3861,7 +3876,7 @@ body.desk #limiter > i {
   width: 3px;
   margin-left: -1px;
   border-radius: 1px;
-  background: #fff;
+  background: var(--live);
   opacity: 0;
 }
 /* the Pi page: Spray's reach around the start, a faint band (1px wide, scaled) */
@@ -3872,7 +3887,7 @@ body.desk #limiter > i {
   left: 0;
   width: 1px;
   transform-origin: left center;
-  background: rgba(255, 255, 255, 0.22);
+  background: color-mix(in srgb, var(--live) 22%, transparent);
 }
 .scope canvas {
   display: block;
@@ -4012,7 +4027,7 @@ body.notestrip-open .mod.has-under > .stack .sw-track {
 }
 .env-dot.active {
   r: 13px;
-  fill: #fff;
+  fill: var(--live);
 }
 /* the running envelope (envgraph.js): as the pad's live dot, over the handles */
 .env-live {
@@ -4186,7 +4201,7 @@ body:not(.desk) .tm-steps {
   pointer-events: none;
 }
 .xy-grid line {
-  stroke: #36312d;
+  stroke: var(--xy-grid);
   stroke-width: 1;
 }
 .xy-grid .xy-zero {
@@ -4244,7 +4259,7 @@ body:not(.desk) .tm-steps {
   box-shadow: 0 0 0 3px var(--well);
 }
 .xypad.active .xy-dot {
-  background: #fff;
+  background: var(--live);
   transform: scale(1.2);
 }
 .xy-values {
@@ -4300,7 +4315,7 @@ body:not(.desk) .tm-steps {
   box-shadow: inset 0 0 0 3px currentColor;
 }
 .xypad.xy-off.active .xy-dot {
-  background: #fff;
+  background: var(--live);
 }
 /* the additive pad's faders: short vertical ones in a row under it */
 /* equal fixed shares, not content sizes (WPE on the Pi sized them from
@@ -4329,7 +4344,7 @@ body:not(.desk) .tm-steps {
 /* a fader that does nothing right now (data-idle-on is 0): dimmed, still works */
 .tf.idle > label,
 .tf.idle .tf-track {
-  opacity: 0.45;
+  opacity: var(--faint, 0.45);
 }
 
 /* ---- Granular Width's stop (grainview.js) --------------------------------- */
@@ -4346,7 +4361,7 @@ body:not(.desk) .tm-steps {
   height: calc((1 - var(--stop, 1)) * 100%);
   box-sizing: border-box;
   border-radius: 6px 6px 0 0;
-  border-bottom: 2px solid color-mix(in srgb, var(--color) 80%, white);
+  border-bottom: 2px solid color-mix(in srgb, var(--color) 80%, var(--live));
   background: repeating-linear-gradient(135deg,
     color-mix(in srgb, var(--color) 32%, transparent) 0 2px, transparent 2px 7px);
   pointer-events: none;
@@ -4368,7 +4383,7 @@ body:not(.desk) .tm-steps {
 .tf.reach {
   --ra: calc((1 - var(--hi, 1)) * 100%);
   --rb: calc(var(--lo, 0) * 100%);
-  --rm: color-mix(in srgb, var(--color) 70%, white);
+  --rm: color-mix(in srgb, var(--color) 70%, var(--live));
   --rmw: 7px; /* the mark's width */
 }
 .tf-track {
@@ -4439,7 +4454,7 @@ body:not(.desk) .tm-steps {
 .tf.reach .tf-cap::after {
   --wa: calc((1 - var(--hi, 1)) * 100cqh - (1 - var(--v, 0)) * (100cqh - 26px));
   --wb: calc((1 - var(--lo, 0)) * 100cqh - (1 - var(--v, 0)) * (100cqh - 26px));
-  --cm: color-mix(in srgb, var(--on-color, #1a1715) 55%, transparent);
+  --cm: color-mix(in srgb, var(--on-color, var(--on-fill)) 55%, transparent);
   content: "";
   position: absolute;
   z-index: -1;
@@ -4592,7 +4607,7 @@ body.connecting #warmup {
   background: var(--track);
 }
 #warmup .wc i.on {
-  background: #e2dbd2;
+  background: var(--shared);
 }
 #warmup p {
   margin: 0;
@@ -4642,7 +4657,7 @@ body.connecting #warmup {
   padding: 0;
 }
 #notestrip button.on {
-  color: #1a1715;
+  color: var(--on-fill);
   background: var(--hi);
   border-color: transparent;
 }
@@ -4704,7 +4719,7 @@ body.connecting #warmup {
 }
 .ns-key.on {
   background: var(--hi);
-  color: #1a1715;
+  color: var(--on-fill);
   box-shadow: none;
 }
 /* Hold is a slide switch like those in the columns (the desktop's Pedal too),
@@ -4729,7 +4744,7 @@ body.connecting #warmup {
   --tf-w: 34px;
 }
 #topbar #btn-keys.on {
-  color: #1a1715;
+  color: var(--on-fill);
   background: var(--hi);
   border-color: transparent;
 }
@@ -4981,7 +4996,7 @@ body.connecting #idle-screen {
   stroke: none; /* unchanged: the dashed line says it */
 }
 .drive-curve .dc-live {
-  stroke: #fff;
+  stroke: var(--live);
   stroke-width: 1.5;
 }
 
@@ -5035,7 +5050,7 @@ body.connecting #idle-screen {
 }
 /* a bank without patches: its name dims */
 .fui .bank-tabs .bank-tab.none:not(.on) {
-  opacity: 0.55;
+  opacity: var(--faint, 0.55);
 }
 .fui .bank-tabs .page-tab {
   font-size: 13px;
@@ -5106,7 +5121,7 @@ body.connecting #idle-screen {
 .fui .slot-cell.current,
 .fui .slot-cell.current .sn {
   background: var(--hi);
-  color: #1a1715;
+  color: var(--on-fill);
 }
 /* a finger-wide strip down the cell's right end: a miss there replaces */
 .fui .slot-cell .cell-del {
@@ -5117,12 +5132,12 @@ body.connecting #idle-screen {
   justify-content: center;
   width: 32px;
   margin-right: -6px;
-  border-left: 1px solid rgba(255, 255, 255, 0.06);
+  border-left: 1px solid color-mix(in srgb, var(--live) 6%, transparent);
   font-size: 15px;
   color: var(--ink-off);
 }
 .fui .slot-cell.current .cell-del {
-  color: #1a1715;
+  color: var(--on-fill);
 }
 
 /* ---- Init picker (initpicker.js): an engine and a style ----------------- */
@@ -5164,11 +5179,11 @@ body.connecting #idle-screen {
 /* the engine's name in its colour, like its block on the OSC page */
 .fui .init-engine { color: var(--eng); }
 .fui .init-engine.on {
-  color: #1a1715;
+  color: var(--on-fill);
   background: var(--eng);
 }
 .fui .init-style.on {
-  color: #1a1715;
+  color: var(--on-fill);
   background: var(--ink);
 }
 .fui .init-note {
@@ -5211,7 +5226,7 @@ body.connecting #idle-screen {
   font: inherit;
 }
 .wifi-view.scanning .wifi-rescan {
-  opacity: 0.4;
+  opacity: var(--faint, 0.4);
 }
 .wifi-list {
   display: flex;
@@ -5233,7 +5248,7 @@ body.connecting #idle-screen {
   background: var(--surface);
 }
 .wifi-view .wifi-net.inuse {
-  border-color: #4fb84f;
+  border-color: var(--set-green);
 }
 .wifi-name {
   min-width: 0;
@@ -5280,7 +5295,7 @@ body.connecting #idle-screen {
   display: none;
 }
 .wifi-msg.error {
-  color: #f0b4ae;
+  color: var(--error);
 }
 .wifi-join-buttons {
   display: flex;
@@ -5288,9 +5303,9 @@ body.connecting #idle-screen {
   gap: 8px;
 }
 .wifi-view .wifi-connect {
-  border-color: #4fb84f;
+  border-color: var(--set-green);
 }
 .wifi-view.busy button {
-  opacity: 0.4;
+  opacity: var(--faint, 0.4);
   pointer-events: none;
 }
