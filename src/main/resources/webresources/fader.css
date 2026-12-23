@@ -1562,9 +1562,11 @@ body.notestrip-open .page[data-page="fx"] .mod {
   overflow: hidden;
   font-variant-numeric: tabular-nums;
 }
-/* Modal's Geometry names its value ("String 27"): the longest fit the cap in
-   the Pi's wide font only a size down */
-.tf[data-osc$="/modal/geometry"] .tf-cap {
+/* Modal's Geometry names its value ("String 27"), Contour gives a time with
+   its direction ("↓ 600 ms"): the longest fit the cap in the Pi's wide font
+   only a size down */
+.tf[data-osc$="/modal/geometry"] .tf-cap,
+.tf[data-osc$="/contour"] .tf-cap {
   font-size: 11px;
 }
 /* a fine tune in cents (layout.js `cents`: the oscillators' Fine): a trim

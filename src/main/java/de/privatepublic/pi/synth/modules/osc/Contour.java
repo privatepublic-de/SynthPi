@@ -84,7 +84,7 @@ public final class Contour {
 	}
 
 	private static String seconds(final float t) {
-		if (t < 1) return Math.round(t * 1000) + " ms";
+		if (t < .9995f) return Math.round(t * 1000) + " ms"; // never "1000 ms"
 		return String.format(java.util.Locale.ROOT, "%.1f s", t);
 	}
 }
