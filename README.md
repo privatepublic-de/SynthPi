@@ -67,7 +67,7 @@ mvn verify -P macos-x64
 
 ### Raspberry Pi
 
-![The touchscreen page with the modulation matrix](screenshots/touchscreen.png)
+![The touchscreen's oscillator page: an additive and a granular oscillator](screenshots/touchscreen.png)
 
 On a Raspberry Pi SynthPi is an instrument of its own: it starts when the Pi is switched on, and you play it over USB or network MIDI. A Pi 4 plays all eight voices. There are two ways to set it up:
 
