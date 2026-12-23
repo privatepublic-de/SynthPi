@@ -162,35 +162,6 @@ body.restarting.connecting .row {
   background-color: var(--tint-1);
   color: #fff;
 }
-/* type colour (patches.js paintTypes): a dot on the left of each row, two
-   stacked for two types (upper the heading's, lower --cat2), a header above
-   each type in the load list */
-.patch-row .patch-entry {
-  position: relative;
-  padding-left: 24px;
-}
-.patch-row .patch-entry::before {
-  content: "";
-  position: absolute;
-  left: 9px;
-  top: 50%;
-  width: 8px;
-  height: 8px;
-  margin-top: -4px;
-  border-radius: 50%;
-  background: var(--cat, transparent);
-}
-.patch-row.types2 .patch-entry::before {
-  margin-top: -9px;
-  box-shadow: 0 10px 0 var(--cat2);
-}
-.patch-row .patch-entry .category {
-  color: var(--cat, var(--color-darkened));
-}
-.cat-head {
-  color: var(--cat, var(--color-darkened));
-}
-
 /* rows set display themselves; the filter hides with the hidden attribute */
 .modal [hidden] {
   display: none !important;

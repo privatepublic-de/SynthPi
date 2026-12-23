@@ -2237,13 +2237,15 @@ body.desk #patchlistwindow[data-view="banks"] {
 .fui #patchlistwindow .listcontent > .empty {
   grid-column: 1 / -1;
 }
-/* one heading style: the type in its colour */
+/* one heading style: the type in plain ink (colour is for engines and pages) */
 .fui #patchlistwindow .listcontent > .cat-head {
   display: flex;
   align-items: baseline;
   gap: 8px;
   margin: 10px 0 1px;
-  font-size: 14px;
+  font-size: 15px;
+  font-weight: bold;
+  color: var(--ink);
   letter-spacing: 0;
   text-transform: none;
 }
@@ -2256,6 +2258,30 @@ body.desk #patchlistwindow[data-view="banks"] {
   margin: 0;
   min-width: 0; /* a long name is cut, the two columns stay equal */
   min-height: 46px;
+}
+/* a row or slot's name over its types in words (patches.js typeLine) */
+.fui .modal .stack {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.12;
+}
+.fui .modal .stack .pname {
+  flex: none;
+}
+.fui .modal .stack .types {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--ink-dim);
+}
+.fui .modal .patch-entry .types {
+  font-size: 12px;
+}
+.fui .modal .current .types {
+  color: inherit;
 }
 /* a user patch's delete (patches.js _deleteButton): a square beside the row */
 .fui .modal .patch-row .row-del {
@@ -2278,7 +2304,7 @@ body.desk #patchlistwindow[data-view="banks"] {
   align-self: stretch;
   min-width: 0;
   font-size: 16px;
-  padding: 4px 10px 4px 26px;
+  padding: 4px 10px 4px 12px;
   background: var(--card);
 }
 :where(html:not(.touch-input)) .fui .modal .patch-entry:hover {
@@ -2465,7 +2491,6 @@ body.desk #patchlistwindow[data-view="banks"] {
   background: var(--surface-hi);
   border: 1px solid var(--line);
   border-radius: 6px;
-  box-shadow: inset 0 -3px 0 var(--cat, transparent);
   cursor: pointer;
 }
 .fui .tag .t {
@@ -2493,10 +2518,10 @@ body.desk #patchlistwindow[data-view="banks"] {
   font-size: 11px;
   color: var(--ink-off);
 }
-/* picked: a type in its colour, every other tag in the selection grey */
+/* picked: the selection grey */
 .fui .tag.on {
-  background: var(--cat, var(--hi));
-  border-color: var(--cat, var(--hi));
+  background: var(--hi);
+  border-color: var(--hi);
   color: #1a1715;
 }
 .fui .tag.on .n {
@@ -2583,8 +2608,8 @@ body.desk #patchlistwindow[data-view="banks"] {
   opacity: 0.38;
 }
 
-/* Save is the browser's main action: filled in the teal no patch type
-   uses (TYPE_COLORS), so it reads neither as a picked switch nor as a type */
+/* Save is the browser's main action: filled in teal, so it
+   doesn't read as a picked switch */
 .fui .modal-header #btn-patch-save {
   padding: 0 20px;
   font-weight: bold;
@@ -5031,7 +5056,7 @@ body.connecting #idle-screen {
   gap: 6px;
   min-width: 0;
   min-height: 30px;
-  padding: 0 6px 0 18px;
+  padding: 0 6px 0 8px;
   background: var(--card);
   border: 0;
   border-radius: 4px;
@@ -5042,31 +5067,12 @@ body.connecting #idle-screen {
   text-align: left;
   cursor: pointer;
 }
-/* its type as a dot on the left, two stacked for two types (patches.js paintTypes) */
-.fui .slot-cell::before {
-  content: "";
-  position: absolute;
-  left: 6px;
-  top: 50%;
-  width: 7px;
-  height: 7px;
-  margin-top: -3.5px;
-  border-radius: 50%;
-  background: var(--cat, var(--line));
-}
-.fui .slot-cell.types2::before {
-  margin-top: -8px;
-  box-shadow: 0 9px 0 var(--cat2);
-}
-.fui .slot-cell.empty::before {
-  content: none;
-}
 :where(html:not(.touch-input)) .fui .slot-cell:hover {
   background: var(--surface-hi);
 }
 .fui .slot-cell .sn {
   flex: none;
-  min-width: 22px;
+  min-width: 20px;
   font-size: 11px;
   color: var(--ink-off);
   font-variant-numeric: tabular-nums;
@@ -5079,7 +5085,6 @@ body.connecting #idle-screen {
   white-space: nowrap;
 }
 .fui .slot-cell.empty {
-  padding-left: 10px;
   background: none;
   border: 1px dashed var(--surface-hi);
   color: var(--ink-off);

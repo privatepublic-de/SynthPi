@@ -407,7 +407,6 @@ class Patches {
 			if (type !== lastType) {
 				const head = document.createElement("div");
 				head.className = "cat-head";
-				head.style.setProperty("--cat", typeColor(type));
 				head.textContent = type || "Untagged";
 				frag.appendChild(head);
 				this.heads.push({ el: head, group: type });
@@ -463,12 +462,11 @@ class Patches {
 		}
 	}
 
-	/** A row of `item` under the heading of `type`: its upper type dot is
-	 * that type's, the lower one the other type's if it has two. */
+	/** A row of `item` under the heading of `type` (_applyFilter writes its
+	 * type line). */
 	_patchRow(item, type) {
 		const wrap = document.createElement("div");
 		wrap.className = "patch-row";
-		paintTypes(wrap, [type, ...item.types.filter((t) => t !== type)]);
 		const link = document.createElement("a");
 		link.href = "#";
 		link.className = "patch-entry";
@@ -649,6 +647,10 @@ class Patches {
 			const show = matching.has(row.item) && (picked.length === 0 || picked.includes(row.type));
 			row.el.hidden = !show;
 			if (!show) continue;
+			// no type picked: a long list, its headers mostly out of sight, so a
+			// row says all its types; else only the one that isn't its header's
+			const other = row.item.types.find((t) => t !== row.type);
+			typeLine(row.el, picked.length === 0 ? row.item.types.join(", ") : other ? `also ${other}` : "");
 			shownGroups.add(row.type);
 			if (!banks && !stepped.has(row.item)) {
 				stepped.add(row.item);
@@ -714,7 +716,7 @@ class Patches {
 	 * to save the current sound there. */
 	_browseCell(b, p, at) {
 		if (p) {
-			paintTypes(b, p.types);
+			typeLine(b, p.types.join(", "));
 			b.title = `${slotLabel(at.bank, at.slot)} ${p.name}`;
 			b.addEventListener("click", () => {
 				this.loadPatch(p);
@@ -891,7 +893,6 @@ class Patches {
 		for (const tag of [...types, ...this.saveTags.filter((t) => !types.includes(t))]) {
 			const s = document.createElement("span");
 			s.className = "tag on";
-			if (types.includes(tag)) s.style.setProperty("--cat", typeColor(tag));
 			s.textContent = tag;
 			box.appendChild(s);
 		}
@@ -1000,7 +1001,7 @@ class Patches {
 			b.addEventListener("click", () => this._submitSave(null, null, false, at));
 			return;
 		}
-		paintTypes(b, typesOf((this.vocab && this.vocab.type) || [], p.tags || []));
+		typeLine(b, typesOf((this.vocab && this.vocab.type) || [], p.tags || []).join(", "));
 		const loadedId = this.saveLoaded && this.saveLoaded.source === "user" ? this.saveLoaded.id : null;
 		b.title = `Replace ${label} “${p.name}” with the current sound`;
 		b.addEventListener("click", () => this._submitSave(p.id, p.name, p.id === loadedId));
@@ -1104,11 +1105,25 @@ const PAIR_ORDER = {
 	auto: [...ENGINES_SHOWN.filter((e) => !e.silent).map((e) => e.name), "Mono", "Glide"],
 };
 
-/** Types by name, the same in the list's headers and the chips; Template
- * (only listed while picked) last, then Untagged or a type the vocabulary
- * lost. */
+// Types in the order of the factory banks (PAGE_NAMES in banks.js), so a type
+// has the same place in the chips, the list's headers and the banks.
+const TYPE_ORDER = [
+	"Keys", "Pluck", "Bell", "Perc", "Organ", // F1
+	"Bass", "Lead", "Brass", "Synth", // F2
+	"Pad", "Strings", "Voice", // F3
+	"FX", // F4
+];
+
+/** Types in TYPE_ORDER, the same in the list's headers, the chips and a
+ * patch's own types; then a type missing there, Template (only listed while
+ * picked), and Untagged or a type the vocabulary lost. */
 function typeOrder(types, a, b) {
-	const rank = (t) => (!types.includes(t) ? 2 : t === TEMPLATE_TAG ? 1 : 0);
+	const rank = (t) => {
+		if (!types.includes(t)) return TYPE_ORDER.length + 2;
+		if (t === TEMPLATE_TAG) return TYPE_ORDER.length + 1;
+		const i = TYPE_ORDER.indexOf(t);
+		return i < 0 ? TYPE_ORDER.length : i;
+	};
 	return rank(a) - rank(b) || a.localeCompare(b, "en", { sensitivity: "base" });
 }
 
@@ -1131,7 +1146,6 @@ function tagBand(vocab, key, make) {
 	const chip = (facet, tag, col, row) => {
 		const el = make(facet, tag);
 		el.classList.add("tag");
-		if (facet === "type") el.style.setProperty("--cat", typeColor(tag));
 		el.style.gridColumn = String(col);
 		el.style.gridRow = String(row);
 		band.appendChild(el);
@@ -1226,41 +1240,28 @@ function saveFilter(f) {
 	}
 }
 
-// Type tags get fixed colours, muted against the dark rows; none is the teal
-// of the AMP page and the Out strip (--tint-4). Untagged patches stay grey.
-const TYPE_COLORS = {
-	Bass: "#8fbf5a",
-	Lead: "#e76f51",
-	Pad: "#6a9fd4",
-	Synth: "#b491ff",
-	Keys: "#e9c46a",
-	Organ: "#c9a227",
-	Pluck: "#f4a261",
-	Bell: "#9cc3e6",
-	Perc: "#d4d0c8",
-	Brass: "#d98a5f",
-	Strings: "#c98fb0",
-	Voice: "#e68fb4",
-	FX: "#c7a98a",
-	Template: "#8a847e",
-};
-function typeColor(type) {
-	return TYPE_COLORS[type] || "#77706a";
-}
-
 /** A patch's Type tags (at most two, equal) in display order. */
 function typesOf(vocabTypes, tags) {
 	return tags.filter((t) => vocabTypes.includes(t)).sort((a, b) => typeOrder(vocabTypes, a, b));
 }
 
-/** Colours a row or slot's type dots on its left: one dot in the type's
- * colour, two stacked (class types2, --cat2) for a second type (fader.css,
- * styles.css). */
-function paintTypes(el, types) {
-	el.style.setProperty("--cat", typeColor(types[0] ?? ""));
-	el.classList.toggle("types2", types.length > 1);
-	if (types.length > 1) el.style.setProperty("--cat2", typeColor(types[1]));
-	el.title = types.filter(Boolean).join(" and ");
+/** Writes a row or slot's types in words on a small line under its name
+ * (.stack, fader.css), again when they change. No text: the name stands
+ * alone. */
+function typeLine(el, text) {
+	let line = el.querySelector(".types");
+	if (!line) {
+		if (!text) return;
+		const name = el.querySelector(".pname");
+		const stack = document.createElement("span");
+		stack.className = "stack";
+		name.replaceWith(stack);
+		line = document.createElement("span");
+		line.className = "types";
+		stack.append(name, line);
+	}
+	if (line.textContent !== text) line.textContent = text;
+	line.hidden = !text;
 }
 
 // Tiny HTML-escape; patch names are user-supplied so we can't trust them in
