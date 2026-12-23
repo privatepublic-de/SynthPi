@@ -50,10 +50,20 @@ public class EnvADSR {
 	public boolean strike = false;
 	/** {@link #strike} as the note started */
 	private boolean striking = false;
-	/** where a decay that has reached its Sustain goes: HOLD, or REST for a
-	 * strike; chosen at note-on, so the per-sample code has no branch for it
-	 * (a branch the warm-up's held notes never take deoptimises it) */
+	/** One Shot (the filter envelopes' and Env 1 / 2's switch) as the note
+	 * started: Delay, attack, decay to the Sustain level and on into the
+	 * release, once, whatever the key does. Not with Loop. */
+	private boolean oneShot = false;
+	/** where a decay that has reached its Sustain goes: HOLD, REST for a
+	 * strike, RELEASE for a one-shot; chosen at note-on, so the per-sample code
+	 * has no branch for it (a branch the warm-up's held notes never take
+	 * deoptimises it) */
 	private State afterDecay = State.HOLD;
+	/** Samples a one-shot's decay still has. Its level alone can't end it: at
+	 * full Sustain it doesn't fall (the decay is then a hold as long), and just
+	 * below that a long one's step is lost in a float's rounding. Out of reach
+	 * for any other note. */
+	private int decayLeft = Integer.MAX_VALUE;
 	/** Delay: samples the attack still waits at its start level, and how many
 	 * it waited in all (for the display). Set by a note-on, never by a loop's
 	 * restart; a note let go meanwhile is released from the start level, so
@@ -74,7 +84,9 @@ public class EnvADSR {
 			loopCount += go;
 			if (value>velocityFactor) {
 				value = velocityFactor;
-				if (conf.loopMode()) {
+				// (a run to the end that Loop catches in its attack stays one: it
+				// ignores its note-off, and would loop on without its key)
+				if (conf.loopMode() & !runsOut()) {
 					state = State.DECAY_LOOP;
 					if (loopSynced) {
 						// fade to zero in what is left of the loop
@@ -89,9 +101,13 @@ public class EnvADSR {
 			break;
 		case DECAY:
 			value += decayCoeff * value;
-			if (value<sustainValue) {
-				value = sustainValue;
-				// HOLD; a strike has decayed to its end: the note is over (REST)
+			// 1 once a one-shot's decay time is over, else 0: no if of its own
+			final int over = --decayLeft >>> 31;
+			if (value - over * 4f < sustainValue) {
+				// a decay ended by its time goes on from where it is, without a step
+				value = sustainValue + over * (value - sustainValue);
+				// HOLD; a strike has decayed to its end: the note is over (REST);
+				// a one-shot goes on into its release
 				state = afterDecay;
 			}
 			break;
@@ -167,8 +183,17 @@ public class EnvADSR {
 		}
 //		attackCoeff = initStep(ZERO_THRESHOLD, velocityFactor, timeAttack);
 		striking = strike && !conf.loopMode();
-		afterDecay = striking ? State.REST : State.HOLD;
+		oneShot = conf.oneShot() && !conf.loopMode();
+		afterDecay = striking ? State.REST : oneShot ? State.RELEASE : State.HOLD;
 		sustainValue = conf.loopMode() ? 0 : striking ? ZERO_THRESHOLD : conf.sustain()*velocityFactor;
+		decayLeft = Integer.MAX_VALUE;
+		if (oneShot) {
+			// no note-off will set its release: taken here, as the other times
+			sustainValue = Math.max(sustainValue, ZERO_THRESHOLD);
+			decayLeft = (int) (timeDecay / P.MILLIS_PER_SAMPLE_FRAME);
+			releaseFrom = sustainValue;
+			releaseCoeff = releaseStep(sustainValue, time(conf.release(), timeScale));
+		}
 		decayCoeff = initStep(velocityFactor, sustainValue, timeDecay);
 		state = State.ATTACK;
 	}
@@ -190,8 +215,13 @@ public class EnvADSR {
 		return striking;
 	}
 
+	/** the note plays to its end whatever its key does (a strike, a one-shot) */
+	private boolean runsOut() {
+		return striking | oneShot;
+	}
+
 	public void noteOff() {
-		if (striking) return;
+		if (runsOut()) return;
 		if (state==State.ATTACK || state==State.DECAY || state==State.DECAY_LOOP || state==State.HOLD) {
 			releaseFrom = value;
 			// at the start level no sample of the note has been rendered yet: the
@@ -227,7 +257,7 @@ public class EnvADSR {
 		final float v = Math.max(value, ZERO_THRESHOLD), peak = velocityFactor;
 		final int left = waitLeft;
 		if (st == State.ATTACK && left > 0) return 5 + part(1 - left / (float) waitLength);
-		if ((st == State.ATTACK || st == State.DECAY_LOOP) && conf.loopMode()) {
+		if ((st == State.ATTACK || st == State.DECAY_LOOP) && conf.loopMode() && !runsOut()) {
 			final float period = loopSynced ? loopLength * P.MILLIS_PER_SAMPLE_FRAME : timeAttack + timeDecay;
 			if (period < VIEW_LOOP_MILLIS) return -1;
 		}
@@ -236,6 +266,8 @@ public class EnvADSR {
 			return part(riseTime(v / (peak * 1.05f)) / riseTime(1 / 1.05f));
 		case DECAY:
 		case DECAY_LOOP: {
+			// by its time: at full Sustain its level doesn't fall
+			if (oneShot) return 1 + part(1 - decayLeft * P.MILLIS_PER_SAMPLE_FRAME / timeDecay);
 			final float to = Math.max(sustainValue, ZERO_THRESHOLD);
 			final float gone = (float) (Math.log(peak / v) / Math.log(peak / to));
 			return gone < 1 ? 1 + part(gone) : 3; // full sustain (0/0): no decay to show
@@ -319,8 +351,10 @@ public class EnvADSR {
 		public final int indexSync;
 		/** -1: this envelope has no Delay (the Amp Env) */
 		public final int indexDelay;
+		/** -1: this envelope has no One Shot (the Amp Env, which has its Strike) */
+		public final int indexOneShot;
 		
-		public EnvelopeParamConfig(int paramIndexA, int paramIndexD, int paramIndexS, int paramIndexR, int paramIndexVelSensitive, int paramIndexLoop, int paramIndexSync, int paramIndexDelay) {
+		public EnvelopeParamConfig(int paramIndexA, int paramIndexD, int paramIndexS, int paramIndexR, int paramIndexVelSensitive, int paramIndexLoop, int paramIndexSync, int paramIndexDelay, int paramIndexOneShot) {
 			indexA = paramIndexA;
 			indexD = paramIndexD;
 			indexS = paramIndexS;
@@ -329,6 +363,7 @@ public class EnvADSR {
 			indexLoop = paramIndexLoop;
 			indexSync = paramIndexSync;
 			indexDelay = paramIndexDelay;
+			indexOneShot = paramIndexOneShot;
 		}
 		
 		/** the wait before the attack, of {@link EnvADSR#MAX_TIME_MILLIS}; 0 = none */
@@ -352,6 +387,10 @@ public class EnvADSR {
 		}
 		public boolean loopMode() {
 			return P.IS[indexLoop];
+		}
+		/** one run to the end of the release, whatever the key does */
+		public boolean oneShot() {
+			return indexOneShot >= 0 && P.IS[indexOneShot];
 		}
 		/** Loop on and synced: one loop lasts the note value of the Decay fader. */
 		public boolean loopSynced() {

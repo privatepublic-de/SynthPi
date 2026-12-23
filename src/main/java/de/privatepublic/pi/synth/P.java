@@ -330,7 +330,7 @@ public class P {
 	public static final int SLOT2_DEPTH = 398;
 
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 475;
+	public static final int PARAM_STORE_SIZE = 479;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -1154,6 +1154,14 @@ public class P {
 	public static final int FILTER2_ENV_DELAY = 472;
 	public static final int MOD_ENV1_DELAY = 473;
 	public static final int MOD_ENV2_DELAY = 474;
+	/** The filter and mod envelopes' One Shot: every note plays the envelope
+	 * once from its Delay to the end of its release, Sustain only the level
+	 * where decay turns into release, whatever the key does; not with Loop.
+	 * The Amp Env has its Strike. */
+	public static final int FILTER1_ENV_ONESHOT = 475;
+	public static final int FILTER2_ENV_ONESHOT = 476;
+	public static final int MOD_ENV1_ONESHOT = 477;
+	public static final int MOD_ENV2_ONESHOT = 478;
 	/** the outermost unison voices at full Detune, in cents either way */
 	private static final float UNISON_CENTS = 50f;
 
@@ -1259,11 +1267,11 @@ public class P {
 		for (int p : SET_INTERPOLATED) IS_INTERPOLATED[p] = true;
 	}
 	
-	public static final EnvelopeParamConfig ENV_CONF_AMP = new EnvelopeParamConfig(AMP_ENV_A, AMP_ENV_D, AMP_ENV_S, AMP_ENV_R, AMP_ENV_VELOCITY_SENS, AMP_ENV_LOOP, AMP_ENV_SYNC, -1);
-	public static final EnvelopeParamConfig ENV_CONF_FILTER1 = new EnvelopeParamConfig(FILTER1_ENV_A, FILTER1_ENV_D, FILTER1_ENV_S, FILTER1_ENV_R, FILTER1_ENV_VELOCITY_SENS, FILTER1_ENV_LOOP, FILTER1_ENV_SYNC, FILTER1_ENV_DELAY);
-	public static final EnvelopeParamConfig ENV_CONF_FILTER2 = new EnvelopeParamConfig(FILTER2_ENV_A, FILTER2_ENV_D, FILTER2_ENV_S, FILTER2_ENV_R, FILTER2_ENV_VELOCITY_SENS, FILTER2_ENV_LOOP, FILTER2_ENV_SYNC, FILTER2_ENV_DELAY);
-	public static final EnvelopeParamConfig ENV_CONF_MOD_ENV = new EnvelopeParamConfig(MOD_ENV1_A, MOD_ENV1_D, MOD_ENV1_S, MOD_ENV1_R, MOD_ENV1_VEL_SENS, MOD_ENV1_LOOP, MOD_ENV1_SYNC, MOD_ENV1_DELAY);
-	public static final EnvelopeParamConfig ENV_CONF_MOD_ENV2 = new EnvelopeParamConfig(MOD_ENV2_A, MOD_ENV2_D, MOD_ENV2_S, MOD_ENV2_R, MOD_ENV2_VEL_SENS, MOD_ENV2_LOOP, MOD_ENV2_SYNC, MOD_ENV2_DELAY);
+	public static final EnvelopeParamConfig ENV_CONF_AMP = new EnvelopeParamConfig(AMP_ENV_A, AMP_ENV_D, AMP_ENV_S, AMP_ENV_R, AMP_ENV_VELOCITY_SENS, AMP_ENV_LOOP, AMP_ENV_SYNC, -1, -1);
+	public static final EnvelopeParamConfig ENV_CONF_FILTER1 = new EnvelopeParamConfig(FILTER1_ENV_A, FILTER1_ENV_D, FILTER1_ENV_S, FILTER1_ENV_R, FILTER1_ENV_VELOCITY_SENS, FILTER1_ENV_LOOP, FILTER1_ENV_SYNC, FILTER1_ENV_DELAY, FILTER1_ENV_ONESHOT);
+	public static final EnvelopeParamConfig ENV_CONF_FILTER2 = new EnvelopeParamConfig(FILTER2_ENV_A, FILTER2_ENV_D, FILTER2_ENV_S, FILTER2_ENV_R, FILTER2_ENV_VELOCITY_SENS, FILTER2_ENV_LOOP, FILTER2_ENV_SYNC, FILTER2_ENV_DELAY, FILTER2_ENV_ONESHOT);
+	public static final EnvelopeParamConfig ENV_CONF_MOD_ENV = new EnvelopeParamConfig(MOD_ENV1_A, MOD_ENV1_D, MOD_ENV1_S, MOD_ENV1_R, MOD_ENV1_VEL_SENS, MOD_ENV1_LOOP, MOD_ENV1_SYNC, MOD_ENV1_DELAY, MOD_ENV1_ONESHOT);
+	public static final EnvelopeParamConfig ENV_CONF_MOD_ENV2 = new EnvelopeParamConfig(MOD_ENV2_A, MOD_ENV2_D, MOD_ENV2_S, MOD_ENV2_R, MOD_ENV2_VEL_SENS, MOD_ENV2_LOOP, MOD_ENV2_SYNC, MOD_ENV2_DELAY, MOD_ENV2_ONESHOT);
 	public static final String VERSION_STRING = "0.9";
 	
 	public static Freeverb reverbObject = null; // TODO more generic with interface and receiver handler!?
@@ -1500,12 +1508,16 @@ public class P {
 		OSC_PATH[LFO2_SYNC] = "/mod/2/sync";
 		OSC_PATH[MOD_ENV1_SYNC] = "/mod/env/sync";
 		OSC_PATH[MOD_ENV1_DELAY] = "/mod/env/delay";
+		OSC_PATH[MOD_ENV1_ONESHOT] = "/mod/env/oneshot";
 		OSC_PATH[MOD_ENV2_SYNC] = "/mod/env/2/sync";
 		OSC_PATH[MOD_ENV2_DELAY] = "/mod/env/2/delay";
+		OSC_PATH[MOD_ENV2_ONESHOT] = "/mod/env/2/oneshot";
 		OSC_PATH[FILTER1_ENV_SYNC] = "/filter/1/env/sync";
 		OSC_PATH[FILTER1_ENV_DELAY] = "/filter/1/env/delay";
+		OSC_PATH[FILTER1_ENV_ONESHOT] = "/filter/1/env/oneshot";
 		OSC_PATH[FILTER2_ENV_SYNC] = "/filter/2/env/sync";
 		OSC_PATH[FILTER2_ENV_DELAY] = "/filter/2/env/delay";
+		OSC_PATH[FILTER2_ENV_ONESHOT] = "/filter/2/env/oneshot";
 		OSC_PATH[AMP_ENV_SYNC] = "/amp/env/sync";
 		OSC_PATH[DELAY_SYNC] = "/fx/delay/sync";
 		OSC_PATH[TURING_LENGTH] = "/turing/length";

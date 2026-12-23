@@ -123,6 +123,7 @@ function control(ctl, n) {
 				["data-paths", ctl.paths.map((p) => fill(p, n)).join(",")],
 				["data-loop", ctl.loop ? fill(ctl.loop, n) : undefined],
 				["data-delay", ctl.delay ? fill(ctl.delay, n) : undefined],
+				["data-oneshot", ctl.oneShot ? fill(ctl.oneShot, n) : undefined],
 				["data-strike", ctl.strike ? fill(ctl.strike, n) : undefined],
 			])}>${chips}</div>`;
 			// a looping envelope has no sustain (EnvADSR): its fader dims

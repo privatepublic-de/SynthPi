@@ -178,12 +178,16 @@ public class FancyParam {
 		NAME[P.TURING_LAG] = "Turing Lag";
 		NAME[P.MOD_ENV1_SYNC] = "Env 1 Sync";
 		NAME[P.MOD_ENV1_DELAY] = "Env 1 Delay";
+		NAME[P.MOD_ENV1_ONESHOT] = "Env 1 One Shot";
 		NAME[P.MOD_ENV2_SYNC] = "Env 2 Sync";
 		NAME[P.MOD_ENV2_DELAY] = "Env 2 Delay";
+		NAME[P.MOD_ENV2_ONESHOT] = "Env 2 One Shot";
 		NAME[P.FILTER1_ENV_SYNC] = "Filter 1 Env Sync";
 		NAME[P.FILTER1_ENV_DELAY] = "Filter 1 Env Delay";
+		NAME[P.FILTER1_ENV_ONESHOT] = "Filter 1 Env One Shot";
 		NAME[P.FILTER2_ENV_SYNC] = "Filter 2 Env Sync";
 		NAME[P.FILTER2_ENV_DELAY] = "Filter 2 Env Delay";
+		NAME[P.FILTER2_ENV_ONESHOT] = "Filter 2 Env One Shot";
 		NAME[P.AMP_ENV_SYNC] = "Amp Env Sync";
 		NAME[P.DELAY_SYNC] = "Delay Sync";
 		NAME[P.MOD_ENV1_A] = "Env 1 Attack";
@@ -570,6 +574,10 @@ public class FancyParam {
 		case P.FILTER1_ENV_SYNC:
 		case P.FILTER2_ENV_SYNC:
 		case P.AMP_ENV_SYNC:
+		case P.FILTER1_ENV_ONESHOT:
+		case P.FILTER2_ENV_ONESHOT:
+		case P.MOD_ENV1_ONESHOT:
+		case P.MOD_ENV2_ONESHOT:
 		case P.DELAY_SYNC:
 		case P.TURING_SYNC:
 		case P.TURING_KEY:

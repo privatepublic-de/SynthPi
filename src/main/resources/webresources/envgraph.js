@@ -13,6 +13,8 @@
 // With Strike on (data-strike, the Amp Env) and no Loop every note is attack
 // and a decay to zero, the key doesn't matter: the curve ends there, no
 // sustain, no release.
+// With One Shot on (data-oneshot, all but the Amp Env) and no Loop the decay
+// goes straight on into the release: the curve without its sustain plateau.
 //
 // With a Delay (data-delay, all but the Amp Env) the curve starts after a flat
 // lead-in as wide as its fader stands; the stages share what is left, so
@@ -37,7 +39,7 @@ const STORE_KEY = "synthpi.envview";
 const NAMES = ["A", "D", "S", "R"];
 const PAD = 14;
 const HOLD = 0.6; // sustain plateau width in segments
-const LOOP_GAP = 20; // looping: px from the loop's end to a release of 0, so both points can be grabbed
+const LOOP_GAP = 20; // looping or one shot: px from the decay's end to a release of 0, so both points can be grabbed
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 
@@ -67,6 +69,7 @@ class EnvGraph {
 		this.delay = 0;
 		this.loop = false;
 		this.strike = false;
+		this.oneShot = false;
 		this.drag = null;
 
 		this.svg = document.createElementNS(SVGNS, "svg");
@@ -145,6 +148,12 @@ class EnvGraph {
 				redraw();
 			});
 		}
+		if (el.dataset.oneshot) {
+			socket.onParam(el.dataset.oneshot, (v) => {
+				this.oneShot = v > 0;
+				redraw();
+			});
+		}
 		// value labels, e.g. /label/amp/env/1=0,46s (prefix sub: the faders
 		// own the exact-path label subscriptions)
 		const labelIndex = new Map(this.paths.map((p, i) => [`/label${p}`, i]));
@@ -173,8 +182,9 @@ class EnvGraph {
 		const xD = xA + d * seg;
 		const struck = this.strike && !this.loop; // decays to zero, no sustain (EnvADSR striking)
 		const yS = this.loop || struck ? bot : top + (1 - s) * h;
-		const xE = xD + (this.loop || struck ? LOOP_GAP : HOLD * seg);
-		const xR = xE + r * seg;
+		const oneShot = this.oneShot && !this.loop; // the release starts where the decay ends
+		const xE = xD + (this.loop || struck ? LOOP_GAP : oneShot ? 0 : HOLD * seg);
+		const xR = xE + (oneShot ? LOOP_GAP : 0) + r * seg;
 		return { W, H, seg, h, top, bot, x0, pts: [[xA, top], [xD, yS], [xR, bot]], xE, yS };
 	}
 

@@ -4056,7 +4056,7 @@ body.notestrip-open .mod.has-under > .stack .sw-track {
   font-weight: normal;
   color: var(--color);
 }
-/* an envelope's switches (Loop, Sync, Velocity) in the graph's top right
+/* an envelope's switches (Velocity, Loop, Sync, One Shot) in the graph's top right
    corner: no point of the curve gets there (A and D stay in the left 3/5,
    R at the bottom); the sustain line may pass under them */
 .envgraph {
@@ -4068,6 +4068,15 @@ body.notestrip-open .mod.has-under > .stack .sw-track {
   right: 3px;
   z-index: 1;
   background: color-mix(in srgb, var(--well) 82%, transparent);
+  box-sizing: border-box;
+  max-height: calc(100% - 6px);
+}
+/* four of them are higher than Env 1 / 2's graph over the Pi's note strip:
+   the rows get lower there instead of hanging over the faders' names */
+.fui .lamps.env-chips .toggle.chip {
+  height: auto;
+  min-height: 0;
+  flex: 0 1 26px;
 }
 
 /* the Turing machine's line in its header (turing.js). No transition:

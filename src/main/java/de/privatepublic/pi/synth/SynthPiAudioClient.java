@@ -367,6 +367,14 @@ public class SynthPiAudioClient implements AudioClient {
 				P.setDirectly(P.FILTER2_ENV_DELAY, wait);
 				P.setDirectly(P.MOD_ENV1_DELAY, wait);
 				P.setDirectly(P.MOD_ENV2_DELAY, wait);
+				// their One Shot in every other four segments: with and without the
+				// Delay, and with and without the quick chord below, whose note-off
+				// it ignores
+				final float oneShot = segment >> 2 & 1;
+				P.setDirectly(P.FILTER1_ENV_ONESHOT, oneShot);
+				P.setDirectly(P.FILTER2_ENV_ONESHOT, oneShot);
+				P.setDirectly(P.MOD_ENV1_ONESHOT, oneShot);
+				P.setDirectly(P.MOD_ENV2_ONESHOT, oneShot);
 				P.setDirectly(P.CHORUS_DEPTH, .5f);
 				P.setDirectly(P.DELAY_WET, .3f);
 				P.setDirectly(P.REVERB_ONE_KNOB, .5f);

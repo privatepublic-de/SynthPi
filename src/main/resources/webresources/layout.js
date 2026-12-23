@@ -46,7 +46,7 @@
 //   kind      fader | select | toggle | stack (toggles in one column)
 //             | envelope (ADSR: graph, with its four faders below on the
 //             Pi; delay: path of a fifth, before Attack; chips: [{ path, label, idleOn, tip }] its switches (Velocity,
-//             Loop, Sync), drawn as chips in the graph's top right
+//             Loop, Sync, One Shot), drawn as chips in the graph's top right
 //             corner, where no point of the curve can be)
 //             | pad (XY with the filter's response curve; x, y, type,
 //             faders[].path: paths; faders: a row of short ones below it;
@@ -250,18 +250,21 @@ const GLIDE = {
 const SYNC_LOOP_TIP = "With Loop on: one loop lasts the Decay fader's note value of the MIDI clock";
 const STRIKE_TIP = "Every note plays attack and decay to zero, however long the key is held: Sustain and Release do nothing (not with Loop)";
 
+const ONESHOT_TIP = "Every note plays the envelope once to its end, however long the key is held: Delay, Attack, Decay to the Sustain level, then Release (not with Loop)";
+
 /** ADSR envelope control: paths base/1..4, its switches as chips in the graph;
  * mods: the slot target code of each fader (A, D, S, R), where it has one;
- * delay: whether it can wait before its attack (a Delay fader first; all but
- * the Amp Env); strike: the Amp Env's Strike path (its switch is the Amp
+ * delay: whether it can wait before its attack (a Delay fader first), oneShot:
+ * whether it has that switch (both all but the Amp Env); strike: the Amp Env's Strike path (its switch is the Amp
  * module's), the graph draws it */
-function envelope(base, col, velocity, { mods, delay, strike } = {}) {
+function envelope(base, col, velocity, { mods, delay, oneShot, strike } = {}) {
 	const chips = [
 		{ path: velocity, label: "Velocity" },
 		{ path: `${base}/loop`, label: "Loop" },
 		{ path: `${base}/sync`, label: "Sync", idleOn: `${base}/loop`, tip: SYNC_LOOP_TIP },
 	];
-	return { kind: "envelope", paths: [1, 2, 3, 4].map((i) => `${base}/${i}`), labels: ADSR, col, chips, mods, loop: `${base}/loop`, delay: delay && `${base}/delay`, strike };
+	if (oneShot) chips.push({ path: `${base}/oneshot`, label: "One Shot", idleOn: `${base}/loop`, idleWhenOn: true, tip: ONESHOT_TIP });
+	return { kind: "envelope", paths: [1, 2, 3, 4].map((i) => `${base}/${i}`), labels: ADSR, col, chips, mods, loop: `${base}/loop`, delay: delay && `${base}/delay`, oneShot: oneShot && `${base}/oneshot`, strike };
 }
 
 // VA: the wave and its Shape
@@ -543,7 +546,7 @@ export const PAGES = [
 					{ kind: "fader", path: "/filter/{n}/overload", label: "Drive", col: 4, row: 2, mod: { 1: MT.DRIVE1, 2: MT.DRIVE2 } },
 					{ kind: "fader", path: "/filter/{n}/kbdtracking", label: "Key Follow", tip: "The cutoff follows the played key", col: 5, row: 2 },
 					{ kind: "fader", path: "/filter/{n}/env/amount", label: "Env Amount", bipolar: true, col: 6, row: 2, mod: { 1: MT.ENV_AMOUNT1, 2: MT.ENV_AMOUNT2 } },
-					envelope("/filter/{n}/env", 7, "/filter/{n}/velocity", { delay: true }),
+					envelope("/filter/{n}/env", 7, "/filter/{n}/velocity", { delay: true, oneShot: true }),
 				],
 			},
 		],
@@ -670,7 +673,7 @@ export const PAGES = [
 			{
 				id: "modenv", title: "Env", span: 5, instances: [1, 2], switch: "env",
 				header: [{ kind: "switch", mod: "Env {n}", left: true }],
-				controls: [envelope("/mod/env{/n}", 1, "/mod/env{/n}/velsens", { mods: [undefined, ENV_TIME, undefined, ENV_TIME], delay: true })],
+				controls: [envelope("/mod/env{/n}", 1, "/mod/env{/n}/velsens", { mods: [undefined, ENV_TIME, undefined, ENV_TIME], delay: true, oneShot: true })],
 			},
 			{
 				// a looping line of step values (TuringMachine.java)
