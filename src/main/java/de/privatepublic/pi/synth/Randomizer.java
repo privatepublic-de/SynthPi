@@ -375,6 +375,7 @@ public class Randomizer {
 			type1 = wild ? (int) (fullRange() * 5.999f) : pickFilterType();
 			final float cutoff = filter(P.FILTER1_FREQ, P.FILTER1_RESONANCE, P.FILTER1_TYPE, type1, wild, archetype);
 			filterEnvelope(archetype, type1, cutoff);
+			if (wild) letThrough(P.FILTER1_FREQ, P.FILTER1_ENV_DEPTH, type1);
 			if (played && enable(.5f)) P.setDirectly(P.FILTER1_ENV_VELOCITY_SENS, 1);
 			if (enable(.1f)) P.setDirectly(P.FILTER1_OVERLOAD, range(.3f, .7f));
 		} else {
@@ -384,6 +385,7 @@ public class Randomizer {
 			P.setDirectly(P.FILTER2_ON, 1);
 			final int type2 = wild ? (int) (fullRange() * 5.999f) : pickFilterType();
 			filter(P.FILTER2_FREQ, P.FILTER2_RESONANCE, P.FILTER2_TYPE, type2, wild, archetype);
+			if (wild) letThrough(P.FILTER2_FREQ, P.FILTER2_ENV_DEPTH, type2);
 		} else {
 			P.setDirectly(P.FILTER2_ON, 0);
 		}
@@ -692,6 +694,42 @@ public class Randomizer {
 		final int r = RANDOM.nextInt(100);
 		P.setDirectly(res, r < 72 ? range(0, .6f) : r < 94 ? range(.6f, .85f) : range(.85f, .97f));
 		return f;
+	}
+
+	/** WILD rolls cutoff and sweep raw, so a filter could stay shut for the
+	 * whole note (a low-pass at 57 Hz swept 3.6 kHz down): a cutoff that never
+	 * lets a note through is mirrored to the other side of the last one that
+	 * does, a sweep that would shut the filter ends short of it. No rolls of
+	 * its own; notch and all-pass always let something through. */
+	private static void letThrough(int freqIndex, int depthIndex, int type) {
+		final float v = P.VAL[freqIndex], d = (P.VAL[depthIndex] - .5f) * 2;
+		float cutoff = 21600 * v * v * v * v, sweep = Math.signum(d) * 21600 * d * d * d * d;
+		final float rolledCutoff = cutoff, rolledSweep = sweep;
+		switch (type) {
+			case LP24:
+			case LP12:
+				if (cutoff + Math.max(0, sweep) < 400) cutoff = mirror(cutoff, 400);
+				sweep = Math.max(sweep, -.7f * cutoff);
+				break;
+			case BP:
+				if (cutoff + Math.max(0, sweep) < 200) cutoff = mirror(cutoff, 200);
+				if (cutoff > 3500) cutoff = mirror(cutoff, 3500);
+				sweep = Math.max(-.7f * cutoff, Math.min(5000, sweep));
+				break;
+			case HP:
+				if (cutoff > 1200) cutoff = mirror(cutoff, 1200);
+				sweep = Math.min(1500, sweep);
+				break;
+			default:
+				break;
+		}
+		if (cutoff != rolledCutoff) P.setDirectly(freqIndex, hz(cutoff));
+		if (sweep != rolledSweep) P.setDirectly(depthIndex, fenv(sweep));
+	}
+
+	/** {@code f} on the other side of {@code edge}, half as far (in octaves). */
+	private static float mirror(float f, float edge) {
+		return edge * (float) Math.sqrt(edge / Math.max(20, f));
 	}
 
 	private static void filterEnvelope(Archetype archetype, int type, float cutoff) {
