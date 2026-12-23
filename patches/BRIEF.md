@@ -2,7 +2,7 @@
 
 > **History (2026-12-04):** the rebuild is done and the triage is archived in `triage-2026-12-04.zip` next to this file: `PLAN.md`, `patches/ai/…` and the audition sheet named below are in there. The bank is edited with `tools/patches.py editor` now. The slot table and the house rules below still hold.
 
-Draft, 2026-12-04, for you to edit. It replaces the showcase list in [PLAN.md](PLAN.md) §3 as the plan for what goes into the 64 slots. PLAN.md's decisions still hold (64 slots, tags, a fixed slot per patch grouped by primary type, the house rules, the Pi budget); this brief changes what the bank is *for*.
+Draft, 2026-12-04, for you to edit. It replaces the showcase list in PLAN.md (in the zip) §3 as the plan for what goes into the 64 slots. PLAN.md's decisions still hold (64 slots, tags, a fixed slot per patch grouped by primary type, the house rules, the Pi budget); this brief changes what the bank is *for*.
 
 ## Why a restart
 

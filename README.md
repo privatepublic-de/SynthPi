@@ -1,8 +1,8 @@
 # SynthPi
 
-A polyphonic software synthesizer in Java, played over MIDI and controlled from any web browser. It runs on a Mac or PC, and as a standalone instrument on a Raspberry Pi with a touchscreen.
+A polyphonic software synthesizer in Java, played over MIDI and controlled from any web browser. It runs on a Mac or PC, and as a standalone instrument on a Raspberry Pi, with or without a touchscreen.
 
-![The desktop page: oscillators, filters, amp and effects side by side](screenshots/desktop.png)
+![The desktop page on a large window: oscillators, filters, amp, effects, modulation and its routings side by side](screenshots/desktop.png)
 
 ## What it does
 
@@ -37,7 +37,7 @@ mvn package
 java -jar target/SynthPi-1.0.0-SNAPSHOT-boxed.jar
 ```
 
-A small window opens and your browser shows the synth, at `http://localhost:31415/`. The first seconds are a warm-up. Then play the keys on screen, or tick your keyboard in Settings → Inputs.
+A small window opens and your browser shows the synth, at `http://localhost:31415/`. The first seconds are a warm-up. Then play the keys on screen, or tick your keyboard in Settings → MIDI Inputs.
 
 The page is open to every device on your network, without a password.
 
@@ -69,7 +69,14 @@ mvn verify -P macos-x64
 
 ![The touchscreen page with the modulation matrix](screenshots/touchscreen.png)
 
-On a Pi with a 7" touchscreen SynthPi starts by itself, full screen, with a page made for fingers. A Pi 4 plays all eight voices. The setup, network MIDI from a Mac included, is in [raspi/README.md](raspi/README.md).
+On a Raspberry Pi SynthPi is an instrument of its own: it starts when the Pi is switched on, and you play it over USB or network MIDI. A Pi 4 plays all eight voices. There are two ways to set it up:
+
+| | You need | You control it |
+|---|---|---|
+| [With the touchscreen](raspi/README.md#with-the-touchscreen) | The official 7" display and a HiFiBerry DAC+ | On the Pi, with a page made for fingers, and from any browser |
+| [Without a touchscreen](raspi/README.md#without-a-touchscreen) | Any sound card Linux knows, USB ones too | From any browser on your network, a tablet's too |
+
+Both start from a fresh Raspberry Pi OS Lite and are described step by step in [raspi/README.md](raspi/README.md), with network MIDI from a Mac.
 
 ## MIDI controllers
 

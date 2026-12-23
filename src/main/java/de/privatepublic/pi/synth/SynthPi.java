@@ -325,7 +325,7 @@ public class SynthPi {
 		options.addOption(Option.builder(ARG_ADDITIVE_PARTIALS).argName("count").hasArg().desc("Sine partials per additive oscillator (8-64, multiple of 4, default "+P.ADDITIVE_PARTIALS+"). More is brighter for low notes and costs CPU; patches sound different with another count.").get());
 		options.addOption(Option.builder(ARG_LOW_BUDGET_ADDITIVE).desc("Deprecated, ignored (the additive oscillator's default fits the Raspberry Pi; see -"+ARG_ADDITIVE_PARTIALS+").").get());
 		options.addOption(Option.builder(ARG_VOICE_THREADS).argName("1|2").hasArg().desc("Threads rendering the voices: 2 renders half of them on a second core (default "+P.VOICE_THREADS+" here: 2 on Linux with 4 cores or more).").get());
-		options.addOption(Option.builder(ARG_AUDIO_BUFFER_SIZE).argName("size").hasArg().desc("Playback audio buffer size. Smaller values for less latency, higher values for less drop-outs and crackles (default 64)").get());
+		options.addOption(Option.builder(ARG_AUDIO_BUFFER_SIZE).argName("size").hasArg().desc("Playback audio buffer size. Smaller values for less latency, higher values for fewer drop-outs and crackles (default: the Buffer Size in Settings)").get());
 		options.addOption(Option.builder(ARG_OPEN_BROWSER_COMMAND).argName("cmd").hasArg().desc("Command line to open web browser.").get());
 		options.addOption(Option.builder(ARG_DIM_DISPLAY).argName("seconds").hasArg().desc("Dim the display backlight (Linux sysfs, e.g. Raspberry Pi touchscreen) after this many seconds without MIDI or UI activity.").get());
 		options.addOption(Option.builder(ARG_ALLOW_SHUTDOWN).desc("Let the web UI shut down or restart the machine (via 'sudo -n systemctl poweroff|reboot'; for a dedicated device like the Raspberry Pi kiosk).").get());
