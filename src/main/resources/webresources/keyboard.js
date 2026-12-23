@@ -72,9 +72,35 @@ class Keyboard {
 				el.classList.toggle("pressed", v > 0);
 			});
 		});
+		this._wirePressure(keys);
 		// All Notes Off / Panic: the engine forgot every held key
 		socket.onCommand("/play/allnotesoff", () => {
 			keys.forEach((el) => el.classList.remove("pressed"));
+		});
+	}
+
+	/**
+	 * Aftertouch from MIDI keyboards: a held key fills from its front edge
+	 * with the pressure its voice gets, the channel's or its own, whichever
+	 * is higher. The synth sends "/play/pressure=channel;note:v,..." (0..127)
+	 * on change, at most 30 times a second (P.pressureView). CSS shows it on
+	 * .pressed keys only.
+	 */
+	_wirePressure(keys) {
+		const shown = new Array(keys.length).fill(0);
+		socket.onCommand("/play/pressure", (_p, value) => {
+			const [channel, own = ""] = value.trim().split(";");
+			const levels = new Array(keys.length).fill(Number(channel) || 0);
+			for (const pair of own.split(",")) {
+				const [note, v] = pair.split(":").map(Number);
+				const i = note - FIRST_NOTE;
+				if (i >= 0 && i < levels.length) levels[i] = Math.max(levels[i], v);
+			}
+			keys.forEach((el, i) => {
+				if (levels[i] === shown[i]) return;
+				shown[i] = levels[i];
+				el.style.setProperty("--pressure", `${(levels[i] / 1.27).toFixed(1)}%`);
+			});
 		});
 	}
 

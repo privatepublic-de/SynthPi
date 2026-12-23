@@ -1625,6 +1625,12 @@ public class P {
 						lfoViewSent = lv;
 						ControlMessageDispatcher.INSTANCE.sendToAll(lv);
 					}
+					// aftertouch on the desktop's keys (keyboard.js)
+					final String pv = pressureView();
+					if (!pv.equals(pressureViewSent)) {
+						pressureViewSent = pv;
+						ControlMessageDispatcher.INSTANCE.sendToAll(pv);
+					}
 					// Granular's picture: where its grains are (desktop), where they
 					// start in steps (the Pi page: changes only when that line moves)
 					final String gv = de.privatepublic.pi.synth.modules.ModView.grains();
@@ -1951,6 +1957,8 @@ public class P {
 	private static String nyquistViewSent = "";
 	private static String envViewSent = "/env/view=\n";
 	private static String lfoViewSent = "/lfo/view=\n";
+	private static final String NO_PRESSURE = "/play/pressure=0;\n";
+	private static String pressureViewSent = NO_PRESSURE;
 	private static String granViewSent = "/gran/view=;\n";
 	private static String granHeadSent = "/gran/head=;\n";
 	private static int granHeadTick = 0;
@@ -1959,6 +1967,22 @@ public class P {
 	 * (Pi 4B, 2026-12-17) */
 	public static final int GRAN_HEAD_HZ = 10;
 	private static String modViewSent = "/mod/view=\n", modRangeSent = "/mod/range=\n";
+
+	/** "/play/pressure=channel;note:v,note:v,...": aftertouch as it came in, after
+	 * the Pressure Curve, 0..127; only keys with pressure of their own are listed. */
+	public static String pressureView() {
+		final int channel = Math.round(CHANNEL_PRESSURE_TARGET * 127);
+		StringBuilder b = null;
+		for (int n = 0; n < KEY_PRESSURE.length; n++) {
+			final int v = Math.round(KEY_PRESSURE[n] * 127);
+			if (v == 0) continue;
+			if (b == null) b = new StringBuilder(64).append("/play/pressure=").append(channel).append(';');
+			else b.append(',');
+			b.append(n).append(':').append(v);
+		}
+		if (b != null) return b.append('\n').toString();
+		return channel == 0 ? NO_PRESSURE : "/play/pressure=" + channel + ";\n";
+	}
 
 	/** "/turing/view=step;v1,v2,..." (the loop's values, -1..1, two decimals). */
 	public static String turingView() {

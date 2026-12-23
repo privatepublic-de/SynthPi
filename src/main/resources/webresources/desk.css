@@ -193,6 +193,22 @@ body.fui.desk {
   margin-left: calc(var(--wk) * -0.45);
 }
 
+/* a held key is scaled, so it is painted late: keep the black ones on top */
+.desk #keyboard .keys {
+  isolation: isolate;
+}
+.desk #keyboard .bk {
+  z-index: 1;
+}
+
+/* aftertouch: a held key fills from its front edge (keyboard.js), over
+   the held look of fader.css (.fui .pressed, hence the !important) */
+.desk #keyboard .wk.pressed,
+.desk #keyboard .bk.pressed {
+  background: linear-gradient(to top, var(--tint-1) var(--pressure, 0%), transparent var(--pressure, 0%))
+    color-mix(in srgb, var(--color, #888) 45%, var(--surface-hi)) !important;
+}
+
 /* pitch and mod wheels: short spring-back faders left of the keys */
 .desk #keyboard .tf.wheel {
   flex: none;
