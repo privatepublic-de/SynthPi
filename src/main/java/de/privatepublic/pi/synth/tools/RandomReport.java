@@ -199,13 +199,17 @@ public final class RandomReport {
 	}
 
 	/** why a slot of this roll plays nothing, or null: another engine's
-	 * control, a global target from a per-voice source, an LFO at Depth 0 */
+	 * control, an oscillator that is Off, a global target from a per-voice source, an LFO at Depth 0 */
 	private static String idleWhy(float[] v, int src, int tgt) {
 		if (tgt >= ModMatrix.OSC1_BASE && tgt < ModMatrix.GLOBAL_BASE) {
 			final int osc = tgt < ModMatrix.OSC2_BASE ? 1 : 2;
 			final int engine = (tgt - (osc == 1 ? ModMatrix.OSC1_BASE : ModMatrix.OSC2_BASE)) / ModMatrix.ENGINE_SPAN;
 			if (P.selectedOscillatorMode(v[osc == 1 ? P.OSC_MODE : P.OSC2_MODE]).ordinal() != engine) return "another engine";
 		}
+		final boolean on1 = P.selectedOscillatorMode(v[P.OSC_MODE]).sounds(), on2 = P.selectedOscillatorMode(v[P.OSC2_MODE]).sounds();
+		if (!on1 && (tgt == ModMatrix.T_PITCH1 || tgt == ModMatrix.T_OSC1_LEVEL)) return "OSC 1 is Off";
+		if (!on2 && (tgt == ModMatrix.T_PITCH2 || tgt == ModMatrix.T_OSC2_LEVEL)) return "OSC 2 is Off";
+		if (!(on1 && on2) && (tgt == ModMatrix.T_MIX || tgt == ModMatrix.T_RING)) return "an oscillator is Off";
 		if (ModMatrix.isGlobalTarget(tgt) && !ModMatrix.GLOBAL_SOURCE[src]) return "per-voice source on a global target";
 		if (src == ModMatrix.S_LFO1 && !(v[P.MOD_AMOUNT_BASE] > 0) && !routedTo(v, ModMatrix.T_LFO1_DEPTH)) return "LFO 1 at Depth 0";
 		if (src == ModMatrix.S_LFO2 && !(v[P.LFO2_AMOUNT_BASE] > 0) && !routedTo(v, ModMatrix.T_LFO2_DEPTH)) return "LFO 2 at Depth 0";

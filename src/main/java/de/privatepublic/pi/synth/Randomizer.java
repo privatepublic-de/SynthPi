@@ -255,7 +255,7 @@ public class Randomizer {
 				if (struck ? enable(.7f) : enable(.15f)) P.setDirectly(P.WEST1_CONTOUR + i, Contour.fromDecay(range(wild ? .05f : .2f, .7f)));
 				else if (enable(swells ? .35f : .08f)) P.setDirectly(P.WEST1_CONTOUR + i, range(.6f, wild ? 1 : .85f));
 			}
-			if (osc2 == P.OscillatorMode.WEST && osc1 != P.OscillatorMode.WEST && enable(wild ? .4f : .25f)) P.setDirectly(P.WEST2_MODSRC, 1);
+			if (osc2 == P.OscillatorMode.WEST && osc1 != P.OscillatorMode.WEST && enable(wild ? .4f : .25f) && osc1.sounds()) P.setDirectly(P.WEST2_MODSRC, 1);
 		}
 
 		// Modal: struck or plucked for the short archetypes, rained on, blown
@@ -279,7 +279,7 @@ public class Randomizer {
 				if (struck ? enable(.4f) : enable(.1f)) P.setDirectly(P.MODAL1_CONTOUR + i, Contour.fromDecay(range(.2f, .7f)));
 				else if (enable(swells ? .3f : .05f)) P.setDirectly(P.MODAL1_CONTOUR + i, range(.6f, .85f));
 			}
-			if (osc2 == P.OscillatorMode.MODAL && enable(wild ? .4f : .2f)) {
+			if (osc2 == P.OscillatorMode.MODAL && enable(wild ? .4f : .2f) && osc1.sounds()) {
 				P.setDirectly(P.MODAL2_EXCITER, ModalOscillator.exciterValue(ModalOscillator.EXT, true));
 			}
 		}
@@ -481,6 +481,9 @@ public class Randomizer {
 		// ── FX: space for pads, drones and plucks, a little for leads ──────────
 		effects(archetype);
 
+		// an Off oscillator: what was picked for it goes to the one that plays
+		if (osc1.sounds() != osc2.sounds()) oneOscillator(osc1, osc2);
+
 		// the picks above were made on the old grid's cells: as slots, as a
 		// patch of format 22 would load (same sound, same draws)
 		GridSlots.cellsToSlots(true);
@@ -493,6 +496,65 @@ public class Randomizer {
 		P.markPatchClean();
 		log.info("Randomized patch [{}]: {}", archetype, P.LAST_LOADED_PATCH_NAME);
 		SynthPi.uiMessage("Randomized patch (" + P.LAST_LOADED_PATCH_NAME + ")");
+	}
+
+	/** One oscillator is Off. The picks are made as for two (so a seeded run
+	 * keeps its other patches); here whatever needs the silent one moves to the
+	 * other's timbre: its own Shape columns, OSC 1·2 (which would only fade the
+	 * sound out, or do nothing), Ringmod, Pitch 2. Sync and Ringmod go, and
+	 * OSC 2 alone plays in tune, no interval to an OSC 1 that isn't there. */
+	private static void oneOscillator(P.OscillatorMode osc1, P.OscillatorMode osc2) {
+		final boolean first = osc1.sounds();
+		final P.OscillatorMode m = first ? osc1 : osc2;
+		final boolean pw = m == P.OscillatorMode.BLEP || m == P.OscillatorMode.EXITER;
+		final int timbre = first ? (pw ? GridSlots.COL_PW1 : GridSlots.COL_WAVE1) : (pw ? GridSlots.COL_PW2 : GridSlots.COL_WAVE2);
+		// the silent one's Shape columns first: they were meant as a timbre.
+		// Pitch 2 works without OSC 1, but was picked to sweep the sync
+		final int[] dead = { first ? GridSlots.COL_PW2 : GridSlots.COL_PW1, first ? GridSlots.COL_WAVE2 : GridSlots.COL_WAVE1,
+			GridSlots.COL_MIX, GridSlots.COL_RING, GridSlots.COL_PITCH2 };
+		for (int row = 0; row < GridSlots.ROWS; row++) {
+			final int to = GridSlots.GRID[timbre][row];
+			for (final int col : dead) {
+				final int from = GridSlots.GRID[col][row];
+				if (from < 0 || neutral(from)) continue;
+				if (to >= 0 && neutral(to)) {
+					float depth = P.VAL[from];
+					if (row == GridSlots.ROW_WHEEL) {
+						// one way only: towards the control's farther end
+						final float size = Math.abs(depth - .5f);
+						depth = timbreValue(first ? 0 : 1, m) < .5f ? .5f + size : .5f - size;
+					}
+					P.setDirectly(to, depth);
+				}
+				P.setDirectly(from, .5f);
+			}
+		}
+		P.setDirectly(P.OSC2_SYNC, 0);
+		P.setDirectly(P.OSC2_AM, 0);
+		if (!first) {
+			if (Math.round((P.VAL[P.OSC2_TUNING] - .5f) * 48) % 12 != 0) P.setDirectly(P.OSC2_TUNING, .5f);
+			P.setDirectly(P.OSC2_TUNING_FINE, .5f);
+		}
+	}
+
+	/** Where the control stands that an engine's timbre column moves
+	 * ({@link GridSlots#target}); {@code i}: 0 OSC 1, 1 OSC 2. */
+	private static float timbreValue(int i, P.OscillatorMode m) {
+		switch (m) {
+			case BLEP: return P.VAL[i == 0 ? P.OSC1_PULSE_WIDTH : P.OSC2_PULSE_WIDTH];
+			case EXITER: return P.VAL[i == 0 ? P.EXC1_POSITION : P.EXC2_POSITION];
+			case ADDITIVE:
+				switch (GridSlots.additivePick(P.VAL, i == 0 ? GridSlots.COL_WAVE1 : GridSlots.COL_WAVE2)) {
+					case 2: return P.VAL[i == 0 ? P.ADD1_FORMANT : P.ADD2_FORMANT];
+					case 5: return P.VAL[i == 0 ? P.ADD1_COMB : P.ADD2_COMB];
+					default: return P.VAL[i == 0 ? P.OSC1_WAVE : P.OSC2_WAVE];
+				}
+			case FM: return P.VAL[i == 0 ? P.FM1_AMOUNT : P.FM2_AMOUNT];
+			case GRANULAR: return P.VAL[P.GRAN1_POSITION + i];
+			case WEST: return P.VAL[P.WEST1_TIMBRE + i];
+			case MODAL: return P.VAL[P.MODAL1_BRIGHTNESS + i];
+			default: return P.VAL[i == 0 ? P.OSC1_WAVE : P.OSC2_WAVE];
+		}
 	}
 
 	private static Archetype pickArchetype() {
@@ -781,7 +843,8 @@ public class Randomizer {
 		// analog life: each voice drifting a few cents, both oscillators or OSC 2 against OSC 1
 		if (xEnable(played && a != Archetype.LEAD && a != Archetype.KEYS ? .15f : .35f)) {
 			final float cents = xRange(2, wild ? 40 : 10);
-			route(ModMatrix.S_DRIFT, xEnable(.5f) ? ModMatrix.T_PITCH : ModMatrix.T_PITCH2, xSigned(cents / 4800f));
+			final boolean both = xEnable(.5f) || !osc1.sounds() || !osc2.sounds();
+			route(ModMatrix.S_DRIFT, both ? ModMatrix.T_PITCH : ModMatrix.T_PITCH2, xSigned(cents / 4800f));
 		}
 		// each engine's own controls (once per engine)
 		engineRoutes(1, osc1, a, lfo2);
