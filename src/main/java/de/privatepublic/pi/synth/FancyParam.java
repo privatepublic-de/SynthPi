@@ -771,11 +771,12 @@ public class FancyParam {
 			// quartic (VALXC), in per cent of full depth as the UI shows it
 			result = quarticPercent(value);
 			break;
+		case P.VOLUME:
 		case P.OSC1_LEVEL:
 		case P.OSC2_LEVEL:
 		case P.OSC_SUB_VOLUME:
 		case P.OSC2_SUB_VOLUME: {
-			// dB below the fader's top (OscLevels: v⁴)
+			// dB below the fader's top (OscLevels, AnalogSynth's master gain: v⁴)
 			final double db = -40 * Math.log10(Math.max(1e-9, value));
 			result = value <= 0 ? "Off" : db < .05 ? "0 dB" : MINUS + (db < 9.95 ? FORMAT_FLOAT.format(db) : FORMAT_INT.format(Math.round(db))) + " dB";
 			break;

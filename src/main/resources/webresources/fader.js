@@ -527,7 +527,7 @@ class TouchFader {
 						this.cap.innerHTML = this.capGlyphs[t];
 						this.cap.title = t;
 					} else {
-						// a level's dB (Level 1 / 2, the Sub's): the number alone fits
+						// a level's dB (Level 1 / 2, the Sub's, Volume): the number alone fits
 						// beside a range mark, the bubble and aria have the unit
 						this.cap.textContent = t.replace(/ dB$/, "");
 					}
