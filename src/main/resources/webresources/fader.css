@@ -578,7 +578,7 @@ body.fui {
 .modtarget > b {
   padding: 0 5px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: 4px; /* round ends cut in at the letters of long names */
 }
 .modtarget > label,
 .modtarget > b {
