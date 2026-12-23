@@ -163,7 +163,7 @@ export class BankGrid {
 			const n = this.patchesOf(bank).length;
 			tab(bankName(bank), bank === this.bank,
 				`${bank < FACTORY_BANKS ? "Factory" : "User"} bank ${bankName(bank)}: ${n} patch${n === 1 ? "" : "es"} (Bank Select ${bank})`,
-				() => this.show(bank, this.page), "bank-tab" + (n === 0 ? " none" : ""));
+				() => this.show(bank, bank === this.bank ? this.page : 0), "bank-tab" + (n === 0 ? " none" : ""));
 		}
 		for (let pg = 0; pg < PAGES; pg++) {
 			const a = slotNumber(pg * PAGE), z = slotNumber(pg * PAGE + PAGE - 1);
