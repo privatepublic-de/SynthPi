@@ -252,6 +252,7 @@ public final class SampleLibrary {
 				java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
 		synchronized (SampleLibrary.class) {
 			cache.remove(name);
+			powers.remove(name);
 			cache.put(name, s);
 			trim();
 			publishWanted(name, s);
@@ -273,6 +274,7 @@ public final class SampleLibrary {
 		java.nio.file.Files.delete(f.toPath());
 		synchronized (SampleLibrary.class) {
 			cache.remove(name);
+			powers.remove(name);
 			for (int osc = 1; osc <= 2; osc++) {
 				// not found: the fallback and one notice (the load serves both oscillators)
 				if (name.equals(wanted[osc - 1])) {
@@ -296,6 +298,53 @@ public final class SampleLibrary {
 		} catch (IOException e) {
 			return -1;
 		}
+	}
+
+	/** Mean power of a sample in blocks of 20 ms, its peak at 1, by name. */
+	private static final Map<String, float[]> powers = new java.util.concurrent.ConcurrentHashMap<>();
+	private static final double POWER_BLOCK = .02;
+
+	/**
+	 * The RMS level (dB, the sample's peak at 0) of what a playhead passes
+	 * that starts at {@code position} (0–1) and moves by {@code seconds}
+	 * (negative: backwards), and {@code width} seconds on; around the
+	 * sample's end as a loop, or with {@code once} silent past it. −90 at least, −20 for a file it can't read. The
+	 * first call for a sample reads the file, not on the audio thread.
+	 */
+	public static double levelOf(final String name, final double position, final double seconds, final double width,
+			final boolean once) {
+		float[] p = powers.get(name);
+		if (p == null) {
+			try (InputStream in = open(name)) {
+				p = powersOf(WavReader.read(in, MAX_SECONDS));
+			} catch (IOException e) {
+				return -20;
+			}
+			powers.put(name, p);
+		}
+		final double at = position * p.length;
+		final double from = Math.min(at, at + seconds / POWER_BLOCK), to = Math.max(at, at + seconds / POWER_BLOCK) + width / POWER_BLOCK;
+		final int first = (int) Math.floor(from), n = Math.max(1, Math.min(p.length, (int) Math.ceil(to) - first));
+		double sum = 0;
+		for (int i = first; i < first + n; i++) {
+			if (!once || (i >= 0 && i < p.length)) sum += p[Math.floorMod(i, p.length)];
+		}
+		return 10 * Math.log10(sum / n + 1e-9);
+	}
+
+	private static float[] powersOf(final WavReader.Decoded d) {
+		final float[] x = d.mono();
+		float peak = 1e-6f;
+		for (final float s : x) peak = Math.max(peak, Math.abs(s));
+		final int block = Math.max(1, (int) Math.round(POWER_BLOCK * d.sampleRate()));
+		final float[] p = new float[Math.max(1, (x.length + block - 1) / block)];
+		for (int b = 0; b < p.length; b++) {
+			final int from = b * block, to = Math.min(x.length, from + block);
+			double sum = 0;
+			for (int i = from; i < to; i++) sum += x[i] * x[i];
+			p[b] = to > from ? (float) (sum / (to - from) / (peak * peak)) : 0;
+		}
+		return p;
 	}
 
 	/** Whether the samples folder has a file of that name. */

@@ -442,7 +442,7 @@ public final class ParamFuzz {
 	 * heap. Nothing else registers in this tool.
 	 */
 	@SuppressWarnings("unchecked")
-	private static void forgetReceivers() {
+	static void forgetReceivers() {
 		for (String f : new String[] { "noteReceivers", "pitchbendReceivers" }) {
 			try {
 				final java.lang.reflect.Field field = MidiHandler.class.getDeclaredField(f);

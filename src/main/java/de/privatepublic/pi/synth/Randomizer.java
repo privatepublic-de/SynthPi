@@ -314,6 +314,17 @@ public class Randomizer {
 		}
 		PresetHandler.applySamples(samples);
 
+		// two engines: the mix rolled above is meant for how loud they are, not
+		// for their faders; WILD keeps them as they fall
+		if (osc1 != osc2 && osc1.sounds() && osc2.sounds() && !wild) {
+			final float[] v = P.VAL.clone();
+			OscLoudness.balance(v, osc1, osc2, samples);
+			P.setDirectly(P.OSC1_LEVEL, v[P.OSC1_LEVEL]);
+			P.setDirectly(P.OSC2_LEVEL, v[P.OSC2_LEVEL]);
+			P.setDirectly(P.GRAN1_POSITION, v[P.GRAN1_POSITION]);
+			P.setDirectly(P.GRAN2_POSITION, v[P.GRAN2_POSITION]);
+		}
+
 		// Sub oscillator — occasional bass weight, more often on basses. One:
 		// OSC 1's, OSC 2's where only that is VA (two would pile up the low end)
 		final boolean sub2 = osc1 != P.OscillatorMode.BLEP && osc2 == P.OscillatorMode.BLEP;
