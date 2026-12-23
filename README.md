@@ -22,7 +22,7 @@ A polyphonic software synthesizer in Java, played over MIDI and controlled from 
 - **Unison** in mono and in poly, glide, two filters in series, in parallel or one per oscillator, and a lowpass gate
 - **Modulation**: 12 free routings from two LFOs, five envelopes, a Turing machine, velocity, pressure (per key where the keyboard sends it), random and more
 - **Effects**: overdrive, chorus / ensemble / flanger, tape or digital delay, room or plate reverb
-- **Over 140 factory patches** in four banks, starting points for your own, a random patch generator, and your own patches with tags and backup
+- **Over 150 factory patches** in four banks, starting points for your own, a random patch generator, and your own patches with tags and backup
 - **MIDI**: learn, clock sync, bank and program changes, expression pedal, velocity and pressure curves
 
 ## Run it
