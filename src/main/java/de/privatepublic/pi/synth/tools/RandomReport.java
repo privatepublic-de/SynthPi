@@ -184,6 +184,9 @@ public final class RandomReport {
 		if ((v[P.FILTER1_ON] > 0 && v[P.FILTER1_RESONANCE] > 0.75f) || (v[P.FILTER2_ON] > 0 && v[P.FILTER2_RESONANCE] > 0.75f)) a.add("hires");
 		if (v[P.OSC_NOISE_LEVEL] > 0.4f) a.add("noisy");
 		if (v[P.AMP_ENV_LOOP] > 0 || v[P.FILTER1_ENV_LOOP] > 0) a.add("loop");
+		final boolean f1 = v[P.FILTER1_ON] > 0, env1 = routedFrom(v, ModMatrix.S_ENV1);
+		if ((f1 && v[P.FILTER1_ENV_DELAY] > 0) || (env1 && v[P.MOD_ENV1_DELAY] > 0)) a.add("env-delay");
+		if ((f1 && v[P.FILTER1_ENV_ONESHOT] > 0) || (env1 && v[P.MOD_ENV1_ONESHOT] > 0)) a.add("one-shot");
 		if (v[P.MOD_AMOUNT_BASE] > 0 && v[P.MOD_RATE] > 0.6f) a.add("lfo-fast");
 		if (turing) a.add("turing");
 		if (wheel) a.add("wheel");
@@ -214,6 +217,16 @@ public final class RandomReport {
 		if (src == ModMatrix.S_LFO1 && !(v[P.MOD_AMOUNT_BASE] > 0) && !routedTo(v, ModMatrix.T_LFO1_DEPTH)) return "LFO 1 at Depth 0";
 		if (src == ModMatrix.S_LFO2 && !(v[P.LFO2_AMOUNT_BASE] > 0) && !routedTo(v, ModMatrix.T_LFO2_DEPTH)) return "LFO 2 at Depth 0";
 		return null;
+	}
+
+	/** whether a slot takes this source anywhere */
+	private static boolean routedFrom(float[] v, int source) {
+		for (int sl = 0; sl < ModMatrix.SLOTS; sl++) {
+			if (ModMatrix.code(v[ModMatrix.param(sl, ModMatrix.F_SOURCE)]) == source
+					&& ModMatrix.code(v[ModMatrix.param(sl, ModMatrix.F_TARGET)]) != ModMatrix.T_NONE
+					&& v[ModMatrix.param(sl, ModMatrix.F_DEPTH)] != 0.5f) return true;
+		}
+		return false;
 	}
 
 	/** whether a slot moves this target (an LFO's Depth brought in by the wheel) */

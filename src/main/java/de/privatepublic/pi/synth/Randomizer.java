@@ -41,12 +41,16 @@ public class Randomizer {
 	 * stream of its own, so a seeded run keeps the patches it rolled before
 	 * and only adds to them. */
 	private static Random EXTRA = new Random();
+	/** The rolls for the envelopes' Delay and One Shot and for Env 1
+	 * (envelopeTurns), a stream of their own for the same reason. */
+	private static Random TURNS = new Random();
 	private static volatile String lastArchetype = "";
 
 	/** Offline tools (tools.RandomReport): repeatable rolls from now on. */
 	public static void seed(long seed) {
 		RANDOM = new Random(seed);
 		EXTRA = new Random(seed * 31 + 0x4D47L);
+		TURNS = new Random(seed * 31 + 0x4E56L);
 	}
 
 	/** The archetype of the last roll, for tools.RandomReport. */
@@ -502,6 +506,9 @@ public class Randomizer {
 		GridSlots.cellsToSlots(true);
 		// then a few of what the slots reach beyond the grid
 		newRoutes(archetype, osc1, osc2);
+		// and the envelopes' Delay and One Shot
+		filterEnvelopeTurns(archetype);
+		env1Turns(archetype, osc1, osc2);
 
 		P.LAST_LOADED_PATCH_NAME = createFancyPatchName(archetype);
 		P.LAST_LOADED_PATCH_TAGS = PatchTags.NONE;
@@ -995,6 +1002,132 @@ public class Randomizer {
 			log.debug("Random routing: {} -> {} at {}", ModMatrix.SOURCE_NAMES[source], ModMatrix.targetName(target), e);
 			return;
 		}
+	}
+
+	// ── The envelopes' Delay and One Shot ──────────────────────────────────────
+
+	/** Filter 1's envelope (Filter 2's Env Amount is never rolled): now and
+	 * then late, or one run however long the key is held. */
+	private static void filterEnvelopeTurns(Archetype a) {
+		if (!P.IS[P.FILTER1_ON]) return;
+		final boolean wild = a == Archetype.WILD;
+		final boolean slow = a == Archetype.PAD || a == Archetype.DRONE;
+		final boolean late = tEnable(slow ? .25f : wild ? .2f : a == Archetype.LEAD ? .12f : .08f) && opensWithoutItsEnvelope();
+		// a late sweep under played notes is mostly a one-shot: a short one would never hear it
+		final boolean once = tEnable(late && !slow ? .6f : slow || wild ? .25f : .15f) && !P.IS[P.FILTER1_ENV_LOOP];
+		if (late) P.setDirectly(P.FILTER1_ENV_DELAY, ms(lateness(a)));
+		if (!once) return;
+		P.setDirectly(P.FILTER1_ENV_ONESHOT, 1);
+		if (P.VAL[P.FILTER1_ENV_S] > 0 && !slow && !wild) {
+			// its release is heard under the held key now: long enough to be a fall, not a cut
+			P.setDirectly(P.FILTER1_ENV_R, Math.max(P.VAL[P.FILTER1_ENV_R], ms(tLog(250, 1500))));
+		}
+	}
+
+	/** Whether Filter 1 lets the note through while its envelope waits (WILD
+	 * rolls low cutoffs that only the sweep opens, {@link #letThrough}). */
+	private static boolean opensWithoutItsEnvelope() {
+		final float v = P.VAL[P.FILTER1_FREQ], cutoff = 21600 * v * v * v * v;
+		final int type = Math.round(P.VAL[P.FILTER1_TYPE] * 5);
+		return cutoff >= (type == LP24 || type == LP12 ? 400 : type == BP ? 200 : 0);
+	}
+
+	/** A Delay in ms: long before a pad's sweep, else within a short note or two */
+	private static float lateness(Archetype a) {
+		switch (a) {
+			case PAD:
+			case DRONE: return tLog(300, 2500);
+			case LEAD: return tLog(120, 600);
+			case WILD: return tLog(60, 2500);
+			default: return tLog(70, 350);
+		}
+	}
+
+	/** Env 1 (used for this alone): a sweep of the synced oscillator, a vibrato
+	 * that comes in late, a blip of the pitch, or one engine's timbre moving
+	 * once or late. Nothing where no slot is free. */
+	private static void env1Turns(Archetype a, P.OscillatorMode osc1, P.OscillatorMode osc2) {
+		final boolean wild = a == Archetype.WILD;
+		final boolean slow = a == Archetype.PAD || a == Archetype.DRONE;
+		if (!tEnable(wild || slow || a == Archetype.LEAD ? .3f : .2f)) return;
+		if (P.VAL[P.OSC2_SYNC] > 0 && osc1.sounds() && osc2.sounds() && tEnable(.6f)) {
+			// 1–2.5 octaves up and back
+			if (env1To(ModMatrix.T_PITCH2, tRange(1, 2.5f) / P.PITCH_OCTAVES)) {
+				env1(0, slow ? tLog(300, 3000) : tLog(2, 60), tLog(300, 2000), tRange(.1f, .4f), tLog(300, slow ? 4000 : 1200), true);
+			}
+			return;
+		}
+		if ((slow || a == Archetype.LEAD || a == Archetype.KEYS) && vibrato() && tEnable(.7f)) {
+			// LFO 1's Depth as rolled, from the envelope instead of its fader; it stays while the key is held
+			if (env1To(ModMatrix.T_LFO1_DEPTH, P.VAL[P.MOD_AMOUNT_BASE])) {
+				P.setDirectly(P.MOD_AMOUNT_BASE, 0);
+				env1(tLog(200, slow ? 2000 : 800), tLog(200, 1500), 1000, 1, 600, false);
+			}
+			return;
+		}
+		if ((a == Archetype.BASS || a == Archetype.PLUCK || wild) && tEnable(.35f)) {
+			// a knock at the start of the note, from above, now and then from below
+			final float octaves = tRange(3, wild ? 30 : 14) / 12f;
+			if (env1To(ModMatrix.T_PITCH, (tEnable(.2f) ? -octaves : octaves) / P.PITCH_OCTAVES)) {
+				env1(0, 0, tLog(40, wild ? 600 : 180), 0, 0, true);
+			}
+			return;
+		}
+		final int osc = !osc1.sounds() ? 2 : !osc2.sounds() || tEnable(.5f) ? 1 : 2;
+		final P.OscillatorMode m = osc == 1 ? osc1 : osc2;
+		final boolean pw = m == P.OscillatorMode.BLEP || m == P.OscillatorMode.EXITER;
+		// the control timbreValue reads
+		final int target = GridSlots.target(osc == 1 ? (pw ? GridSlots.COL_PW1 : GridSlots.COL_WAVE1)
+				: (pw ? GridSlots.COL_PW2 : GridSlots.COL_WAVE2), GridSlots.ROW_ENV1, osc1, osc2, P.VAL);
+		// towards the control's farther end
+		final float depth = tRange(.15f, wild ? .7f : .45f);
+		if (target < 0 || !env1To(target, timbreValue(osc - 1, m) < .5f ? depth : -depth)) return;
+		final boolean once = tEnable(.65f);
+		final float wait = !once || tEnable(.5f) ? lateness(a) : 0;
+		if (slow) env1(wait, tLog(400, 4000), tLog(500, 3000), tRange(.3f, .7f), tLog(1000, 6000), once);
+		else env1(wait, tLog(2, 400), tLog(200, 1500), tRange(.15f, .6f), tLog(200, 1500), once);
+	}
+
+	/** LFO 1 as a vibrato: on, slower than a buzz, on the pitch, its Depth moved by nothing but the wheel */
+	private static boolean vibrato() {
+		if (!(P.VAL[P.MOD_AMOUNT_BASE] > 0) || P.VAL[P.MOD_RATE] > lfoHz(20)) return false;
+		boolean pitch = false;
+		for (int s = 0; s < ModMatrix.SLOTS; s++) {
+			final int source = ModMatrix.code(P.VAL[ModMatrix.param(s, ModMatrix.F_SOURCE)]);
+			final int target = ModMatrix.code(P.VAL[ModMatrix.param(s, ModMatrix.F_TARGET)]);
+			if (source == ModMatrix.S_LFO1 && target == ModMatrix.T_PITCH) pitch = true;
+			if (target == ModMatrix.T_LFO1_DEPTH && source != ModMatrix.S_NONE && source != ModMatrix.S_WHEEL) return false;
+		}
+		return pitch;
+	}
+
+	/** Env 1 → target at the effect {@code e}, beside the share of {@link #newRoutes}; false: no slot free */
+	private static boolean env1To(int target, float e) {
+		routesLeft = 1;
+		route(ModMatrix.S_ENV1, target, e);
+		return routesLeft == 0;
+	}
+
+	/** Env 1's settings: times in ms (0: none, or the shortest), Sustain as a share of the peak */
+	private static void env1(float delay, float attack, float decay, float sustain, float release, boolean once) {
+		P.setDirectly(P.MOD_ENV1_DELAY, delay > 0 ? ms(delay) : 0);
+		P.setDirectly(P.MOD_ENV1_A, ms(attack));
+		P.setDirectly(P.MOD_ENV1_D, ms(decay));
+		P.setDirectly(P.MOD_ENV1_S, share(sustain));
+		P.setDirectly(P.MOD_ENV1_R, ms(release));
+		P.setDirectly(P.MOD_ENV1_ONESHOT, once ? 1 : 0);
+	}
+
+	private static boolean tEnable(float probability) {
+		return TURNS.nextFloat() < probability;
+	}
+
+	private static float tRange(float min, float max) {
+		return (max - min) * TURNS.nextFloat() + min;
+	}
+
+	private static float tLog(float min, float max) {
+		return (float) (min * Math.pow(max / min, TURNS.nextFloat()));
 	}
 
 	private static boolean xEnable(float probability) {
