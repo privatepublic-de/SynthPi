@@ -87,10 +87,10 @@ Design and decisions: `patches/MODMATRIX.md`. Engine: `modules/mod/ModMatrix.jav
 | 6 | Pressure | 0..1, smoothed | per buffer |
 | 7 | Velocity | 0..1 after the curve | note-on |
 | 8 | Key | `keyNorm` = log2(f/440)/4, clamped ±1 | note-on |
-| 9 | Turing | −1..1, **as the bars** (higher bar = up); per voice with Key, else the global line | per chunk |
+| 9 | Turing | −1..1, **as the bars** (higher bar = up); per voice with Per Note, else the global line | per chunk |
 | 10 | Amp Env | 0..1, its value at the chunk's start | per chunk |
 | 11 | Random | −1..1, one per note (kept under legato) | note-on |
-| 12 | Gate | the lowpass gate's vactrol, 0..1, in every Amp mode (VCA too) | per chunk |
+| 12 | LPG | the lowpass gate's vactrol, 0..1, in every Amp mode (VCA too) | per chunk |
 | 13, 14 | Filter Env 1, 2 | 0..1 | per chunk |
 | 15 | Drift | −1..1, each voice its own slow wander: eased segments of 2–5 s (0.2–0.5 per second) between random values; runs all the time, the voice playing or not, never restarted at a note | per chunk |
 
@@ -112,20 +112,20 @@ Global sources (the only ones a global target takes): LFO 1, LFO 2, Wheel, Press
 | 11, 13 | LFO 1 / 2 Rate | `rateHz + Σ·499.97`, clamp .03..500 Hz; not with Sync | +500 Hz linear |
 | 14 | Level | the voice's gain: `env · (1 + Σ)`, no clamp; LFO 1 and Env 1 per sample | ×0..×2 |
 | 15 | Amp Attack | `tA · 2^(6·clamp(Σ, ±1))` at note-on | ÷64..×64 |
-| 16 | Amp Time | Decay at note-on, Release at note-off, the same law | ÷64..×64 |
+| 16 | Amp Decay/Release | Decay at note-on, Release at note-off, the same law | ÷64..×64 |
 | 17, 18 | Env Amount 1, 2 | `VALXC(envamt) + Σ`, clamp ±1, per chunk | ±1 (the quartic amount) |
 | 19, 20 | Drive 1, 2 | knob + Σ, clamp 0..1, then the knob's curves (gain `1 + 4v⁴`, dry / shaped blend), per chunk | ±1 |
 | 21 | Filter 1·2 | raw fader + Σ, clamp 0..1, then the equal-power law, per chunk | ±1 |
 | 22 | Spread | knob + Σ, clamp 0..1, per chunk | ±1 |
-| 23, 24 | Color, Response | the gate's knobs + Σ, clamp 0..1, per chunk | ±1 |
-| 25, 26 | Env 1 / 2 Time | as Amp Time, on Env 1 / 2's Decay (note-on) and Release (note-off) | ÷64..×64 |
+| 23, 24 | LPG Color, LPG Response | the gate's knobs + Σ, clamp 0..1, per chunk | ±1 |
+| 25, 26 | Env 1 / 2 Decay/Release | as Amp Decay/Release, on Env 1 / 2's Decay (note-on) and Release (note-off) | ÷64..×64 |
 | 128 + 32·e + k | OSC 1's engine targets (e in `P.OscillatorMode` order: VA 0, Table 1, Additive 2, Exciter 3, FM 4, Granular 5, West 6) | below | |
 | 512 + 32·e + k | OSC 2's, the same | | |
 | 896 | Delay Time | `base · (1 + 0.5·Σ)` from the global sources (LFOs at their Depth knobs) | ±50 % |
 | 897, 898 | Delay Feedback, Amount | knob + Σ, clamp 0..1 (Amount then v²), per buffer | ±1 |
 | 899–902 | Chorus Amount, Rate, Depth, Feedback | knob + Σ, clamp 0..1, then the knob's law, per buffer | ±1 |
 | 903 | Reverb Amount | knob + Σ, clamp 0..1, then wet v², dry 1 − wet/2, per buffer | ±1 |
-| 904 | Overdrive | knob + Σ, clamp 0..1, then the knob's curves, per buffer | ±1 |
+| 904 | FX Drive | knob + Σ, clamp 0..1, then the knob's curves, per buffer | ±1 |
 | 905 | Out Volume | the master: knob + Σ, clamp 0..1, then v⁴, per buffer | ±1 |
 | 906–908 | Turing Rate, Chance, Jitter | knob + Σ, clamp 0..1, per buffer (Rate free only) | ±1 |
 
@@ -293,7 +293,7 @@ A looping line of step values; its matrix row has LFO 2's targets (plus LFO 2 am
 
 - **Length** `/turing/length`: 2 + round(v·14) steps. Default .4286 = 8.
 - **Rate** `/turing/rate`: .05·800^v steps per second. Default .6 = 2.76 Hz. With **Sync** `/turing/sync`: one step per note value (as LFO Rate, `NoteValues.lfoIndex`), counted from beat 0, so step 1 falls on the bar.
-- **Key** `/turing/key` > 0: no clock; every note-on (legato too) takes the next step and that voice holds it. The shared value (delay time, Exciter excite) follows the last note.
+- **Per Note** `/turing/key` > 0: no clock; every note-on (legato too) takes the next step and that voice holds it. The shared value (delay time, Exciter excite) follows the last note.
 - **Chance** `/turing/chance`: probability that a step changes as the line comes round to it. 0 = the loop repeats exactly.
 - **Jitter** `/turing/jitter`: how far a change moves the step towards a fresh random value (uniform −1..1); 1 = a new value. Default .5.
 - **Steps** `/turing/step/1..16`: the line itself, 0..1 = −1..1. The engine writes them as it plays (Chance), the patch stores them; they are not an edit (no patch-modified dot). Defaults: a fixed random line (seed 0x7E57).

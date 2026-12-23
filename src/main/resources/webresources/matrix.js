@@ -12,17 +12,17 @@ export const isDepth = (path) => DEPTH.test(path ?? "");
 
 /** a slot's depth as a fader's cap shows it, by its target: +50 % (of full
  * depth), +12 st, +30 ¢ */
-export const depthText = (path, v, minus = "-") => slotDepthText(targetOf(path), v, minus);
+export const depthText = (path, v) => slotDepthText(targetOf(path), v);
 
 /** …as words: titles, the drag bubble, aria ("+50 %", "+12 st") */
-export const depthLabel = (path, v, minus = "−") => slotDepthLabel(targetOf(path), v, minus);
+export const depthLabel = (path, v) => slotDepthLabel(targetOf(path), v);
 
 /** a signed number: one decimal below 10, no sign on 0 */
-function signed(x, minus) {
+function signed(x) {
 	const a = Math.abs(x);
 	const t = a < 9.95 ? a.toFixed(1) : String(Math.round(a));
 	if (t === "0.0") return "0";
-	return `${x > 0 ? "+" : minus}${t}`;
+	return `${x > 0 ? "+" : "−"}${t}`;
 }
 
 /**
@@ -41,5 +41,5 @@ const CURVED = {
 /** the cap text of a curved bipolar fader, null for a linear one */
 export function curvedText(path, v) {
 	const f = CURVED[path];
-	return f ? signed(f((v - 0.5) * 2) * 100, "-") : null;
+	return f ? signed(f((v - 0.5) * 2) * 100) : null;
 }

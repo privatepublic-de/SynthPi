@@ -180,7 +180,8 @@ public final class SampleLibrary {
 		}
 		catch (IOException e) {
 			log.warn("Sample {} not played: {}", name, e.getMessage());
-			problem = "Sample “" + displayName(name) + "” " + (e instanceof java.io.FileNotFoundException ? "not found" : e.getMessage())
+			problem = (e instanceof java.io.FileNotFoundException ? "“" + displayName(name) + "” not found"
+					: "Can't play “" + displayName(name) + "” (" + e.getMessage() + ")")
 					+ ", playing “" + displayName(BUNDLED[0]) + "”";
 			s = null;
 		}

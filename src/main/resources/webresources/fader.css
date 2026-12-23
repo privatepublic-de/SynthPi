@@ -1627,12 +1627,14 @@ body.notestrip-open .page[data-page="fx"] .mod {
    target's pill, steps down a size (fitLabels in fader.js) instead
    of an ellipsis; it stays in its column, so neighbours keep their gap */
 .tf > label.fit-1,
-.select > .option.fit-1 {
+.select > .option.fit-1,
+.sw-name.fit-1 {
   font-size: 12px;
   letter-spacing: -0.3px;
 }
 .tf > label.fit-2,
-.select > .option.fit-2 {
+.select > .option.fit-2,
+.sw-name.fit-2 {
   font-size: 11px;
   letter-spacing: -0.4px;
 }

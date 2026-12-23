@@ -19,7 +19,7 @@
 import { OSC_ENGINES } from "./layout.js";
 import {
 	SLOTS, SOURCES, slots, slotPath, sourceName, targetName, targetGroups, engineKeyOf, isGlobalTarget,
-	isGlobalSource, idleWhy, idleNote, isMuted, isUsed, freeSlot, setSlot, clearSlot, onSlots, depthLabel, newDepth,
+	GLOBAL_ONLY, isGlobalSource, idleWhy, idleNote, isMuted, isUsed, freeSlot, setSlot, clearSlot, onSlots, depthLabel, newDepth,
 } from "./slots.js";
 
 let makeFader = null;
@@ -90,7 +90,7 @@ const sourceChips = (current, globalOnly, tap) =>
 		chip(s.name, s.code, {
 			on: s.code === current,
 			off: globalOnly && !s.global,
-			why: "Synth-wide targets (FX, Out Volume, Turing) take global sources only: LFO 1, LFO 2, Wheel, Pressure, Turing",
+			why: GLOBAL_ONLY,
 			tap,
 		}),
 	);
@@ -113,7 +113,7 @@ function fillTargets(current, source) {
 				engine: key || undefined,
 				dim: other,
 				off: voiceOnly && isGlobalTarget(c),
-				why: `${sourceName(source)} is per voice: synth-wide targets take global sources only`,
+				why: GLOBAL_ONLY,
 			}),
 		);
 		if (other) {
@@ -124,7 +124,7 @@ function fillTargets(current, source) {
 			// both oscillators play this engine: one row, named for both
 			const row = nowRows.get(key);
 			row.querySelector(".slotpick-cs").append(...chips);
-			row.querySelector(".slotpick-gt").textContent = `OSC 1·2 ${OSC_ENGINES.find((e) => e.key === key).name}`;
+			row.querySelector(".slotpick-gt").textContent = `OSC 1 + 2 ${OSC_ENGINES.find((e) => e.key === key).name}`;
 		}
 		else {
 			const row = group(key ? `${g.title} ${OSC_ENGINES.find((e) => e.key === key).name}` : g.title, chips);

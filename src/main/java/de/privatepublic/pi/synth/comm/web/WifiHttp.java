@@ -162,7 +162,7 @@ final class WifiHttp {
 			final String out = new String(outBytes, StandardCharsets.UTF_8).trim();
 			if (out.isEmpty()) {
 				log.warn("Wi-Fi helper {}: no answer ({})", args[0], err);
-				return no(err.contains("password") ? "the Wi-Fi helper may not run (sudoers, run setup.sh)" : "no answer from the Wi-Fi helper");
+				return no(err.contains("password") ? "Wi-Fi setup is incomplete: run setup.sh on the Pi" : "no answer from the Wi-Fi helper");
 			}
 			return new JSONObject(out);
 		} catch (Exception e) {

@@ -105,7 +105,7 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 
 	/** The Window fader's shapes, its steps in order (layout.js: steps 4): Hann,
 	 * triangle, trapezoid, near-square; short, the Pi's fader caps are narrow. */
-	public static final String[] WINDOW_NAMES = { "Hann", "Tri", "Trapez", "Square" };
+	public static final String[] WINDOW_NAMES = { "Hann", "Tri", "Trapezoid", "Square" };
 
 	/** The shape a Window value selects: the nearest step. */
 	public static int windowIndex(final float v) {

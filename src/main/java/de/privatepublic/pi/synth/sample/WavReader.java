@@ -46,7 +46,7 @@ public final class WavReader {
 			if (!readChunkHeader(in, ch)) break;
 			final long size = u32(ch, 4);
 			if (tag(ch, 0, "fmt ")) {
-				if (size < 16) throw new WavException("broken format chunk");
+				if (size < 16) throw new WavException("damaged file");
 				final byte[] f = new byte[(int) Math.min(size, 64)];
 				readFully(in, f, f.length);
 				skip(in, size - f.length + (size & 1));
@@ -56,13 +56,13 @@ public final class WavReader {
 				blockAlign = u16(f, 12);
 				bits = u16(f, 14);
 				if (format == FORMAT_EXTENSIBLE) {
-					if (f.length < 26) throw new WavException("broken format chunk");
+					if (f.length < 26) throw new WavException("damaged file");
 					format = u16(f, 24); // the sub-format GUID starts with the format code
 				}
 				haveFormat = true;
 			}
 			else if (tag(ch, 0, "data")) {
-				if (!haveFormat) throw new WavException("audio before its format");
+				if (!haveFormat) throw new WavException("damaged file");
 				checkFormat(format, channels, rate, bits, blockAlign);
 				// 0 or 0xFFFFFFFF: a writer that never went back to fill it in
 				final boolean unknown = size == 0 || size == 0xFFFFFFFFL;
@@ -95,7 +95,7 @@ public final class WavReader {
 				skip(in, size + (size & 1));
 			}
 		}
-		if (mono == null) throw new WavException(haveFormat ? "no audio in the file" : "no format chunk");
+		if (mono == null) throw new WavException(haveFormat ? "no audio in the file" : "damaged file");
 		if (mono.length == 0) throw new WavException("no audio in the file");
 		return new Decoded(mono, rate, root, truncated);
 	}
@@ -129,12 +129,12 @@ public final class WavReader {
 	}
 
 	private static void checkFormat(int format, int channels, int rate, int bits, int blockAlign) throws WavException {
-		if (channels < 1) throw new WavException("no channels");
-		if (rate < 4000 || rate > 384000) throw new WavException("unusual sample rate " + rate);
+		if (channels < 1) throw new WavException("damaged file");
+		if (rate < 4000 || rate > 384000) throw new WavException("unsupported sample rate, " + rate + " Hz");
 		final boolean ok = format == FORMAT_PCM && (bits == 8 || bits == 16 || bits == 24 || bits == 32)
 				|| format == FORMAT_FLOAT && (bits == 32 || bits == 64);
-		if (!ok) throw new WavException("unsupported format (" + format + ", " + bits + " bit)");
-		if (blockAlign != channels * (bits / 8)) throw new WavException("broken format chunk");
+		if (!ok) throw new WavException("unsupported WAV format, use 16 or 24 bit PCM");
+		if (blockAlign != channels * (bits / 8)) throw new WavException("damaged file");
 	}
 
 	private record DataResult(float[] mono, boolean complete) {}
@@ -202,7 +202,7 @@ public final class WavReader {
 	}
 
 	private static void readFully(InputStream in, byte[] b, int len) throws IOException {
-		if (readUpTo(in, b, len) < len) throw new WavException("file ends early");
+		if (readUpTo(in, b, len) < len) throw new WavException("damaged file");
 	}
 
 	private static void skip(InputStream in, long n) throws IOException {

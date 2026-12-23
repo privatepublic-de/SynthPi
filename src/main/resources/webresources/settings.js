@@ -155,7 +155,7 @@ class Settings {
 		const moreCount = enabledCount > 0 ? ports.length - enabledCount : 0;
 		const portsSection = ports.length > 0
 			? `<div class="midi-port-list">${ports.map(portRow).join("")}</div>
-			   ${moreCount > 0 ? `<button type="button" class="ports-more">More Ports (${moreCount})</button>` : ""}`
+			   ${moreCount > 0 ? `<button type="button" class="ports-more">More Inputs (${moreCount})</button>` : ""}`
 			: `<div class="midi-port-list-empty">No MIDI inputs connected.</div>`;
 
 		const polyOptions = range(2, 9).map((n) =>
@@ -217,17 +217,17 @@ class Settings {
 					<div class="wifi-section"></div>
 				</div>
 				<div class="set-tab" data-tab="sound" role="tabpanel">
-					<label class="setting-row">${name("Polyphony")}<select name="polyphonyvoices">${polyOptions}</select></label>
+					<label class="setting-row">${name("Polyphony", "Most voices at once. Fewer need less computing power")}<select name="polyphonyvoices">${polyOptions}</select></label>
 					<label class="setting-row">${name("Output Limiter", "Keeps loud chords from clipping")}${sw("limiterenabled", s.limiterenabled)}</label>
-					<label class="setting-row">${name("Output Device", "The synth restarts for it")}<select name="audiodevicename">${deviceOptions}</select></label>
-					<label class="setting-row">${name("Buffer Size", "The synth restarts for it")}<select name="audiobuffersize">${bufferOptions}</select></label>
-					<label class="setting-row">${name("Two-Core Rendering", "Half the voices on a second core, for heavy patches. The synth restarts for it")}${sw("voicethreads", s.voicethreads === 2)}</label>
+					<label class="setting-row">${name("Output Device", "Restarts the synth")}<select name="audiodevicename">${deviceOptions}</select></label>
+					<label class="setting-row">${name("Buffer Size", "Smaller: less delay. Larger: fewer dropouts. Restarts the synth")}<select name="audiobuffersize">${bufferOptions}</select></label>
+					<label class="setting-row">${name("Two-Core Rendering", "Half the voices on a second core, for heavy patches. Restarts the synth")}${sw("voicethreads", s.voicethreads === 2)}</label>
 				</div>
 				<div class="set-tab" data-tab="midi" role="tabpanel">
-					<label class="setting-row">${name("Velocity Curve", "Soft: less force for loud notes. For MIDI keyboards, not the keys on screen")}<select name="velocitycurve">${curveOptions}</select></label>
-					<label class="setting-row">${name("Pressure Curve", "Hard: a finger that only holds its key does little, leaning on it still does all")}<select name="pressurecurve">${pressureOptions}</select></label>
+					<label class="setting-row">${name("Velocity Curve", "Soft: less force for loud notes. Hard: more. MIDI keyboards only")}<select name="velocitycurve">${curveOptions}</select></label>
+					<label class="setting-row">${name("Pressure Curve", "Soft: less force for full effect. Hard: ignores a resting finger")}<select name="pressurecurve">${pressureOptions}</select></label>
 					<label class="setting-row">${name("Pitch Bend Range")}<select name="pitchbendrange">${bendOptions}</select></label>
-					<label class="setting-row">${name("Standard Pitch Bend", "On for macOS. Switch it if bends jump or go the wrong way")}${sw("pitchbendfix", s.pitchbendfix)}</label>
+					<label class="setting-row">${name("Standard Pitch Bend", "On for macOS. If bends jump or go the wrong way, try the other setting")}${sw("pitchbendfix", s.pitchbendfix)}</label>
 					<label class="setting-row">${name("Follow MIDI Clock", "Synced LFOs, loops and delay follow a MIDI clock, not the tempo button")}${sw("midiclock", s.midiclock !== false)}</label>
 					<label class="setting-row">${name("Program Numbers From 0", "Slots count 0–127, like MIDI program changes")}${sw("programfrom0", s.programfrom0)}</label>
 					<div class="setting-row">
@@ -324,7 +324,7 @@ class Settings {
 			const now = this._lastSettings.audiodevicename || "";
 			if (el.value === now) return;
 			const name = el.value || "the system default";
-			if (await modal.ask(`Play through ${name}?\nThe synth restarts for it.`, "Restart")) {
+			if (await modal.ask(`Play through ${name}?\nThis restarts the synth.`, "Restart")) {
 				this._save(el.value);
 				modal.closeAll();
 			} else {
@@ -337,7 +337,7 @@ class Settings {
 			const now = this._lastSettings.voicethreads === 2;
 			if (el.checked === now) return;
 			const ask = el.checked ? "Render the voices on two cores?" : "Render the voices on one core?";
-			if (await modal.ask(`${ask}\nThe synth restarts for it.`, "Restart")) {
+			if (await modal.ask(`${ask}\nThis restarts the synth.`, "Restart")) {
 				this._save(this._lastSettings.audiodevicename, this._lastSettings.audiobuffersize, el.checked ? 2 : 1);
 				modal.closeAll();
 			} else {
@@ -348,7 +348,7 @@ class Settings {
 		if (el.name === "audiobuffersize") {
 			const now = String(this._lastSettings.audiobuffersize);
 			if (el.value === now) return;
-			if (await modal.ask(`Use a buffer of ${el.value} samples?\nThe synth restarts for it.`, "Restart")) {
+			if (await modal.ask(`Use a buffer of ${el.value} samples?\nThis restarts the synth.`, "Restart")) {
 				this._save(this._lastSettings.audiodevicename, parseInt(el.value));
 				modal.closeAll();
 			} else {
@@ -424,7 +424,7 @@ function pct(v) {
 	return ((v - 10) / 90).toFixed(3);
 }
 
-const TABS = [["system", "System"], ["sound", "Sound"], ["midi", "MIDI"], ["inputs", "Inputs"], ["backup", "Backup"], ["credits", "Credits"]];
+const TABS = [["system", "System"], ["sound", "Sound"], ["midi", "MIDI"], ["inputs", "MIDI Inputs"], ["backup", "Backup"], ["credits", "Credits"]];
 
 function range(start, endExclusive) {
 	const out = [];

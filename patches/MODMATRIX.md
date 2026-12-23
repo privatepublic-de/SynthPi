@@ -51,7 +51,7 @@ A patch has **12 slots**. Each slot is five parameters:
 | 9 | Turing | per voice with Key, else global | −1..1 | per chunk | `turingOut` / `P.TURING_GLOBAL` (`AnalogSynthVoice:625-627`) |
 | 10 | Amp Env | per voice | 0..1 | per chunk (its value at the chunk's start) | `envelope.outValue` |
 | 11 | Random | per voice | −1..1, uniform | note-on | new: drawn in `trigger` |
-| 12 | Gate | per voice | 0..1 | per chunk (the previous chunk's end) | `lpgVactrol` (`AnalogSynthVoice:944-976`), run in every Amp mode |
+| 12 | LPG (Gate until 2026-12-23) | per voice | 0..1 | per chunk (the previous chunk's end) | `lpgVactrol` (`AnalogSynthVoice:944-976`), run in every Amp mode |
 | 13 | Filter Env 1 | per voice | 0..1 | per chunk | `filter1.filterEnv.outValue` (`MultiModeFilter:53`) |
 | 14 | Filter Env 2 | per voice | 0..1 | per chunk | `filter2.filterEnv.outValue` |
 
@@ -115,14 +115,14 @@ A slot is **idle** when its target belongs to an engine its oscillator doesn't p
 | 12, 13 | LFO 2 Depth, Rate | as LFO 1's | as above | 1 |
 | 14 | Level | the voice's gain: `env · (1 + Σ)`, no clamp; LFO 1 per sample | `AnalogSynthVoice:747-749`, `848-851` | 1 |
 | 15 | Amp Attack | `2^(6 · clamp(Σ, −1, 1))` on the Attack time, sampled at note-on | `AnalogSynthVoice:568-576` | 1 |
-| 16 | Amp Time | the same on Decay and Release, at note-on and note-off | as above | 1 |
+| 16 | Amp Decay/Release (Amp Time until 2026-12-23) | the same on Decay and Release, at note-on and note-off | as above | 1 |
 | 17, 18 | Env Amount 1, 2 | added to the centred quartic amount, clamp −1..1; per chunk | `MultiModeFilter:116-131` | 3 |
 | 19, 20 | Drive 1, 2 | added to the knob, clamp 0..1, then `VALX`; per chunk (read per sample today) | `MultiModeFilter:164-167` | 3 |
 | 21 | Filter 1·2 | added to the raw fader, clamp 0..1, then `P.mixGain`; per chunk | the `RouteFilters` cases, `AnalogSynthVoice:697-741` | 3 |
 | 22 | Spread | added, clamp 0..1; per chunk | `AnalogSynthVoice:746` | 3 |
 | 23 | Color | added, clamp 0..1; per chunk (it costs a `pow` per chunk already) | `lpgVactrol`, `AnalogSynthVoice:944-976` | 3 |
 | 24 | Response | as Color | as above | 3 |
-| 25, 26 | Env 1 Time, Env 2 Time | as Amp Time, on Env 1 / 2's Decay and Release | `EnvADSR.noteOn` / `noteOff` | 3 |
+| 25, 26 | Env 1 / 2 Decay/Release (Time until 2026-12-23) | as target 16, on Env 1 / 2's Decay and Release | `EnvADSR.noteOn` / `noteOff` | 3 |
 
 Not targets: filter Type and On, the routing, Key Follow (note-on), Glide, the envelopes' Sustain (frozen at note-on, `EnvADSR:154`), Polyphony, Mono.
 
@@ -164,7 +164,7 @@ Global sources only. Read once per audio buffer in `AnalogSynth.process`.
 | 898 | Delay Mix | added (71), clamp 0..1, then v² | `DelayBase` | 3 |
 | 899–902 | Chorus Mix, Rate, Depth, Feedback | added (65, 286, 287, 370), clamp; Rate costs a `pow` per buffer already | `Chorus:128-136`, `242` | 3 |
 | 903 | Reverb Amount | added (75), clamp 0..1 | `Freeverb` / `PlateReverb` | 3 |
-| 904 | Overdrive | added (29), clamp 0..1 | `DistortionExp:34-38` | 3 |
+| 904 | FX Drive (Overdrive until 2026-12-23) | added (29), clamp 0..1 | `DistortionExp:34-38` | 3 |
 | 905 | Out Volume | added to the master (23), clamp 0..1, then `VALX` | `AnalogSynth:289-295` | 3 |
 | 906–908 | Turing Rate, Chance, Jitter | added (245, 243, 244), clamp 0..1 | `TuringMachine:136`, `176-191` | 3 |
 

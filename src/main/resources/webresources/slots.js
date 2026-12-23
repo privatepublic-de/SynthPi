@@ -34,7 +34,7 @@ export const SOURCES = [
 	{ code: 9, name: "Turing", bipolar: true, global: true },
 	{ code: 10, name: "Amp Env" },
 	{ code: 11, name: "Random", bipolar: true },
-	{ code: 12, name: "Gate" },
+	{ code: 12, name: "LPG" },
 	{ code: 13, name: "Filter Env 1" },
 	{ code: 14, name: "Filter Env 2" },
 	{ code: 15, name: "Drift", bipolar: true },
@@ -77,13 +77,13 @@ const VOICE_NAMES = {
 	[T.PITCH]: "Pitch", [T.PITCH1]: "Pitch 1", [T.PITCH2]: "Pitch 2", [T.MIX]: "OSC 1·2", [T.RING]: "Ringmod",
 	[T.NOISE]: "Noise", [T.CUTOFF1]: "Cutoff 1", [T.CUTOFF2]: "Cutoff 2", [T.RESO1]: "Reso 1", [T.RESO2]: "Reso 2",
 	[T.LFO1_DEPTH]: "LFO 1 Depth", [T.LFO1_RATE]: "LFO 1 Rate", [T.LFO2_DEPTH]: "LFO 2 Depth", [T.LFO2_RATE]: "LFO 2 Rate",
-	[T.LEVEL]: "Level", [T.AMP_ATTACK]: "Amp Attack", [T.AMP_TIME]: "Amp Time", [T.DELAY_TIME]: "Delay Time",
+	[T.LEVEL]: "Level", [T.AMP_ATTACK]: "Amp Attack", [T.AMP_TIME]: "Amp Decay/Release", [T.DELAY_TIME]: "Delay Time",
 	[T.ENV_AMOUNT1]: "Env Amount 1", [T.ENV_AMOUNT2]: "Env Amount 2", [T.DRIVE1]: "Drive 1", [T.DRIVE2]: "Drive 2",
-	[T.FILTER_MIX]: "Filter 1·2", [T.SPREAD]: "Spread", [T.COLOR]: "Color", [T.RESPONSE]: "Response",
-	[T.ENV1_TIME]: "Env 1 Time", [T.ENV2_TIME]: "Env 2 Time",
+	[T.FILTER_MIX]: "Filter 1·2", [T.SPREAD]: "Spread", [T.COLOR]: "LPG Color", [T.RESPONSE]: "LPG Response",
+	[T.ENV1_TIME]: "Env 1 Decay/Release", [T.ENV2_TIME]: "Env 2 Decay/Release",
 	[T.DELAY_FEEDBACK]: "Delay Feedback", [T.DELAY_MIX]: "Delay Amount", [T.CHORUS_MIX]: "Chorus Amount",
 	[T.CHORUS_RATE]: "Chorus Rate", [T.CHORUS_DEPTH]: "Chorus Depth", [T.CHORUS_FEEDBACK]: "Chorus Feedback",
-	[T.REVERB_AMOUNT]: "Reverb Amount", [T.OVERDRIVE]: "Overdrive", [T.OUT_VOLUME]: "Out Volume",
+	[T.REVERB_AMOUNT]: "Reverb Amount", [T.OVERDRIVE]: "FX Drive", [T.OUT_VOLUME]: "Out Volume",
 	[T.TURING_RATE]: "Turing Rate", [T.TURING_CHANCE]: "Turing Chance", [T.TURING_JITTER]: "Turing Jitter",
 };
 
@@ -127,6 +127,8 @@ export function targetGroups() {
 	];
 }
 
+/** why a per-voice source or via is no use on a synth-wide target */
+export const GLOBAL_ONLY = "FX, Out Volume and Turing only take LFO 1, LFO 2, Wheel, Pressure or Turing";
 export const isGlobalTarget = (code) => code >= GLOBAL_BASE;
 export const isPitchTarget = (code) => code === T.PITCH || code === T.PITCH1 || code === T.PITCH2;
 
@@ -145,16 +147,16 @@ export function idleWhy(source, target, via = 0) {
 		const osc = oscOf(target);
 		const now = engineOf(osc);
 		if (key !== now) return `OSC ${osc} plays ${OSC_ENGINES.find((e) => e.key === now).name} now`;
-		if (key === "exc" && kOf(target) === 0 && source && !EXCITE_READS.has(source)) return "Excite is read at note-on from LFOs, Turing, Wheel, Velocity, Key, Random and Drift";
+		if (key === "exc" && kOf(target) === 0 && source && !EXCITE_READS.has(source)) return "Excite only takes LFOs, Turing, Wheel, Velocity, Key, Random and Drift";
 		return "";
 	}
-	if (isGlobalTarget(target) && source && !isGlobalSource(source)) return "synth-wide targets (FX, Out Volume, Turing) take global sources only";
-	if (isGlobalTarget(target) && via && !isGlobalSource(via)) return "synth-wide targets (FX, Out Volume, Turing) take global vias only";
+	if (isGlobalTarget(target) && source && !isGlobalSource(source)) return GLOBAL_ONLY;
+	if (isGlobalTarget(target) && via && !isGlobalSource(via)) return `${GLOBAL_ONLY} as via`;
 	// what the faders show as ghosts (layout.js ghost): the lowpass gate's
 	// controls as VCA, the two paths' mix and spread in Serial routing (Spread also
 	// places Unison's voices)
-	if ((target === T.RESPONSE || target === T.COLOR) && ampMode === 0) return "Off in VCA mode (Amp module)";
-	if ((target === T.FILTER_MIX || (target === T.SPREAD && !unison)) && routing === 0) return "Off in Serial routing (Filters module)";
+	if ((target === T.RESPONSE || target === T.COLOR) && ampMode === 0) return "off in VCA mode (Amp module)";
+	if ((target === T.FILTER_MIX || (target === T.SPREAD && !unison)) && routing === 0) return "off in Serial routing (Filters module)";
 	return "";
 }
 /** …in a word, beside the end that is why: { source, target }, "" for none.
@@ -164,8 +166,8 @@ export function idleNote(source, target, via = 0) {
 	if (!idleWhy(source, target, via)) return note;
 	const key = engineKeyOf(target);
 	if (key && key !== engineOf(oscOf(target))) note.target = OSC_ENGINES.find((e) => e.key === key).name;
-	else if (isGlobalTarget(target) && isGlobalSource(source)) note.target = "Via Not Read";
-	else if (key || isGlobalTarget(target)) note.source = "Not Read";
+	else if (isGlobalTarget(target) && isGlobalSource(source)) note.target = "Idle";
+	else if (key || isGlobalTarget(target)) note.source = "No Effect";
 	else note.target = target === T.RESPONSE || target === T.COLOR ? "VCA" : "Serial";
 	return note;
 }
@@ -176,11 +178,11 @@ let unison = false;
 // ---- depths --------------------------------------------------------------------
 
 /** a signed number: one decimal below 10, no sign on 0 */
-function signed(x, minus) {
+function signed(x) {
 	const a = Math.abs(x);
 	const t = a < 9.95 ? a.toFixed(1) : String(Math.round(a));
 	if (t === "0.0") return "0";
-	return `${x > 0 ? "+" : minus}${t}`;
+	return `${x > 0 ? "+" : "−"}${t}`;
 }
 const quartic = (v) => {
 	const c = (v - 0.5) * 2;
@@ -191,20 +193,20 @@ const quartic = (v) => {
  * on the pitch targets (P.PITCH_OCTAVES = 4 at full depth), per cent of full
  * depth elsewhere, each with its unit (a bare "+2.6" on a time read like a
  * factor) */
-export function depthText(target, v, minus = "-") {
+export function depthText(target, v) {
 	if (isPitchTarget(target)) {
 		const st = quartic(v) * 48;
 		if (Math.abs(st) < 0.995) {
 			const ct = Math.round(st * 100);
-			return ct === 0 ? "0" : `${ct > 0 ? "+" : minus}${Math.abs(ct)} ¢`;
+			return ct === 0 ? "0" : `${ct > 0 ? "+" : "−"}${Math.abs(ct)} ¢`;
 		}
-		return `${signed(st, minus)} st`;
+		return `${signed(st)} st`;
 	}
-	const t = signed(quartic(v) * 100, minus);
+	const t = signed(quartic(v) * 100);
 	return t === "0" ? t : `${t} %`;
 }
 /** …as words: titles, the drag bubble, aria ("+50 %", "+12 st") */
-export const depthLabel = (target, v, minus = "−") => depthText(target, v, minus);
+export const depthLabel = depthText;
 /** a new routing's depth: small, so nothing jumps: +6 % of the travel, +½ st on a pitch target */
 export const newDepth = (target) => (isPitchTarget(target) ? 0.66 : 0.75);
 

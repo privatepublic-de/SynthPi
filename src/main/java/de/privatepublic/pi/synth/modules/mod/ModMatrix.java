@@ -44,7 +44,7 @@ public final class ModMatrix {
 			S_FILTER_ENV1 = 13, S_FILTER_ENV2 = 14, S_DRIFT = 15;
 	public static final int SOURCES = 16;
 	public static final String[] SOURCE_NAMES = { "None", "LFO 1", "LFO 2", "Env 1", "Env 2", "Wheel",
-			"Pressure", "Velocity", "Key", "Turing", "Amp Env", "Random", "Gate", "Filter Env 1", "Filter Env 2", "Drift" };
+			"Pressure", "Velocity", "Key", "Turing", "Amp Env", "Random", "LPG", "Filter Env 1", "Filter Env 2", "Drift" };
 	/** bipolar sources (−1..1): a via takes them as (x + 1) / 2 */
 	public static final boolean[] BIPOLAR = { false, true, true, false, false, false, false, false, true, true,
 			false, true, false, false, false, true };
@@ -74,7 +74,7 @@ public final class ModMatrix {
 			T_OUT_VOLUME = 905, T_TURING_RATE = 906, T_TURING_CHANCE = 907, T_TURING_JITTER = 908;
 	/** the global targets' names, from T_DELAY_TIME on */
 	private static final String[] GLOBAL_TARGET_NAMES = { "Delay Time", "Delay Feedback", "Delay Amount", "Chorus Amount",
-			"Chorus Rate", "Chorus Depth", "Chorus Feedback", "Reverb Amount", "Overdrive", "Out Volume", "Turing Rate",
+			"Chorus Rate", "Chorus Depth", "Chorus Feedback", "Reverb Amount", "FX Drive", "Out Volume", "Turing Rate",
 			"Turing Chance", "Turing Jitter" };
 	// k of each engine's targets (P.OscillatorMode order: VA 0, Table 1, Additive 2, Exciter 3, FM 4, Granular 5, West 6, Modal 7)
 	public static final int K_VA_SHAPE = 0, K_TABLE_WAVE = 0, K_ADD_BRIGHT = 0, K_EXC_EXCITE = 0, K_EXC_POSITION = 1,
@@ -117,17 +117,17 @@ public final class ModMatrix {
 		n[T_LFO2_RATE] = "LFO 2 Rate";
 		n[T_LEVEL] = "Level";
 		n[T_AMP_ATTACK] = "Amp Attack";
-		n[T_AMP_TIME] = "Amp Time";
+		n[T_AMP_TIME] = "Amp Decay/Release";
 		n[T_ENV_AMOUNT1] = "Env Amount 1";
 		n[T_ENV_AMOUNT2] = "Env Amount 2";
 		n[T_DRIVE1] = "Drive 1";
 		n[T_DRIVE2] = "Drive 2";
 		n[T_FILTER_MIX] = "Filter 1·2";
 		n[T_SPREAD] = "Spread";
-		n[T_COLOR] = "Color";
-		n[T_RESPONSE] = "Response";
-		n[T_ENV1_TIME] = "Env 1 Time";
-		n[T_ENV2_TIME] = "Env 2 Time";
+		n[T_COLOR] = "LPG Color";
+		n[T_RESPONSE] = "LPG Response";
+		n[T_ENV1_TIME] = "Env 1 Decay/Release";
+		n[T_ENV2_TIME] = "Env 2 Decay/Release";
 	}
 
 	/** A target's name as the UI shows it ("Cutoff 1", "Formant 2 · Additive"), "None" for 0. */

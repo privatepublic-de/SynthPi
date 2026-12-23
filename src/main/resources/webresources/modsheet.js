@@ -22,7 +22,7 @@
 
 import { socket } from "./socket.js";
 import { ENGINE_PATHS } from "./layout.js";
-import { SOURCES, SLOTS, T, slots, isUsed, freeSlot, addRouting, sourceName, sourceCode, targetName, engineKeyOf, isGlobalTarget, newDepth, onSlots } from "./slots.js";
+import { GLOBAL_ONLY, SOURCES, SLOTS, T, slots, isUsed, freeSlot, addRouting, sourceName, sourceCode, targetName, isGlobalTarget, newDepth, onSlots } from "./slots.js";
 import { slotRow, pick } from "./slotlist.js";
 import { isMuted, showInMatrix, codesOf } from "./modsources.js";
 
@@ -99,7 +99,7 @@ function sourceChips(code, folded) {
 		b.textContent = src.name;
 		if (global && !src.global) {
 			b.disabled = true;
-			b.title = "Synth-wide targets (FX, Out Volume, Turing) take global sources only: LFO 1, LFO 2, Wheel, Pressure, Turing";
+			b.title = GLOBAL_ONLY;
 		}
 		b.addEventListener("click", () => addRouting(src.code, code, newDepth(code)));
 		box.appendChild(b);
@@ -191,11 +191,13 @@ function show(view, anchor, title) {
 	fill();
 	sheet.el.classList.add("shown");
 	place(anchor);
+	// too long for the header (the Pi's font): the target's name alone
+	if (sheet.head.scrollWidth > sheet.head.clientWidth) sheet.head.textContent = title.replace(/ Modulation$/, "");
 }
 
-/** the target view of a control's codes; name: its label (an engine's control: with its oscillator, "Shape 2") */
+/** the target view of a control's codes; one code: titled by its target's name ("Chorus Amount", "Shape 2"); more: by name, the control's label */
 const openTarget = (codes, anchor, name) =>
-	show({ kind: "target", codes, key: codes.join(" ") }, anchor, `${codes.length === 1 && engineKeyOf(codes[0]) ? targetName(codes[0]) : name} Modulation`);
+	show({ kind: "target", codes, key: codes.join(" ") }, anchor, `${codes.length === 1 ? targetName(codes[0]) : name} Modulation`);
 
 /** the source view of source code */
 export const openSource = (code, anchor) => show({ kind: "source", code, key: String(code) }, anchor, sourceName(code));
@@ -215,7 +217,7 @@ function wire(label, open, same) {
 	label.classList.add("modlink");
 	label.tabIndex = 0;
 	label.setAttribute("role", "button");
-	if (!label.title) label.title = "Its modulation: the slots aimed at it";
+	if (!label.title) label.title = "Show or add modulation";
 	// not a fader drag: the fader takes pointerdown on its whole element
 	label.addEventListener("pointerdown", (e) => {
 		e.stopPropagation();

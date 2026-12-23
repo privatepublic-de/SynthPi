@@ -115,7 +115,7 @@ const CAP_GLYPHS = {
 	window: {
 		Hann: capGlyph("M2 12 C7.5 12 9.5 2 14 2 S20.5 12 26 12"),
 		Tri: capGlyph("M2 12 L14 2 L26 12"),
-		Trapez: capGlyph("M2 12 L8 2 L20 2 L26 12"),
+		Trapezoid: capGlyph("M2 12 L8 2 L20 2 L26 12"),
 		Square: capGlyph("M2 12 L3 2 L25 2 L26 12"),
 	},
 	wave: GLYPHS,
@@ -913,7 +913,7 @@ class TouchFader {
 		const curved = curvedText(this.path, v); // Env Amount, Stretch
 		if (curved !== null) return curved;
 		const p = Math.round((v - 0.5) * 200);
-		return p > 0 ? `+${p}` : `${p}`;
+		return p > 0 ? `+${p}` : `${p}`.replace("-", "−");
 	}
 
 	/** draws its value again: a slot's depth reads in other units on another target */
@@ -1071,8 +1071,9 @@ function fitLabels() {
 	fitQueued = true;
 	requestAnimationFrame(() => {
 		fitQueued = false;
-		// and an option list's words ("Ensemble" in a two-column desktop pane)
-		document.querySelectorAll(".page.shown:not(.mtx) .tf > label, .page.shown .select > .option:not(:has(svg))").forEach((l) => {
+		// and an option list's words ("Ensemble" in a two-column desktop pane),
+		// a switch's name (Granular's Key Follow)
+		document.querySelectorAll(".page.shown:not(.mtx) .tf > label, .page.shown .select > .option:not(:has(svg)), .page.shown .toggle.sw > .sw-name").forEach((l) => {
 			if (!l.clientWidth) return;
 			l.classList.remove("fit-1", "fit-2");
 			if (!tooWide(l)) return;
@@ -1420,8 +1421,8 @@ function wireOscBlocks() {
 	const tune = {};
 	const tuned = socket.batched(() => {
 		for (const n of [1, 2]) {
-			const t = [`/osc/${n}/tuning`, `/osc/${n}/tuning/fine`].map((p) => tune[p]).find((x) => x && parseFloat(x));
-			const text = t ? (parseFloat(t) > 0 && !t.startsWith("+") ? `+${t}` : t) : "";
+			const t = [`/osc/${n}/tuning`, `/osc/${n}/tuning/fine`].map((p) => tune[p]).find((x) => /[1-9]/.test(x ?? ""));
+			const text = t ?? "";
 			for (const el of document.querySelectorAll(`.oscblock[data-osc-n="${n}"] .tuneval`)) el.textContent = text;
 		}
 	});

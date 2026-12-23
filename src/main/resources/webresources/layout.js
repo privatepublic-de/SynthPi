@@ -72,7 +72,7 @@
 //             label: a switch for the whole module (the filter's On;
 //             bare: no name over it)
 //   stack     items: [{ path, label, tip, idleOn }]: switches in a
-//             column (Mono, the Turing clock's Sync and Key)
+//             column (Mono, the Turing clock's Sync and Per Note)
 //   routing   options (path, like a select) in a row over the drawing of
 //             the filters' signal flow (routing.js), two columns wide
 //   drivecurve  no path: the Drive's transfer curve (drive-curve.js)
@@ -270,7 +270,7 @@ function vaOsc(n) {
 			{
 				kind: "select", path: `/osc/${n}/wave`, label: "Wave", options: WAVES, glyphs: true, stepFloor: true, col: 1,
 				// only the VA oscillator reads OSC 2 keytracking (BlepOscillator)
-				foot: n === 2 ? [{ path: "/osc/2/keytrack", label: "Key Follow", tip: "Keytracking (off: OSC 2 keeps one pitch on every key)" }] : undefined,
+				foot: n === 2 ? [{ path: "/osc/2/keytrack", label: "Key Follow", tip: "OSC 2 follows the played key (off: it keeps one pitch on every key)" }] : undefined,
 			},
 			{ kind: "fader", path: `/osc/${n}/pw`, label: "Shape", bipolar: true, col: 2, mod: oscTarget(n, "blep", 0) },
 		],
@@ -299,7 +299,7 @@ function excOsc(n) {
 		id: `exc${n}`, engine: "exc", title: null, header: false, span: 2, scope: n,
 		controls: [
 			{ kind: "fader", path: EXC_PATHS[n].excite, label: "Excite", col: 1, mod: oscTarget(n, "exc", 0) },
-			{ kind: "fader", path: EXC_PATHS[n].damping, label: "Damp", col: 2, mod: oscTarget(n, "exc", 2) },
+			{ kind: "fader", path: EXC_PATHS[n].damping, label: "Damping", col: 2, mod: oscTarget(n, "exc", 2) },
 			{ kind: "fader", path: EXC_PATHS[n].decay, label: "Decay", col: 1, row: 2, mod: oscTarget(n, "exc", 3) },
 			{ kind: "fader", path: EXC_PATHS[n].position, label: "Position", col: 2, row: 2, mod: oscTarget(n, "exc", 1) },
 		],
@@ -376,7 +376,7 @@ const offOsc = (n) => ({ id: `off${n}`, engine: "off", title: null, header: fals
 // forwards), a random offset of each start (Spray) and the grains' shape
 // (Window). The display is the sample's button: its name in the corner, a
 // tap opens the list (samples.js; on the other block it selects that one
-// first, like the engine's name). Its Root and Key are its extra.
+// first, like the engine's name). Its Root and Key Follow are its extra.
 function granOsc(n) {
 	const p = (k) => `/osc/${n}/gran/${k}`;
 	return {
@@ -424,7 +424,7 @@ const partials = (n) => ({
 	],
 });
 // Granular: the oscillator's sample (picked on its display), the key that
-// plays it as it is (Root), Key (off:
+// plays it as it is (Root), Key Follow (off:
 // every key plays the sample at its own pitch) and Once (Movement plays it
 // once, no loop: a pluck or a strike that ends)
 const sample = (n) => ({
@@ -434,7 +434,7 @@ const sample = (n) => ({
 		{
 			kind: "stack", col: 2,
 			items: [
-				{ path: `/osc/${n}/gran/key`, label: "Key", tip: "Key tracking (off: every key plays the sample at its own pitch)" },
+				{ path: `/osc/${n}/gran/key`, label: "Key Follow", tip: "The sample follows the played key (off: every key plays it at its own pitch)" },
 				{ path: `/osc/${n}/gran/once`, label: "Once", tip: "Movement plays the sample once: the playhead stops at its end (backwards: at its start) instead of looping" },
 			],
 		},
@@ -536,7 +536,7 @@ export const PAGES = [
 					{ kind: "fader", path: "/filter/{n}/freq", label: "Cutoff", col: 2, row: 2, mod: { 1: MT.CUTOFF1, 2: MT.CUTOFF2 } },
 					{ kind: "fader", path: "/filter/{n}/res", label: "Reso", col: 3, row: 2, mod: { 1: MT.RESO1, 2: MT.RESO2 } },
 					{ kind: "fader", path: "/filter/{n}/overload", label: "Drive", col: 4, row: 2, mod: { 1: MT.DRIVE1, 2: MT.DRIVE2 } },
-					{ kind: "fader", path: "/filter/{n}/kbdtracking", label: "Key Follow", tip: "Keytracking: the cutoff follows the played key", col: 5, row: 2 },
+					{ kind: "fader", path: "/filter/{n}/kbdtracking", label: "Key Follow", tip: "The cutoff follows the played key", col: 5, row: 2 },
 					{ kind: "fader", path: "/filter/{n}/env/amount", label: "Env Amount", bipolar: true, col: 6, row: 2, mod: { 1: MT.ENV_AMOUNT1, 2: MT.ENV_AMOUNT2 } },
 					envelope("/filter/{n}/env", 7, "/filter/{n}/velocity"),
 				],
@@ -587,7 +587,7 @@ export const PAGES = [
 		],
 	},
 	{
-		// two rows, two stacks as wide as each other: Color over Chorus, five
+		// two rows, two stacks as wide as each other: Drive & Bass over Chorus, five
 		// columns, Delay over Reverb, six, their columns lined up (Type over
 		// Type, Amount over Amount)
 		id: "fx", tab: "FX", tint: "catfx", cols: 11,
@@ -595,7 +595,7 @@ export const PAGES = [
 		modules: [
 			{
 				// in signal order: the Drive, the curve it makes, the Bass after it
-				id: "color", title: "Color", span: 5, piRow: 1, piCol: "1 / span 5",
+				id: "color", title: "Drive & Bass", span: 5, piRow: 1, piCol: "1 / span 5",
 				controls: [
 					{ kind: "fader", path: "/fx/overdrive", label: "Drive", col: 1, mod: MT.OVERDRIVE },
 					{ kind: "drivecurve", label: "Drive Curve", col: "2 / span 3" },
@@ -674,7 +674,7 @@ export const PAGES = [
 						kind: "stack", col: 1,
 						items: [
 							{ path: "/turing/sync", label: "Sync", idleOn: "/turing/key", idleWhenOn: true, tip: "Rate in note values of the MIDI clock, step 1 on the bar" },
-							{ path: "/turing/key", label: "Key", tip: "A step per note instead of the clock: each note holds its step" },
+							{ path: "/turing/key", label: "Per Note", tip: "A step per note instead of the clock: each note holds its step" },
 						],
 					},
 					// under the switches, level with the Env faders beside it (fader.css)

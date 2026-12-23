@@ -27,120 +27,126 @@ public class FancyParam {
 	private static final String[] NAME = new String[P.PARAM_STORE_SIZE];
 	static {
 		// amplifier
-		NAME[P.VOLUME] = "Volume";
-		NAME[P.OVERDRIVE] = "Overdrive";
-		NAME[P.CHORUS_DEPTH] = "Chorus";
+		NAME[P.VOLUME] = "Out Volume";
+		NAME[P.OVERDRIVE] = "FX Drive";
+		NAME[P.CHORUS_DEPTH] = "Chorus Amount";
 		NAME[P.CHORUS_TYPE] = "Chorus Type";
-		NAME[P.CHORUS_FEEDBACK] = "Flanger Feedback";
+		NAME[P.CHORUS_FEEDBACK] = "Chorus Feedback";
 		NAME[P.CHORUS_RATE] = "Chorus Rate";
 		NAME[P.CHORUS_MOD_DEPTH] = "Chorus Depth";
-		NAME[P.REVERB_ONE_KNOB] = "Reverb";
+		NAME[P.REVERB_ONE_KNOB] = "Reverb Amount";
 		NAME[P.REVERB_SIZE] = "Reverb Size";
 		NAME[P.REVERB_DAMP] = "Reverb Damp";
 		NAME[P.REVERB_WIDTH] = "Reverb Width";
 		NAME[P.REVERB_PREDELAY] = "Reverb Pre-delay";
 		NAME[P.REVERB_TYPE] = "Reverb Type";
-		NAME[P.DELAY_WET] = "Delay Mix";
+		NAME[P.DELAY_WET] = "Delay Amount";
 		NAME[P.DELAY_FEEDBACK] = "Delay Feedback";
-		NAME[P.DELAY_RATE] = "Delay Rate";
-		NAME[P.DELAY_RATE_RIGHT] = "Delay Rate R";
-		NAME[P.SPREAD] = "Stereo Spread";
-		NAME[P.BASS_BOOSTER_LEVEL] = "Bass Boost";
-		NAME[P.AMP_ENV_A] = "Amp Env. Attack";
-		NAME[P.AMP_ENV_D] = "Amp Env. Decay";
-		NAME[P.AMP_ENV_S] = "Amp Env. Sustain";
-		NAME[P.AMP_ENV_R] = "Amp Env. Release";
-		NAME[P.AMP_ENV_VELOCITY_SENS] = "Amp Env. Velocity";
-		NAME[P.AMP_ENV_LOOP] = "Amp Env. Loop Mode";
+		NAME[P.DELAY_RATE] = "Delay Time";
+		NAME[P.DELAY_RATE_RIGHT] = "Delay Time R";
+		NAME[P.SPREAD] = "Spread";
+		NAME[P.BASS_BOOSTER_LEVEL] = "Bass";
+		NAME[P.AMP_ENV_A] = "Amp Env Attack";
+		NAME[P.AMP_ENV_D] = "Amp Env Decay";
+		NAME[P.AMP_ENV_S] = "Amp Env Sustain";
+		NAME[P.AMP_ENV_R] = "Amp Env Release";
+		NAME[P.AMP_ENV_VELOCITY_SENS] = "Amp Env Velocity";
+		NAME[P.AMP_ENV_LOOP] = "Amp Env Loop";
 		
 		// oscillators
-		NAME[P.OSC_1_2_MIX] = "Osc 1/2 Mix";
-		NAME[P.OSC_NOISE_LEVEL] = "Noise Level";
-		NAME[P.OSC1_WAVE] = "Osc 1 Waveform";
-		NAME[P.OSC1_WAVE_SET] = "Osc 1 Waveset";
-		NAME[P.OSC2_WAVE] = "Osc 2 Waveform";
-		NAME[P.OSC2_WAVE_SET] = "Osc 2 Waveset";
-		NAME[P.OSC1_TUNING] = "Osc 1 Tune";
-		NAME[P.OSC1_TUNING_FINE] = "Osc 1 Fine Tune";
-		NAME[P.OSC2_TUNING] = "Osc 2 Tune";
-		NAME[P.OSC2_TUNING_FINE] = "Osc 2 Fine Tune";
-		NAME[P.OSC2_SYNC] = "Sync Osc 2";
-		NAME[P.OSC2_AM] = "Osc 2 Ringmod";
-		NAME[P.OSC_GLIDE_RATE] = "Glide Rate";
-		NAME[P.OSC_SUB_VOLUME] = "Osc 1 Sub";
-		NAME[P.OSC_SUB_DIVIDE] = "Osc 1 Sub Divide";
-		NAME[P.OSC_SUB_WAVE] = "Osc 1 Sub Wave";
-		NAME[P.OSC2_SUB_VOLUME] = "Osc 2 Sub";
-		NAME[P.OSC2_SUB_DIVIDE] = "Osc 2 Sub Divide";
-		NAME[P.OSC2_SUB_WAVE] = "Osc 2 Sub Wave";
-		NAME[P.OSC_MONO] = "MONO";
+		NAME[P.OSC_1_2_MIX] = "OSC 1·2";
+		NAME[P.OSC1_PULSE_WIDTH] = "OSC 1 Shape";
+		NAME[P.OSC2_PULSE_WIDTH] = "OSC 2 Shape";
+		NAME[P.MOD_WHEEL] = "Wheel";
+		NAME[P.DELAY_TYPE] = "Delay Type";
+		NAME[P.OSC_GAIN] = "Gain";
+		NAME[P.OSC2_KEYTRACKING] = "OSC 2 Key Follow";
+		NAME[P.OSC_NOISE_LEVEL] = "Noise";
+		NAME[P.OSC1_WAVE] = "OSC 1 Wave";
+		NAME[P.OSC1_WAVE_SET] = "OSC 1 Wave Set";
+		NAME[P.OSC2_WAVE] = "OSC 2 Wave";
+		NAME[P.OSC2_WAVE_SET] = "OSC 2 Wave Set";
+		NAME[P.OSC1_TUNING] = "OSC 1 Semi";
+		NAME[P.OSC1_TUNING_FINE] = "OSC 1 Fine";
+		NAME[P.OSC2_TUNING] = "OSC 2 Semi";
+		NAME[P.OSC2_TUNING_FINE] = "OSC 2 Fine";
+		NAME[P.OSC2_SYNC] = "Sync 2";
+		NAME[P.OSC2_AM] = "Ringmod";
+		NAME[P.OSC_GLIDE_RATE] = "Glide";
+		NAME[P.OSC_SUB_VOLUME] = "OSC 1 Sub Level";
+		NAME[P.OSC_SUB_DIVIDE] = "OSC 1 Sub Divide";
+		NAME[P.OSC_SUB_WAVE] = "OSC 1 Sub Wave";
+		NAME[P.OSC2_SUB_VOLUME] = "OSC 2 Sub Level";
+		NAME[P.OSC2_SUB_DIVIDE] = "OSC 2 Sub Divide";
+		NAME[P.OSC2_SUB_WAVE] = "OSC 2 Sub Wave";
+		NAME[P.OSC_MONO] = "Mono";
 		NAME[P.UNISON] = "Unison";
 		NAME[P.UNISON_DETUNE] = "Unison Detune";
-		NAME[P.OSC_MODE] = "Osc 1 Engine";
-		NAME[P.OSC2_MODE] = "Osc 2 Engine";
-		NAME[P.EXC1_DAMPING] = "Osc 1 Damping";
-		NAME[P.ADD1_FORMANT] = "Osc 1 Formant";
-		NAME[P.ADD2_FORMANT] = "Osc 2 Formant";
-		NAME[P.ADD1_FOCUS] = "Osc 1 Formant Focus";
-		NAME[P.ADD2_FOCUS] = "Osc 2 Formant Focus";
-		NAME[P.ADD1_STRETCH] = "Osc 1 Stretch";
-		NAME[P.ADD2_STRETCH] = "Osc 2 Stretch";
-		NAME[P.ADD1_COMB] = "Osc 1 Comb";
-		NAME[P.ADD2_COMB] = "Osc 2 Comb";
-		NAME[P.ADD1_CONTOUR] = "Osc 1 Spectral Contour";
-		NAME[P.ADD2_CONTOUR] = "Osc 2 Spectral Contour";
-		NAME[P.ADD1_SHIMMER] = "Osc 1 Partial Shimmer";
-		NAME[P.ADD2_SHIMMER] = "Osc 2 Partial Shimmer";
-		NAME[P.EXC2_EXCITE] = "Osc 2 Excite";
-		NAME[P.EXC2_DAMPING] = "Osc 2 Damping";
-		NAME[P.EXC1_DECAY] = "Osc 1 Decay";
-		NAME[P.EXC2_DECAY] = "Osc 2 Decay";
-		NAME[P.EXC1_POSITION] = "Osc 1 Position";
-		NAME[P.EXC2_POSITION] = "Osc 2 Position";
-		NAME[P.FM1_RATIO] = "FM 1 Ratio";
-		NAME[P.FM2_RATIO] = "FM 2 Ratio";
-		NAME[P.FM1_FINE] = "FM 1 Fine";
-		NAME[P.FM2_FINE] = "FM 2 Fine";
-		NAME[P.FM1_AMOUNT] = "FM 1 Amount";
-		NAME[P.FM2_AMOUNT] = "FM 2 Amount";
-		NAME[P.FM1_FEEDBACK] = "FM 1 Feedback";
-		NAME[P.FM2_FEEDBACK] = "FM 2 Feedback";
-		NAME[P.FM1_MODWAVE] = "FM 1 Mod Wave";
-		NAME[P.FM2_MODWAVE] = "FM 2 Mod Wave";
-		NAME[P.FM1_CARWAVE] = "FM 1 Car Wave";
-		NAME[P.FM2_CARWAVE] = "FM 2 Car Wave";
-		NAME[P.FM1_CONTOUR] = "Osc 1 FM Contour";
-		NAME[P.FM2_CONTOUR] = "Osc 2 FM Contour";
-		NAME[P.FM1_KEY] = "Osc 1 FM Key Scaling";
-		NAME[P.FM2_KEY] = "Osc 2 FM Key Scaling";
+		NAME[P.OSC_MODE] = "OSC 1 Engine";
+		NAME[P.OSC2_MODE] = "OSC 2 Engine";
+		NAME[P.EXC1_DAMPING] = "OSC 1 Damping";
+		NAME[P.ADD1_FORMANT] = "OSC 1 Formant";
+		NAME[P.ADD2_FORMANT] = "OSC 2 Formant";
+		NAME[P.ADD1_FOCUS] = "OSC 1 Focus";
+		NAME[P.ADD2_FOCUS] = "OSC 2 Focus";
+		NAME[P.ADD1_STRETCH] = "OSC 1 Stretch";
+		NAME[P.ADD2_STRETCH] = "OSC 2 Stretch";
+		NAME[P.ADD1_COMB] = "OSC 1 Comb";
+		NAME[P.ADD2_COMB] = "OSC 2 Comb";
+		NAME[P.ADD1_CONTOUR] = "OSC 1 Contour";
+		NAME[P.ADD2_CONTOUR] = "OSC 2 Contour";
+		NAME[P.ADD1_SHIMMER] = "OSC 1 Shimmer";
+		NAME[P.ADD2_SHIMMER] = "OSC 2 Shimmer";
+		NAME[P.EXC2_EXCITE] = "OSC 2 Excite";
+		NAME[P.EXC2_DAMPING] = "OSC 2 Damping";
+		NAME[P.EXC1_DECAY] = "OSC 1 Decay";
+		NAME[P.EXC2_DECAY] = "OSC 2 Decay";
+		NAME[P.EXC1_POSITION] = "OSC 1 Position";
+		NAME[P.EXC2_POSITION] = "OSC 2 Position";
+		NAME[P.FM1_RATIO] = "OSC 1 FM Ratio";
+		NAME[P.FM2_RATIO] = "OSC 2 FM Ratio";
+		NAME[P.FM1_FINE] = "OSC 1 FM Fine";
+		NAME[P.FM2_FINE] = "OSC 2 FM Fine";
+		NAME[P.FM1_AMOUNT] = "OSC 1 FM Amount";
+		NAME[P.FM2_AMOUNT] = "OSC 2 FM Amount";
+		NAME[P.FM1_FEEDBACK] = "OSC 1 FM Feedback";
+		NAME[P.FM2_FEEDBACK] = "OSC 2 FM Feedback";
+		NAME[P.FM1_MODWAVE] = "OSC 1 FM Mod Wave";
+		NAME[P.FM2_MODWAVE] = "OSC 2 FM Mod Wave";
+		NAME[P.FM1_CARWAVE] = "OSC 1 FM Car Wave";
+		NAME[P.FM2_CARWAVE] = "OSC 2 FM Car Wave";
+		NAME[P.FM1_CONTOUR] = "OSC 1 FM Contour";
+		NAME[P.FM2_CONTOUR] = "OSC 2 FM Contour";
+		NAME[P.FM1_KEY] = "OSC 1 FM Key Scale";
+		NAME[P.FM2_KEY] = "OSC 2 FM Key Scale";
 		for (int o = 0; o < 2; o++) {
-			final String w = "West " + (o + 1) + " ";
+			final String w = "OSC " + (o + 1) + " West ";
 			NAME[P.WEST1_RATIO + o] = w + "Ratio";
 			NAME[P.WEST1_INDEX + o] = w + "Index";
 			NAME[P.WEST1_MODWAVE + o] = w + "Mod Wave";
 			NAME[P.WEST1_TIMBRE + o] = w + "Timbre";
 			NAME[P.WEST1_SYM + o] = w + "Symmetry";
 			NAME[P.WEST1_AM + o] = w + "AM";
-			NAME[P.WEST1_CONTOUR + o] = "Osc " + (o + 1) + " West Contour";
+			NAME[P.WEST1_CONTOUR + o] = w + "Contour";
 		}
-		NAME[P.WEST2_MODSRC] = "Osc 2 West Mod Source";
+		NAME[P.WEST2_MODSRC] = "OSC 2 West Mod by OSC 1";
 		for (int o = 0; o < 2; o++) {
-			final String m = "Modal " + (o + 1) + " ";
+			final String m = "OSC " + (o + 1) + " Modal ";
 			NAME[P.MODAL1_GEOMETRY + o] = m + "Geometry";
 			NAME[P.MODAL1_BRIGHTNESS + o] = m + "Brightness";
 			NAME[P.MODAL1_DAMPING + o] = m + "Damping";
 			NAME[P.MODAL1_POSITION + o] = m + "Position";
 			NAME[P.MODAL1_EXCITER + o] = m + "Exciter";
 			NAME[P.MODAL1_TIMBRE + o] = m + "Timbre";
-			NAME[P.MODAL1_CONTOUR + o] = "Osc " + (o + 1) + " Modal Contour";
+			NAME[P.MODAL1_CONTOUR + o] = m + "Contour";
 			NAME[P.MODAL1_META + o] = m + "Exciter Control";
 		}
 		NAME[P.LPG_MODE] = "Amp Mode";
-		NAME[P.LPG_RESPONSE] = "Gate Response";
-		NAME[P.LPG_COLOR] = "Gate Color";
+		NAME[P.LPG_RESPONSE] = "LPG Response";
+		NAME[P.LPG_COLOR] = "LPG Color";
 		NAME[P.AMP_ENV_STRIKE] = "Amp Env Strike";
 		for (int o = 0; o < 2; o++) {
-			final String g = "Osc " + (o + 1) + " Grain ";
+			final String g = "OSC " + (o + 1) + " Granular ";
 			NAME[P.GRAN1_POSITION + o] = g + "Position";
 			NAME[P.GRAN1_WIDTH + o] = g + "Width";
 			NAME[P.GRAN1_WINDOW + o] = g + "Window";
@@ -148,19 +154,19 @@ public class FancyParam {
 			NAME[P.GRAN1_MOVEMENT + o] = g + "Movement";
 			NAME[P.GRAN1_SPRAY + o] = g + "Spray";
 			NAME[P.GRAN1_ROOT + o] = g + "Root";
-			NAME[P.GRAN1_KEY + o] = g + "Key Track";
+			NAME[P.GRAN1_KEY + o] = g + "Key Follow";
 			NAME[P.GRAN1_ONCE + o] = g + "Once";
 		}
 		
 		// modulation
-		NAME[P.MOD_RATE] = "LFO Frq";
-		NAME[P.MOD_AMOUNT_BASE] = "LFO Depth";
-		NAME[P.MOD_LFO_TYPE] = "LFO Type";
-		NAME[P.MOD_LFO_RESET] = "Reset LFO on Key";
-		NAME[P.LFO2_RATE] = "LFO 2 Frq";
+		NAME[P.MOD_RATE] = "LFO 1 Rate";
+		NAME[P.MOD_AMOUNT_BASE] = "LFO 1 Depth";
+		NAME[P.MOD_LFO_TYPE] = "LFO 1 Shape";
+		NAME[P.MOD_LFO_RESET] = "LFO 1 Retrig";
+		NAME[P.LFO2_RATE] = "LFO 2 Rate";
 		NAME[P.LFO2_AMOUNT_BASE] = "LFO 2 Depth";
-		NAME[P.LFO2_TYPE] = "LFO 2 Type";
-		NAME[P.LFO2_RESET] = "Reset LFO 2 on Key";
+		NAME[P.LFO2_TYPE] = "LFO 2 Shape";
+		NAME[P.LFO2_RESET] = "LFO 2 Retrig";
 		NAME[P.LFO1_SYNC] = "LFO 1 Sync";
 		NAME[P.LFO2_SYNC] = "LFO 2 Sync";
 		NAME[P.TURING_LENGTH] = "Turing Length";
@@ -168,49 +174,56 @@ public class FancyParam {
 		NAME[P.TURING_JITTER] = "Turing Jitter";
 		NAME[P.TURING_RATE] = "Turing Rate";
 		NAME[P.TURING_SYNC] = "Turing Sync";
-		NAME[P.TURING_KEY] = "Turing Step on Key";
+		NAME[P.TURING_KEY] = "Turing Per Note";
 		NAME[P.TURING_LAG] = "Turing Lag";
 		NAME[P.MOD_ENV1_SYNC] = "Env 1 Sync";
 		NAME[P.MOD_ENV2_SYNC] = "Env 2 Sync";
-		NAME[P.FILTER1_ENV_SYNC] = "Filter 1 Env. Sync";
-		NAME[P.FILTER2_ENV_SYNC] = "Filter 2 Env. Sync";
-		NAME[P.AMP_ENV_SYNC] = "Amp Env. Sync";
+		NAME[P.FILTER1_ENV_SYNC] = "Filter 1 Env Sync";
+		NAME[P.FILTER2_ENV_SYNC] = "Filter 2 Env Sync";
+		NAME[P.AMP_ENV_SYNC] = "Amp Env Sync";
 		NAME[P.DELAY_SYNC] = "Delay Sync";
-		NAME[P.MOD_ENV1_A] = "Mod Env. Attack";
-		NAME[P.MOD_ENV1_D] = "Mod Env. Decay";
-		NAME[P.MOD_ENV1_S] = "Mod Env. Sustain";
-		NAME[P.MOD_ENV1_R] = "Mod Env. Release";
-		NAME[P.MOD_ENV1_LOOP] = "Mod Env. Loop Mode";
+		NAME[P.MOD_ENV1_A] = "Env 1 Attack";
+		NAME[P.MOD_ENV1_D] = "Env 1 Decay";
+		NAME[P.MOD_ENV1_S] = "Env 1 Sustain";
+		NAME[P.MOD_ENV1_R] = "Env 1 Release";
+		NAME[P.MOD_ENV1_LOOP] = "Env 1 Loop";
+		NAME[P.MOD_ENV1_VEL_SENS] = "Env 1 Velocity";
+		NAME[P.MOD_ENV2_A] = "Env 2 Attack";
+		NAME[P.MOD_ENV2_D] = "Env 2 Decay";
+		NAME[P.MOD_ENV2_S] = "Env 2 Sustain";
+		NAME[P.MOD_ENV2_R] = "Env 2 Release";
+		NAME[P.MOD_ENV2_LOOP] = "Env 2 Loop";
+		NAME[P.MOD_ENV2_VEL_SENS] = "Env 2 Velocity";
 		
 		// filters
-		NAME[P.FILTER1_TYPE] = "Filter1 Type"; 
-		NAME[P.FILTER1_FREQ] = "Filter1 Cutoff Frq";
-		NAME[P.FILTER1_RESONANCE] = "Filter1 Resonance";
-		NAME[P.FILTER1_ON] = "Filter1";
-		NAME[P.FILTER1_TRACK_KEYBOARD] = "Filter1 Keyboard Tracking";
-		NAME[P.FILTER1_ENV_A] = "Filter1 Env. Attack";
-		NAME[P.FILTER1_ENV_D] = "Filter1 Env. Decay";
-		NAME[P.FILTER1_ENV_S] = "Filter1 Env. Sustain";
-		NAME[P.FILTER1_ENV_R] = "Filter1 Env. Release";
-		NAME[P.FILTER1_ENV_DEPTH] = "Filter1 Env. Depth";
-		NAME[P.FILTER1_ENV_VELOCITY_SENS] = "Filter1 Env. Velocity";
-		NAME[P.FILTER1_ENV_LOOP] = "Filter1 Env. Loop Mode";
+		NAME[P.FILTER1_TYPE] = "Filter 1 Type";
+		NAME[P.FILTER1_FREQ] = "Filter 1 Cutoff";
+		NAME[P.FILTER1_RESONANCE] = "Filter 1 Reso";
+		NAME[P.FILTER1_ON] = "Filter 1 On";
+		NAME[P.FILTER1_TRACK_KEYBOARD] = "Filter 1 Key Follow";
+		NAME[P.FILTER1_ENV_A] = "Filter 1 Env Attack";
+		NAME[P.FILTER1_ENV_D] = "Filter 1 Env Decay";
+		NAME[P.FILTER1_ENV_S] = "Filter 1 Env Sustain";
+		NAME[P.FILTER1_ENV_R] = "Filter 1 Env Release";
+		NAME[P.FILTER1_ENV_DEPTH] = "Filter 1 Env Amount";
+		NAME[P.FILTER1_ENV_VELOCITY_SENS] = "Filter 1 Env Velocity";
+		NAME[P.FILTER1_ENV_LOOP] = "Filter 1 Env Loop";
 		
-		NAME[P.FILTER2_TYPE] = "Filter2 Type"; 
-		NAME[P.FILTER2_FREQ] = "Filter2 Cutoff Frq";
-		NAME[P.FILTER2_RESONANCE] = "Filter2 Resonance";
-		NAME[P.FILTER2_ON] = "Filter2";
-		NAME[P.FILTER2_TRACK_KEYBOARD] = "Filter2 Keyboard Tracking";
-		NAME[P.FILTER2_ENV_A] = "Filter2 Env. Attack";
-		NAME[P.FILTER2_ENV_D] = "Filter2 Env. Decay";
-		NAME[P.FILTER2_ENV_S] = "Filter2 Env. Sustain";
-		NAME[P.FILTER2_ENV_R] = "Filter2 Env. Release";
-		NAME[P.FILTER2_ENV_DEPTH] = "Filter2 Env. Depth";
-		NAME[P.FILTER2_ENV_VELOCITY_SENS] = "Filter2 Env. Velocity";
-		NAME[P.FILTER2_ENV_LOOP] = "Filter2 Env. Loop Mode";
+		NAME[P.FILTER2_TYPE] = "Filter 2 Type";
+		NAME[P.FILTER2_FREQ] = "Filter 2 Cutoff";
+		NAME[P.FILTER2_RESONANCE] = "Filter 2 Reso";
+		NAME[P.FILTER2_ON] = "Filter 2 On";
+		NAME[P.FILTER2_TRACK_KEYBOARD] = "Filter 2 Key Follow";
+		NAME[P.FILTER2_ENV_A] = "Filter 2 Env Attack";
+		NAME[P.FILTER2_ENV_D] = "Filter 2 Env Decay";
+		NAME[P.FILTER2_ENV_S] = "Filter 2 Env Sustain";
+		NAME[P.FILTER2_ENV_R] = "Filter 2 Env Release";
+		NAME[P.FILTER2_ENV_DEPTH] = "Filter 2 Env Amount";
+		NAME[P.FILTER2_ENV_VELOCITY_SENS] = "Filter 2 Env Velocity";
+		NAME[P.FILTER2_ENV_LOOP] = "Filter 2 Env Loop";
 		
-		NAME[P.FILTER_PARALLEL] = "Filter1/2 Routing";
-		NAME[P.FILTER_PARALLEL_MIX] = "Filter1/2 Parallel Mix";
+		NAME[P.FILTER_PARALLEL] = "Filter Routing";
+		NAME[P.FILTER_PARALLEL_MIX] = "Filter 1·2";
 		NAME[P.FILTER1_OVERLOAD] = "Filter 1 Drive";
 		NAME[P.FILTER2_OVERLOAD] = "Filter 2 Drive";
 	}
@@ -287,13 +300,21 @@ public class FancyParam {
 		return r < 9.95f ? FORMAT_FLOAT.format(r) : FORMAT_INT.format(Math.round(r));
 	}
 
+	/** the minus of every signed value, as wide as the plus */
+	private static final String MINUS = "\u2212";
+
+	/** a whole number with its sign, none on 0 */
+	private static String signed(final int k) {
+		return k == 0 ? "0" : (k > 0 ? "+" : MINUS) + Math.abs(k);
+	}
+
 	/** a signed per cent of full depth, as the UI's matrix.js signed():
 	 * one decimal below 10, no sign on 0 */
 	private static String signedPercent(final float p) {
 		final float a = Math.abs(p);
 		final String t = a < 9.95f ? FORMAT_FLOAT.format(a) : FORMAT_INT.format(Math.round(a));
 		if (a < 0.05f) return "0";
-		return (p > 0 ? "+" : "-") + t;
+		return (p > 0 ? "+" : MINUS) + t;
 	}
 
 	/** a quartic depth (VALXC) in per cent of full depth */
@@ -314,7 +335,7 @@ public class FancyParam {
 		final float st = Math.signum(pc)*pc*pc*pc*pc*P.PITCH_OCTAVES*12;
 		if (Math.abs(st) < 0.995f) {
 			final int ct = Math.round(st * 100);
-			return ct == 0 ? "0" : (ct > 0 ? "+" : "-") + Math.abs(ct) + " ¢";
+			return ct == 0 ? "0" : (ct > 0 ? "+" : MINUS) + Math.abs(ct) + " ¢";
 		}
 		return signedPercent(st) + " st";
 	}
@@ -376,7 +397,7 @@ public class FancyParam {
 		switch (paramindex) {
 		case P.OSC1_TUNING:
 		case P.OSC2_TUNING:
-			result = Math.round((value-.5f)*2*24)+" st";
+			result = signed(Math.round((value-.5f)*2*24))+" st";
 			break;
 		case P.MOD_RATE:
 		case P.LFO2_RATE:
@@ -596,7 +617,7 @@ public class FancyParam {
 		case P.FM1_KEY:
 		case P.FM2_KEY: {
 			final int k = Math.round((value - .5f) * 200);
-			result = k == 0 ? "Off" : (k > 0 ? "+" : "") + k;
+			result = k == 0 ? "Off" : signed(k);
 			break;
 		}
 		case P.GRAN1_POSITION:
@@ -631,7 +652,7 @@ public class FancyParam {
 		case P.WEST1_SYM:
 		case P.WEST2_SYM: {
 			final int k = Math.round((value - .5f) * 200);
-			result = (k > 0 ? "+" : "") + k;
+			result = signed(k);
 			break;
 		}
 		case P.WEST1_AM:
@@ -742,7 +763,8 @@ public class FancyParam {
 			final float fc = (value-.5f)*2;
 			float cents = Math.signum(fc)*fc*fc*fc*fc*100;
 			if (Math.abs(cents) < 0.05f) cents = 0; // not "-0.0 ¢"
-			result = (Math.abs(cents) < 9.95f ? FORMAT_FLOAT.format(cents) : FORMAT_INT.format(Math.round(cents)))+" ¢";
+			final float ac = Math.abs(cents);
+			result = (cents == 0 ? "" : cents > 0 ? "+" : MINUS) + (ac < 9.95f ? FORMAT_FLOAT.format(ac) : FORMAT_INT.format(Math.round(ac)))+" ¢";
 			break;
 		case P.FILTER1_ENV_DEPTH:
 		case P.FILTER2_ENV_DEPTH:
@@ -775,7 +797,7 @@ public class FancyParam {
 		}
 		case P.CHORUS_FEEDBACK: {
 			final int pc = Math.round(Chorus.flangerFeedback(value) * 100);
-			result = pc == 0 ? "0" : (pc > 0 ? "+" : "-") + Math.abs(pc) + " %";
+			result = pc == 0 ? "0" : (pc > 0 ? "+" : MINUS) + Math.abs(pc) + " %";
 			break;
 		}
 		case P.REVERB_PREDELAY:

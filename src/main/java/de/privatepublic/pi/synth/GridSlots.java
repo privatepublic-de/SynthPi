@@ -250,10 +250,9 @@ public final class GridSlots {
 		public final java.util.List<String> pitch = new java.util.ArrayList<>();
 		/** routings the global LFOs' Depth rule changes (Decision 6) */
 		public final java.util.List<String> global = new java.util.ArrayList<>();
-		/** what didn't fit: "N routings didn't fit" on load */
+		/** what didn't fit: "N routings left out" on load */
 		public String notice() {
-			return dropped == 0 ? null : dropped + (dropped == 1 ? " routing didn't fit" : " routings didn't fit")
-					+ " (patch format 23 has 12 slots)";
+			return dropped == 0 ? null : dropped + (dropped == 1 ? " routing" : " routings") + " left out: a patch holds " + ModMatrix.SLOTS;
 		}
 	}
 

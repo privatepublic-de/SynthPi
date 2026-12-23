@@ -375,7 +375,7 @@ class Patches {
 		// shown while User is picked and there are none
 		this.userEmpty = document.createElement("div");
 		this.userEmpty.className = "empty";
-		this.userEmpty.textContent = "No patches of yours yet. Save a sound with the save button in the top bar.";
+		this.userEmpty.textContent = "No patches of yours yet. Save above keeps the current sound.";
 		setFromZero(data.programfrom0);
 		this.browseGrid.setPatches(this.items);
 		this.initPicker?.setPatches(this.items);
@@ -723,7 +723,7 @@ class Patches {
 			if (isUserBank(at.bank)) b.appendChild(this._deleteButton(p, slotLabel(at.bank, at.slot), "cell-del"));
 		} else if (isUserBank(at.bank)) {
 			b.title = `${slotLabel(at.bank, at.slot)} is empty: save the current sound here`;
-			b.querySelector(".pname").textContent = "Save here";
+			b.querySelector(".pname").textContent = "Save Here";
 			b.classList.add("free");
 			b.addEventListener("click", () => {
 				modal.closeAll();
@@ -994,7 +994,7 @@ class Patches {
 	_saveCell(b, p, at) {
 		const label = slotLabel(at.bank, at.slot);
 		if (!p) {
-			b.querySelector(".pname").textContent = "Save here";
+			b.querySelector(".pname").textContent = "Save Here";
 			b.classList.add("free");
 			b.title = `Save the current sound in ${label}`;
 			b.addEventListener("click", () => this._submitSave(null, null, false, at));
