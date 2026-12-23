@@ -360,6 +360,13 @@ public class SynthPiAudioClient implements AudioClient {
 				P.setDirectly(P.MODAL2_EXCITER, ModalOscillator.exciterValue(fx == 1 ? ModalOscillator.EXT : (segment + 2) % 5, true));
 				// the lowpass gate on one pair (LPG), the plain VCA on the other
 				P.setDirectly(P.LPG_MODE, fx * .5f);
+				// the envelopes' Delay in every other two segments, 62 ms: it runs
+				// out under the held chord, and is let go in by the quick one below
+				final float wait = (segment >> 1 & 1) * .25f;
+				P.setDirectly(P.FILTER1_ENV_DELAY, wait);
+				P.setDirectly(P.FILTER2_ENV_DELAY, wait);
+				P.setDirectly(P.MOD_ENV1_DELAY, wait);
+				P.setDirectly(P.MOD_ENV2_DELAY, wait);
 				P.setDirectly(P.CHORUS_DEPTH, .5f);
 				P.setDirectly(P.DELAY_WET, .3f);
 				P.setDirectly(P.REVERB_ONE_KNOB, .5f);

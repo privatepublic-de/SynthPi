@@ -330,7 +330,7 @@ public class P {
 	public static final int SLOT2_DEPTH = 398;
 
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 471;
+	public static final int PARAM_STORE_SIZE = 475;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -1147,6 +1147,13 @@ public class P {
 	/** The oscillators' levels, gain 0.75 · v⁴ each ({@link OscLevels}) */
 	public static final int OSC1_LEVEL = 469;
 	public static final int OSC2_LEVEL = 470;
+	/** The filter and mod envelopes' Delay: the wait from the note-on to the
+	 * attack, 16 s · v⁴, 0 = none (as in older patches). Once a note, not per
+	 * loop; a note let go before it is over never starts the envelope. */
+	public static final int FILTER1_ENV_DELAY = 471;
+	public static final int FILTER2_ENV_DELAY = 472;
+	public static final int MOD_ENV1_DELAY = 473;
+	public static final int MOD_ENV2_DELAY = 474;
 	/** the outermost unison voices at full Detune, in cents either way */
 	private static final float UNISON_CENTS = 50f;
 
@@ -1252,11 +1259,11 @@ public class P {
 		for (int p : SET_INTERPOLATED) IS_INTERPOLATED[p] = true;
 	}
 	
-	public static final EnvelopeParamConfig ENV_CONF_AMP = new EnvelopeParamConfig(AMP_ENV_A, AMP_ENV_D, AMP_ENV_S, AMP_ENV_R, AMP_ENV_VELOCITY_SENS, AMP_ENV_LOOP, AMP_ENV_SYNC);
-	public static final EnvelopeParamConfig ENV_CONF_FILTER1 = new EnvelopeParamConfig(FILTER1_ENV_A, FILTER1_ENV_D, FILTER1_ENV_S, FILTER1_ENV_R, FILTER1_ENV_VELOCITY_SENS, FILTER1_ENV_LOOP, FILTER1_ENV_SYNC);
-	public static final EnvelopeParamConfig ENV_CONF_FILTER2 = new EnvelopeParamConfig(FILTER2_ENV_A, FILTER2_ENV_D, FILTER2_ENV_S, FILTER2_ENV_R, FILTER2_ENV_VELOCITY_SENS, FILTER2_ENV_LOOP, FILTER2_ENV_SYNC);
-	public static final EnvelopeParamConfig ENV_CONF_MOD_ENV = new EnvelopeParamConfig(MOD_ENV1_A, MOD_ENV1_D, MOD_ENV1_S, MOD_ENV1_R, MOD_ENV1_VEL_SENS, MOD_ENV1_LOOP, MOD_ENV1_SYNC);
-	public static final EnvelopeParamConfig ENV_CONF_MOD_ENV2 = new EnvelopeParamConfig(MOD_ENV2_A, MOD_ENV2_D, MOD_ENV2_S, MOD_ENV2_R, MOD_ENV2_VEL_SENS, MOD_ENV2_LOOP, MOD_ENV2_SYNC);
+	public static final EnvelopeParamConfig ENV_CONF_AMP = new EnvelopeParamConfig(AMP_ENV_A, AMP_ENV_D, AMP_ENV_S, AMP_ENV_R, AMP_ENV_VELOCITY_SENS, AMP_ENV_LOOP, AMP_ENV_SYNC, -1);
+	public static final EnvelopeParamConfig ENV_CONF_FILTER1 = new EnvelopeParamConfig(FILTER1_ENV_A, FILTER1_ENV_D, FILTER1_ENV_S, FILTER1_ENV_R, FILTER1_ENV_VELOCITY_SENS, FILTER1_ENV_LOOP, FILTER1_ENV_SYNC, FILTER1_ENV_DELAY);
+	public static final EnvelopeParamConfig ENV_CONF_FILTER2 = new EnvelopeParamConfig(FILTER2_ENV_A, FILTER2_ENV_D, FILTER2_ENV_S, FILTER2_ENV_R, FILTER2_ENV_VELOCITY_SENS, FILTER2_ENV_LOOP, FILTER2_ENV_SYNC, FILTER2_ENV_DELAY);
+	public static final EnvelopeParamConfig ENV_CONF_MOD_ENV = new EnvelopeParamConfig(MOD_ENV1_A, MOD_ENV1_D, MOD_ENV1_S, MOD_ENV1_R, MOD_ENV1_VEL_SENS, MOD_ENV1_LOOP, MOD_ENV1_SYNC, MOD_ENV1_DELAY);
+	public static final EnvelopeParamConfig ENV_CONF_MOD_ENV2 = new EnvelopeParamConfig(MOD_ENV2_A, MOD_ENV2_D, MOD_ENV2_S, MOD_ENV2_R, MOD_ENV2_VEL_SENS, MOD_ENV2_LOOP, MOD_ENV2_SYNC, MOD_ENV2_DELAY);
 	public static final String VERSION_STRING = "0.9";
 	
 	public static Freeverb reverbObject = null; // TODO more generic with interface and receiver handler!?
@@ -1492,9 +1499,13 @@ public class P {
 		OSC_PATH[LFO1_SYNC] = "/mod/1/sync";
 		OSC_PATH[LFO2_SYNC] = "/mod/2/sync";
 		OSC_PATH[MOD_ENV1_SYNC] = "/mod/env/sync";
+		OSC_PATH[MOD_ENV1_DELAY] = "/mod/env/delay";
 		OSC_PATH[MOD_ENV2_SYNC] = "/mod/env/2/sync";
+		OSC_PATH[MOD_ENV2_DELAY] = "/mod/env/2/delay";
 		OSC_PATH[FILTER1_ENV_SYNC] = "/filter/1/env/sync";
+		OSC_PATH[FILTER1_ENV_DELAY] = "/filter/1/env/delay";
 		OSC_PATH[FILTER2_ENV_SYNC] = "/filter/2/env/sync";
+		OSC_PATH[FILTER2_ENV_DELAY] = "/filter/2/env/delay";
 		OSC_PATH[AMP_ENV_SYNC] = "/amp/env/sync";
 		OSC_PATH[DELAY_SYNC] = "/fx/delay/sync";
 		OSC_PATH[TURING_LENGTH] = "/turing/length";

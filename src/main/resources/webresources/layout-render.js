@@ -114,19 +114,21 @@ function control(ctl, n) {
 				switches(ctl.items, n)
 			}</div>`;
 		case "envelope": {
-			// graph over the four columns + the faders it replaces (envgraph.js),
+			// graph over its faders' columns + the faders (envgraph.js), Delay first,
 			// its switches as lamps in the graph's corner
 			const chips = ctl.chips ? lamps(ctl.chips, n, "env-chips") : "";
 			const graph = `<div${attrs([
 				...common(ctl, "envgraph", n),
-				["style", `grid-column: ${ctl.col} / span 4`],
+				["style", `grid-column: ${ctl.col} / span ${ctl.delay ? 5 : 4}`],
 				["data-paths", ctl.paths.map((p) => fill(p, n)).join(",")],
 				["data-loop", ctl.loop ? fill(ctl.loop, n) : undefined],
+				["data-delay", ctl.delay ? fill(ctl.delay, n) : undefined],
 				["data-strike", ctl.strike ? fill(ctl.strike, n) : undefined],
 			])}>${chips}</div>`;
 			// a looping envelope has no sustain (EnvADSR): its fader dims
 			const unused = (i) => (ctl.loop && i === 2 ? { idleOn: ctl.loop, idleWhenOn: true } : {});
-			const faders = ctl.paths.map((p, i) => fader({ ghost: ctl.ghost, mod: ctl.mods?.[i], ...unused(i) }, n, p, ctl.labels[i], ctl.col + i));
+			const faders = ctl.paths.map((p, i) => fader({ ghost: ctl.ghost, mod: ctl.mods?.[i], ...unused(i) }, n, p, ctl.labels[i], ctl.col + i + (ctl.delay ? 1 : 0)));
+			if (ctl.delay) faders.unshift(fader({ ghost: ctl.ghost }, n, ctl.delay, "Delay", ctl.col));
 			return graph + faders.join("");
 		}
 		case "pad":

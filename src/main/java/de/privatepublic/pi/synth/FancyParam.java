@@ -177,9 +177,13 @@ public class FancyParam {
 		NAME[P.TURING_KEY] = "Turing Per Note";
 		NAME[P.TURING_LAG] = "Turing Lag";
 		NAME[P.MOD_ENV1_SYNC] = "Env 1 Sync";
+		NAME[P.MOD_ENV1_DELAY] = "Env 1 Delay";
 		NAME[P.MOD_ENV2_SYNC] = "Env 2 Sync";
+		NAME[P.MOD_ENV2_DELAY] = "Env 2 Delay";
 		NAME[P.FILTER1_ENV_SYNC] = "Filter 1 Env Sync";
+		NAME[P.FILTER1_ENV_DELAY] = "Filter 1 Env Delay";
 		NAME[P.FILTER2_ENV_SYNC] = "Filter 2 Env Sync";
+		NAME[P.FILTER2_ENV_DELAY] = "Filter 2 Env Delay";
 		NAME[P.AMP_ENV_SYNC] = "Amp Env Sync";
 		NAME[P.DELAY_SYNC] = "Delay Sync";
 		NAME[P.MOD_ENV1_A] = "Env 1 Attack";
@@ -289,6 +293,13 @@ public class FancyParam {
 		}
 	}
 	private static final int[] NO_PEERS = {};
+
+	/** an envelope's or the delay's time: "85 ms", "0.46 s", "12.5 s" */
+	private static String timeText(final long millis) {
+		if (millis < 100) return millis + " ms";
+		if (millis < 10000) return (float) Math.round(millis/1000d * 100) / 100 + " s";
+		return (float) Math.round(millis/1000d * 10) / 10 + " s";
+	}
 
 	/** the subs' dividers, as layout.js names them */
 	private static final String[] SUB_DIVIDERS = { "\u22121 Oct", "\u00f73", "\u22122 Oct", "\u00f75" };
@@ -500,20 +511,16 @@ public class FancyParam {
 				result = NoteValues.LABEL[NoteValues.loopIndex(value)];
 				break;
 			}
-			long millis = Math.round(EnvADSR.MIN_TIME_MILLIS+(EnvADSR.MAX_TIME_MILLIS-EnvADSR.MIN_TIME_MILLIS)*(value*value*value*value));
-			float seconds;
-			if (millis<100) {
-				result = millis + " ms";
-			}
-			else if (millis<10000) {
-				seconds = (float) Math.round(millis/1000d * 100) / 100;
-				result = seconds + " s";
-			}
-			else {
-				seconds = (float) Math.round(millis/1000d * 10) / 10;
-				result = seconds + " s";
-			}
+			result = timeText(Math.round(EnvADSR.MIN_TIME_MILLIS+(EnvADSR.MAX_TIME_MILLIS-EnvADSR.MIN_TIME_MILLIS)*(value*value*value*value)));
 			break;
+		case P.FILTER1_ENV_DELAY:
+		case P.FILTER2_ENV_DELAY:
+		case P.MOD_ENV1_DELAY:
+		case P.MOD_ENV2_DELAY: {
+			final long wait = Math.round(EnvADSR.MAX_TIME_MILLIS * (value*value*value*value));
+			result = wait > 0 ? timeText(wait) : "Off";
+			break;
+		}
 		case P.ADD1_FORMANT:
 		case P.ADD2_FORMANT:
 			// the partial number the peak sits on, like the pad's bars
@@ -819,21 +826,8 @@ public class FancyParam {
 				break;
 			}
 			float freq = 2000.0f*(.001f+.999f*value*value*value*value);
-			millis = Math.round(freq);
-			if (millis<10) {
-				result = FORMAT_FLOAT2.format(freq) + " ms";
-			}
-			else if (millis<100) {
-				result = millis + " ms";
-			}
-			else if (millis<10000) {
-				seconds = (float) Math.round(millis/1000d * 100) / 100;
-				result = seconds + " s";
-			}
-			else {
-				seconds = (float) Math.round(millis/1000d * 10) / 10;
-				result = seconds + " s";
-			}
+			final long millis = Math.round(freq);
+			result = millis < 10 ? FORMAT_FLOAT2.format(freq) + " ms" : timeText(millis);
 			break;
 		}
 		default:

@@ -182,6 +182,7 @@ Engine targets (k): VA Shape 0 (Width, clamp .05–.95, per sample); Table Wave 
   - Attack is a parabola that reaches its peak at ≈ **0.78·tA** (overshoot target 1.05·peak, clipped) (:90-98).
   - Decay and release are exponential: decay from peak to S over tD (:102); release from the current level to **−80 dB** (1e-4) over tR (:119). Audible −20 dB ≈ ¼t, −60 dB ≈ ¾t.
   - time→v: 5 ms .133, 10 ms .158, 20 ms .188, 50 ms .236, 100 ms .281, 200 ms .334, 300 ms .37, 500 ms .42, 1 s .5, 2 s .595, 4 s .707, 8 s .841, 16 s 1.
+- **Delay** (`/filter/n/env/delay`, `/mod/env/delay`, `/mod/env/2/delay`, 471-474, since 2026-12-23, no format change: 0 = off, older patches play as before; not on the Amp Env): the attack starts 16000·v⁴ ms after the note-on, the envelope at 0 until then. Once a note, not per loop, always in time (Sync doesn't touch it), not scaled by the matrix (Env 1 / 2 Decay/Release). A note let go before it is over never starts the envelope; a legato note doesn't restart it.
 - **Sustain = v⁴** (:196-198): −3 dB .917, −6 dB .841, −9 dB .772, −12 dB .708, −18 dB .596, −24 dB .5.
 - **Velocity** `/amp/velocity` > 0: peak = vel and sustain = S·vel (linear, so vel 64 = −6 dB). Off: peak 1.
 - **Loop** (`/amp/env/loop`, `/filter/n/env/loop`, `/mod/env/loop`, `/mod/env/2/loop`) > 0: sustain is ignored. Attack → decay to −80 dB over tD → retrigger, repeating while the key is held. Period ≈ 0.78·tA + (audible part of tD). Release as normal (:38-58, 101).
@@ -754,3 +755,7 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 468 | `/osc/unison/detune` | UNISON_DETUNE | 0.5 |
 | 469 | `/osc/1/level` | OSC1_LEVEL | 0.7336 |
 | 470 | `/osc/2/level` | OSC2_LEVEL | 0.7336 |
+| 471 | `/filter/1/env/delay` | FILTER1_ENV_DELAY | 0 |
+| 472 | `/filter/2/env/delay` | FILTER2_ENV_DELAY | 0 |
+| 473 | `/mod/env/delay` | MOD_ENV1_DELAY | 0 |
+| 474 | `/mod/env/2/delay` | MOD_ENV2_DELAY | 0 |

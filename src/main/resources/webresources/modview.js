@@ -39,7 +39,8 @@ export function onLive(path, el, fn) {
 }
 
 /** an envelope graph: fn(position, or undefined at rest). The position counts
- * the stages: 0..1 attack, 1..2 decay, 3 sustain, 4..5 release, the part after
+ * the stages: 0..1 attack, 1..2 decay, 3 sustain, 4..5 release, 5..6 the Delay
+ * before the attack, the part after
  * the point being the time gone in it (EnvADSR.viewPosition) */
 export function onEnvelope(attackPath, el, fn) {
 	add(attackPath, { el, follow: fn }, envelopes);

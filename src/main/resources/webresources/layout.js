@@ -45,7 +45,7 @@
 // Control   { kind, path, label, col, ... }
 //   kind      fader | select | toggle | stack (toggles in one column)
 //             | envelope (ADSR: graph, with its four faders below on the
-//             Pi; chips: [{ path, label, idleOn, tip }] its switches (Velocity,
+//             Pi; delay: path of a fifth, before Attack; chips: [{ path, label, idleOn, tip }] its switches (Velocity,
 //             Loop, Sync), drawn as chips in the graph's top right
 //             corner, where no point of the curve can be)
 //             | pad (XY with the filter's response curve; x, y, type,
@@ -252,14 +252,16 @@ const STRIKE_TIP = "Every note plays attack and decay to zero, however long the 
 
 /** ADSR envelope control: paths base/1..4, its switches as chips in the graph;
  * mods: the slot target code of each fader (A, D, S, R), where it has one;
- * strike: the Amp Env's Strike path (its switch is the Amp module's), the graph draws it */
-function envelope(base, col, velocity, mods, strike) {
+ * delay: whether it can wait before its attack (a Delay fader first; all but
+ * the Amp Env); strike: the Amp Env's Strike path (its switch is the Amp
+ * module's), the graph draws it */
+function envelope(base, col, velocity, { mods, delay, strike } = {}) {
 	const chips = [
 		{ path: velocity, label: "Velocity" },
 		{ path: `${base}/loop`, label: "Loop" },
 		{ path: `${base}/sync`, label: "Sync", idleOn: `${base}/loop`, tip: SYNC_LOOP_TIP },
 	];
-	return { kind: "envelope", paths: [1, 2, 3, 4].map((i) => `${base}/${i}`), labels: ADSR, col, chips, mods, loop: `${base}/loop`, strike };
+	return { kind: "envelope", paths: [1, 2, 3, 4].map((i) => `${base}/${i}`), labels: ADSR, col, chips, mods, loop: `${base}/loop`, delay: delay && `${base}/delay`, strike };
 }
 
 // VA: the wave and its Shape
@@ -518,12 +520,14 @@ export const PAGES = [
 		modules: [oscBlock(1), oscBlock(2), GLIDE, OSC_MIX],
 	},
 	{
-		id: "flt", tab: "FLT", tint: "cat1", cols: 10,
+		id: "flt", tab: "FLT", tint: "cat1", cols: 11,
+		// Env Amount a little wider: its name needs it in the Pi's font
+		piCols: "repeat(5, minmax(0, 1fr)) minmax(0, 1.12fr) repeat(5, minmax(0, 1fr))",
 		modules: [
 			{
 				// a filter and its envelope, one panel: the pad and the envelope's
 				// graph over one row of faders, each over its own
-				id: "filter", title: "Filter", span: 10, instances: [1, 2], switch: "flt", off: "/filter/{n}/enable",
+				id: "filter", title: "Filter", span: 11, instances: [1, 2], switch: "flt", off: "/filter/{n}/enable",
 				header: [{ kind: "switch", onPath: "/filter/{n}/enable", left: true }],
 				controls: [
 					{
@@ -539,7 +543,7 @@ export const PAGES = [
 					{ kind: "fader", path: "/filter/{n}/overload", label: "Drive", col: 4, row: 2, mod: { 1: MT.DRIVE1, 2: MT.DRIVE2 } },
 					{ kind: "fader", path: "/filter/{n}/kbdtracking", label: "Key Follow", tip: "The cutoff follows the played key", col: 5, row: 2 },
 					{ kind: "fader", path: "/filter/{n}/env/amount", label: "Env Amount", bipolar: true, col: 6, row: 2, mod: { 1: MT.ENV_AMOUNT1, 2: MT.ENV_AMOUNT2 } },
-					envelope("/filter/{n}/env", 7, "/filter/{n}/velocity"),
+					envelope("/filter/{n}/env", 7, "/filter/{n}/velocity", { delay: true }),
 				],
 			},
 		],
@@ -583,7 +587,7 @@ export const PAGES = [
 			{
 				id: "ampenv", title: "Amp Env", span: 4,
 				// Decay and Release share the Time column
-				controls: [envelope("/amp/env", 1, "/amp/velocity", [MT.AMP_ATTACK, MT.AMP_TIME, undefined, MT.AMP_TIME], "/amp/env/strike")],
+				controls: [envelope("/amp/env", 1, "/amp/velocity", { mods: [MT.AMP_ATTACK, MT.AMP_TIME, undefined, MT.AMP_TIME], strike: "/amp/env/strike" })],
 			},
 		],
 	},
@@ -641,7 +645,9 @@ export const PAGES = [
 		],
 	},
 	{
-		id: "mod", tab: "MOD", tint: "cat2", cols: 12,
+		id: "mod", tab: "MOD", tint: "cat2", cols: 13,
+		// the LFO's a little wider: its tabs and the bar of its value share its header
+		piCols: "repeat(3, minmax(0, 1.12fr)) repeat(10, minmax(0, 1fr))",
 		modules: [
 			{
 				id: "lfo", title: "LFO", span: 3, instances: [1, 2], switch: "lfo",
@@ -662,9 +668,9 @@ export const PAGES = [
 				],
 			},
 			{
-				id: "modenv", title: "Env", span: 4, instances: [1, 2], switch: "env",
+				id: "modenv", title: "Env", span: 5, instances: [1, 2], switch: "env",
 				header: [{ kind: "switch", mod: "Env {n}", left: true }],
-				controls: [envelope("/mod/env{/n}", 1, "/mod/env{/n}/velsens", [undefined, ENV_TIME, undefined, ENV_TIME])],
+				controls: [envelope("/mod/env{/n}", 1, "/mod/env{/n}/velsens", { mods: [undefined, ENV_TIME, undefined, ENV_TIME], delay: true })],
 			},
 			{
 				// a looping line of step values (TuringMachine.java)

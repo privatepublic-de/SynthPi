@@ -14,6 +14,10 @@
 // and a decay to zero, the key doesn't matter: the curve ends there, no
 // sustain, no release.
 //
+// With a Delay (data-delay, all but the Amp Env) the curve starts after a flat
+// lead-in as wide as its fader stands; the stages share what is left, so
+// without one the picture is the same as an envelope's that has none.
+//
 // While a note plays, a hollow dot runs along the curve where the newest
 // note's envelope is (modview.js), stepping as the live marks do. It moves
 // evenly through a stage's width, as the stage does through its time.
@@ -60,6 +64,7 @@ class EnvGraph {
 		this.el = el;
 		this.paths = el.dataset.paths.split(",");
 		this.values = [0, 0, 0, 0];
+		this.delay = 0;
 		this.loop = false;
 		this.strike = false;
 		this.drag = null;
@@ -106,7 +111,7 @@ class EnvGraph {
 		el.append(this.svg, this.valueRow, this.live);
 		// the module's faders for these parameters hide in graph view
 		const mod = el.closest(".mod");
-		for (const p of this.paths) mod.querySelector(`.tf[data-osc="${p}"]`)?.classList.add("env-fader");
+		for (const p of [...this.paths, el.dataset.delay]) mod.querySelector(`.tf[data-osc="${p}"]`)?.classList.add("env-fader");
 
 		// once per update, and only on a page shown: draw() measures the graph,
 		// a forced layout each time (the ResizeObserver below draws a graph
@@ -122,6 +127,12 @@ class EnvGraph {
 				redraw();
 			});
 		});
+		if (el.dataset.delay) {
+			socket.onParam(el.dataset.delay, (v) => {
+				this.delay = v;
+				redraw();
+			});
+		}
 		if (el.dataset.loop) {
 			socket.onParam(el.dataset.loop, (v) => {
 				this.loop = v > 0;
@@ -154,16 +165,17 @@ class EnvGraph {
 
 	geometry() {
 		const W = this.svg.clientWidth, H = this.svg.clientHeight;
-		const seg = (W - 2 * PAD) / (3 + HOLD);
+		const seg = (W - 2 * PAD) / (3 + HOLD + this.delay);
 		const top = PAD, bot = H - PAD, h = bot - top;
 		const [a, d, s, r] = this.values;
-		const xA = PAD + a * seg;
+		const x0 = PAD + this.delay * seg; // where the attack starts
+		const xA = x0 + a * seg;
 		const xD = xA + d * seg;
 		const struck = this.strike && !this.loop; // decays to zero, no sustain (EnvADSR striking)
 		const yS = this.loop || struck ? bot : top + (1 - s) * h;
 		const xE = xD + (this.loop || struck ? LOOP_GAP : HOLD * seg);
 		const xR = xE + r * seg;
-		return { W, H, seg, h, top, bot, pts: [[xA, top], [xD, yS], [xR, bot]], xE, yS };
+		return { W, H, seg, h, top, bot, x0, pts: [[xA, top], [xD, yS], [xR, bot]], xE, yS };
 	}
 
 	draw() {
@@ -173,14 +185,14 @@ class EnvGraph {
 		this.svg.setAttribute("viewBox", `0 0 ${g.W} ${g.H}`);
 		const [[xA, yA], [xD, yS], [xR, yR]] = g.pts;
 		// decay and release bend like an exponential fall
-		const rise = `M ${PAD} ${g.bot} L ${xA} ${yA} Q ${xA} ${yS} ${xD} ${yS}`;
+		const rise = `M ${PAD} ${g.bot} H ${g.x0} L ${xA} ${yA} Q ${xA} ${yS} ${xD} ${yS}`;
 		const struck = this.strike && !this.loop;
 		const line = this.loop
 			? `${rise} M ${xD} ${(g.top + g.bot) / 2} Q ${xD} ${yR} ${xR} ${yR}`
 			: struck ? rise
 			: `${rise} L ${g.xE} ${yS} Q ${g.xE} ${yR} ${xR} ${yR}`;
-		this.band.setAttribute("d", this.loop ? `M ${PAD} 0 H ${xD} V ${g.H} H ${PAD} Z` : "");
-		this.marks.setAttribute("d", this.loop ? this.repeatMarks(PAD, xD, g.H) : "");
+		this.band.setAttribute("d", this.loop ? `M ${g.x0} 0 H ${xD} V ${g.H} H ${g.x0} Z` : "");
+		this.marks.setAttribute("d", this.loop ? this.repeatMarks(g.x0, xD, g.H) : "");
 		this.line.setAttribute("d", line);
 		this.area.setAttribute("d", this.loop ? `${line} H ${xD} Z` : `${line} Z`);
 		g.pts.forEach(([x, y], i) => {
@@ -208,7 +220,8 @@ class EnvGraph {
 		// of the fall with (1 − t)²
 		const left = (1 - Math.sqrt(part)) ** 2;
 		let x, y;
-		if (at < 1) [x, y] = [PAD + part * (xA - PAD), g.bot - part * g.h];
+		if (at >= 5) [x, y] = [PAD + part * (g.x0 - PAD), g.bot]; // its Delay
+		else if (at < 1) [x, y] = [g.x0 + part * (xA - g.x0), g.bot - part * g.h];
 		else if (at < 2) [x, y] = [xA + part * (xD - xA), yS - left * (yS - g.top)];
 		else if (at < 4) [x, y] = [this.loop ? xD : (xD + g.xE) / 2, yS];
 		else {

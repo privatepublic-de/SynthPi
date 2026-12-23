@@ -54,14 +54,24 @@ public class EnvADSR {
 	 * strike; chosen at note-on, so the per-sample code has no branch for it
 	 * (a branch the warm-up's held notes never take deoptimises it) */
 	private State afterDecay = State.HOLD;
+	/** Delay: samples the attack still waits at its start level, and how many
+	 * it waited in all (for the display). Set by a note-on, never by a loop's
+	 * restart; a note let go meanwhile is released from the start level, so
+	 * its envelope never starts. */
+	private int waitLeft = 0;
+	private int waitLength = 0;
 	
 	@SuppressWarnings("incomplete-switch")
 	public float nextValue() {
 		switch (state) {
 		case ATTACK: 
-			value += slope;
-		    slope += curve;
-			loopCount++;
+			// 0 while the Delay runs, then 1: no if, a delay is rare in play
+			// (the compiled code would be thrown away at the first one)
+			final int go = (waitLeft - 1) >>> 31;
+			waitLeft -= 1 - go;
+			value += slope * go;
+			slope += curve * go;
+			loopCount += go;
 			if (value>velocityFactor) {
 				value = velocityFactor;
 				if (conf.loopMode()) {
@@ -88,7 +98,7 @@ public class EnvADSR {
 		case DECAY_LOOP:
 			if (loopSynced) {
 				if (++loopCount >= loopLength) {
-					noteOn(velocityFactor);
+					start(velocityFactor, 0);
 				} else if (value > ZERO_THRESHOLD) {
 					value += decayCoeff * value;
 				}
@@ -96,7 +106,7 @@ public class EnvADSR {
 			}
 			value += decayCoeff * value;
 			if (value<ZERO_THRESHOLD) {
-				noteOn(velocityFactor);
+				start(velocityFactor, 0);
 			}
 			break;
 		case RELEASE:
@@ -121,7 +131,14 @@ public class EnvADSR {
 	}
 	
 	
+	/** A note starts the envelope, after its Delay. */
 	public void noteOn(final float velocity) {
+		start(velocity, (int) (MAX_TIME_MILLIS * conf.delay() / P.MILLIS_PER_SAMPLE_FRAME));
+	}
+
+	/** The attack, {@code wait} samples from now (0: a loop's next round). */
+	private void start(final float velocity, final int wait) {
+		waitLeft = waitLength = wait;
 		if (conf.velSens()) {
 			velocityFactor = velocity;
 		}
@@ -200,13 +217,16 @@ public class EnvADSR {
 	/**
 	 * For the display only (ModView): where in its course the envelope is, the
 	 * stage plus how much of its time has passed: 0..1 attack, 1..2 decay, 3
-	 * sustain (or decayed to nothing), 4..5 release; -1 at rest or in a loop
+	 * sustain (or decayed to nothing), 4..5 release, 5..6 the Delay before the
+	 * attack; -1 at rest or in a loop
 	 * too fast to show. Worked out from the level, so nothing counts along in
 	 * {@link #nextValue}.
 	 */
 	public float viewPosition() {
 		final State st = state;
 		final float v = Math.max(value, ZERO_THRESHOLD), peak = velocityFactor;
+		final int left = waitLeft;
+		if (st == State.ATTACK && left > 0) return 5 + part(1 - left / (float) waitLength);
 		if ((st == State.ATTACK || st == State.DECAY_LOOP) && conf.loopMode()) {
 			final float period = loopSynced ? loopLength * P.MILLIS_PER_SAMPLE_FRAME : timeAttack + timeDecay;
 			if (period < VIEW_LOOP_MILLIS) return -1;
@@ -297,8 +317,10 @@ public class EnvADSR {
 		public final int indexVelSensitive;
 		public final int indexLoop;
 		public final int indexSync;
+		/** -1: this envelope has no Delay (the Amp Env) */
+		public final int indexDelay;
 		
-		public EnvelopeParamConfig(int paramIndexA, int paramIndexD, int paramIndexS, int paramIndexR, int paramIndexVelSensitive, int paramIndexLoop, int paramIndexSync) {
+		public EnvelopeParamConfig(int paramIndexA, int paramIndexD, int paramIndexS, int paramIndexR, int paramIndexVelSensitive, int paramIndexLoop, int paramIndexSync, int paramIndexDelay) {
 			indexA = paramIndexA;
 			indexD = paramIndexD;
 			indexS = paramIndexS;
@@ -306,8 +328,13 @@ public class EnvADSR {
 			indexVelSensitive = paramIndexVelSensitive;
 			indexLoop = paramIndexLoop;
 			indexSync = paramIndexSync;
+			indexDelay = paramIndexDelay;
 		}
 		
+		/** the wait before the attack, of {@link EnvADSR#MAX_TIME_MILLIS}; 0 = none */
+		public float delay() {
+			return indexDelay < 0 ? 0 : P.VALX[indexDelay];
+		}
 		public float attack() {
 			return P.VALX[indexA];
 		}
