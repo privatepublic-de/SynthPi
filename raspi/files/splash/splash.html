@@ -23,6 +23,10 @@
         align-items: center;
         justify-content: center;
         gap: 24px;
+        /* a layer of its own: without it WebKit (WPE 2.48) leaves the top
+           right corner of the page's first frame unpainted, a black block
+           until the next repaint */
+        will-change: transform;
       }
       img {
         width: 200px;
