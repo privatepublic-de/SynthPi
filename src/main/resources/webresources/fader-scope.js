@@ -479,7 +479,6 @@ const modal = {
 	1: { geometry: 0.6, brightness: 0.6, position: 0.3 },
 	2: { geometry: 0.6, brightness: 0.6, position: 0.3 },
 };
-let pending = false;
 
 /** every display of oscillator `num` (one per engine, only one of them shown) */
 function canvasesFor(num) {
@@ -542,6 +541,10 @@ function trace(ctx, W, H, color, n, yAt, pad = 5, width = 2) {
 	ctx.stroke();
 }
 
+/** the size each display was last drawn at, none while its picture is out of date */
+const drawnSize = new WeakMap();
+const sizeOf = (c) => `${c.clientWidth} ${c.clientHeight}`;
+
 function render(num) {
 	for (const canvas of canvasesFor(num)) draw(canvas, num);
 }
@@ -549,7 +552,11 @@ function render(num) {
 function draw(canvas, num) {
 	const isPad = canvas.dataset.pad !== undefined;
 	const m = engineOf(num);
-	if (!canvas.clientWidth) return; // hidden (another engine's, another page): drawn when shown
+	if (!canvas.clientWidth) { // hidden (another engine's, another page): drawn when shown
+		drawnSize.delete(canvas);
+		return;
+	}
+	drawnSize.set(canvas, sizeOf(canvas));
 	const { ctx, W, H, color } = setup(canvas);
 	const s = state[num];
 	if (isPad) {
@@ -697,13 +704,16 @@ function scheduleLive(num) {
 	});
 }
 
-function scheduleRender() {
-	if (pending) return;
-	pending = true;
+const renderTodo = new Set();
+/** oscillator num's displays, both oscillators' without one, once per frame */
+function scheduleRender(num) {
+	const asked = renderTodo.size > 0;
+	for (const n of num ? [num] : [1, 2]) renderTodo.add(n);
+	if (asked) return;
 	requestAnimationFrame(() => {
-		pending = false;
-		render(1);
-		render(2);
+		const todo = [...renderTodo];
+		renderTodo.clear();
+		todo.forEach(render);
 	});
 }
 
@@ -734,25 +744,25 @@ export function initFaderScopes() {
 	for (const num of [1, 2]) {
 		socket.onParam(`/osc/${num}/wave`, (v) => {
 			state[num].wave = v;
-			scheduleRender();
+			scheduleRender(num);
 		});
 		socket.onParam(`/osc/${num}/waveset`, (v) => {
 			state[num].set = v;
-			if (engineOf(num) === "wt") scheduleRender();
+			if (engineOf(num) === "wt") scheduleRender(num);
 		});
 		socket.onParam(`/osc/${num}/pw`, (v) => {
 			state[num].pw = v;
-			scheduleRender();
+			scheduleRender(num);
 		});
 		socket.onCommand(`/waveform/osc${num}`, (_p, csv) => {
 			state[num].csv = csv;
-			scheduleRender();
+			scheduleRender(num);
 		});
 		// the pad's formant window
 		for (const key of ["formant", "focus"]) {
 			socket.onParam(`/osc/${num}/add/${key}`, (v) => {
 				state[num][key] = v;
-				if (engineOf(num) === "add") scheduleRender();
+				if (engineOf(num) === "add") scheduleRender(num);
 			});
 		}
 	}
@@ -766,7 +776,7 @@ export function initFaderScopes() {
 		for (const key of ["excite", "damping", "decay", "position"]) {
 			socket.onParam(EXC_PATHS[num][key], (v) => {
 				exc[num][key] = v;
-				if (engineOf(num) === "exc") scheduleRender();
+				if (engineOf(num) === "exc") scheduleRender(num);
 			});
 		}
 	}
@@ -774,7 +784,7 @@ export function initFaderScopes() {
 		for (const key of Object.keys(fm[num])) {
 			socket.onParam(`/osc/${num}/fm/${key}`, (v) => {
 				fm[num][key] = v;
-				if (engineOf(num) === "fm") scheduleRender();
+				if (engineOf(num) === "fm") scheduleRender(num);
 			});
 		}
 	}
@@ -783,7 +793,7 @@ export function initFaderScopes() {
 			if (key === "modsrc" && num === 1) continue;
 			socket.onParam(`/osc/${num}/west/${key}`, (v) => {
 				west[num][key] = v;
-				if (engineOf(num) === "west") scheduleRender();
+				if (engineOf(num) === "west") scheduleRender(num);
 			});
 		}
 	}
@@ -791,7 +801,7 @@ export function initFaderScopes() {
 		for (const key of Object.keys(modal[num])) {
 			socket.onParam(`/osc/${num}/modal/${key}`, (v) => {
 				modal[num][key] = v;
-				if (engineOf(num) === "modal") scheduleRender();
+				if (engineOf(num) === "modal") scheduleRender(num);
 			});
 		}
 	}
@@ -799,21 +809,21 @@ export function initFaderScopes() {
 		for (const key of Object.keys(gran[num])) {
 			socket.onParam(`/osc/${num}/gran/${key}`, (v) => {
 				gran[num][key] = v;
-				if (engineOf(num) === "gran") scheduleRender();
+				if (engineOf(num) === "gran") scheduleRender(num);
 			});
 		}
 	}
 	onSample((num) => {
-		if (engineOf(num) === "gran") scheduleRender();
+		if (engineOf(num) === "gran") scheduleRender(num);
 	});
 	for (const num of [1, 2]) {
 		socket.onParam(`/osc/${num}/tuning`, (v) => {
 			tuning[num].semi = v;
-			if (engineOf(num) === "exc") scheduleRender();
+			if (engineOf(num) === "exc") scheduleRender(num);
 		});
 		socket.onParam(`/osc/${num}/tuning/fine`, (v) => {
 			tuning[num].fine = v;
-			if (engineOf(num) === "exc") scheduleRender();
+			if (engineOf(num) === "exc") scheduleRender(num);
 		});
 	}
 	for (const num of [1, 2]) {
@@ -823,12 +833,18 @@ export function initFaderScopes() {
 			if (key === last) return;
 			last = key;
 			state[num].csv = null; // the previous engine's shape; the new one's follows in the same frame
-			scheduleRender();
+			scheduleRender(num);
 		});
 	}
 	// sizes are known only once a page is laid out: redraw a display when
 	// its page is first shown (hidden pages have no size)
-	const resize = new ResizeObserver(scheduleRender);
+	// (at once, in the frame it shows in, and only if it isn't up to date:
+	// coming back to the page draws nothing)
+	const resize = new ResizeObserver((entries) => {
+		for (const { target: c } of entries) {
+			if (c.clientWidth && drawnSize.get(c) !== sizeOf(c)) draw(c, Number(c.dataset.scope));
+		}
+	});
 	for (const num of [1, 2]) canvasesFor(num).forEach((c) => resize.observe(c));
 	scheduleRender();
 }

@@ -996,7 +996,7 @@ function initTabs(isDesk) {
 			store(PAGE_KEY, id);
 			refresh();
 		};
-		all[0].nav.querySelectorAll("button").forEach((t) => t.addEventListener("click", () => show(all[0], t.dataset.page)));
+		all[0].nav.querySelectorAll("button").forEach((t) => onPress(t, () => show(all[0], t.dataset.page)));
 		place(all[0], saved(PAGE_KEY)[0] || "osc");
 		refresh();
 		return { panes, fixed: false, show };
@@ -1025,7 +1025,7 @@ function initTabs(isDesk) {
 		}
 		arrange();
 	};
-	all.forEach((pane) => pane.nav.querySelectorAll("button").forEach((t) => t.addEventListener("click", () => show(pane, t.dataset.page))));
+	all.forEach((pane) => pane.nav.querySelectorAll("button").forEach((t) => onPress(t, () => show(pane, t.dataset.page))));
 	const main = document.getElementById("main");
 	const layout = () => {
 		const { cols, rows } = deskGrid();
@@ -1068,20 +1068,28 @@ function tooWide(l) {
 	const room = l.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
 	return textRange.getBoundingClientRect().width / zoomOf(l) > room + 1;
 }
+/** what each label was last fitted for: its text, look and room */
+const fitted = new WeakMap();
+const fitKey = (l) => `${l.textContent}|${l.className}|${l.clientWidth}|${l.parentElement.clientWidth}`;
 function fitLabels() {
 	if (fitQueued) return;
 	fitQueued = true;
 	requestAnimationFrame(() => {
 		fitQueued = false;
 		// and an option list's words ("Ensemble" in a two-column desktop pane),
-		// a switch's name (Granular's Key Follow)
-		document.querySelectorAll(".page.shown:not(.mtx) .tf > label, .page.shown .select > .option:not(:has(svg)), .page.shown .toggle.sw > .sw-name").forEach((l) => {
-			if (!l.clientWidth) return;
-			l.classList.remove("fit-1", "fit-2");
-			if (!tooWide(l)) return;
-			l.classList.add("fit-1");
-			if (tooWide(l)) l.classList.replace("fit-1", "fit-2");
-		});
+		// a switch's name (Granular's Key Follow). First all are read, then all
+		// written, never in turn: a layout per label made the OSC page take half
+		// a second to show on the Pi. One that still has the room it was fitted
+		// for is left alone
+		const labels = [...document.querySelectorAll(".page.shown:not(.mtx) .tf > label, .page.shown .select > .option:not(:has(svg)), .page.shown .toggle.sw > .sw-name")]
+			.filter((l) => l.clientWidth && fitted.get(l) !== fitKey(l));
+		if (!labels.length) return;
+		labels.forEach((l) => l.classList.remove("fit-1", "fit-2"));
+		const wide = labels.filter(tooWide);
+		wide.forEach((l) => l.classList.add("fit-1"));
+		const wider = wide.filter(tooWide);
+		wider.forEach((l) => l.classList.replace("fit-1", "fit-2"));
+		labels.forEach((l) => fitted.set(l, fitKey(l)));
 	});
 }
 
@@ -1207,10 +1215,10 @@ class PickChip {
 				b.insertAdjacentHTML("afterbegin", engineGlyph(glyph));
 			}
 			b.dataset.value = i;
-			b.addEventListener("click", (e) => {
-				e.stopPropagation();
-				this._choose(i);
-			});
+			// one that stays open takes the pick at once: nothing moves under the finger
+			if (this.stay) onPress(b, () => this._choose(i));
+			else b.addEventListener("click", () => this._choose(i));
+			b.addEventListener("click", (e) => e.stopPropagation());
 			this.menu.appendChild(b);
 		});
 		el.append(this.button, this.menu);
@@ -1260,6 +1268,21 @@ document.addEventListener("click", (e) => {
 document.addEventListener("keydown", (e) => {
 	if (e.key === "Escape" && PickChip.open) PickChip.open._close();
 });
+
+/** fn when a finger lands on el, not when it lifts (a tap's click comes 80 to
+ * 150 ms later); the mouse and the keyboard still click. For what can be
+ * pressed twice without harm and isn't in a list that scrolls. */
+function onPress(el, fn) {
+	let pressed = false;
+	el.addEventListener("pointerdown", (e) => {
+		pressed = e.pointerType === "touch" && e.isPrimary;
+		if (pressed) fn();
+	});
+	el.addEventListener("click", (e) => {
+		if (!pressed || !e.detail) fn(); // detail 0: the keyboard
+		pressed = false;
+	});
+}
 
 // Instant press feedback: mark tappable things on pointerdown (CSS .pressed),
 // before the click (which only fires on release) runs any action.
