@@ -4120,6 +4120,17 @@ body.notestrip-open .mod.has-under > .stack .sw-track {
   border-radius: 6px;
   background: var(--well);
 }
+/* its scale, behind what runs: the middle (no modulation), fainter the
+   minimum and maximum (full swing: .lfo-live > div, turing.js REACH) */
+.mod.has-under > .view::before {
+  --mid: color-mix(in srgb, var(--color) 32%, transparent);
+  content: "";
+  position: absolute;
+  inset: 22% 0;
+  border: solid color-mix(in srgb, var(--color) 20%, transparent);
+  border-width: 1px 0;
+  background: linear-gradient(var(--mid), var(--mid)) center / 100% 1px no-repeat;
+}
 /* the Turing machine's line (turing.js). No transition:
    on the Pi a bar steps at most 30 times a second, as the level meter
    (a transition restarted by every update repaints at ~60 fps and starves
@@ -4129,14 +4140,6 @@ body.notestrip-open .mod.has-under > .stack .sw-track {
   gap: 3px;
   box-sizing: border-box;
   padding: 0 8px;
-}
-.tm-steps::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  border-top: 1px solid color-mix(in srgb, var(--color) 25%, transparent);
 }
 .tm-steps i {
   flex: 1 1 0;
@@ -4158,15 +4161,6 @@ body.notestrip-open .mod.has-under > .stack .sw-track {
   /* full swing: 56 % of the display's height, as the Turing's bars (turing.js
      REACH); over the whole height a cycle looked stretched */
   inset: 22% 10px;
-}
-/* the middle: no modulation */
-.lfo-live > div::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  border-top: 1px solid color-mix(in srgb, var(--color) 25%, transparent);
 }
 .lfo-live svg {
   position: absolute;
