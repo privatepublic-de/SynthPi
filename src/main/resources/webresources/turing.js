@@ -8,6 +8,10 @@
 
 import { socket } from "./socket.js";
 
+// a full step's share of the display's height, up or down (%): the LFO's
+// swing beside it is as high (fader.css .lfo-live > div)
+const REACH = 28;
+
 export function initTuringSteps() {
 	const boxes = [...document.querySelectorAll(".tm-steps")];
 	if (!boxes.length) return;
@@ -28,8 +32,8 @@ export function initTuringSteps() {
 			row.forEach((bar, i) => {
 				const v = Math.max(-1, Math.min(1, vals[i] || 0));
 				// from the middle line: top half for up, bottom half for down
-				bar.style.top = `${50 - Math.max(v, 0) * 50}%`;
-				bar.style.height = `${Math.max(Math.abs(v) * 50, 4)}%`;
+				bar.style.top = `${50 - Math.max(v, 0) * REACH}%`;
+				bar.style.height = `${Math.max(Math.abs(v) * REACH, 2.5)}%`;
 				bar.classList.toggle("cur", i === step);
 			});
 		}

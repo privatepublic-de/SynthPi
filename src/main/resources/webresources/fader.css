@@ -4128,7 +4128,7 @@ body.notestrip-open .mod.has-under > .stack .sw-track {
   display: flex;
   gap: 3px;
   box-sizing: border-box;
-  padding: 10px 8px;
+  padding: 0 8px;
 }
 .tm-steps::after {
   content: "";
@@ -4155,7 +4155,9 @@ body.notestrip-open .mod.has-under > .stack .sw-track {
    when something in it moves */
 .lfo-live > div {
   position: absolute;
-  inset: 14px 10px;
+  /* full swing: 56 % of the display's height, as the Turing's bars (turing.js
+     REACH); over the whole height a cycle looked stretched */
+  inset: 22% 10px;
 }
 /* the middle: no modulation */
 .lfo-live > div::before {
