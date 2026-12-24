@@ -83,8 +83,23 @@ public final class Loudness {
 		return (upTo(from + span) - upTo(from)) / (span * blocks);
 	}
 
+	/** steps in which {@link #levelOver} follows a playhead whose grains Even levels */
+	private static final int EVEN_STEPS = 16;
+
 	/** {@link SampleLibrary#levelOf}. */
-	double levelOver(final double position, final double run, final double width, final boolean once) {
+	double levelOver(final double position, final double run, final double width, final boolean once, final float even) {
+		if (even > 0) {
+			// grain after grain, each at its own gain
+			double sum = 0;
+			for (int i = 0; i < EVEN_STEPS; i++) {
+				final double at = position + run / seconds * (i + .5) / EVEN_STEPS;
+				if (once && !(at >= 0 && at < 1)) continue;
+				final double to = Math.min(once ? 1 : Double.MAX_VALUE, at + width / seconds);
+				final double g = evenGain(at, to, even);
+				sum += power(at, to) * g * g;
+			}
+			return 10 * Math.log10(sum / EVEN_STEPS * boost * boost + 1e-9);
+		}
 		final double to = position + run / seconds;
 		final double from = Math.min(position, to), end = Math.max(Math.max(position, to) + width / seconds, from + 1e-6);
 		// a loop passed more than once is as loud as one round

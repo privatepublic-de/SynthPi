@@ -183,6 +183,8 @@ public final class RandomReport {
 		if (v[P.OVERDRIVE] > 0 || v[P.FILTER1_OVERLOAD] > 0 || v[P.FILTER2_OVERLOAD] > 0) a.add("drive");
 		if ((v[P.FILTER1_ON] > 0 && v[P.FILTER1_RESONANCE] > 0.75f) || (v[P.FILTER2_ON] > 0 && v[P.FILTER2_RESONANCE] > 0.75f)) a.add("hires");
 		if (v[P.OSC_NOISE_LEVEL] > 0.4f) a.add("noisy");
+		if ((P.selectedOscillatorMode(v[P.OSC_MODE]) == P.OscillatorMode.GRANULAR && v[P.GRAN1_EVEN] > 0)
+				|| (P.selectedOscillatorMode(v[P.OSC2_MODE]) == P.OscillatorMode.GRANULAR && v[P.GRAN2_EVEN] > 0)) a.add("even");
 		if (v[P.AMP_ENV_LOOP] > 0 || v[P.FILTER1_ENV_LOOP] > 0) a.add("loop");
 		final boolean f1 = v[P.FILTER1_ON] > 0, env1 = routedFrom(v, ModMatrix.S_ENV1);
 		if ((f1 && v[P.FILTER1_ENV_DELAY] > 0) || (env1 && v[P.MOD_ENV1_DELAY] > 0)) a.add("env-delay");

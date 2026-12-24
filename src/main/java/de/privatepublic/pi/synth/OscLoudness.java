@@ -103,7 +103,7 @@ final class OscLoudness {
 		case GRANULAR: { // what the playhead passes in a note's first 1.5 s, and the last grain's length
 			final double seconds = 1.5 * GranularOscillator.movement(v[P.GRAN1_MOVEMENT + i]);
 			return -18.4 + SampleLibrary.levelOf(sample, v[P.GRAN1_POSITION + i], seconds,
-				GranularOscillator.widthMs(v[P.GRAN1_WIDTH + i]) / 1000, v[P.GRAN1_ONCE + i] > 0);
+				GranularOscillator.widthMs(v[P.GRAN1_WIDTH + i]) / 1000, v[P.GRAN1_ONCE + i] > 0, v[P.GRAN1_EVEN + i]);
 		}
 		default: return -27.5;
 		}

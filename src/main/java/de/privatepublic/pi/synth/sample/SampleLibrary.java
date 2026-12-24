@@ -331,13 +331,13 @@ public final class SampleLibrary {
 	 * The RMS level (dB, 0 the peak of a sample that isn't raised) of what a playhead passes
 	 * that starts at {@code position} (0–1) and moves by {@code seconds}
 	 * (negative: backwards), and {@code width} seconds on; around the
-	 * sample's end as a loop, or with {@code once} silent past it. −90 at least, −20 for a file it can't read. The
+	 * sample's end as a loop, or with {@code once} silent past it; {@code even}: Granular's Even. −90 at least, −20 for a file it can't read. The
 	 * first call for a sample reads the file, not on the audio thread.
 	 */
 	public static double levelOf(final String name, final double position, final double seconds, final double width,
-			final boolean once) {
+			final boolean once, final float even) {
 		final Loudness l = loudnessOf(name);
-		return l == null ? -20 : l.levelOver(position, seconds, width, once);
+		return l == null ? -20 : l.levelOver(position, seconds, width, once, even);
 	}
 
 	/** Whether the samples folder has a file of that name. */

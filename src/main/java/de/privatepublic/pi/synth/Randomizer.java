@@ -44,6 +44,8 @@ public class Randomizer {
 	/** The rolls for the envelopes' Delay and One Shot and for Env 1
 	 * (envelopeTurns), a stream of their own for the same reason. */
 	private static Random TURNS = new Random();
+	/** The rolls for Granular's Even, a stream of their own like TURNS. */
+	private static Random LEVELLING = new Random();
 	private static volatile String lastArchetype = "";
 
 	/** Offline tools (tools.RandomReport): repeatable rolls from now on. */
@@ -51,6 +53,7 @@ public class Randomizer {
 		RANDOM = new Random(seed);
 		EXTRA = new Random(seed * 31 + 0x4D47L);
 		TURNS = new Random(seed * 31 + 0x4E56L);
+		LEVELLING = new Random(seed * 31 + 0x4556L);
 	}
 
 	/** The archetype of the last roll, for tools.RandomReport. */
@@ -83,6 +86,23 @@ public class Randomizer {
 			osc2 = P.OscillatorMode.OFF; // one engine alone
 		}
 		randomize(osc1, osc2);
+	}
+
+	/** Below this (dB, SampleLibrary.levelOf) a Granular starts in a quiet part of its sample. */
+	private static final double QUIET_PLACE = -22;
+
+	/** Granular's Even for what oscillator {@code i} + 1 was rolled: mostly on
+	 * where it reads a quiet part of its sample, a struck one's tail, now and
+	 * then elsewhere; rarely over a sample played once from a loud place,
+	 * which is meant to die away. */
+	private static float even(final String sample, final int i) {
+		final double level = SampleLibrary.levelOf(sample, P.VAL[P.GRAN1_POSITION + i],
+				1.5 * GranularOscillator.movement(P.VAL[P.GRAN1_MOVEMENT + i]),
+				GranularOscillator.widthMs(P.VAL[P.GRAN1_WIDTH + i]) / 1000, P.IS[P.GRAN1_ONCE + i], 0);
+		final boolean quiet = level < QUIET_PLACE;
+		final float roll = LEVELLING.nextFloat(), amount = LEVELLING.nextFloat(); // two a time, whatever the place
+		if (roll >= (quiet ? .85f : P.IS[P.GRAN1_ONCE + i] ? .1f : .25f)) return 0;
+		return quiet ? .65f + .35f * amount : .3f + .6f * amount;
 	}
 
 	/** An engine, weighted toward VA and Table; Granular, West and Modal about one roll in sixteen each. */
@@ -314,6 +334,7 @@ public class Randomizer {
 				// a pluck or a strike read forwards: now and then once, a note that ends
 				final boolean struck = archetype == Archetype.PLUCK || archetype == Archetype.KEYS;
 				P.setDirectly(P.GRAN1_ONCE + o, struck && P.VAL[P.GRAN1_MOVEMENT + o] > .5f && enable(.5f) ? 1 : 0);
+				P.setDirectly(P.GRAN1_EVEN + o, even(name, o));
 			}
 		}
 		PresetHandler.applySamples(samples);
