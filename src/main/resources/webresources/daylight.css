@@ -151,6 +151,15 @@
   color: var(--color);
   background: var(--on-fill);
 }
+/* …and Additive's pad / faders button: an outline, filled while the pad shows */
+.daylight .fui .oscblock.core > header .envview {
+  color: var(--on-fill);
+  border-color: var(--on-fill);
+}
+.daylight .fui .oscblock.core > header .envview.on {
+  color: var(--color);
+  background: var(--on-fill);
+}
 
 /* ---- off and idle: grey, not faded ---------------------------------------- */
 .daylight .tf.idle {
