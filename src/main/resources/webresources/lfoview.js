@@ -1,17 +1,20 @@
 // Each LFO over its Rate and Depth: one cycle of its shape, standing
-// still, and a dot on it where the LFO is now, up for up as a positive depth
-// moves pitch and cutoff (the shapes' names and glyphs). The synth sends
-// "/lfo/view=value,phase;value,phase" for the newest note at most 30 times a
-// second (ModView.lfos, P's meter timer), "fast" for an LFO too fast to
-// follow (the whole line turns bold), and nothing in silence (the line alone).
+// still, and a dot on it for every sounding note, where that voice's LFO is
+// now (each voice has its own), the newest note's bright, the others' tinted;
+// up for up as a positive depth moves pitch and cutoff (the shapes' names and
+// glyphs). The synth sends "/lfo/view=value,phase|value,phase...;..." (LFO 1's
+// notes; LFO 2's), the newest first, at most 30 times a second (ModView.lfos,
+// P's meter timer), "fast" where the newest note's is too fast to follow (the
+// whole line turns bold), and nothing in silence (the line alone).
 // No transition; a page not shown is left alone.
 
+import { noteDots } from "./modview.js";
 import { socket } from "./socket.js";
 
 // one cycle each, 0..100 wide, up = 0, as the engine runs them (LFO.java,
 // turned over): sine and triangle start at the bottom, the square goes from
 // the middle down. S&H has no cycle: random steps, while it runs the value
-// it holds now (flat).
+// the newest note holds now (flat; the others' dots stand at theirs).
 const SHAPES = [
 	"M0 100 C18.2 100 31.8 0 50 0 S81.8 100 100 100",
 	"M0 100 L50 0 L100 100",
@@ -27,7 +30,7 @@ export function initLfoView() {
 		el,
 		n: Number(el.dataset.lfo),
 		line: el.querySelector("path"),
-		dot: el.querySelector("i"),
+		dots: noteDots(el.querySelector("svg")),
 		page: el.closest(".page"),
 		shape: 0,
 		drawn: "",
@@ -55,18 +58,11 @@ export function initLfoView() {
 			if (v === b.last) continue;
 			if (v && b.page && !b.page.classList.contains("shown")) continue;
 			b.last = v;
-			const live = v.includes(",");
-			b.el.classList.toggle("on", live);
 			b.el.classList.toggle("fast", v === "fast");
-			if (!live) {
-				draw(b);
-				continue;
-			}
-			const [now, phase] = v.split(",").map(Number);
-			const y = Math.round(50 - now * 50);
-			draw(b, y);
-			b.dot.style.left = `${phase * 100}%`;
-			b.dot.style.top = `${y}%`;
+			const notes = v.includes(",") ? v.split("|").map((at) => at.split(",").map(Number)) : [];
+			const heights = notes.map(([now]) => Math.round(50 - now * 50));
+			draw(b, heights[0]);
+			b.dots(notes.map(([, phase], i) => [`${phase * 100}%`, `${heights[i]}%`]));
 		}
 	});
 }

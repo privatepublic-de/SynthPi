@@ -32,7 +32,7 @@
 // per module; the choice is remembered in this browser.
 
 import { socket } from "./socket.js";
-import { onEnvelope } from "./modview.js";
+import { noteDots, onEnvelope } from "./modview.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const STORE_KEY = "synthpi.envview";
@@ -92,14 +92,6 @@ class EnvGraph {
 			this.svg.appendChild(c);
 			return c;
 		});
-		// an element over the graph, not a circle in it: the Pi's browser draws a
-		// whole SVG again when something in it moves (three times the cost)
-		this.live = document.createElement("i");
-		this.live.className = "env-live";
-		onEnvelope(this.paths[0], el, (at) => {
-			this.at = at;
-			this.placeLive();
-		});
 		this.valueRow = document.createElement("div");
 		this.valueRow.className = "env-values";
 		this.valueEls = NAMES.map((n, i) => {
@@ -111,7 +103,15 @@ class EnvGraph {
 			this.valueRow.appendChild(s);
 			return s.querySelector("span");
 		});
-		el.append(this.svg, this.valueRow, this.live);
+		el.append(this.svg, this.valueRow);
+		// elements over the graph, not circles in it: the Pi's browser draws a
+		// whole SVG again when something in it moves (three times the cost)
+		this.placeDots = noteDots(this.valueRow);
+		this.at = [];
+		onEnvelope(this.paths[0], el, (at) => {
+			this.at = at;
+			this.placeLive();
+		});
 		// the module's faders for these parameters hide in graph view
 		const mod = el.closest(".mod");
 		for (const p of [...this.paths, el.dataset.delay]) mod.querySelector(`.tf[data-osc="${p}"]`)?.classList.add("env-fader");
@@ -214,16 +214,14 @@ class EnvGraph {
 		this.placeLive();
 	}
 
-	/** the dot of the running envelope, on the curve as last drawn (no
+	/** the dots of the sounding notes' envelopes, on the curve as last drawn (no
 	 * measuring: this runs thirty times a second) */
 	placeLive() {
-		const g = this.drawn, at = this.at;
-		const on = !!g && at !== undefined;
-		if (on !== this.liveOn) {
-			this.liveOn = on;
-			this.live.classList.toggle("on", on);
-		}
-		if (!on) return;
+		if (this.drawn) this.placeDots(this.at.map((at) => (at < 0 ? null : this.pointAt(at))));
+	}
+
+	pointAt(at) {
+		const g = this.drawn;
 		const [[xA], [xD, yS], [xR]] = g.pts;
 		const part = at % 1;
 		// decay and release are drawn as Q curves: x goes with t², what is left
@@ -238,8 +236,7 @@ class EnvGraph {
 			const from = this.loop ? xD : g.xE, level = this.loop ? (g.top + g.bot) / 2 : yS;
 			[x, y] = [from + part * (xR - from), g.bot - left * (g.bot - level)];
 		}
-		this.live.style.left = `${x.toFixed(1)}px`;
-		this.live.style.top = `${y.toFixed(1)}px`;
+		return [`${x.toFixed(1)}px`, `${y.toFixed(1)}px`];
 	}
 
 	/** repeat bars as in a score, |: and :|, round the loop; without their

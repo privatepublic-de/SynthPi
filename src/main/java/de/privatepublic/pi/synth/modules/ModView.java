@@ -633,23 +633,36 @@ public final class ModView {
 	/** each envelope by its Attack parameter, as AnalogSynthVoice.envPosition counts them */
 	private static final int[] ENVS = { P.AMP_ENV_A, P.FILTER1_ENV_A, P.FILTER2_ENV_A, P.MOD_ENV1_A, P.MOD_ENV2_A };
 
-	/** "/env/view=attack path:position;…": where the newest note's envelopes
-	 * are ({@link de.privatepublic.pi.synth.modules.mod.EnvADSR#viewPosition}), those at rest left out */
+	/** "/env/view=attack path:position:position…;…": where the envelopes of
+	 * every sounding voice are ({@link de.privatepublic.pi.synth.modules.mod.EnvADSR#viewPosition}):
+	 * the newest note's first (-1 at rest), then the others' that run, equal
+	 * ones once; an envelope at rest in every voice is left out */
 	public static String envelopes() {
 		final StringBuilder b = new StringBuilder("/env/view=");
 		try {
+			final AnalogSynth e = engine;
 			final AnalogSynthVoice v = ENABLED ? shownVoice() : null;
-			for (int i = 0; v != null && i < ENVS.length; i++) {
+			for (int i = 0; e != null && v != null && i < ENVS.length; i++) {
 				if (i == 1 && !P.IS[P.FILTER1_ON] || i == 2 && !P.IS[P.FILTER2_ON]) continue;
-				final float at = v.envPosition(i);
-				if (at < 0) continue;
+				final java.util.LinkedHashSet<String> all = new java.util.LinkedHashSet<>();
+				all.add(envNow(v, i));
+				for (int n = 0; n < P.POLYPHONY_MAX; n++) {
+					final AnalogSynthVoice o = e.soundingVoice(n);
+					if (o != null && o != v && o.envPosition(i) >= 0) all.add(envNow(o, i));
+				}
+				if (all.size() == 1 && all.contains("-1")) continue;
 				if (b.charAt(b.length() - 1) != '=') b.append(';');
-				b.append(P.OSC_PATH[ENVS[i]]).append(':').append(Math.round(at * 100) / 100f);
+				b.append(P.OSC_PATH[ENVS[i]]).append(':').append(String.join(":", all));
 			}
 		} catch (RuntimeException e) {
 			return failed("/env/view=\n", e);
 		}
 		return b.append('\n').toString();
+	}
+
+	private static String envNow(final AnalogSynthVoice v, final int env) {
+		final float at = v.envPosition(env);
+		return at < 0 ? "-1" : String.valueOf(Math.round(at * 100) / 100f);
 	}
 
 	/** "/gran/view=osc1;osc2": the newest note's grains on each Granular
@@ -694,23 +707,37 @@ public final class ModView {
 		}
 	}
 
-	/** "/lfo/view=v1,p1;v2,p2": the newest note's LFO 1 and 2 as their waves are
-	 * now (-1..1, before Depth) and how much of the cycle is over (0..1),
-	 * "fast" for one faster than {@link #FAST_HZ} (it would only alias), nothing in silence (the LFO module's header, lfoview.js).
+	/** "/lfo/view=v,p|v,p...;v,p|...": LFO 1's and LFO 2's of every sounding
+	 * voice, the newest note's first, then the others' (each voice runs its
+	 * own): the wave now (-1..1, before Depth) and how much of the cycle is
+	 * over (0..1). Voices in step (Unison, Sync) are one entry. "fast" where
+	 * the newest note's is faster than {@link #FAST_HZ} (it would only alias),
+	 * nothing in silence (the LFO module's display, lfoview.js).
 	 * Turned over: pitch and cutoff take 1 - lfo, so a positive depth moves them
 	 * the way the shapes are named (Down falls) and drawn. */
 	public static String lfos() {
 		try {
+			final AnalogSynth e = engine;
 			final AnalogSynthVoice v = ENABLED ? shownVoice() : null;
-			if (v == null) return "/lfo/view=\n";
-			return "/lfo/view=" + lfoNow(v.lfo(1)) + ";" + lfoNow(v.lfo(2)) + "\n";
+			if (e == null || v == null) return "/lfo/view=\n";
+			return "/lfo/view=" + lfoNow(e, v, 1) + ";" + lfoNow(e, v, 2) + "\n";
 		} catch (RuntimeException e) {
 			return failed("/lfo/view=\n", e);
 		}
 	}
 
+	private static String lfoNow(final AnalogSynth e, final AnalogSynthVoice newest, final int n) {
+		if (newest.lfo(n).viewHz() > FAST_HZ) return "fast";
+		final java.util.LinkedHashSet<String> all = new java.util.LinkedHashSet<>();
+		all.add(lfoNow(newest.lfo(n)));
+		for (int i = 0; i < P.POLYPHONY_MAX; i++) {
+			final AnalogSynthVoice v = e.soundingVoice(i);
+			if (v != null && v != newest && v.lfo(n).viewHz() <= FAST_HZ) all.add(lfoNow(v.lfo(n)));
+		}
+		return String.join("|", all);
+	}
+
 	private static String lfoNow(final LFO lfo) {
-		if (lfo.viewHz() > FAST_HZ) return "fast";
 		final float v = -lfo.bufferedValueAt(0);
 		return Math.round((v > 1 ? 1 : v < -1 ? -1 : v) * 50) / 50f + "," + Math.round(lfo.viewPhase() * 100) / 100f;
 	}

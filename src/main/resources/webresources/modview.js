@@ -38,7 +38,29 @@ export function onLive(path, el, fn) {
 	add(path, { el, follow: fn });
 }
 
-/** an envelope graph: fn(position, or undefined at rest). The position counts
+/** the dots on a display that say where each sounding note is on it (the
+ * envelope graphs, the LFO's shape), laid over it right after the element
+ * `under`: returns place([[left, top], ...]), CSS lengths, the newest note's
+ * first (bright and on top, the others' tinted), null for one not to show. */
+export function noteDots(under) {
+	const dots = [];
+	return (points) => {
+		while (dots.length < points.length) {
+			const dot = document.createElement("i");
+			dot.className = dots.length ? "note-dot other" : "note-dot";
+			under.after(dot); // under those made before
+			dots.push(dot);
+		}
+		dots.forEach((dot, i) => {
+			const at = points[i];
+			if (dot.hidden !== !at) dot.hidden = !at;
+			if (at) [dot.style.left, dot.style.top] = at;
+		});
+	};
+}
+
+/** an envelope graph: fn(positions), the newest note's first (-1 at rest),
+ * then the other sounding notes', none if all are at rest. A position counts
  * the stages: 0..1 attack, 1..2 decay, 3 sustain, 4..5 release, 5..6 the Delay
  * before the attack, the part after
  * the point being the time gone in it (EnvADSR.viewPosition) */
@@ -83,6 +105,7 @@ class View {
 }
 
 const follow = (c, v) => c.follow(v?.[0]);
+const followAll = (c, v) => c.follow(v ?? []);
 
 /** faders and pads show no live position: only displays follow it */
 function drawMark(c, v) {
@@ -119,7 +142,7 @@ export function initModView() {
 		add(el.dataset.y, { ...parts, axis: "y" });
 	});
 
-	const views = [new View("/mod/view", drawMark), new View("/mod/range", drawRange), new View("/env/view", follow, envelopes)];
+	const views = [new View("/mod/view", drawMark), new View("/mod/range", drawRange), new View("/env/view", followAll, envelopes)];
 	const shown = new Set(document.querySelectorAll(".page.shown"));
 	const watch = new MutationObserver((changes) => {
 		for (const { target } of changes) {

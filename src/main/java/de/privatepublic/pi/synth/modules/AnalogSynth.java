@@ -324,6 +324,12 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		return shown;
 	}
 
+	/** for the display only (ModView): voice i of {@link P#POLYPHONY_MAX} while it sounds, else null */
+	AnalogSynthVoice soundingVoice(final int i) {
+		final AnalogSynthVoice v = voices[i];
+		return v.isActive() ? v : null;
+	}
+
 	/** All Sound Off: set from any thread, handled at the start of the next {@link #process}. */
 	private volatile boolean soundOffRequested = false;
 	/** Length of the All Sound Off output fade. 40 ms: voices are killed in 15 ms;
