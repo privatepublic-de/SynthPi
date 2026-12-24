@@ -1049,7 +1049,7 @@ body:not(.same-engine) .both {
   display: none;
 }
 /* the Sub: three faders in the extra's two columns (layout.js inner), apart
-   like Additive's four; "−1 Oct" fits its ~39 px cap a size smaller */
+   like Additive's four; their values a size smaller */
 .mod.oscblock > .side.inner {
   column-gap: 3px;
   padding-left: 2px;
@@ -1058,6 +1058,14 @@ body:not(.same-engine) .both {
 .mod.oscblock > .side.inner .tf-cap {
   font-size: 12px;
   letter-spacing: -0.3px;
+}
+/* and the Sub's caps apart as Voice's and Mix's are, 6 px with the columns'
+   gap; the names keep the columns' width */
+.mod.oscblock > .side[data-mod^="sub"] {
+  --tf-w: min(42px, 100% - 2 * var(--tf-cap) - 3px);
+}
+.mod.oscblock > .side[data-mod^="sub"] .tf[data-osc$="/divide"] .tf-cap {
+  font-size: 11px; /* "−1 Oct" */
 }
 /* Granular's Sample: its switches' column is too narrow for "Key Follow" */
 .mod.oscblock > .side.inner .sw-name {
@@ -1446,6 +1454,27 @@ body.notestrip-open .page[data-page="fx"] .mod {
 }
 .tf.narrow .tf-cap {
   letter-spacing: -0.4px; /* "+100" */
+}
+/* Voice and Mix: two faders in a column and a half, where a full-width cap
+   touches its neighbour and the panel's edge. The cap keeps clear by 3 px on
+   either side; the column, so the name and the touch area, stays as wide */
+.mod[data-mod="glide"],
+.mod[data-mod="oscmix"] {
+  --tf-w: min(42px, 100% - 2 * var(--tf-cap) - 6px);
+}
+.mod[data-mod="glide"] .tf-cap,
+.mod[data-mod="oscmix"] .tf-cap {
+  font-size: 12px;
+  letter-spacing: -0.3px;
+}
+/* a ghost has no cap: its outline as wide as one, for "Needs Unison" */
+body:not([data-unison="on"]) .mod[data-mod="glide"] .unison-only {
+  --tf-w: calc(100% - 6px);
+  --tf-cap: 0px;
+}
+/* "100 ms" */
+.mod[data-mod="glide"] .tf[data-osc="/osc/gliderate"] .tf-cap {
+  font-size: 11px;
 }
 .tf-fill {
   position: absolute;
