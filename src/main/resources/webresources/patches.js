@@ -16,6 +16,7 @@ import * as modal from "./modal.js";
 import { isKiosk } from "./kiosk.js";
 import { initOnScreenKeyboard } from "./osk.js";
 import { ENGINES_SHOWN, OSC_ENGINES, ENGINE_PATHS, modeKeyOf } from "./layout.js";
+import { engineGlyph } from "./controls.js";
 import { InitPicker } from "./initpicker.js";
 import { BankGrid, FACTORY_BANKS, USER_BANKS, isUserBank, onNumbering, parsePlace, setFromZero, slotLabel } from "./banks.js";
 
@@ -163,7 +164,7 @@ class Patches {
 		onClick("patch-prev", () => this.step(-1));
 		onClick("patch-next", () => this.step(1));
 		// Randomize rolls any engines; its second part keeps them: a tile
-		// per engine in its colour, one when both oscillators share it
+		// per engine, its drawing in its colour, one when both oscillators share it
 		let engineName = OSC_ENGINES[0].name;
 		const roll = async (engineOnly) => {
 			if (this.warnRandomize) {
@@ -181,9 +182,9 @@ class Patches {
 		if (engineBtn) {
 			const name = socket.batched(() => {
 				const keys = [1, 2].map((n) => modeKeyOf(socket.value(ENGINE_PATHS[n]) ?? 0));
-				const engines = [...new Set(keys)].map((k) => OSC_ENGINES.find((e) => e.key === k));
+				const engines = [...new Set(keys)].map((k) => ENGINES_SHOWN.find((e) => e.key === k));
 				engineName = engines.map((e) => e.name).join(" + ");
-				engineBtn.innerHTML = engines.map((e) => `<span class="tile" data-engine="${e.key}">${e.name}</span>`).join("");
+				engineBtn.innerHTML = engines.map((e) => `<span class="tile" data-engine="${e.key}">${engineGlyph(e.glyph)}</span>`).join("");
 				engineBtn.title = `A random patch with the same engines: ${engineName}`;
 				engineBtn.setAttribute("aria-label", `Randomize within ${engineName}`);
 			});

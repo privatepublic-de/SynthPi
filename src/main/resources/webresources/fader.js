@@ -8,7 +8,7 @@
 // graphs, scopes.
 
 import { socket, formatLabel } from "./socket.js";
-import { Toggle, Select, GLYPHS } from "./controls.js";
+import { Toggle, Select, GLYPHS, engineGlyph } from "./controls.js";
 import { initPatches } from "./patches.js";
 import { initSettings } from "./settings.js";
 import { initTempo } from "./tempo.js";
@@ -106,10 +106,6 @@ for (const t of ["pointerdown", "pointermove", "pointerup", "pointercancel"]) {
 	window.addEventListener(t, touchSeen, true);
 }
 
-
-/** an engine's drawing (layout.js ENGINES_SHOWN), for its row in the
- * drop-down and before its name in the block's header */
-const engineGlyph = (d) => `<svg viewBox="0 0 32 18" aria-hidden="true"><path d="${d}"/></svg>`;
 
 /** Shapes a glyph fader's cap draws for the synth's value names, by the
  * fader's set (layout.js glyphs): Granular's grain windows, one grain each,

@@ -2582,12 +2582,11 @@ body.desk #patchlistwindow[data-view="banks"] {
 }
 
 /* Randomize and its engine roll: one button shape, two parts. The second
-   keeps the loaded sound's engines: a tile per engine, tinted in its colour
-   (one when both oscillators share it), the way engines are coloured
-   everywhere. It sits left, beside List / Banks, the free space right of it:
-   its width changes with the engines and Back comes and goes, and neither
-   may move a button (Randomize is tapped again and again). Granular +
-   Additive, the widest pair, still leaves a gap before Back on the Pi. */
+   keeps the loaded sound's engines: a tile per engine, its drawing on a tint
+   of its colour, one wide tile when both oscillators share it. Always the
+   same width, whatever the engines: it is tapped again and again. It sits
+   left, beside List / Banks, the free space right of it, so Back, which
+   comes and goes, moves no button. */
 .fui .modal-header .randgroup {
   display: flex;
   margin: 0 auto 0 12px;
@@ -2606,6 +2605,7 @@ body.desk #patchlistwindow[data-view="banks"] {
 }
 .fui .randgroup #btn-random-engine {
   display: flex;
+  width: 92px;
   padding: 0;
   border-left: 1px solid var(--line);
 }
@@ -2613,12 +2613,22 @@ body.desk #patchlistwindow[data-view="banks"] {
    inside a button */
 .fui #btn-random-engine .tile {
   display: flex;
+  flex: 1;
   align-items: center;
+  justify-content: center;
   height: 100%;
   box-sizing: border-box;
-  padding: 0 9px;
-  color: var(--eng);
   background: color-mix(in srgb, var(--eng) 20%, transparent);
+}
+.fui #btn-random-engine svg {
+  flex: none;
+  width: 28px;
+  height: 16px;
+  fill: none;
+  stroke: var(--eng);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .fui #btn-random-engine .tile + .tile {
   box-shadow: inset 1px 0 0 color-mix(in srgb, var(--eng) 45%, transparent);
