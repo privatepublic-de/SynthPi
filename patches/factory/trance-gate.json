@@ -7,7 +7,7 @@
   "hint": "hold chords: the clock chops them into a 16-step gate; the wheel opens the filter and lets the gaps ring",
   "showcases": "Turing machine as a 16-step volume gate on the clock, Ensemble chorus, filter sweep synced to 2 bars",
   "origin": "Clockwork pilot 2026-12-19",
-  "version": 27,
+  "version": 28,
   "date": 1797689084191,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -291,6 +291,16 @@
     {"index": 467, "val": 0.0, "path": "/osc/unison"},
     {"index": 468, "val": 0.5, "path": "/osc/unison/detune"},
     {"index": 469, "val": 0.733603, "path": "/osc/1/level"},
-    {"index": 470, "val": 0.733603, "path": "/osc/2/level"}
+    {"index": 470, "val": 0.733603, "path": "/osc/2/level"},
+    {"index": 471, "val": 0.0, "path": "/filter/1/env/delay"},
+    {"index": 472, "val": 0.0, "path": "/filter/2/env/delay"},
+    {"index": 473, "val": 0.0, "path": "/mod/env/delay"},
+    {"index": 474, "val": 0.0, "path": "/mod/env/2/delay"},
+    {"index": 475, "val": 0.0, "path": "/filter/1/env/oneshot"},
+    {"index": 476, "val": 0.0, "path": "/filter/2/env/oneshot"},
+    {"index": 477, "val": 0.0, "path": "/mod/env/oneshot"},
+    {"index": 478, "val": 0.0, "path": "/mod/env/2/oneshot"},
+    {"index": 479, "val": 0.0, "path": "/osc/1/gran/even"},
+    {"index": 480, "val": 0.0, "path": "/osc/2/gran/even"}
   ]
 }

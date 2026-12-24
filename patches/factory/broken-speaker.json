@@ -6,7 +6,7 @@
   "hint": "stabs and short chords, velocity = how hard it breaks; the wheel detunes the damage",
   "showcases": "crushed bits and a Scan wave, LFO 1 at audio rate as FM, its depth from a velocity envelope; band-pass and drive",
   "origin": "AI wild: Broken Speaker",
-  "version": 27,
+  "version": 28,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -290,6 +290,16 @@
     {"index": 467, "val": 0.0, "path": "/osc/unison"},
     {"index": 468, "val": 0.5, "path": "/osc/unison/detune"},
     {"index": 469, "val": 0.758061, "path": "/osc/1/level"},
-    {"index": 470, "val": 0.701614, "path": "/osc/2/level"}
+    {"index": 470, "val": 0.701614, "path": "/osc/2/level"},
+    {"index": 471, "val": 0.0, "path": "/filter/1/env/delay"},
+    {"index": 472, "val": 0.0, "path": "/filter/2/env/delay"},
+    {"index": 473, "val": 0.0, "path": "/mod/env/delay"},
+    {"index": 474, "val": 0.0, "path": "/mod/env/2/delay"},
+    {"index": 475, "val": 0.0, "path": "/filter/1/env/oneshot"},
+    {"index": 476, "val": 0.0, "path": "/filter/2/env/oneshot"},
+    {"index": 477, "val": 0.0, "path": "/mod/env/oneshot"},
+    {"index": 478, "val": 0.0, "path": "/mod/env/2/oneshot"},
+    {"index": 479, "val": 0.0, "path": "/osc/1/gran/even"},
+    {"index": 480, "val": 0.0, "path": "/osc/2/gran/even"}
   ]
 }

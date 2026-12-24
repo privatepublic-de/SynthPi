@@ -4,7 +4,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * A sample ready for the Granular engine: mono, at the engine's rate, its
- * level normalised (peak 1, no DC), and in {@link #LEVELS} octave levels
+ * level normalised (no DC, peak 1 times its {@link Loudness#boost}), and in {@link #LEVELS} octave levels
  * against aliasing when it is played higher. Level k is level k−1 low-passed
  * and kept at half its rate (pass band to 0.37 of the new rate, −80 dB from
  * 0.53), so it is half as long as level k−1 (all levels together take twice the
@@ -36,8 +36,10 @@ public final class Sample {
 	public final int[] length;
 	/** The levels, each padded with the guards. */
 	public final float[][] level;
-	/** {@link #OUTLINE_BINS} pairs of min, max over level 0, for the picture. */
+	/** {@link #OUTLINE_BINS} pairs of min, max over level 0 at peak 1, for the picture. */
 	public final float[] outline;
+	/** Its gain, and how loud it is where. */
+	public final Loudness loudness;
 	/** Length of the sample in seconds. */
 	public final float seconds;
 	/** The file held more than the length limit and was cut. */
@@ -45,13 +47,14 @@ public final class Sample {
 	/** Different for every sample built: a cheap "has it changed" check. */
 	public final int id = IDS.incrementAndGet();
 
-	Sample(String name, int rootNote, float sampleRate, float[][] level, int[] length, float[] outline, boolean truncated) {
+	Sample(String name, int rootNote, float sampleRate, float[][] level, int[] length, float[] outline, Loudness loudness, boolean truncated) {
 		this.name = name;
 		this.rootNote = rootNote;
 		this.sampleRate = sampleRate;
 		this.level = level;
 		this.length = length;
 		this.outline = outline;
+		this.loudness = loudness;
 		this.truncated = truncated;
 		this.seconds = length[0] / sampleRate;
 	}

@@ -2,7 +2,8 @@ package de.privatepublic.pi.synth.sample;
 
 /**
  * Turns decoded audio into a {@link Sample}: resampled to the engine rate
- * (windowed sinc), DC removed, peak normalised, octave levels, outline.
+ * (windowed sinc), DC removed, peak normalised, raised to
+ * the samples' common loudness ({@link Loudness}), octave levels, outline.
  * Pure and off the audio thread; a 60 s file takes well under a second on a
  * Mac. Offline tools use it as the synth does.
  */
@@ -25,6 +26,9 @@ public final class SampleBuilder {
 			x = x.clone();
 		}
 		normalise(x);
+		final float[] outline = outline(x); // the picture shows it at peak 1
+		final Loudness loudness = Loudness.of(d);
+		for (int i = 0; i < x.length; i++) x[i] *= loudness.boost;
 		final float[][] level = new float[Sample.LEVELS][];
 		final int[] length = new int[Sample.LEVELS];
 		float[] cur = x;
@@ -33,7 +37,7 @@ public final class SampleBuilder {
 			length[k] = cur.length;
 			level[k] = padded(cur);
 		}
-		return new Sample(name, d.rootNote(), engineRate, level, length, outline(x), d.truncated());
+		return new Sample(name, d.rootNote(), engineRate, level, length, outline, loudness, d.truncated());
 	}
 
 	/** Subtracts the mean, then scales the peak to 1 (silence stays silent). */

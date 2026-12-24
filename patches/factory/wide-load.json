@@ -7,7 +7,7 @@
   "hint": "one huge note at a time, simple lines; pressure adds vibrato, the wheel drives it over",
   "showcases": "Mono Unison 7 across the stereo field, Drift, the wheel on Overdrive",
   "origin": "Unison batch 2026-12-22: Wide Load",
-  "version": 27,
+  "version": 28,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -291,6 +291,16 @@
     {"index": 467, "val": 0.857143, "path": "/osc/unison"},
     {"index": 468, "val": 0.648074, "path": "/osc/unison/detune"},
     {"index": 469, "val": 0.758716, "path": "/osc/1/level"},
-    {"index": 470, "val": 0.700478, "path": "/osc/2/level"}
+    {"index": 470, "val": 0.700478, "path": "/osc/2/level"},
+    {"index": 471, "val": 0.0, "path": "/filter/1/env/delay"},
+    {"index": 472, "val": 0.0, "path": "/filter/2/env/delay"},
+    {"index": 473, "val": 0.0, "path": "/mod/env/delay"},
+    {"index": 474, "val": 0.0, "path": "/mod/env/2/delay"},
+    {"index": 475, "val": 0.0, "path": "/filter/1/env/oneshot"},
+    {"index": 476, "val": 0.0, "path": "/filter/2/env/oneshot"},
+    {"index": 477, "val": 0.0, "path": "/mod/env/oneshot"},
+    {"index": 478, "val": 0.0, "path": "/mod/env/2/oneshot"},
+    {"index": 479, "val": 0.0, "path": "/osc/1/gran/even"},
+    {"index": 480, "val": 0.0, "path": "/osc/2/gran/even"}
   ]
 }

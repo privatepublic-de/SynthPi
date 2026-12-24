@@ -7,7 +7,7 @@
   "hint": "mono lines with slides: a voice saying 'ya' over a synced saw; the wheel opens the mouth and the sync, pressure screams",
   "showcases": "Table Vowels on OSC 1 under a VA saw hard-synced to it a fifth up; wheel moves the vowel and the sync pitch",
   "origin": "Two Engines pilot 2026-12-19",
-  "version": 27,
+  "version": 28,
   "date": 1797694319127,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -291,6 +291,16 @@
     {"index": 467, "val": 0.0, "path": "/osc/unison"},
     {"index": 468, "val": 0.5, "path": "/osc/unison/detune"},
     {"index": 469, "val": 0.956713, "path": "/osc/1/level"},
-    {"index": 470, "val": 0.84647, "path": "/osc/2/level"}
+    {"index": 470, "val": 0.84647, "path": "/osc/2/level"},
+    {"index": 471, "val": 0.0, "path": "/filter/1/env/delay"},
+    {"index": 472, "val": 0.0, "path": "/filter/2/env/delay"},
+    {"index": 473, "val": 0.0, "path": "/mod/env/delay"},
+    {"index": 474, "val": 0.0, "path": "/mod/env/2/delay"},
+    {"index": 475, "val": 0.0, "path": "/filter/1/env/oneshot"},
+    {"index": 476, "val": 0.0, "path": "/filter/2/env/oneshot"},
+    {"index": 477, "val": 0.0, "path": "/mod/env/oneshot"},
+    {"index": 478, "val": 0.0, "path": "/mod/env/2/oneshot"},
+    {"index": 479, "val": 0.0, "path": "/osc/1/gran/even"},
+    {"index": 480, "val": 0.0, "path": "/osc/2/gran/even"}
   ]
 }

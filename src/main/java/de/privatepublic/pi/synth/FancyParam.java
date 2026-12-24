@@ -156,6 +156,7 @@ public class FancyParam {
 			NAME[P.GRAN1_ROOT + o] = g + "Root";
 			NAME[P.GRAN1_KEY + o] = g + "Key Follow";
 			NAME[P.GRAN1_ONCE + o] = g + "Once";
+			NAME[P.GRAN1_EVEN + o] = g + "Even";
 		}
 		
 		// modulation
@@ -637,6 +638,8 @@ public class FancyParam {
 		}
 		case P.GRAN1_POSITION:
 		case P.GRAN2_POSITION:
+		case P.GRAN1_EVEN:
+		case P.GRAN2_EVEN:
 			result = FORMAT_INT.format(Math.round(value * 100)) + " %";
 			break;
 		case P.WEST1_RATIO:

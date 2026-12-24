@@ -330,7 +330,7 @@ public class P {
 	public static final int SLOT2_DEPTH = 398;
 
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 479;
+	public static final int PARAM_STORE_SIZE = 481;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -1162,6 +1162,11 @@ public class P {
 	public static final int FILTER2_ENV_ONESHOT = 476;
 	public static final int MOD_ENV1_ONESHOT = 477;
 	public static final int MOD_ENV2_ONESHOT = 478;
+	/** Granular's Even: how far each grain is raised to the level of the
+	 * sample's loudest stretch (sample.Loudness.evenGain), at most +24 dB;
+	 * 0 = as recorded, as in older patches. */
+	public static final int GRAN1_EVEN = 479;
+	public static final int GRAN2_EVEN = 480;
 	/** the outermost unison voices at full Detune, in cents either way */
 	private static final float UNISON_CENTS = 50f;
 
@@ -1498,6 +1503,8 @@ public class P {
 		OSC_PATH[GRAN2_KEY] = "/osc/2/gran/key";
 		OSC_PATH[GRAN1_ONCE] = "/osc/1/gran/once";
 		OSC_PATH[GRAN2_ONCE] = "/osc/2/gran/once";
+		OSC_PATH[GRAN1_EVEN] = "/osc/1/gran/even";
+		OSC_PATH[GRAN2_EVEN] = "/osc/2/gran/even";
 
 		// LFO 2
 		OSC_PATH[LFO2_RATE] = "/mod/2/rate";

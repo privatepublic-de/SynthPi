@@ -1046,6 +1046,12 @@ body:not(.same-engine) .both {
   font-size: 12px;
   letter-spacing: -0.3px;
 }
+/* Granular's Sample: its switches' column is too narrow for "Key Follow" */
+.mod.oscblock > .side.inner .sw-name {
+  white-space: normal;
+  text-align: center;
+  line-height: 1.1;
+}
 /* Granular's sample (layout.js granOsc, samples.js): the display is its
    button, the name a chip in its top right corner, over the sample's end,
    usually its quiet tail (the left one hid a pluck's attack). On the selected block a tap opens the list; on the other it selects

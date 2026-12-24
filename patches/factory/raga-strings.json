@@ -6,7 +6,7 @@
   "hint": "single-note melodies; the wheel scatters flecks of the ringing strings around them",
   "showcases": "the sitar pluck once, a frozen sitar ring as sparse sprayed grains behind it, swelled in by the wheel",
   "origin": "Granular pilot 1 (2026-12-17/18), the user's version",
-  "version": 27,
+  "version": 28,
   "date": 1797548999906,
   "samples": ["Sitar.wav", "Sitar.wav"],
   "params": [
@@ -290,7 +290,17 @@
     {"index": 466, "val": 0.5},
     {"index": 467, "val": 0.0, "path": "/osc/unison"},
     {"index": 468, "val": 0.5, "path": "/osc/unison/detune"},
-    {"index": 469, "val": 0.762724, "path": "/osc/1/level"},
-    {"index": 470, "val": 0.70593, "path": "/osc/2/level"}
+    {"index": 469, "val": 0.654157, "path": "/osc/1/level"},
+    {"index": 470, "val": 0.605447, "path": "/osc/2/level"},
+    {"index": 471, "val": 0.0, "path": "/filter/1/env/delay"},
+    {"index": 472, "val": 0.0, "path": "/filter/2/env/delay"},
+    {"index": 473, "val": 0.0, "path": "/mod/env/delay"},
+    {"index": 474, "val": 0.0, "path": "/mod/env/2/delay"},
+    {"index": 475, "val": 0.0, "path": "/filter/1/env/oneshot"},
+    {"index": 476, "val": 0.0, "path": "/filter/2/env/oneshot"},
+    {"index": 477, "val": 0.0, "path": "/mod/env/oneshot"},
+    {"index": 478, "val": 0.0, "path": "/mod/env/2/oneshot"},
+    {"index": 479, "val": 0.0, "path": "/osc/1/gran/even"},
+    {"index": 480, "val": 0.0, "path": "/osc/2/gran/even"}
   ]
 }

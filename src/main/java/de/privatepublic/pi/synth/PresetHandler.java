@@ -1,5 +1,6 @@
 package de.privatepublic.pi.synth;
 
+import de.privatepublic.pi.synth.modules.osc.ModalOscillator;
 import de.privatepublic.pi.synth.sample.SampleLibrary;
 import de.privatepublic.pi.synth.modules.osc.AdditiveOscillator;
 import de.privatepublic.pi.synth.modules.osc.Contour;
@@ -247,16 +248,20 @@ public class PresetHandler {
 	 *   <li>27 — a level per oscillator instead of the mix and Gain, and the VA
 	 *       subs' levels on the same law, no longer times Gain
 	 *       ({@link OscLevels#from26}).</li>
+	 *   <li>28 — Granular's samples are matched in loudness (sample.Loudness):
+	 *       the quieter ones play up to 12 dB louder. Older loads get the
+	 *       oscillator's level that much lower ({@link #sampleBoostFrom27}).</li>
 	 * </ul>
 	 */
-	public static final int CURRENT_PATCH_VERSION = 27;
+	public static final int CURRENT_PATCH_VERSION = 28;
 
 	/** What the last format 23 conversion did (the load's notice, the audit). */
 	public static volatile GridSlots.Report lastMigration = null;
 
 	/** Brings a patch's assembled parameter values (defaults + its own) from
-	 * {@code version} up to {@link #CURRENT_PATCH_VERSION}. */
-	static void migrate(final float[] v, final int version) {
+	 * {@code version} up to {@link #CURRENT_PATCH_VERSION}; {@code samples}:
+	 * the patch's, by file name. */
+	static void migrate(final float[] v, final int version, final String[] samples) {
 		// v1 → v2 expanded OSC_MODE from 3 modes to 4 (BLEP appended). v2 → v3
 		// reordered to put BLEP first and renamed VIRTUAL_ANALOG → WAVETABLE.
 		// v1 patches walk both steps in order.
@@ -389,6 +394,47 @@ public class PresetHandler {
 		if (version < 27) {
 			OscLevels.from26(v);
 		}
+		if (version < 28) {
+			sampleBoostFrom27(v, samples);
+		}
+	}
+
+	/**
+	 * Version 27 → 28: a Granular's sample is raised by its boost, so its
+	 * level goes down by as much. Where OSC 2 hears OSC 1's Granular, what it
+	 * hears keeps its strength too: under Ringmod (plain · (1 − r) + ring · r)
+	 * by r and OSC 2's level together, as Modal's exciter by OSC 2's level,
+	 * as West's modulator by the Index (its square law; only about right,
+	 * the modulator is clamped, and West's AM, which hears it too, gets
+	 * stronger). Not kept: the reach of slots on these (Level 1 / 2,
+	 * Ringmod), and a crossfade slot (OSC 1·2) between two samples raised
+	 * differently.
+	 */
+	private static void sampleBoostFrom27(final float[] v, final String[] samples) {
+		final P.OscillatorMode osc1 = P.selectedOscillatorMode(v[P.OSC_MODE]), osc2 = P.selectedOscillatorMode(v[P.OSC2_MODE]);
+		if (osc2 == P.OscillatorMode.GRANULAR) {
+			v[P.OSC2_LEVEL] *= quarter(1 / SampleLibrary.boostOf(samples[1]));
+		}
+		if (osc1 != P.OscillatorMode.GRANULAR) return;
+		final float boost = SampleLibrary.boostOf(samples[0]);
+		v[P.OSC1_LEVEL] *= quarter(1 / boost);
+		if (osc2 == P.OscillatorMode.MODAL && Math.round(v[P.MODAL2_EXCITER] * ModalOscillator.EXT) == ModalOscillator.EXT) {
+			v[P.OSC2_LEVEL] *= quarter(1 / boost);
+		}
+		if (osc2 == P.OscillatorMode.WEST && v[P.WEST2_MODSRC] > 0) {
+			v[P.WEST2_INDEX] *= (float) Math.sqrt(1 / boost);
+		}
+		final float ring = Math.max(0, Math.min(1, v[P.OSC2_AM]));
+		final float parts = ring + boost * (1 - ring);
+		if (ring > 0) {
+			v[P.OSC2_AM] = ring / parts;
+			v[P.OSC2_LEVEL] *= quarter(parts / boost);
+		}
+	}
+
+	/** A gain as a factor of a level's fader (v⁴). */
+	private static float quarter(final float gain) {
+		return (float) Math.sqrt(Math.sqrt(gain));
 	}
 
 	/** After a load: says so on the patch button when routings didn't fit into the slots. */
@@ -1146,7 +1192,7 @@ public class PresetHandler {
 			}
 		}
 		// migrations work on the final assembled state
-		migrate(v, patch.version);
+		migrate(v, patch.version, patch.samples);
 		return v;
 	}
 
@@ -2087,7 +2133,7 @@ public class PresetHandler {
 			}
 			// Same migration chain as loadPatchWithId — a recent.json written
 			// by an older build must land on the same sound.
-			migrate(v, patchVersion);
+			migrate(v, patchVersion, samplesOf(patch));
 			final String name = patch.getString(K.PATCH_NAME.key());
 			final String id = patch.optString(K.UI_LOADED_ID.key(), null);
 			// edited before the restart: compare with the patch as stored

@@ -37,6 +37,12 @@ import de.privatepublic.pi.synth.util.Seeds;
  * Sync has something to follow; as OSC 2, Sync is hard sync: at each of
  * OSC 1's cycles every grain reads from its start again while its window
  * runs on.
+ * <p>
+ * Samples come at about one loudness (sample.Loudness). Even levels the
+ * grains within one: each is raised by how much quieter its stretch of the
+ * sample is than the loudest, so the tail of a struck sample plays as loud
+ * as its attack.
+ * <p>
  * A sample swap never cuts a grain: each keeps reading the sample it started
  * in.
  * <p>
@@ -167,7 +173,7 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 		}
 	}
 
-	/** Level of the grain sum at overlap 1 (a sample is normalised to peak 1). */
+	/** Level of the grain sum at overlap 1 (a sample is normalised to peak 1, then raised to the bundled Voice's loudness). */
 	private static final float GAIN = 2.5f;
 	/** The sum is scaled by overlap^−OVERLAP_LAW: ½ would keep grains that
 	 * read at random phases level, 1 grains that read in step (the key at
@@ -191,7 +197,7 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 	private final int osc;
 
 	// the parameters and matrix depths of this oscillator
-	private final int positionIx, widthIx, windowIx, densityIx, movementIx, sprayIx, rootIx, keyIx, onceIx;
+	private final int positionIx, widthIx, windowIx, densityIx, movementIx, sprayIx, rootIx, keyIx, onceIx, evenIx;
 
 	// the grains: parallel arrays, preallocated
 	private final boolean[] gOn = new boolean[GRAINS];
@@ -203,6 +209,8 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 	private final float[] gScale = new float[GRAINS];
 	private final float[] gPh = new float[GRAINS];
 	private final float[] gPhInc = new float[GRAINS];
+	/** Even's gain, 1 with it off */
+	private final float[] gAmp = new float[GRAINS];
 	/** samples until the grain that takes this slot starts: the grain fades out before it */
 	private final float[] gLeft = new float[GRAINS];
 	/** Where OSC 2's sync sends a grain's read back to: its start, at the phase of a cycle's start. */
@@ -216,6 +224,7 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 	private final float[] nFrac = new float[GRAINS];
 	private final float[] nScale = new float[GRAINS];
 	private final float[] nPhInc = new float[GRAINS];
+	private final float[] nAmp = new float[GRAINS];
 	private final float[] nLeft = new float[GRAINS];
 	private final float[] nRestart = new float[GRAINS];
 	// per buffer: each sample's read step, the grain sum, the sum after a sync
@@ -250,6 +259,7 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 		rootIx = one ? P.GRAN1_ROOT : P.GRAN2_ROOT;
 		keyIx = one ? P.GRAN1_KEY : P.GRAN2_KEY;
 		onceIx = one ? P.GRAN1_ONCE : P.GRAN2_ONCE;
+		evenIx = one ? P.GRAN1_EVEN : P.GRAN2_EVEN;
 		final SplittableRandom seed = Seeds.splittableApart(); // the other engines keep their seeds
 		rnd = seed.nextInt() | 1;
 		MidiHandler.registerReceiver(this);
@@ -365,6 +375,10 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 		final boolean keyTrack = P.IS[keyIx];
 		// Once: the playhead stops at the sample's end (backwards: its start), no grain reads past it
 		final boolean once = P.IS[onceIx];
+		// Even: a grain's level is taken over what it reads, with Once not past the end
+		final float even = clamp01(P.VAL[evenIx]);
+		final double evenEnd = once ? 1 : Double.MAX_VALUE;
+		final float invFrames = s != null ? 1f / s.length[0] : 0;
 		final float rootHz = P.MIDI_NOTE_FREQUENCY_HZ[rootNote(P.VAL[rootIx])];
 		// the pitch a key gives, over the pitch the sample plays at as it is
 		final float invBase = keyTrack ? 1f / rootHz : (frequency > 0 ? 1f / frequency : 0);
@@ -463,6 +477,7 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 				nFrac[g] = pos - pi;
 				nScale[g] = sc;
 				nPhInc[g] = WIN_SIZE / (glen > 16 ? glen : 16);
+				nAmp[g] = s.loudness.evenGain(at, Math.min(evenEnd, at + Math.min(glen, lenMax) * Math.min(rate, INC_MAX / sc) * invFrames), even);
 				nLeft[g] = lenMax; // until its slot's next grain (at this Density)
 				// sync: back to the start, less the cycle gone by (Key on aligned it to cyc)
 				float rp = keyTrack ? pos - cyc * rootPeriod * sc : pos;
@@ -492,6 +507,7 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 				scale[g] = nScale[g];
 				ph[g] = 0;
 				phInc[g] = nPhInc[g];
+				gAmp[g] = nAmp[g];
 				gLeft[g] = nLeft[g];
 				restart[g] = nRestart[g];
 				nData[g] = null; // no hold on a sample swapped out
@@ -583,12 +599,13 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 		final float[] d = gData[g];
 		final float[] w = gWin[g];
 		final int len = gLen[g];
+		final float amp = gAmp[g];
 		final float sc = gScale[g], phInc = gPhInc[g], rp = gRestart[g];
 		int j = gIdx[g];
 		float t = gFrac[g], p = gPh[g], left = gLeft[g];
 		for (int i = a; i < b; i++) {
-			// fading out before the grain that takes the slot (1 until then)
-			final float fade = Math.min(1f, left * INV_STEAL_FADE);
+			// fading out before the grain that takes the slot (1 until then), at Even's gain
+			final float fade = Math.min(1f, left * INV_STEAL_FADE) * amp;
 			left -= 1;
 			// 4-point Catmull-Rom around frame j (padded: frame j at j + 1)
 			final float xm1 = d[j], x0 = d[j + 1], x1 = d[j + 2], x2 = d[j + 3];

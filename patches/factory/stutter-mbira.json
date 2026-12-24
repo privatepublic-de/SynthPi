@@ -7,7 +7,7 @@
   "hint": "hold a note or two: a steady mbira with a stutter under it; the wheel closes a ringing filter over both",
   "showcases": "OSC 2 a steady mbira, OSC 1 the Turing machine jumping its Position; the wheel closes a ringing filter",
   "origin": "Granular pilot 1 (2026-12-17/18), the user's version",
-  "version": 27,
+  "version": 28,
   "date": 1797548999906,
   "samples": ["Nyunga Nyunga.wav", "Nyunga Nyunga.wav"],
   "params": [
@@ -291,7 +291,17 @@
     {"index": 466, "val": 0.5},
     {"index": 467, "val": 0.0, "path": "/osc/unison"},
     {"index": 468, "val": 0.5, "path": "/osc/unison/detune"},
-    {"index": 469, "val": 0.735681, "path": "/osc/1/level"},
-    {"index": 470, "val": 0.916469, "path": "/osc/2/level"}
+    {"index": 469, "val": 0.520822, "path": "/osc/1/level"},
+    {"index": 470, "val": 0.64881, "path": "/osc/2/level"},
+    {"index": 471, "val": 0.0, "path": "/filter/1/env/delay"},
+    {"index": 472, "val": 0.0, "path": "/filter/2/env/delay"},
+    {"index": 473, "val": 0.0, "path": "/mod/env/delay"},
+    {"index": 474, "val": 0.0, "path": "/mod/env/2/delay"},
+    {"index": 475, "val": 0.0, "path": "/filter/1/env/oneshot"},
+    {"index": 476, "val": 0.0, "path": "/filter/2/env/oneshot"},
+    {"index": 477, "val": 0.0, "path": "/mod/env/oneshot"},
+    {"index": 478, "val": 0.0, "path": "/mod/env/2/oneshot"},
+    {"index": 479, "val": 0.0, "path": "/osc/1/gran/even"},
+    {"index": 480, "val": 0.0, "path": "/osc/2/gran/even"}
   ]
 }

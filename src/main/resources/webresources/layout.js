@@ -429,15 +429,17 @@ const partials = (n) => ({
 	],
 });
 // Granular: the oscillator's sample (picked on its display), the key that
-// plays it as it is (Root), Key Follow (off:
+// plays it as it is (Root), how far quiet parts of it are raised to its
+// loudest (Even), Key Follow (off:
 // every key plays the sample at its own pitch) and Once (Movement plays it
 // once, no loop: a pluck or a strike that ends)
 const sample = (n) => ({
-	id: `sample${n}`, engine: "gran", title: "Sample", span: 2, side: true,
+	id: `sample${n}`, engine: "gran", title: "Sample", span: 2, side: true, inner: 3,
 	controls: [
 		{ kind: "fader", path: `/osc/${n}/gran/root`, label: "Root", serverLabel: true, col: 1 },
+		{ kind: "fader", path: `/osc/${n}/gran/even`, label: "Even", serverLabel: true, col: 2 },
 		{
-			kind: "stack", col: 2,
+			kind: "stack", col: 3,
 			items: [
 				{ path: `/osc/${n}/gran/key`, label: "Key Follow", tip: "The sample follows the played key (off: every key plays it at its own pitch)" },
 				{ path: `/osc/${n}/gran/once`, label: "Once", tip: "Movement plays the sample once: the playhead stops at its end (backwards: at its start) instead of looping" },
