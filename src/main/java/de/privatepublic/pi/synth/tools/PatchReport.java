@@ -73,6 +73,8 @@ public final class PatchReport {
 	 * (format migrations' before / after null tests); the gate's renders keep
 	 * them still. */
 	private static boolean perform = false;
+	/** --velocity N: how hard the phrase is played */
+	private static int velocity = 100;
 
 	public static void main(String[] args) throws Exception {
 		File wavDir = null;
@@ -83,11 +85,12 @@ public final class PatchReport {
 			if (args[i].equals("--wav")) wavDir = new File(args[++i]);
 			else if (args[i].equals("--inits")) inits = true;
 			else if (args[i].equals("--perform")) perform = true;
+			else if (args[i].equals("--velocity")) velocity = Integer.parseInt(args[++i]);
 			else if (args[i].equals("--name")) names.add(args[++i]);
 			else files.add(args[i]);
 		}
 		if (files.size() != (inits ? 1 : 2)) {
-			System.err.println("usage: PatchReport [--wav DIR] [--perform] [--name NAME]... IN.json OUT.json\n"
+			System.err.println("usage: PatchReport [--wav DIR] [--perform] [--velocity N] [--name NAME]... IN.json OUT.json\n"
 				+ "       PatchReport --inits [--wav DIR] [--name NAME]... OUT.json   (every engine × style of the Init picker,\n"
 				+ "       from the factory bank the synth would read: bundled, or ~/synthpi's override)");
 			System.exit(2);
@@ -193,7 +196,7 @@ public final class PatchReport {
 			}
 			while (k < ev.size() && ev.get(k)[0] <= ms) {
 				final int[] e = ev.get(k++);
-				final int vel = perform ? 30 + (k * 37) % 97 : 100;
+				final int vel = perform ? 30 + (k * 37) % 97 : velocity;
 				s.onMidiNoteMessage(null, e[2] == 1 ? ShortMessage.NOTE_ON : ShortMessage.NOTE_OFF, e[1], e[2] == 1 ? vel : 0, 0);
 			}
 			if (perform) {

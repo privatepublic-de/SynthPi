@@ -152,6 +152,8 @@ final class OutputLevel {
 		private final double[] cutoff = new double[2], track = new double[2], tracked = new double[2], damp = new double[2], res = new double[2];
 		private final int[] type = new int[2];
 		private final double gate;
+		/** the gate's make-up gain for the key, as power */
+		private double gateGain = 1;
 
 		Filters(final float[] v, final double at) {
 			on1 = v[P.FILTER1_ON] > 0;
@@ -173,6 +175,10 @@ final class OutputLevel {
 		/** the voice's key, in Hz: where the cutoffs stand on it */
 		void key(final double hz) {
 			for (int i = 0; i < 2; i++) tracked[i] = Math.max(20, Math.min(21600, cutoff[i] * Math.pow(hz / 440, track[i])));
+			if (gate > 0) {
+				final double g = AnalogSynthVoice.lpgGainFor(AnalogSynthVoice.lpgKept((float) hz, (float) gate));
+				gateGain = g * g;
+			}
 		}
 
 		/** power gain at {@code f} for oscillator {@code i} */
@@ -191,7 +197,7 @@ final class OutputLevel {
 			}
 			if (gate > 0) {
 				final double w = 1 + f / gate * (f / gate);
-				g /= w * w;
+				g *= gateGain / (w * w);
 			}
 			return g;
 		}

@@ -1273,6 +1273,10 @@ public class AnalogSynthVoice {
 				Arrays.fill(lpgL, 0, nframes, 0f);
 				Arrays.fill(lpgR, 0, nframes, 0f);
 				filterRoute.processBuffer(nframes, osc1MixBuf, osc2MixBuf, envBuf, width, 0, lpgL, lpgR);
+				// the subs are the VA's (ordinal 0) alone; no ?: in here (it would be a rare branch)
+				final float sub1 = P.VALX[P.OSC_SUB_VOLUME] * osc1_blep.subGain * (1 - Math.min(1, mode1.ordinal()));
+				final float sub2 = P.VALX[P.OSC2_SUB_VOLUME] * osc2_blep.subGain * (1 - Math.min(1, mode2.ordinal()));
+				lpgMakeUp(osc1Vol, osc2Vol, sub1 * sub1 + sub2 * sub2);
 				lpgLowpass(nframes, startPos, outL, outR);
 			}
 			else {
@@ -1324,6 +1328,8 @@ public class AnalogSynthVoice {
 	private float lpgVactrol = 0;
 	/** the voice's level the gate holds after its envelope (LPG mode: the vactrol; else 0) */
 	private float lpgLevel = 0;
+	/** how far the gate opens, in octaves above closed */
+	private float lpgOctaves = 1f;
 	/** the lowpass's states: two one-pole stages per channel */
 	private float lpgLa = 0, lpgLb = 0, lpgRa = 0, lpgRb = 0;
 	/** the voice's output before the gate's lowpass, and the lowpass's coefficient per sample */
@@ -1354,10 +1360,11 @@ public class AnalogSynthVoice {
 			}
 			lpgVactrol = v <= 4f && v >= 0 ? v : 0;
 			lpgLevel = 0;
+			lpgGain = lpgGainTo = 1f;
 			return false;
 		}
 		final float topHz = lpgTopHz(lpgColor);
-		final float octaves = (float) (Math.log(topHz / LPG_CLOSED_HZ) / Math.log(2));
+		final float octaves = lpgOctaves = (float) (Math.log(topHz / LPG_CLOSED_HZ) / Math.log(2));
 		final float wPerHz = (float) Math.PI / sr;
 		final boolean gain = mode == 1;
 		for (int i = 0; i < n; i++) {
@@ -1377,11 +1384,67 @@ public class AnalogSynthVoice {
 		return true;
 	}
 
-	/** The gate's lowpass on the voice's pair (lpgL, lpgR), added into the mix. */
+	/** the make-up gain at the chunk's start and at its end */
+	private float lpgGain = 1f, lpgGainTo = 1f;
+	/** its way there: a share per chunk of 16 samples, ~1.5 ms */
+	private static final float LPG_GAIN_STEP = .2f;
+	/** the most it gives: +18 dB (as 1 / gain²) */
+	private static final float LPG_GAIN_FLOOR = 1f / 64;
+	/** how far above its pitch a sound is taken to lie, for its overtones */
+	private static final float LPG_PITCH = 1.6f;
+	/** white noise is taken as heard in full at this cutoff */
+	private static final float LPG_NOISE_HZ = 10000f;
+
+	/** the share of its power a sound at {@code hz} keeps in the gate's lowpass at {@code cutoff} */
+	public static float lpgKept(final float hz, final float cutoff) {
+		final float w = hz * LPG_PITCH / cutoff;
+		final float p = 1f / (1f + w * w);
+		return p * p;
+	}
+
+	/** how much of a sound at {@code hz} counts: a pitch routed out of hearing
+	 * is not there to be lost, half at 5 kHz */
+	private static float lpgHeard(final float hz) {
+		final float w = hz * (1f / 5000f), w2 = w * w;
+		return 1f / (1f + w2 * w2);
+	}
+
+	/** the gain that makes up for a share of the power {@code kept} */
+	public static float lpgGainFor(final float kept) {
+		return (float) Math.sqrt((1f + LPG_GAIN_FLOOR) / (kept + LPG_GAIN_FLOOR));
+	}
+
+	/** What the gate's lowpass takes from the sound at the level the note is
+	 * held at (velocity, Sustain) is given back as gain, so LPG and LP are
+	 * about as loud as VCA and only darker. Below that level (the note let
+	 * go, a strike or a pluck falling, a tremolo's dips) the gain stands
+	 * still: the gate closes as it always did. An estimate from the
+	 * oscillators' pitches and levels, no follower: there at the first sample. */
+	private void lpgMakeUp(final float vol1, final float vol2, final float subs) {
+		final float open = Math.max(lpgVactrol, envelope.heldLevel());
+		final float cutoff = LPG_CLOSED_HZ * FastCalc.exp2(Math.min(open, 1f) * lpgOctaves);
+		final float hz1 = playing1.pitchHz(), own2 = playing2.pitchHz();
+		// a synced OSC 2 repeats with OSC 1, whatever its own pitch
+		final float sync = Math.min(1f, P.VAL[P.OSC2_SYNC] * 1e6f);
+		final float hz2 = own2 + sync * (Math.min(own2, hz1) - own2);
+		final float p1 = vol1 * vol1 * lpgHeard(hz1), p2 = vol2 * vol2 * lpgHeard(hz2), noise = noiseLevel * noiseLevel * .25f;
+		final float kept = p1 * lpgKept(hz1, cutoff) + p2 * lpgKept(hz2, cutoff)
+				+ subs * lpgKept(Math.min(hz1, hz2) * .5f, cutoff)
+				+ noise * Math.min(1f, cutoff / LPG_NOISE_HZ) + 1e-12f;
+		final float to = lpgGainFor(kept / (p1 + p2 + subs + noise + 1e-12f));
+		lpgGain = lpgGainTo;
+		final float next = lpgGain + (to - lpgGain) * LPG_GAIN_STEP;
+		lpgGainTo = next >= 0 && next <= 16f ? next : 1f; // NaN never stays
+	}
+
+	/** The gate's lowpass on the voice's pair (lpgL, lpgR), with its make-up gain, added into the mix. */
 	private void lpgLowpass(final int n, final int startPos, final float[] outL, final float[] outR) {
 		float la = lpgLa, lb = lpgLb, ra = lpgRa, rb = lpgRb;
+		float gain = lpgGain;
+		final float step = (lpgGainTo - lpgGain) / n;
 		for (int i = 0; i < n; i++) {
 			final float G = lpgG[i];
+			gain += step;
 			// two one-pole stages (zero-delay feedback, trapezoidal) per channel
 			float t = (lpgL[i] - la) * G;
 			float y = t + la;
@@ -1389,14 +1452,14 @@ public class AnalogSynthVoice {
 			t = (y - lb) * G;
 			y = t + lb;
 			lb = y + t;
-			outL[startPos + i] += y;
+			outL[startPos + i] += y * gain;
 			t = (lpgR[i] - ra) * G;
 			y = t + ra;
 			ra = y + t;
 			t = (y - rb) * G;
 			y = t + rb;
 			rb = y + t;
-			outR[startPos + i] += y;
+			outR[startPos + i] += y * gain;
 		}
 		lpgLa = la <= 1e3f && la >= -1e3f ? la : 0;
 		lpgLb = lb <= 1e3f && lb >= -1e3f ? lb : 0;

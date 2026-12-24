@@ -3,6 +3,7 @@ package de.privatepublic.pi.synth.modules.osc;
 import de.privatepublic.pi.synth.P;
 import de.privatepublic.pi.synth.modules.AnalogSynth;
 import de.privatepublic.pi.synth.modules.mod.ModMatrix;
+import de.privatepublic.pi.synth.util.FastCalc;
 
 
 public abstract class OscillatorBase implements IOscillator {
@@ -265,6 +266,12 @@ public abstract class OscillatorBase implements IOscillator {
 	public final void retune(final float frequency) {
 		this.frequency = frequency;
 		setTargetFrequency(frequency);
+	}
+
+	/** the pitch it plays in this chunk, in Hz: glide, bend and pitch routings included */
+	public final float pitchHz() {
+		return effectiveFrequency * P.PITCH_BEND_FACTOR
+				* FastCalc.exp2Pitch(P.PITCH_OCTAVES * ModMatrix.sum(0f, dep, pitchRow(), src));
 	}
 
 	protected void setTargetFrequency(final float frequency) {

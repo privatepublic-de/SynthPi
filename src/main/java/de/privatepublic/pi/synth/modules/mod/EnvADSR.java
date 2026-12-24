@@ -210,6 +210,18 @@ public class EnvADSR {
 		}
 	}
 	
+	/** The level the note playing is held at, 0..1: its Sustain, or its peak
+	 * where it only passes through its levels (a strike, a loop, a Sustain
+	 * near nothing: a pluck). Kept through the release. */
+	public float heldLevel() {
+		final float held = sustainValue / Math.max(velocityFactor, ZERO_THRESHOLD);
+		final float pluck = Math.max(0f, 1f - held * (1f / PLUCK_SUSTAIN));
+		return velocityFactor * Math.min(1f, held + (1f - held) * pluck * pluck);
+	}
+
+	/** a Sustain (its gain) below this turns a held note into a pluck (heldLevel); the fader at .5 */
+	private static final float PLUCK_SUSTAIN = .06f;
+
 	/** whether the note playing is a strike (it ignores note-off) */
 	public boolean isStriking() {
 		return striking;
