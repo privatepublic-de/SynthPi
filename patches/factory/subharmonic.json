@@ -7,7 +7,7 @@
   "hint": "low bass lines; the wheel adds vibrato",
   "showcases": "VA with its sub oscillators dividing the note",
   "origin": "Pi user patch 2026-12-21: Subharmonic",
-  "version": 28,
+  "version": 29,
   "date": 1797890890639,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

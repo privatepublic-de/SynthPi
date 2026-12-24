@@ -7,7 +7,7 @@
   "hint": "bass lines: a plucked string over an FM knock that settles into a round sub; velocity knocks harder, the wheel growls",
   "showcases": "Exciter string on OSC 1 with an FM pair whose index decays by its Contour; velocity and wheel raise the FM amount",
   "origin": "Two Engines pilot 2026-12-19",
-  "version": 28,
+  "version": 29,
   "date": 1797690817485,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

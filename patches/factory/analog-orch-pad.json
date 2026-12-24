@@ -7,7 +7,7 @@
   "hint": "slow, wide chords; the wheel opens both filters and deepens the slow movement",
   "showcases": "an analog string and brass ensemble on VA: envelope, LFO 1 and wheel on both filters, higher keys lean to OSC 2",
   "origin": "Pi user patch 2026-12-21: Analog Orch Pad",
-  "version": 28,
+  "version": 29,
   "date": 1797891229797,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

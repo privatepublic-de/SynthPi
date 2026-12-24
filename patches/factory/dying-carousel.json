@@ -6,7 +6,7 @@
   "hint": "waltzes in tune, but hold a chord and the pipes wander off; pressure shakes the machine, the wheel lets the boiler go",
   "showcases": "Additive and West with AM, Drift → Pitch via a slow Env 2, Drift drops pipes out, the collapse through vias",
   "origin": "Unison batch 2026-12-22: Dying Carousel",
-  "version": 28,
+  "version": 29,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

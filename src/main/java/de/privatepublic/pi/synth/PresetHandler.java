@@ -251,9 +251,12 @@ public class PresetHandler {
 	 *   <li>28 — Granular's samples are matched in loudness (sample.Loudness):
 	 *       the quieter ones play up to 12 dB louder. Older loads get the
 	 *       oscillator's level that much lower ({@link #sampleBoostFrom27}).</li>
+	 *   <li>29 — Choke at 0 (Modal on OSC 2 with OSC 1 as exciter) is Free, no
+	 *       limit on the held ring; older loads at 0 get a hair above it, the
+	 *       10 ¢ it was.</li>
 	 * </ul>
 	 */
-	public static final int CURRENT_PATCH_VERSION = 28;
+	public static final int CURRENT_PATCH_VERSION = 29;
 
 	/** What the last format 23 conversion did (the load's notice, the audit). */
 	public static volatile GridSlots.Report lastMigration = null;
@@ -396,6 +399,10 @@ public class PresetHandler {
 		}
 		if (version < 28) {
 			sampleBoostFrom27(v, samples);
+		}
+		if (version < 29 && Math.round(v[P.MODAL2_EXCITER] * ModalOscillator.EXT) == ModalOscillator.EXT
+				&& ModalOscillator.isFree(v[P.MODAL2_META])) {
+			v[P.MODAL2_META] = .001f;
 		}
 	}
 

@@ -7,7 +7,7 @@
   "hint": "low notes, let them ring; the wheel whips up the storm",
   "showcases": "",
   "origin": "FM probes 2026-12-12 (Pi user patch): Gong Storm",
-  "version": 28,
+  "version": 29,
   "date": 1797076276101,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

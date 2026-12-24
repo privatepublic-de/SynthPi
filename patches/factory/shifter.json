@@ -7,7 +7,7 @@
   "hint": "hold chords; the formants of the two oscillators drift against each other; the wheel deepens the drift",
   "showcases": "LFO 1 on the Formant of both Additive oscillators, in opposite directions",
   "origin": "Pi user patch 2026-12-21: Shifter",
-  "version": 28,
+  "version": 29,
   "date": 1796422844359,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

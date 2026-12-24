@@ -7,7 +7,7 @@
   "hint": "mono phrases; it talks by itself; the wheel makes it talk faster",
   "showcases": "S&H across the whole vowel set and a band-pass, glide, pitch scoop",
   "origin": "AI wild: Robot Babble",
-  "version": 28,
+  "version": 29,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

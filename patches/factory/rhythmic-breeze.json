@@ -7,7 +7,7 @@
   "hint": "hold single keys: the key sets the pitch, the beat runs on; the wheel adds vibrato",
   "showcases": "grains of a drum loop on OSC 2 against slow kalimba grains on OSC 1",
   "origin": "Pi user patch 2026-12-21: Rhythmic Breeze",
-  "version": 28,
+  "version": 29,
   "date": 1797892884014,
   "samples": ["Kalimba.wav", "Broken Beat.wav"],
   "params": [

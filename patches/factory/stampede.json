@@ -7,7 +7,7 @@
   "hint": "stabs and chords of up to four notes: the horns scoop into tune, now and then one takes its time; the wheel turns the section into elephants",
   "showcases": "Unison 2, Drift → Pitch via Env 1: each voice starts off pitch and finds the note; Random now and then lengthens the slide",
   "origin": "Unison batch 2026-12-22: Stampede",
-  "version": 28,
+  "version": 29,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

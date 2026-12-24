@@ -7,7 +7,7 @@
   "hint": "mono, one syllable per note, never the same twice; the wheel opens the mouth to a scream, pressure makes it babble",
   "showcases": "two resonant filters as a mouth, Random picks the vowel, S&H babble via Pressure",
   "origin": "Unison batch 2026-12-22: Loud Mouth",
-  "version": 28,
+  "version": 29,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

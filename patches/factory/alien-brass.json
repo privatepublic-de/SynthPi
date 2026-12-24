@@ -7,7 +7,7 @@
   "hint": "stabs and swells, velocity for the blat; the wheel adds vibrato, brightens and bends the partials further",
   "showcases": "an additive brass envelope on brightness, the partials stretching on the attack and settling, a pitch scoop",
   "origin": "Bank batch 2: Alien Brass",
-  "version": 28,
+  "version": 29,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

@@ -6,7 +6,7 @@
   "hint": "short riffs, the attack talks; the wheel adds vibrato",
   "showcases": "Env 1 sweeps through the waves of a Table set",
   "origin": "Pi user patch 2026-12-21: Talking Clav",
-  "version": 28,
+  "version": 29,
   "date": 1797891123497,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

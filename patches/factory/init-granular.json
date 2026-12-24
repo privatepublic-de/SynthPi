@@ -6,7 +6,7 @@
   "hint": "grains of a sample to start from: pick one in Sample (OSC page, beside the selected oscillator); Position and Movement choose where it reads, Width and Density how it sounds; the wheel is a gentle vibrato",
   "showcases": "both oscillators Granular on the Voice sample, root C3: 50 ms Hann grains, about 30 a second, the playhead at real speed, no Spray; an open filter, no effects",
   "origin": "Bank inits: Init Granular",
-  "version": 28,
+  "version": 29,
   "date": 0,
   "samples": ["Voice.wav", "Voice.wav"],
   "params": [

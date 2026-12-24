@@ -6,7 +6,7 @@
   "hint": "funky chords and riffs; the wheel changes the speed of the wobble",
   "showcases": "two strings into full Overdrive and Chorus, LFO 2 on the Excite of string 2",
   "origin": "Pi user patch 2026-12-21: Disto Clav",
-  "version": 28,
+  "version": 29,
   "date": 1796947094305,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

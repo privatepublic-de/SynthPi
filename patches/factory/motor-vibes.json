@@ -6,7 +6,7 @@
   "hint": "chords and runs; the motor is on, the wheel spins it faster",
   "showcases": "a vibraphone played once from the strike, square grains keep the mallet; motor tremolo, the wheel speeds it",
   "origin": "Granular pilot 1 (2026-12-17/18)",
-  "version": 28,
+  "version": 29,
   "date": 1797548999906,
   "samples": ["Vibraphone.wav", "Vibraphone.wav"],
   "params": [

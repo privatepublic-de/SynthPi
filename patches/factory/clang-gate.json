@@ -6,7 +6,7 @@
   "hint": "patterns with accents: soft hits are wood, hard ones clang; the wheel lets them ring",
   "showcases": "West's AM on velocity, Random on every hit, the lowpass gate's Gate as a source",
   "origin": "Unison batch 2026-12-22: Clang Gate",
-  "version": 28,
+  "version": 29,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

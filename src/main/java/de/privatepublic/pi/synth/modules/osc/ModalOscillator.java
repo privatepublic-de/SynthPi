@@ -32,7 +32,11 @@ import de.privatepublic.pi.synth.util.FastCalc;
  * {@link #widthCents} wide (Meta): a held in-tune signal no longer grows with
  * Damping, and a detuned or vibrato one isn't rejected (prototype: 5 cents
  * off lost 50 dB at Damping 1 without the cap). After note-off the modes
- * take their own Q again and ring out by Damping, their weight kept.
+ * take their own Q again and ring out by Damping, their weight kept. Choke
+ * at 0 is Free: no cap, Damping rules while the key is down too, as Elements'
+ * external input does, for beats, noise and other struck signals; the modes
+ * are weighted by 1/√Q then ({@link #FREE_Q}), so such a signal stays about as
+ * loud at every Damping (a held in-tune one grows with the ring).
  *
  * Coefficients are worked out per block of {@link #BLOCK} samples, controls
  * interpolated over the buffer. A note clears the body (the voice fades a
@@ -58,7 +62,7 @@ public class ModalOscillator extends OscillatorBase implements IPitchBendReceive
 
 	public static final String[] EXCITER_NAMES = { "Mallet", "Pluck", "Rain", "Blow", "Bow", "OSC 1" };
 	/** each exciter's own control (Meta), named as the fader shows it */
-	public static final String[] META_NAMES = { "Mute", "Pick", "Density", "Tube", "Pressure", "Width" };
+	public static final String[] META_NAMES = { "Mute", "Pick", "Density", "Tube", "Pressure", "Choke" };
 	public static final int MALLET = 0, PLUCK = 1, RAIN = 2, BLOW = 3, BOW = 4, EXT = 5;
 
 	/** the Exciter fader's step count: OSC 2 has OSC 1 as a sixth */
@@ -76,7 +80,12 @@ public class ModalOscillator extends OscillatorBase implements IPitchBendReceive
 		return Math.min(e, exciterSteps(second) - 1) / (float) (exciterSteps(second) - 1);
 	}
 
-	/** OSC 1 drive: the modes' least width in cents at Meta (Width) v: 10 … 200 */
+	/** OSC 1 drive: Meta (Choke) at 0 is Free, the modes' width by Damping alone */
+	public static boolean isFree(final float v) {
+		return !(v > 0);
+	}
+
+	/** OSC 1 drive: the modes' least width in cents at Meta (Choke) v: 10 … 200 (above 0: {@link #isFree}) */
 	public static float widthCents(final float v) {
 		return 10f * (float) Math.pow(20, Math.max(0, Math.min(1, v)));
 	}
@@ -100,7 +109,7 @@ public class ModalOscillator extends OscillatorBase implements IPitchBendReceive
 		final float c = Math.max(0, Math.min(1, v));
 		switch (exciter) {
 		case PLUCK: return Math.round((4096f * c * c + 64) / 32f) + " ms";
-		case EXT: return Math.round(widthCents(c)) + " ¢";
+		case EXT: return isFree(c) ? "Free" : Math.round(widthCents(c)) + " ¢";
 		default: return Integer.toString(Math.round(c * 100));
 		}
 	}
@@ -168,6 +177,9 @@ public class ModalOscillator extends OscillatorBase implements IPitchBendReceive
 	private static final float[] TRIM = { 1f, .8f, .8f, 1.4f, 1.4f, .7f };
 	/** govern: the output may not peak above this; recovers per sample */
 	private static final float CEILING = 4f, GOVERN_RECOVER = 2e-5f;
+	/** OSC 1 drive, Free: a mode is weighted by 1/√(FREE_Q · Q); the Q of a 200 ¢
+	 * wide mode, so a beat is about as loud as at the highest Choke */
+	private static final float FREE_Q = 8.7f;
 	/** OSC 1's signal as exciter is clamped to ±this */
 	private static final float EXT_CLAMP = 2f;
 
@@ -598,7 +610,9 @@ public class ModalOscillator extends OscillatorBase implements IPitchBendReceive
 			final int bowI = 1 - Math.min(1, Math.abs(exc - BOW));
 			final float dampC = Math.max(0f, damp), cap = ext ? widthCents(meta) : 0f;
 			// OSC 1 drive: the cap holds the modes wide while the key is down;
-			// after it they ring out by Damping (their output weight kept)
+			// after it they ring out by Damping (their output weight kept).
+			// Choke 0 (Free, 1): no cap, without an if (computeFilters)
+			final float free = 1f - (float) Math.ceil(meta);
 			final boolean capQ = ext && gt;
 			// the coefficients only when something they depend on moved further
 			// than can be heard: pitch 0.17 ¢, Brightness and Damping .001 (Q by
@@ -607,7 +621,7 @@ public class ModalOscillator extends OscillatorBase implements IPitchBendReceive
 			// Pi 4B core for 8 voices); the states follow the gain, so a step is smooth
 			final int nm = Math.abs(freq - cFreq) <= cFreq * FREQ_TOL && Math.abs(bright - cBright) <= CTL_TOL
 					&& Math.abs(dampC - cDamp) <= CTL_TOL && geo == cGeo && cap == cCap && bow == cBow
-					&& capQ == cCapQ ? cModes : computeFilters(freq, geo, bright, dampC, cap, capQ, bow);
+					&& capQ == cCapQ && free == cFree ? cModes : computeFilters(freq, geo, bright, dampC, cap, capQ, free, bow);
 			// Position: ½ + ½ cos(2π·pos·i) by recurrence, once per block
 			final float c = 2f * FastCalc.sin2pi(pos + .25f); // 2 cos(2π pos), pos 0..1
 			float y0 = .5f, y1 = c * .25f;
@@ -740,7 +754,7 @@ public class ModalOscillator extends OscillatorBase implements IPitchBendReceive
 	/** how far pitch (relative) and Brightness / Damping may move before the coefficients follow */
 	private static final float FREQ_TOL = 1e-4f, CTL_TOL = 1e-3f;
 	/** what the coefficients were last worked out for, and how many modes play */
-	private float cFreq = Float.NaN, cGeo, cBright, cDamp, cCap;
+	private float cFreq = Float.NaN, cGeo, cBright, cDamp, cCap, cFree;
 	private boolean cBow, cCapQ;
 	private int cModes;
 
@@ -751,10 +765,11 @@ public class ModalOscillator extends OscillatorBase implements IPitchBendReceive
 	 * Elements' ComputeFilters at 48 kHz: the modes' coefficients for a
 	 * fundamental of {@code freq} (× the sample rate); returns how many modes
 	 * play. {@code capCents} > 0 (OSC 1 drive): the modes weighted by the 1/Q
-	 * of that width, and with {@code capQ} (the key down) none narrower.
+	 * of that width, and with {@code capQ} (the key down) none narrower;
+	 * {@code free} 1 (else 0): no such width, weighted by 1/√Q.
 	 */
 	private int computeFilters(final float freq, final float geo, final float bright, final float damp,
-			final float capCents, final boolean capQ, final boolean bow) {
+			final float capCents, final boolean capQ, final float free, final boolean bow) {
 		++clock;
 		float stiff = stiffness(geo);
 		float harmonic = freq;
@@ -767,13 +782,14 @@ public class ModalOscillator extends OscillatorBase implements IPitchBendReceive
 		final float b = bright * (1f - .2f * ba);
 		float qLoss = b * (2f - b) * .85f + .15f;
 		final float qLossRate = geo * (2f - geo) * .1f;
-		final float qMax = capCents > 0 ? 1f / (FastCalc.exp2(capCents / 1200f) - 1f) : Float.MAX_VALUE;
+		final float qMax = (capCents > 0 ? 1f / (FastCalc.exp2(capCents / 1200f) - 1f) : Float.MAX_VALUE) + free * 1e30f;
 		cFreq = freq;
 		cGeo = geo;
 		cBright = bright;
 		cDamp = damp;
 		cCap = capCents;
 		cCapQ = capQ;
+		cFree = free;
 		cBow = bow;
 		int nm = 0;
 		for (int i = 0; i < MODES; i++) {
@@ -794,7 +810,8 @@ public class ModalOscillator extends OscillatorBase implements IPitchBendReceive
 				gain[i] = nb0;
 				c1[i] = 2 * (1 - g * g) * h;
 				c2[i] = (1 - g * r + g * g) * h;
-				qInv[i] = 1f / qCapped; // the output weight under OSC 1: the capped Q's, held or not
+				// the output weight under OSC 1: the capped Q's, held or not; Free: by the root
+				qInv[i] = 1f / (qCapped + free * ((float) Math.sqrt(FREE_Q * qCapped) - qCapped));
 				if (bow && i < BOWED) {
 					final int period = Math.max(1, Math.min((int) (1f / f), BOW_LEN - 1));
 					bdelay[i] = period;

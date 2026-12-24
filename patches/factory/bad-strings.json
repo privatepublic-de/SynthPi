@@ -6,7 +6,7 @@
   "hint": "strum and pick up to four notes: some strokes ring, some rattle, some choke, all in a big dark room; the wheel loosens the pegs",
   "showcases": "Unison 2 as paired strings, Random on Excite, Damping and Decay of every stroke, a big dark plate; slack via Wheel",
   "origin": "Unison batch 2026-12-22: Bad Strings",
-  "version": 28,
+  "version": 29,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

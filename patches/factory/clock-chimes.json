@@ -7,7 +7,7 @@
   "hint": "hold a chord: it chimes in dotted eighths, a second bell climbs in fives against the bar; the wheel adds clang",
   "showcases": "FM bells restruck by synced env loops in dotted eighths; Turing in 5 steps against the bar moves the second bell by Pitch 2",
   "origin": "Clockwork pilot 2026-12-19",
-  "version": 28,
+  "version": 29,
   "date": 1797689084191,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

@@ -6,7 +6,7 @@
   "hint": "soft chords; play harder for more edge; the wheel adds vibrato",
   "showcases": "an electric piano from partials: Env 2 shapes the Bright of OSC 1, Env 1 the Stretch of OSC 2",
   "origin": "Pi user patch 2026-12-21: Mellow EP",
-  "version": 28,
+  "version": 29,
   "date": 1796506889280,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

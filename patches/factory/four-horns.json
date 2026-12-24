@@ -7,7 +7,7 @@
   "hint": "chords of up to four notes, short or long; pressure swells the section, the wheel growls",
   "showcases": "Unison 2 in poly, Random scoops through a via, two filters",
   "origin": "Unison batch 2026-12-22: Four Horns",
-  "version": 28,
+  "version": 29,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

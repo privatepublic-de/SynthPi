@@ -6,7 +6,7 @@
   "hint": "slow chords; the wheel opens the filter",
   "showcases": "a worn vocal organ: LFO 2 moves the Wave of OSC 2, noise, Overdrive and Chorus",
   "origin": "Pi user patch 2026-12-21: Scruffy Vocal Organ",
-  "version": 28,
+  "version": 29,
   "date": 1797638533457,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

@@ -935,7 +935,7 @@ public class SynthPiAudioClient implements AudioClient {
 			P.setToDefaults();
 			P.setDirectly(P.AMP_ENV_S, 1f);
 			P.setDirectly(P.MODAL2_EXCITER, ModalOscillator.exciterValue(ModalOscillator.EXT, true));
-			P.setDirectly(P.MODAL2_META, pass == 0 ? 0f : 1f);
+			P.setDirectly(P.MODAL2_META, pass == 0 ? 0f : 1f); // Choke: Free, then 200 ¢
 			for (final P.OscillatorMode mode : others) {
 				P.setModes(mode, P.OscillatorMode.MODAL);
 				noteAll(warm, chord, ShortMessage.NOTE_ON);

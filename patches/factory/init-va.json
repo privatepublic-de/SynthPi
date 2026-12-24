@@ -6,7 +6,7 @@
   "hint": "a plain saw to start from; the wheel is a gentle vibrato",
   "showcases": "one band-limited saw, an open filter, no effects",
   "origin": "Bank inits: Init VA",
-  "version": 28,
+  "version": 29,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

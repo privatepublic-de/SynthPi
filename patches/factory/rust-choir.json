@@ -7,7 +7,7 @@
   "hint": "slow chords; the vowel drifts by itself, the wheel closes ah to oo",
   "showcases": "",
   "origin": "FM probes 2026-12-12 (Pi user patch): Rust Choir",
-  "version": 28,
+  "version": 29,
   "date": 1797076798314,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

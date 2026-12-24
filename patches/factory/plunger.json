@@ -7,7 +7,7 @@
   "hint": "one note at a time, talk with the wheel: it opens the hand over the bell; pressure flutters the tongue",
   "showcases": "Filter 2 as a mute over the bell, flutter through a via",
   "origin": "Unison batch 2026-12-22: Plunger",
-  "version": 28,
+  "version": 29,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

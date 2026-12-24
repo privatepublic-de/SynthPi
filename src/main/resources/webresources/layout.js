@@ -476,8 +476,8 @@ const westFold = (n) => ({
 // away, right they bloom in), and the exciter's own control, its name
 // following the Exciter fader (nameBy): the mallet's Mute on release, the
 // pluck's Pick (how long it drags), the rain's Density, how much breath goes
-// through the Tube, the bow's Pressure, the Width of the modes OSC 1 drives
-const MODAL_META = ["Mute", "Pick", "Density", "Tube", "Pressure", "Width"];
+// through the Tube, the bow's Pressure, the Choke on the held ring under OSC 1
+const MODAL_META = ["Mute", "Pick", "Density", "Tube", "Pressure", "Choke"];
 const modalBody = (n) => ({
 	id: `modalbody${n}`, engine: "modal", title: "Body", span: 2, side: true,
 	controls: [

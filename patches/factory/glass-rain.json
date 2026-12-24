@@ -7,7 +7,7 @@
   "hint": "hold a chord: drops fall on wood on one side and thin glass on the other, slowly thinning out; the wheel moves the rain onto the glass",
   "showcases": "Rain on both oscillators, each with its own drops: OSC 1 a short wooden bar (Geometry 72), OSC 2 long-ringing glass (Geometry 97); Drift keeps each voice's glass moving; wheel to OSC 1·2",
   "origin": "Modal pilot 2026-12-21: Glass Rain",
-  "version": 28,
+  "version": 29,
   "date": 1797889403705,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

@@ -6,7 +6,7 @@
   "hint": "single notes and wide intervals, let them drip; the wheel adds vibrato",
   "showcases": "Additive bells and grains of a wine glass: Env 1 moves OSC 1·2 between them, Env 2 the Bright",
   "origin": "Pi user patch 2026-12-21: Glass Drops",
-  "version": 28,
+  "version": 29,
   "date": 1797717802610,
   "samples": ["", "Wine Glass.wav"],
   "params": [

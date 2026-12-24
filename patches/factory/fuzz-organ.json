@@ -6,7 +6,7 @@
   "hint": "chords and riffs; the wheel spins the rotor up and pushes the fuzz",
   "showcases": "odd-heavy additive drawbars into the overdrive, a slow rotor that the wheel speeds up",
   "origin": "Bank batch 3: Fuzz Organ",
-  "version": 28,
+  "version": 29,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

@@ -7,7 +7,7 @@
   "hint": "short melodies, staccato; the wheel sweeps the ringing band and speeds up the warble",
   "showcases": "a sine ring-modulated by a triangle at unison through a ringing band-pass that warbles",
   "origin": "Bank batch 3: DTMF",
-  "version": 28,
+  "version": 29,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

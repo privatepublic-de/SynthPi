@@ -22,7 +22,9 @@ Measured in the engine (GrainBench, Pi 4B, 8 voices low on both oscillators, buf
 
 Two savings: the coefficients are worked out only when what they depend on moved, and while the exciter is silent the modes above the last one still sounding are left out. Tried and dropped: the modes one by one over the block (~10 % slower on the Pi); bow lines sized to their periods (kept, but Bow stayed at 62–64 %: its cost is the 8 waveguides' arithmetic, not memory). **Bow on both oscillators with 8 low voices is the heaviest case the synth has**, 13 % of the deadline left at the 99.9th percentile; the overload guard sheds voices beyond that.
 
-OSC 1 drive: the Q cap (Width) holds only while the key is down; after note-off the modes ring out by Damping (ModalCheck: 40 dB fall at C3 from 0.2 s at Damping .2 to over 4 s from .8), their output weight kept, so the level doesn't jump. While held, Damping above the cap changes nothing (the cap's purpose).
+OSC 1 drive: the Q cap (Choke) holds only while the key is down; after note-off the modes ring out by Damping (ModalCheck: 40 dB fall at C3 from 0.2 s at Damping .2 to over 4 s from .8), their output weight kept, so the level doesn't jump. While held, Damping above the cap changes nothing (the cap's purpose).
+
+**Free (2026-12-24, format 29).** Choke at 0 takes the cap away. A Granular beat into a barely damped body rang only after note-off, where Elements' external input rings all the time: its Strike In goes into the resonator past the envelope, with the full Q and no level scaling, and a soft limit at the output. Measured with that beat, C2–C4, no cap: without scaling +9…14 dB, always in the limiter; by 1/Q −31…−38 dB, gone; by 1/√(8.7·Q) 3–6 dB under the 200 ¢ Choke at every Damping. The last one is Free. An in-tune saw still grows, about +12 dB at low Damping, into the limiter, which is what a body with hardly any loss does. Patches stored at 0 moved to .001 (10 ¢).
 
 ## Decisions (2026-12-20)
 
@@ -94,7 +96,7 @@ Six faders in the engine's three columns, as West has:
     | Rain | Density | how fast the particles thin out over the note |
     | Blow | Tube | how much of the breath goes through the tube (Elements' blow level beyond 1) |
     | Bow | Pressure | the bow's noise density (Elements' Flow) |
-    | OSC 1 | Width | the modes' least width above the ~10 cent cap |
+    | OSC 1 | Choke | the modes' least width above the ~10 cent cap; at 0 Free, no cap (format 29) |
 
     Not a matrix target in the first version: Mute is read at release, Pick and Rain at the strike.
   - On OSC 2, the OSC 1 step needs no switch of its own, since it is an Exciter step.

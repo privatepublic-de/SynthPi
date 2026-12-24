@@ -7,7 +7,7 @@
   "hint": "bass lines: each note starts as a snarling through-zero bark and drops to a folded growl; hit harder to bark more; the wheel keeps it snarling",
   "showcases": "a saw modulator at half the note, Env 1 slamming Index through zero, Gate → Timbre, Symmetry off centre, the gate as LP",
   "origin": "West pilot 2026-12-20: Zero Bass",
-  "version": 28,
+  "version": 29,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

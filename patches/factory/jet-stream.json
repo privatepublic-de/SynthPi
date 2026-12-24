@@ -7,7 +7,7 @@
   "hint": "hold chords: a slow jet sweeps through them; the wheel brightens it into a roar",
   "showcases": "the Flanger: two detuned saws through a slow, deep sweep with +54 % feedback, Plate reverb; the wheel opens Cutoff 1 and Res 1",
   "origin": "Flanger, 2026-12-19",
-  "version": 28,
+  "version": 29,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

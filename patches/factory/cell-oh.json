@@ -7,7 +7,7 @@
   "hint": "slow, bowed lines and chords: every stroke bites, then eases off; lean on a key to swell the held note, louder, brighter; vibrato comes in by itself, the wheel adds more",
   "showcases": "a VA double saw bows a wooden body: Modal on OSC 2, driven by OSC 1 at a fixed pitch; Drift gives every note its own vibrato",
   "origin": "Pi user patch 2026-12-21: Cell-oh; re-voiced 2026-12-24 with the user's edit of Cell-oh Alive",
-  "version": 28,
+  "version": 29,
   "date": 1798071202955,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

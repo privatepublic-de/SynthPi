@@ -6,7 +6,7 @@
   "hint": "hold chords and wait, the bells fade in slowly; the wheel adds vibrato",
   "showcases": "inharmonic partials with a very slow attack",
   "origin": "Pi user patch 2026-12-21: Bell Pad",
-  "version": 28,
+  "version": 29,
   "date": 1797279132297,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

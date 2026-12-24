@@ -7,7 +7,7 @@
   "hint": "long chords and drones: two complex oscillators, OSC 2 frequency-modulated by OSC 1, the folds and symmetry wandering slowly; the wheel rings them",
   "showcases": "OSC 2 takes OSC 1 as its modulator (the 259's cross-mod), slow LFOs on Timbre and Symmetry, Drift on OSC 2's Index, a fold swelling in",
   "origin": "West pilot 2026-12-20: Complex Drone",
-  "version": 28,
+  "version": 29,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

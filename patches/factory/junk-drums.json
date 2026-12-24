@@ -6,7 +6,7 @@
   "hint": "a scrap-metal kit across the keys, rhythms; every hit a little different; the wheel brings in more metal",
   "showcases": "noise-excited short damped strings a detuned tritone apart, S&H excitation, driven; the low keys thud, the high ones clank",
   "origin": "Bank batch 3: Junk Drums",
-  "version": 28,
+  "version": 29,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

@@ -6,7 +6,7 @@
   "hint": "",
   "showcases": "",
   "origin": "pi user: Almost Piano Strings",
-  "version": 28,
+  "version": 29,
   "date": 1797094125663,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

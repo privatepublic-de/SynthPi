@@ -6,7 +6,7 @@
   "hint": "ballads and comping; play hard for the bark; the wheel adds tremolo",
   "showcases": "a sine whose Shape bends with velocity and decays (the bark), a short tine ping from OSC 2",
   "origin": "Bank batch 1: Stage Tines",
-  "version": 28,
+  "version": 29,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

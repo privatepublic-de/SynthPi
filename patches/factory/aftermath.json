@@ -6,7 +6,7 @@
   "hint": "struck single notes; the wheel fades from the sitar to the string",
   "showcases": "sitar grains with an Exciter string, the wheel on OSC 1·2",
   "origin": "Pi user patch 2026-12-21: Aftermath",
-  "version": 28,
+  "version": 29,
   "date": 1797718606641,
   "samples": ["Sitar.wav", ""],
   "params": [

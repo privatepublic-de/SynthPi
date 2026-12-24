@@ -79,10 +79,10 @@ public class ModalCheck {
 		}
 
 		System.out.println();
-		System.out.println("== OSC 1 drive: ring-out after note-off (time to fall 40 dB), C3, Amp Env release long; Width 0 / ½ / 1");
+		System.out.println("== OSC 1 drive: ring-out after note-off (time to fall 40 dB), C3, Amp Env release long; Choke Free / 10 ¢ / ½ / 1");
 		for (float damp : new float[] { .2f, .4f, .6f, .8f, 1f }) {
 			System.out.printf("  Damping %.1f (%s):", 1 - damp, FancyMs(ModalOscillator.ringSeconds(1 - damp)));
-			for (float width : new float[] { 0f, .5f, 1f }) {
+			for (float width : new float[] { 0f, .001f, .5f, 1f }) {
 				final float[] v = modal(ModalOscillator.EXT, true);
 				v[P.MODAL2_DAMPING] = 1 - damp;
 				v[P.MODAL2_GEOMETRY] = .27f;
@@ -91,6 +91,27 @@ public class ModalCheck {
 				final float[] y = renderReleased(v, 48, 1.5, 6);
 				final float t = fall(y, (int) (1.5 * sr), 40);
 				System.out.printf("  %7s", Float.isInfinite(t) ? "> 4.4 s" : FancyMs(t));
+			}
+			System.out.println();
+		}
+
+		// what Free is for: the signal stops, the key stays down
+		System.out.println();
+		System.out.println("== OSC 1 drive, key held: after a short pluck of OSC 1 (time from the note-on until 40 dB under the loudest 20 ms), C3; Choke Free / 10 ¢ / 200 ¢");
+		for (float damp : new float[] { 0f, .3f, .6f, .9f }) {
+			System.out.printf("  Damping %.1f (%s):", damp, FancyMs(ModalOscillator.ringSeconds(damp)));
+			for (float width : new float[] { 0f, .001f, 1f }) {
+				final float[] v = modal(ModalOscillator.EXT, true);
+				v[P.OSC_MODE] = P.modeValue(P.OscillatorMode.EXITER); // a pluck, damped at once
+				v[P.EXC1_DAMPING] = 1;
+				v[P.EXC1_DECAY] = 0;
+				v[P.MODAL2_DAMPING] = damp;
+				v[P.MODAL2_GEOMETRY] = .27f;
+				v[P.MODAL2_META] = width;
+				final float[] y = render(v, new int[] { 48 }, 8);
+				check("held ring", y);
+				final float t = lastAbove(y, 40);
+				System.out.printf("  %7s", t > 7.9f ? "> 7.9 s" : FancyMs(t));
 			}
 			System.out.println();
 		}
@@ -130,7 +151,7 @@ public class ModalCheck {
 			v[P.MODAL2_DAMPING] = 0; // the longest ring
 			v[P.MODAL2_META] = 0;
 			OscLevels.setMix(v, 1, 1);
-			check("OSC 1 drive, Damping 1, Width 0, full level", render(v, new int[] { 24, 60, 103 }, 4.0));
+			check("OSC 1 drive, Damping 0, Choke Free, full level", render(v, new int[] { 24, 60, 103 }, 4.0));
 		}
 		System.out.println("  " + (problems == 0 ? "all finite and under 8" : "see PROBLEM lines"));
 
@@ -230,6 +251,16 @@ public class ModalCheck {
 			if (rmsDb(y, i, i + w) < ref - db) return (i - from) / P.SAMPLE_RATE_HZ;
 		}
 		return Float.POSITIVE_INFINITY;
+	}
+
+	/** seconds until the 20 ms RMS stays {@code db} below its loudest */
+	static float lastAbove(final float[] y, final double db) {
+		final int w = (int) (.02 * P.SAMPLE_RATE_HZ);
+		double max = -200;
+		for (int i = 0; i + w <= y.length; i += w) max = Math.max(max, rmsDb(y, i, i + w));
+		int last = 0;
+		for (int i = 0; i + w <= y.length; i += w) if (rmsDb(y, i, i + w) > max - db) last = i + w;
+		return last / P.SAMPLE_RATE_HZ;
 	}
 
 	/** C3 held 2 s with LFO 1 on Pitch 1 (OSC 1 alone), 5 Hz, ±20 ¢ */
