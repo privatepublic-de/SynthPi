@@ -838,11 +838,13 @@ export function initFaderScopes() {
 	}
 	// sizes are known only once a page is laid out: redraw a display when
 	// its page is first shown (hidden pages have no size)
-	// (at once, in the frame it shows in, and only if it isn't up to date:
-	// coming back to the page draws nothing)
+	// (at once, in the frame it shows in, and only if it isn't up to date).
+	// A hidden one is out of date: the Pi's WebKit loses the picture of a
+	// large canvas (the additive pad) while it is hidden
 	const resize = new ResizeObserver((entries) => {
 		for (const { target: c } of entries) {
-			if (c.clientWidth && drawnSize.get(c) !== sizeOf(c)) draw(c, Number(c.dataset.scope));
+			if (!c.clientWidth) drawnSize.delete(c);
+			else if (drawnSize.get(c) !== sizeOf(c)) draw(c, Number(c.dataset.scope));
 		}
 	});
 	for (const num of [1, 2]) canvasesFor(num).forEach((c) => resize.observe(c));
