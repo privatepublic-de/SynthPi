@@ -924,6 +924,19 @@ body[data-osc-sel="1"] .oscblock[data-osc-n="2"] { grid-column: 6 / span 3; }
   background: none;
   border: 0;
   font-size: 16px;
+  gap: 6px;
+}
+/* the engine's drawing before its name, as in the drop-down's row; no wider:
+   "Granular −24 st" just fits the narrow block of a 1280 px desktop */
+.enginepick > button svg {
+  flex: none;
+  width: 24px;
+  height: 14px;
+  fill: none;
+  stroke: var(--color);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .fui .mod.oscblock.core > header .enginepick > button {
   color: var(--ink);

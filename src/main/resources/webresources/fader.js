@@ -107,6 +107,10 @@ for (const t of ["pointerdown", "pointermove", "pointerup", "pointercancel"]) {
 }
 
 
+/** an engine's drawing (layout.js ENGINES_SHOWN), for its row in the
+ * drop-down and before its name in the block's header */
+const engineGlyph = (d) => `<svg viewBox="0 0 32 18" aria-hidden="true"><path d="${d}"/></svg>`;
+
 /** Shapes a glyph fader's cap draws for the synth's value names, by the
  * fader's set (layout.js glyphs): Granular's grain windows, one grain each,
  * its rise and fall; the Sub's waves, two cycles as the option glyphs. */
@@ -1195,6 +1199,7 @@ class PickChip {
 		const hide = new Set((el.dataset.hide || "").split(",").filter((x) => x !== "").map(Number));
 		// the engines come by family, each with its drawing (layout.js ENGINES_SHOWN)
 		const rows = el.classList.contains("enginepick") ? ENGINES_SHOWN : this.options.map((name, index) => ({ name, index }));
+		this.glyphs = []; // by value, drawn before the name on the button
 		rows.forEach(({ name, index: i, key, glyph, first }) => {
 			if (hide.has(i)) return;
 			if (first && this.menu.childElementCount) this.menu.appendChild(document.createElement("hr"));
@@ -1202,7 +1207,8 @@ class PickChip {
 			b.textContent = name;
 			if (glyph) {
 				b.dataset.engine = key;
-				b.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 32 18" aria-hidden="true"><path d="${glyph}"/></svg>`);
+				this.glyphs[i] = engineGlyph(glyph);
+				b.insertAdjacentHTML("afterbegin", engineGlyph(glyph));
 			}
 			b.dataset.value = i;
 			b.addEventListener("click", (e) => {
@@ -1221,7 +1227,7 @@ class PickChip {
 	}
 	_show(i) {
 		this.index = i;
-		this.button.innerHTML = `${this.options[i]}<span class="caret">▾</span>`;
+		this.button.innerHTML = `${this.glyphs[i] ?? ""}${this.options[i]}<span class="caret">▾</span>`;
 		if (this.el.dataset.name) this.button.ariaLabel = `${this.el.dataset.name}: ${this.options[i]}`;
 		this.menu.querySelectorAll("button").forEach((b) => b.classList.toggle("on", Number(b.dataset.value) === i));
 	}

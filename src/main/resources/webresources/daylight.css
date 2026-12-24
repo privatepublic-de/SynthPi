@@ -144,6 +144,9 @@
 .daylight .fui .mod.oscblock.core > header :is(.t, .enginepick > button, .caret) {
   color: var(--on-fill);
 }
+.daylight .oscblock.core .enginepick > button svg {
+  stroke: var(--on-fill);
+}
 .daylight .fui .oscblock.core .oscname {
   color: var(--color);
   background: var(--on-fill);
