@@ -11,8 +11,9 @@
 // in the stereo field, so the fan is as wide as the sound. Spread 0 puts
 // both in the middle, full Spread at L and R (the engine feeds a side's
 // other channel by 1 − Spread: its balance is Spread / (2 − Spread)); Serial
-// ends in the middle. Line weights follow Filter 1·2 (its power shares, the
-// "76/24" the fader shows; not on a dry path). A filter box opens that
+// ends in the middle. The lines are as wide as the
+// envelope graph's; how strongly one is drawn (opacity) follows Filter 1·2
+// (its power shares, the "76/24" the fader shows; not on a dry path). A filter box opens that
 // filter on the FLT page.
 // Serial draws its two filters side by side, Filter 1 handing over to
 // Filter 2, so every routing has one row of filters and the drawing stays
@@ -54,7 +55,7 @@ function line(ax, ay, bx, by, w = 1, cls = "") {
 	if (w < 0.03) return "";
 	const my = (ay + by) / 2;
 	const d = ax === bx ? `M${ax} ${ay}V${by}` : `M${ax} ${ay}C${ax} ${my} ${bx} ${my} ${bx} ${by}`;
-	return `<path class="rt-line ${cls}" d="${d}" stroke-width="${(1 + 3.5 * w).toFixed(2)}" opacity="${(0.3 + 0.7 * w).toFixed(2)}"/>`;
+	return `<path class="rt-line ${cls}" d="${d}" opacity="${(0.3 + 0.7 * w).toFixed(2)}"/>`;
 }
 
 function pill(x, y, text, w = 56) {

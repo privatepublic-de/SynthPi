@@ -4940,6 +4940,8 @@ body.connecting #idle-screen {
 .routing-flow .rt-line {
   fill: none;
   stroke: var(--color);
+  stroke-width: 2.5; /* as .env-line, whatever the drawing's scale */
+  vector-effect: non-scaling-stroke;
   stroke-linecap: round;
 }
 /* Serial: Filter 1 hands over to Filter 2 across the lanes */
@@ -4947,6 +4949,7 @@ body.connecting #idle-screen {
   fill: none;
   stroke: var(--color);
   stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
