@@ -43,7 +43,7 @@ public final class SampleLibrary {
 	/** The samples in the jar, the first is the fallback (src/main/resources/audio/samples/SOURCES.md). */
 	public static final String[] BUNDLED = { "Voice.wav", "Piano.wav", "Viola.wav", "Violin Tremolo.wav", "Contrabass.wav",
 			"Kalimba.wav", "Nyunga Nyunga.wav", "Dan Tranh.wav", "Dan Tranh Glide.wav", "Sitar.wav", "Vibraphone.wav",
-			"Bowed Vibraphone.wav", "Wine Glass.wav", "Didgeridoo.wav", "Lueh and Kazoo.wav", "Broken Beat.wav",
+			"Bowed Vibraphone.wav", "Wine Glass.wav", "Didgeridoo.wav", "Lueh.wav", "Kazoo.wav", "Broken Beat.wav",
 			"Kitchen.wav", "Coffee Sputter.wav", "Lift Rattle.wav", "Lift Squeak.wav", "Fire.wav", "Wind.wav" };
 	public static final File DIR = new File(new File(System.getProperty("user.home"), "synthpi"), "samples");
 	/** Loaded samples kept, in floats: ~128 MB, five 60 s samples or many short ones. */

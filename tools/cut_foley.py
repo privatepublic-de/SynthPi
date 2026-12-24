@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Cuts Granular's bundled samples made from the author's own recordings.
 
-Fire, Lift Rattle, Lift Squeak, Coffee Sputter and Kitchen, and Lueh and Kazoo
-(a sung G3, then a kazoo's A2, each at its own pitch): what SampleBuild
+Fire, Lift Rattle, Lift Squeak, Coffee Sputter and Kitchen, Lueh (a sung
+G3) and Kazoo (an A2): what SampleBuild
 can't do is done here (low cut, a look-ahead peak limiter for crackles and
 bangs far above the rest, and Kitchen, nine short hits in a row); it then
 builds the bundled files from these (tools/samples.json).
@@ -90,14 +90,6 @@ def note(name, start, end, faster):
     return x / np.sqrt((x ** 2).mean())
 
 
-def lueh_and_kazoo():
-    """The sung G3 (196 Hz), over 30 ms into the kazoo's A2 (110 Hz); the factors are measured (YIN, median)."""
-    sung, kazoo = note("lues_pitch_corrected.aif", 5.8, 8.8, 1.001788), note("1-a.aif", 0, 9, 1.000100)
-    n = int(.03 * SR)
-    w = np.sin(np.linspace(0, np.pi / 2, n))
-    return np.concatenate([sung[:-n], sung[-n:] * w[::-1] + kazoo[:n] * w, kazoo[n:]])
-
-
 def write(name, x):
     x = x / np.abs(x).max() * 10 ** (-1 / 20)
     with wave.open(os.path.join(OUT, name + ".wav"), "wb") as w:
@@ -111,4 +103,6 @@ write("Lift Rattle", cut("klapperfahrstuhl.wav", 223.5, 230.6, 50, 13))
 write("Lift Squeak", cut("klapperfahrstuhl.wav", 281.5, 293, 50, 13))
 write("Coffee Sputter", fade(low_cut(read("Kaffee kaputt.wav"), 30)[31 * SR:int(39.95 * SR)], .005, .15))
 write("Kitchen", kitchen())
-write("Lueh and Kazoo", fade(lueh_and_kazoo(), .005, .12))
+# played faster by these factors to sit on G3 (196 Hz) and A2 (110 Hz); measured (YIN, median)
+write("Lueh", fade(note("lues_pitch_corrected.aif", 5.8, 8.8, 1.001788), .005, .12))
+write("Kazoo", fade(note("1-a.aif", 0, 9, 1.0001), .005, .12))
