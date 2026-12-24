@@ -1,6 +1,6 @@
 [
   {"title": "SynthPi", "warmup": true, "items": [
-    {"name": "Peter Witzel", "what": "Idea, design, code, sounds and the Broken Beat loop", "licence": "GPL 3 or later", "url": "https://github.com/privatepublic-de/SynthPi"},
+    {"name": "Peter Witzel", "what": "Idea, design, code, sounds, the Broken Beat loop and the foley samples", "licence": "GPL 3 or later", "url": "https://github.com/privatepublic-de/SynthPi"},
     {"name": "Claude, Anthropic", "what": "Pair programming: engines, interface and sounds", "url": "https://claude.com/claude-code"}
   ]},
   {"title": "Code and Designs", "warmup": true, "items": [

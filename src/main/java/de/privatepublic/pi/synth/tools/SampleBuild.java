@@ -34,8 +34,9 @@ import de.privatepublic.pi.synth.sample.SampleBuilder;
  * beside them: what each is, where it is from, its licence, what was done.
  *
  * <pre>
- * java -cp SynthPi.jar de.privatepublic.pi.synth.tools.SampleBuild tools/samples.json [--out DIR] [--only NAME] [--compare DIR]
+ * java -cp SynthPi.jar de.privatepublic.pi.synth.tools.SampleBuild tools/samples.json [--out DIR] [--only NAME] [--compare DIR] [--sources]
  * </pre>
+ * --only builds one sample and leaves SOURCES.md; --sources writes that alone.
  * --compare DIR: for every one-channel sample, its L, R and mix versions
  * there too, to choose by ear.
  */
@@ -46,20 +47,26 @@ public final class SampleBuild {
 	public static void main(String[] args) throws Exception {
 		String recipePath = null, only = null;
 		File out = new File("src/main/resources/audio/samples"), compare = null;
+		boolean sourcesOnly = false;
 		for (int i = 0; i < args.length; i++) {
 			switch (args[i]) {
 			case "--out": out = new File(args[++i]); break;
 			case "--only": only = args[++i]; break;
+			case "--sources": sourcesOnly = true; break;
 			case "--compare": compare = new File(args[++i]); break;
 			default: recipePath = args[i];
 			}
 		}
 		if (recipePath == null) {
-			System.err.println("usage: SampleBuild RECIPE.json [--out DIR] [--only NAME] [--compare DIR]");
+			System.err.println("usage: SampleBuild RECIPE.json [--out DIR] [--only NAME] [--compare DIR] [--sources]");
 			System.exit(2);
 		}
 		final JSONObject recipe = new JSONObject(new String(Files.readAllBytes(new File(recipePath).toPath()), StandardCharsets.UTF_8));
 		final JSONArray samples = recipe.getJSONArray("samples");
+		if (sourcesOnly) {
+			writeSources(recipe, new File(out, "SOURCES.md"));
+			return;
+		}
 		final File cache = new File("target/sample-cache");
 		cache.mkdirs();
 		out.mkdirs();

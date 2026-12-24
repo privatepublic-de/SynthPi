@@ -44,7 +44,7 @@ public final class SampleLibrary {
 	public static final String[] BUNDLED = { "Voice.wav", "Piano.wav", "Viola.wav", "Violin Tremolo.wav", "Contrabass.wav",
 			"Kalimba.wav", "Nyunga Nyunga.wav", "Dan Tranh.wav", "Dan Tranh Glide.wav", "Sitar.wav", "Vibraphone.wav",
 			"Bowed Vibraphone.wav", "Wine Glass.wav", "Didgeridoo.wav", "Broken Beat.wav",
-			"Wind.wav" };
+			"Kitchen.wav", "Coffee Sputter.wav", "Lift Rattle.wav", "Lift Squeak.wav", "Fire.wav", "Wind.wav" };
 	public static final File DIR = new File(new File(System.getProperty("user.home"), "synthpi"), "samples");
 	/** Loaded samples kept, in floats: ~128 MB, five 60 s samples or many short ones. */
 	private static final long BUDGET_FLOATS = 32L << 20;
