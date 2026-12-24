@@ -3946,8 +3946,8 @@ body.desk #limiter > i {
 .mod.has-env .env-values {
   display: none;
 }
-/* a short fader under a column's switches (layout.js under: the Turing
-   Lag): the switches in a row as high as the envelope graph on the same
+/* short faders under a column's switches or a display (layout.js under: the
+   LFO's and the Turing's): switches and display in a row as high as the envelope graph on the same
    page (--under-top, fader.js wireUnderFaders), the fader under them level
    with the envelope's faders; the module's other controls take both rows */
 .mod.has-under {
@@ -4108,18 +4108,24 @@ body.notestrip-open .mod.has-under > .stack .sw-track {
   flex: 0 1 26px;
 }
 
-/* the Turing machine's line in its header (turing.js). No transition:
+/* what runs, over the module's faders and as high as the Env graph beside
+   it: the LFO's shape, the Turing machine's steps */
+.mod.has-under > .view {
+  grid-row: 2;
+  position: relative;
+  margin: 0 6px;
+  border-radius: 6px;
+  background: var(--well);
+}
+/* the Turing machine's line (turing.js). No transition:
    on the Pi a bar steps at most 30 times a second, as the level meter
    (a transition restarted by every update repaints at ~60 fps and starves
    the Pi's audio thread) */
 .tm-steps {
   display: flex;
-  gap: 2px;
-  flex: 0 1 120px;
-  min-width: 48px;
-  height: 24px;
-  margin: 0 6px;
-  position: relative;
+  gap: 3px;
+  box-sizing: border-box;
+  padding: 10px 8px;
 }
 .tm-steps::after {
   content: "";
@@ -4139,51 +4145,51 @@ body.notestrip-open .mod.has-under > .stack .sw-track {
 .tm-steps i.cur {
   background: var(--color);
 }
-/* the Pi's Turing header is narrow (title, Sync, Key in ~250 px) */
-body:not(.desk) .tm-steps {
-  gap: 1px;
-  height: 22px;
-  margin: 0 4px;
+/* one cycle of an LFO's shape (lfoview.js), a dot on it where the LFO is
+   now; one too fast to follow lights the whole line, in silence it is dim.
+   The dot is no part of the SVG: the Pi's browser draws a whole SVG again
+   when something in it moves */
+.lfo-live > div {
+  position: absolute;
+  inset: 14px 10px;
 }
-
-/* an LFO's value now (lfoview.js): a bar from the middle line, a faint
-   band over the range of one too fast to show; empty in silence */
-.lfo-live {
-  position: relative;
-  flex: 0 1 64px;
-  min-width: 24px; /* the desktop's narrowest pane leaves the tabs ~24 px */
-  height: 14px;
-  margin: 0 2px 0 4px;
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--color) 10%, transparent);
-  overflow: hidden;
-}
-.lfo-live::after {
+/* the middle: no modulation */
+.lfo-live > div::before {
   content: "";
   position: absolute;
-  left: 50%;
-  top: 0;
-  bottom: 0;
-  border-left: 1px solid color-mix(in srgb, var(--color) 35%, transparent);
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-top: 1px solid color-mix(in srgb, var(--color) 25%, transparent);
 }
-.lfo-live i,
-.lfo-live b {
+.lfo-live svg {
   position: absolute;
-  top: 3px;
-  bottom: 3px;
-  display: none;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: color-mix(in srgb, var(--color) 60%, transparent);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.lfo-live path {
+  vector-effect: non-scaling-stroke;
+}
+.lfo-live.fast svg {
+  stroke: var(--color);
+  stroke-width: 4;
 }
 .lfo-live i {
-  left: 50%;
-  width: 50%;
-  transform-origin: left center;
-  background: var(--color);
+  display: none;
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: var(--live);
 }
-.lfo-live b {
-  background: color-mix(in srgb, var(--color) 40%, transparent);
-}
-.lfo-live.on:not(.fast) i,
-.lfo-live.on.fast b {
+.lfo-live.on i {
   display: block;
 }
 

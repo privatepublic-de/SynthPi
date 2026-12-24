@@ -1,4 +1,4 @@
-// The Turing machine's line in its module header: one bar per
+// The Turing machine's line over its faders: one bar per
 // step, up from the middle for a positive value, down for a negative one,
 // the step last played lit. The synth sends "/turing/view=step;v1,v2,..."
 // when the step or the line changes, at most 30 times a second (P.java,

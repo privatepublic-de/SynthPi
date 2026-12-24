@@ -1129,8 +1129,8 @@ function wirePaneZoom() {
 	document.querySelectorAll(".pane-body").forEach((b) => ro.observe(b));
 }
 
-/** A short fader under a column's switches (layout.js `under`: the Turing
- * Lag) starts level with the envelope faders beside it: its module's
+/** A short fader under a column's switches or a display (layout.js `under`:
+ * the LFO's and the Turing's) starts level with the envelope faders beside it: its module's
  * second row takes the height of its page's envelope graph (fader.css
  * .has-under), which follows the graph's own width. Measured in layout px,
  * so a pane's zoom changes nothing; only on a resize (page shown, note strip,

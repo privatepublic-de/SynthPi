@@ -113,6 +113,12 @@ function control(ctl, n) {
 			return `<div${attrs([...common(ctl, "col stack", n), ["style", gridCol(ctl.col)], ["data-label", ctl.label]])}>${
 				switches(ctl.items, n)
 			}</div>`;
+		case "steps":
+			// the Turing machine's line (turing.js)
+			return `<div${attrs([...common(ctl, "view tm-steps", n), ["style", gridCol(ctl.col)], ["title", "The Turing machine's steps, the one played now lit"], ["aria-hidden", "true"]])}></div>`;
+		case "lfoview":
+			// LFO n's shape and where it is now (lfoview.js)
+			return `<div${attrs([...common(ctl, "view lfo-live", n), ["style", gridCol(ctl.col)], ["data-lfo", n], ["title", `LFO ${n} now, as it moves pitch and cutoff`], ["aria-hidden", "true"]])}><div><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path/></svg><i></i></div></div>`;
 		case "envelope": {
 			// graph over its faders' columns + the faders (envgraph.js), Delay first,
 			// its switches as lamps in the graph's corner
@@ -193,12 +199,6 @@ function headerItem(item, mod, n) {
 	switch (item.kind) {
 		case "toggle":
 			return lamps([item], n, "", n !== undefined ? [["data-sub", String(n)]] : []);
-		case "steps":
-			// the Turing machine's line (turing.js)
-			return '<div class="tm-steps" aria-hidden="true"></div>';
-		case "lfoview":
-			// LFO n's value now (lfoview.js)
-			return `<div class="lfo-live sub" data-sub="${n}" data-lfo="${n}" title="LFO ${n} now, as it moves pitch and cutoff" aria-hidden="true"><b></b><i></i></div>`;
 		case "pick":
 			return `<div${attrs([["class", "pick chip"], ["data-osc", item.path], ["data-list", item.options.join(",")], ["title", item.tip]])}></div>`;
 		case "segselect":

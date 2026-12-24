@@ -61,8 +61,9 @@
 //             module whose two columns do different jobs)
 //   tall      true: in a module with a second row, the control spans both
 //             (a select, the routing drawing beside stacked faders)
-//   under     fader: a short one under the column's switches (a stack),
-//             level with the envelope faders beside it (the Turing Lag)
+//   under     fader: a short one under the column's switches (a stack) or
+//             the module's display, level with the envelope faders beside it
+//             (the MOD page's LFO and Turing)
 //   col       fader-UI column inside the module (1-based), or "2 / span 3"
 //   foot      select only: [{ path, label, tip, idleOn }] switches
 //             (on/off, like Mono) under its options: the module's switches,
@@ -87,6 +88,9 @@
 //             names as tooltips; a strip always has them. Stepped fader:
 //             the cap draws the value's shape (fader.js CAP_GLYPHS, keyed
 //             by the synth's value name: Granular's Window)
+//   lfoview, steps: displays over the module's `under` faders, as high as the
+//             page's Env graph: LFO n's shape with a dot where it is now
+//             (lfoview.js), the Turing machine's line, a bar per step (turing.js)
 //   hideLabel select: no label line over the options (the Sub's Wave: the
 //             module title says it); still its accessible name
 //   mod       fader: the matrix column (matrix.js TARGETS index) that
@@ -94,9 +98,7 @@
 //             then shows as a pill, a button to its routings
 //             (modsources.js). Additive's spectrum
 //             faders get theirs from their picks (addmods.js)
-// Header items: { kind: toggle | pick | segselect | view | switch | steps | lfoview, ... }
-//   steps: the Turing machine's line, one bar per step
-//   lfoview: path "/mod/{n}/...": LFO n's value now, a bar (lfoview.js)
+// Header items: { kind: toggle | pick | segselect | view | switch, ... }
 //   toggle: a lamp chip in the header, the last resort for a module's
 //   switch;
 //   idleOn path = drawn dimmed while that parameter is 0; tip = hover text
@@ -651,15 +653,12 @@ export const PAGES = [
 	},
 	{
 		id: "mod", tab: "MOD", tint: "cat2", cols: 13,
-		// the LFO's a little wider: its tabs and the bar of its value share its header
+		// the LFO's a little wider: room for its two tabs and its shape
 		piCols: "repeat(3, minmax(0, 1.12fr)) repeat(10, minmax(0, 1fr))",
 		modules: [
 			{
 				id: "lfo", title: "LFO", span: 3, instances: [1, 2], switch: "lfo",
-				header: [
-					{ kind: "switch", mod: "LFO {n}", left: true },
-					{ kind: "lfoview", path: "/mod/{n}/type" },
-				],
+				header: [{ kind: "switch", mod: "LFO {n}", left: true }],
 				controls: [
 					{
 						kind: "select", path: "/mod/{n}/type", label: "Shape", options: ["Sine", "Tri", "Down", "Up", "Square", "S&H"], glyphs: true, col: 1,
@@ -668,8 +667,10 @@ export const PAGES = [
 							{ path: "/mod/{n}/reset", label: "Retrig", tip: "Restart the LFO on each note" },
 						],
 					},
-					{ kind: "fader", path: "/mod/{n}/rate", label: "Rate", col: 2, mod: { 1: MT.LFO1_RATE, 2: MT.LFO2_RATE } },
-					{ kind: "fader", path: "/mod/{n}/amount", label: "Depth", col: 3, mod: { 1: MT.LFO1_DEPTH, 2: MT.LFO2_DEPTH } },
+					// the shape over the faders, level with the Env graph and its faders
+					{ kind: "lfoview", col: "2 / span 2" },
+					{ kind: "fader", path: "/mod/{n}/rate", label: "Rate", col: 2, under: true, mod: { 1: MT.LFO1_RATE, 2: MT.LFO2_RATE } },
+					{ kind: "fader", path: "/mod/{n}/amount", label: "Depth", col: 3, under: true, mod: { 1: MT.LFO1_DEPTH, 2: MT.LFO2_DEPTH } },
 				],
 			},
 			{
@@ -680,7 +681,6 @@ export const PAGES = [
 			{
 				// a looping line of step values (TuringMachine.java)
 				id: "turing", title: "Turing", span: 5, modSource: "Turing",
-				header: [{ kind: "steps", left: true }],
 				controls: [
 					{
 						kind: "stack", col: 1,
@@ -689,12 +689,13 @@ export const PAGES = [
 							{ path: "/turing/key", label: "Per Note", tip: "A step per note instead of the clock: each note holds its step" },
 						],
 					},
-					// under the switches, level with the Env faders beside it (fader.css)
+					{ kind: "steps", col: "2 / span 4" },
+					// under the switches and the steps, level with the Env faders beside them (fader.css)
 					{ kind: "fader", path: "/turing/lag", label: "Lag", serverLabel: true, col: 1, under: true },
-					{ kind: "fader", path: "/turing/rate", label: "Rate", serverLabel: true, idleOn: "/turing/key", idleWhenOn: true, col: 2, mod: MT.TURING_RATE },
-					{ kind: "fader", path: "/turing/length", label: "Length", serverLabel: true, col: 3 },
-					{ kind: "fader", path: "/turing/chance", label: "Chance", col: 4, mod: MT.TURING_CHANCE },
-					{ kind: "fader", path: "/turing/jitter", label: "Jitter", idleOn: "/turing/chance", col: 5, mod: MT.TURING_JITTER },
+					{ kind: "fader", path: "/turing/rate", under: true, label: "Rate", serverLabel: true, idleOn: "/turing/key", idleWhenOn: true, col: 2, mod: MT.TURING_RATE },
+					{ kind: "fader", path: "/turing/length", under: true, label: "Length", serverLabel: true, col: 3 },
+					{ kind: "fader", path: "/turing/chance", under: true, label: "Chance", col: 4, mod: MT.TURING_CHANCE },
+					{ kind: "fader", path: "/turing/jitter", under: true, label: "Jitter", idleOn: "/turing/chance", col: 5, mod: MT.TURING_JITTER },
 				],
 			},
 		],

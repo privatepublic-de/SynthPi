@@ -277,6 +277,18 @@ public class LFO {
 		}
 		return currentWave == TABLES[WAVE_SH] ? tableIndexIncrement * P.SAMPLE_RATE_HZ : tableIndexIncrement;
 	}
+	/** for the display only (ModView): how much of the cycle is over, 0..1;
+	 * S&H: of the time its value holds */
+	public float viewPhase() {
+		final double at;
+		if (paraIndexSync >= 0 && P.IS[paraIndexSync]) {
+			// from the beat, as locateSynced (S&H keeps no part of a cycle in indexOffset)
+			at = (TempoClock.beatPhase - syncOrigin) / NoteValues.BEATS[NoteValues.lfoIndex(P.VAL[paraIndexLfoRate])];
+		} else {
+			at = currentWave == TABLES[WAVE_SH] ? indexOffset : indexOffset / WAVE_LENGHT;
+		}
+		return (float) (at - Math.floor(at));
+	}
 	/** the lowest value of a wave (Type parameter): the square runs 0..1, the others -1..1 */
 	public static float viewLow(final float type) {
 		return (int) (type * WAVE_COUNT_CALC) == 4 ? 0f : -1f;

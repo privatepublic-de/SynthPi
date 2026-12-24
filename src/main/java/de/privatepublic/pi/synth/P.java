@@ -1655,7 +1655,7 @@ public class P {
 						modRangeSent = mr;
 						ControlMessageDispatcher.INSTANCE.sendToAll(mr);
 					}
-					// the LFO module's header: each LFO's value now
+					// the LFO module's header: where each LFO is in its cycle
 					final String lv = de.privatepublic.pi.synth.modules.ModView.lfos();
 					if (!lv.equals(lfoViewSent)) {
 						lfoViewSent = lv;

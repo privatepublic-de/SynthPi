@@ -176,6 +176,7 @@
 /* ---- displays ------------------------------------------------------------- */
 .daylight .scope,
 .daylight .envgraph,
+.daylight .mod.has-under > .view,
 .daylight .xy-field {
   box-shadow: 0 0 0 1px var(--line);
 }

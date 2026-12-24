@@ -159,14 +159,6 @@ body.fui.desk {
   padding-left: var(--name-x); /* on the pane's line too */
 }
 
-/* two panes in a window up to about 1400 px: the LFO's header has no room
-   for its live bar beside the tabs, it would slip behind the next module */
-@container (max-width: 150px) {
-  .desk .mod > header .lfo-live {
-    display: none;
-  }
-}
-
 /* keyboard row: in the page's flow under the panes, its colours */
 .desk #keyboard {
   position: static;
