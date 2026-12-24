@@ -255,6 +255,20 @@
    "tailDb": -120,
    "fadeOut": 0.003,
    "about": "nine short hits in a row: ice, glass, a crunch, metal, a click, glass, a snap, a burp, a cork; no pitch of its own, the root key C4 plays it at its speed"
+  },
+  {
+   "name": "Lueh and Kazoo.wav",
+   "file": "samples-audition/noisy/Lueh and Kazoo.wav",
+   "origin": "the author's own voice and kazoo, made available for SynthPi, joined by tools/cut_foley.py",
+   "license": "part of SynthPi",
+   "channel": "mix",
+   "root": 55,
+   "cents": 0,
+   "skip": 0,
+   "seconds": 3.4,
+   "tailDb": -120,
+   "fadeOut": 0.12,
+   "about": "a sung G3, from 54 % on a rattling kazoo's A2, each at its own pitch: the root is the voice's"
   }
  ],
  "generated": [
