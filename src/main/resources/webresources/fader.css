@@ -4075,7 +4075,21 @@ body.notestrip-open .mod.has-under > .stack .sw-track {
   background: color-mix(in srgb, var(--color) 70%, var(--ink));
   box-shadow: 0 0 0 1.5px var(--well);
 }
-.note-dot[hidden] {
+/* the sustain line, lit while notes rest at it: in the dots' colours */
+.env-held {
+  position: absolute;
+  height: 4px;
+  margin-top: -2px;
+  background: var(--ink);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.env-held.other {
+  background: color-mix(in srgb, var(--color) 70%, var(--ink));
+  box-shadow: 0 0 0 1.5px var(--well);
+}
+.note-dot[hidden],
+.env-held[hidden] {
   display: none;
 }
 .env-values {

@@ -61,6 +61,9 @@ function saveView(id, graph) {
 	}
 }
 
+/** the lit sustain line starts clear of the decay's handle (px) */
+const HELD_GAP = 12;
+
 class EnvGraph {
 	constructor(el) {
 		this.el = el;
@@ -107,6 +110,11 @@ class EnvGraph {
 		// elements over the graph, not circles in it: the Pi's browser draws a
 		// whole SVG again when something in it moves (three times the cost)
 		this.placeDots = noteDots(this.valueRow);
+		// notes resting at sustain light up its line instead: a level, not a point
+		this.held = document.createElement("i");
+		this.held.className = "env-held";
+		this.held.hidden = true;
+		this.valueRow.after(this.held);
 		this.at = [];
 		onEnvelope(this.paths[0], el, (at) => {
 			this.at = at;
@@ -211,13 +219,24 @@ class EnvGraph {
 		});
 		// a strike has no release to grab
 		this.dots[2].style.display = struck ? "none" : "";
+		// from the decay's handle to where the release starts
+		this.held.style.left = `${xD + HELD_GAP}px`;
+		this.held.style.top = `${yS}px`;
+		this.held.style.width = `${Math.max(0, g.xE - xD - HELD_GAP)}px`;
 		this.placeLive();
 	}
 
 	/** the dots of the sounding notes' envelopes, on the curve as last drawn (no
-	 * measuring: this runs thirty times a second) */
+	 * measuring: this runs thirty times a second); those at sustain light up
+	 * its line, bright while the newest note is one of them */
 	placeLive() {
-		if (this.drawn) this.placeDots(this.at.map((at) => (at < 0 ? null : this.pointAt(at))));
+		if (!this.drawn) return;
+		const line = !this.loop && !this.strike && !this.oneShot;
+		const rests = (at) => line && at >= 2 && at < 4;
+		this.placeDots(this.at.map((at) => (at < 0 || rests(at) ? null : this.pointAt(at))));
+		const hidden = !this.at.some(rests);
+		if (this.held.hidden !== hidden) this.held.hidden = hidden;
+		if (!hidden) this.held.classList.toggle("other", !rests(this.at[0]));
 	}
 
 	pointAt(at) {
@@ -231,7 +250,7 @@ class EnvGraph {
 		if (at >= 5) [x, y] = [PAD + part * (g.x0 - PAD), g.bot]; // its Delay
 		else if (at < 1) [x, y] = [g.x0 + part * (xA - g.x0), g.bot - part * g.h];
 		else if (at < 2) [x, y] = [xA + part * (xD - xA), yS - left * (yS - g.top)];
-		else if (at < 4) [x, y] = [this.loop ? xD : (xD + g.xE) / 2, yS];
+		else if (at < 4) [x, y] = [xD, yS] /* no sustain line: held on, decayed */;
 		else {
 			const from = this.loop ? xD : g.xE, level = this.loop ? (g.top + g.bot) / 2 : yS;
 			[x, y] = [from + part * (xR - from), g.bot - left * (g.bot - level)];
