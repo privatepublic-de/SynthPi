@@ -8,7 +8,7 @@
 // graphs, scopes.
 
 import { socket, formatLabel } from "./socket.js";
-import { Toggle, Select, GLYPHS, engineGlyph } from "./controls.js";
+import { Toggle, Select, GLYPHS, engineGlyph, onPress } from "./controls.js";
 import { initPatches } from "./patches.js";
 import { initSettings } from "./settings.js";
 import { initTempo } from "./tempo.js";
@@ -1175,7 +1175,7 @@ function initSegment(segEl, page) {
 		// the instance shown, for the off look of the group's modules (.off-<n>)
 		if (group) page.querySelectorAll(`.mod[data-switch="${group}"]`).forEach((m) => m.setAttribute("data-shown", sub));
 	};
-	buttons.forEach((b) => b.addEventListener("click", () => show(b.dataset.sub)));
+	buttons.forEach((b) => onPress(b, () => show(b.dataset.sub)));
 	show(buttons[0].dataset.sub);
 }
 
@@ -1268,21 +1268,6 @@ document.addEventListener("click", (e) => {
 document.addEventListener("keydown", (e) => {
 	if (e.key === "Escape" && PickChip.open) PickChip.open._close();
 });
-
-/** fn when a finger lands on el, not when it lifts (a tap's click comes 80 to
- * 150 ms later); the mouse and the keyboard still click. For what can be
- * pressed twice without harm and isn't in a list that scrolls. */
-function onPress(el, fn) {
-	let pressed = false;
-	el.addEventListener("pointerdown", (e) => {
-		pressed = e.pointerType === "touch" && e.isPrimary;
-		if (pressed) fn();
-	});
-	el.addEventListener("click", (e) => {
-		if (!pressed || !e.detail) fn(); // detail 0: the keyboard
-		pressed = false;
-	});
-}
 
 // Instant press feedback: mark tappable things on pointerdown (CSS .pressed),
 // before the click (which only fires on release) runs any action.
@@ -1515,7 +1500,7 @@ document.addEventListener("DOMContentLoaded", () => {
 	initSettings();
 	initTempo();
 	// Panic: All Sound Off + Reset All Controllers in the engine
-	document.getElementById("btn-panic").addEventListener("click", () => socket.send("/command/panic", 1));
+	onPress(document.getElementById("btn-panic"), () => socket.send("/command/panic", 1));
 	initSelectSheets();
 	initOutStrip();
 	initPads(); // first: the additive pads hold spectrum canvases the scopes draw into

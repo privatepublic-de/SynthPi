@@ -245,23 +245,30 @@ export function initModSheet() {
 		wire(label, () => openTarget(codes, label, nameOf(label)), () => isOpen(key, label));
 	});
 	// source view: a tap on an LFO / Env tab's count badge (the tab shows
-	// too), a second tap on the shown tab (capture: its state before the
-	// tab's own handler shows it), the Turing title
+	// too), a second tap on the shown tab, the Turing title. Capture: the
+	// tab's state before its own handler shows it, which a finger does as it
+	// lands, so it is noted then
 	const codeOf = (el) => sourceCode(el.dataset.modSrc);
-	document.querySelectorAll(".seg.itabs").forEach((seg) =>
+	document.querySelectorAll(".seg.itabs").forEach((seg) => {
+		let down = null; // the tab last pressed, and whether it was the shown one
+		seg.addEventListener("pointerdown", (e) => {
+			const b = e.target.closest("button[data-mod-src]");
+			down = b && { b, on: b.classList.contains("on") };
+		}, true);
 		seg.addEventListener(
 			"click",
 			(e) => {
 				const b = e.target.closest("button[data-mod-src]");
 				if (!b) return;
-				if (b.classList.contains("on") || e.target.closest(".mc")) {
+				const on = e.detail && down?.b === b ? down.on : b.classList.contains("on");
+				if (on || e.target.closest(".mc")) {
 					isOpen(String(codeOf(b)), b) ? close() : openSource(codeOf(b), b);
 				}
 				else close();
 			},
 			true,
-		),
-	);
+		);
+	});
 	document.querySelectorAll(".seg.itabs button[data-mod-src]").forEach((b) => {
 		b.title = `Tap the count, or the shown tab again: ${b.dataset.modSrc}'s routings`;
 		b.addEventListener("pointerdown", (e) => e.stopPropagation());

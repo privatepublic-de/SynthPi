@@ -14,6 +14,23 @@ export function pressable(el, role) {
 	});
 }
 
+/** fn when a finger lands on el, not when it lifts (a tap's click comes 80 to
+ * 150 ms later), any finger: a second one's tap makes no click, so a switch
+ * works while another finger holds a note. The mouse and the keyboard still
+ * click. Not for lists that scroll, nor for what replaces, saves or deletes
+ * (sliding off cancels a click) or opens something under the finger. */
+export function onPress(el, fn) {
+	let pressed = false;
+	el.addEventListener("pointerdown", (e) => {
+		pressed = e.pointerType === "touch";
+		if (pressed) fn();
+	});
+	el.addEventListener("click", (e) => {
+		if (!pressed || !e.detail) fn(); // detail 0: the keyboard
+		pressed = false;
+	});
+}
+
 export class Toggle {
 	constructor(element) {
 		this.element = element;
@@ -21,9 +38,7 @@ export class Toggle {
 		this.value = false;
 		if (element.tagName !== "BUTTON") pressable(element, "switch");
 		this._setValue(false);
-		element.addEventListener("click", () => {
-			this._userSetValue(!this.value);
-		});
+		onPress(element, () => this._userSetValue(!this.value));
 		if (this.path) {
 			socket.onParam(this.path, (v) => this._setValue(v > 0));
 		}
@@ -86,9 +101,7 @@ export class Select {
 		if (element.dataset.label) element.setAttribute("aria-label", element.dataset.label);
 		this.optionElements.forEach((optEl) => {
 			pressable(optEl, "radio");
-			optEl.addEventListener("click", () => {
-				this._userSetValue(parseInt(optEl.dataset.value));
-			});
+			onPress(optEl, () => this._userSetValue(parseInt(optEl.dataset.value)));
 		});
 		this._setSelected(0);
 		if (this.path) {

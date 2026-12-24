@@ -11,6 +11,7 @@
 // switching Hold off releases them. No transitions or animation anywhere —
 // repaints on the Pi starve the audio thread.
 
+import { onPress } from "./controls.js";
 import { socket } from "./socket.js";
 import { velocityAt } from "./velocity.js";
 
@@ -62,9 +63,9 @@ class NoteStrip {
 		window.addEventListener("pointermove", (e) => this._move(e));
 		window.addEventListener("pointerup", (e) => this._up(e));
 		window.addEventListener("pointercancel", (e) => this._up(e));
-		root.querySelector(".ns-down").addEventListener("click", () => this._shift(-1));
-		root.querySelector(".ns-up").addEventListener("click", () => this._shift(1));
-		this.holdBtn.addEventListener("click", () => this._setHold(!this.hold));
+		onPress(root.querySelector(".ns-down"), () => this._shift(-1));
+		onPress(root.querySelector(".ns-up"), () => this._shift(1));
+		onPress(this.holdBtn, () => this._setHold(!this.hold));
 		button.addEventListener("click", () => this.show(root.hidden));
 		window.addEventListener("blur", () => this._releaseFingers());
 		document.addEventListener("visibilitychange", () => {
