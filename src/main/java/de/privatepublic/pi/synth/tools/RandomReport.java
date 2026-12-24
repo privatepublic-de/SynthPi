@@ -28,7 +28,7 @@ import de.privatepublic.pi.synth.modules.osc.WaveTables;
  * </pre>
  *
  * Classes, from the level in 50 ms windows against the loudest window:
- * <b>silent</b> (loudest window under −45 dBFS), <b>blip</b> (under −30 dB
+ * <b>silent</b> (loudest window under −48.3 dBFS), <b>blip</b> (under −30 dB
  * one second into the held note and gone within 0.4 s of the release),
  * <b>decay</b> (under −20 dB at 2.9 s: a pluck, a strike, a bell that rings),
  * <b>sustain</b>. Also: audible length (until the level last falls under
@@ -37,6 +37,8 @@ import de.privatepublic.pi.synth.modules.osc.WaveTables;
  */
 public final class RandomReport {
 
+	/** silent under this: −45 dBFS at the output gain of 1.6 the report ran at until 2026-12-24, 3.3 dB more than now */
+	private static final double SILENT_DB = -48.3;
 	private static final int NOTE = 60, HOLD_MS = 3000, TAIL_MAX_MS = 8000, WIN_MS = 50;
 
 	public static void main(String[] args) {
@@ -50,6 +52,7 @@ public final class RandomReport {
 		if (rest.size() > 0) n = Integer.parseInt(rest.get(0));
 		if (rest.size() > 1) seed = Long.parseLong(rest.get(1));
 		P.POLYPHONY = 6;
+		P.FINAL_GAIN_FACTOR = 1.1f; // the output gain of a playing synth (JavaSound), which the rolls' level is trimmed for
 		WaveTables.init();
 		SampleLibrary.setSynchronous(true); // a render hears its samples from the start
 		SampleLibrary.init(P.SAMPLE_RATE_HZ);
@@ -81,11 +84,11 @@ public final class RandomReport {
 			for (int k = 0; k < out.length; k++) { final double d = out[k] - atRest[k]; diff += d * d; sig += atRest[k] * atRest[k]; }
 			final double wheelDb = 10 * Math.log10((diff + 1e-30) / (sig + 1e-30));
 			if (wheelDb < -40) wheelDead++;
-			if (w[0] < -45) wheelSilent++;
+			if (w[0] < SILENT_DB) wheelSilent++;
 			if (w[5] > 1) wheelClipped++;
 			wheelChange[i] = wheelDb;
 			final double maxDb = r[0], at1 = r[1], at29 = r[2], tailS = r[3], lenS = r[4], peak = r[5];
-			final String c = maxDb < -45 ? "silent" : (at1 < -30 && tailS < 0.4) ? "blip" : at29 < -20 ? "decay" : "sustain";
+			final String c = maxDb < SILENT_DB ? "silent" : (at1 < -30 && tailS < 0.4) ? "blip" : at29 < -20 ? "decay" : "sustain";
 			final String engine = engineName(v);
 			final int ci = Arrays.asList(classes).indexOf(c);
 			byClass.computeIfAbsent(c, k -> new int[1])[0]++;

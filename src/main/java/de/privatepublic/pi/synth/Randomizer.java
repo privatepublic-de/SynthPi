@@ -56,6 +56,11 @@ public class Randomizer {
 		LEVELLING = new Random(seed * 31 + 0x4556L);
 	}
 
+	/** The level trim of a roll on other values, for tools.RandomLevels: the cut in dB. */
+	public static double trimLevel(final float[] v, final String[] samples) {
+		return OutputLevel.trim(v, samples);
+	}
+
 	/** The archetype of the last roll, for tools.RandomReport. */
 	public static String lastArchetype() {
 		return lastArchetype;
@@ -530,6 +535,13 @@ public class Randomizer {
 		// and the envelopes' Delay and One Shot
 		filterEnvelopeTurns(archetype);
 		env1Turns(archetype, osc1, osc2);
+
+		// all of it together, WILD too: turned down where it would lean on the
+		// limiter (a ringing filter alone adds 30 dB); no draws, never up
+		final float[] rolled = P.TARGET_VAL.clone();
+		final double cut = OutputLevel.trim(rolled, samples);
+		if (cut > 0) P.setDirectly(P.VOLUME, rolled[P.VOLUME]);
+		log.debug("Random level: Volume {} dB", -Math.round(cut * 10) / 10.0);
 
 		P.LAST_LOADED_PATCH_NAME = createFancyPatchName(archetype);
 		P.LAST_LOADED_PATCH_TAGS = PatchTags.NONE;
