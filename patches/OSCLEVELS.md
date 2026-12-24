@@ -15,10 +15,10 @@ Built 2026-12-23 as planned here (`OscLevels.java`); "As built" at the end has t
 | Level 1 | `/osc/1/level` | 469 | `0.75 · v⁴`, Gain's law | .7336 |
 | Level 2 | `/osc/2/level` | 470 | the same | .7336 |
 
-- The default is today's: mix .5 at Gain .8, −5.4 dB below the fader's top.
+- The default is today's: mix .5 at Gain .8, −10.8 dB below the fader's top.
 - Both ramp (`SET_INTERPOLATED`). `PARAM_STORE_SIZE` becomes 471.
 - 18 (mix) and 73 (Gain) keep their index for the migrations, without a stored path.
-- The label reads dB below the top: `40 · log10(v)`, "Off" at 0.
+- The label reads dB below the top: `80 · log10(v)`, "Off" at 0 (until 2026-12-25 it said `40 · log10(v)`, half the real dB).
 - Noise is unchanged: it never followed the mix or Gain.
 - The Exciter's ×4 trim in a mixed pair is applied after the level, as now.
 

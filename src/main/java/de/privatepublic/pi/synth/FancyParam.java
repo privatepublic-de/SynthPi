@@ -339,6 +339,14 @@ public class FancyParam {
 		return signedPercent(Math.signum(c) * c * c * c * c * 100);
 	}
 
+	/** a level in dB below its fader's top, its gain the fader's value to the
+	 * {@code power}: one decimal below 10, "Off" at 0 */
+	private static String belowTop(final float value, final int power) {
+		if (value <= 0) return "Off";
+		final double db = -20 * power * Math.log10(value);
+		return db < .05 ? "0 dB" : MINUS + (db < 9.95 ? FORMAT_FLOAT.format(db) : FORMAT_INT.format(Math.round(db))) + " dB";
+	}
+
 	/** a time: one decimal below 10 ms, seconds from 1 s */
 	private static String ms(final float t) {
 		if (t >= 999.5f) return FORMAT_FLOAT2.format(t / 1000) + " s";
@@ -598,7 +606,8 @@ public class FancyParam {
 			result = P.VAL_OSC2_MODE.toString();
 			break;
 		case P.OSC2_AM:
-			result = String.valueOf(Math.round(value*100)); // the target: VAL still ramps (SET_INTERPOLATED)
+			// the ring's part of OSC 2, linear: 0 dB is the ring alone, −6 dB half and half
+			result = belowTop(value, 1);
 			break;
 		case P.FILTER1_TYPE:
 		case P.FILTER2_TYPE:
@@ -793,12 +802,19 @@ public class FancyParam {
 		case P.OSC1_LEVEL:
 		case P.OSC2_LEVEL:
 		case P.OSC_SUB_VOLUME:
-		case P.OSC2_SUB_VOLUME: {
-			// dB below the fader's top (OscLevels, AnalogSynth's master gain: v⁴)
-			final double db = -40 * Math.log10(Math.max(1e-9, value));
-			result = value <= 0 ? "Off" : db < .05 ? "0 dB" : MINUS + (db < 9.95 ? FORMAT_FLOAT.format(db) : FORMAT_INT.format(Math.round(db))) + " dB";
+		case P.OSC2_SUB_VOLUME:
+		case P.OSC_NOISE_LEVEL:
+		case P.AMP_ENV_S:
+			// each a gain of v⁴ (OscLevels, AnalogSynth's master gain, the noise,
+			// the Sustain below the envelope's peak)
+			result = belowTop(value, 4);
 			break;
-		}
+		case P.CHORUS_DEPTH:
+		case P.DELAY_WET:
+		case P.REVERB_ONE_KNOB:
+			// the effect's part, v² (the dry one falls as it rises)
+			result = belowTop(value, 2);
+			break;
 		case P.FILTER_PARALLEL_MIX:
 			// the fader's position, source 1 / source 2 (the gains follow
 			// P.mixGain: the far side is -34 dB at 99/1)
