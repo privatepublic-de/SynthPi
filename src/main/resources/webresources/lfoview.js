@@ -3,7 +3,7 @@
 // moves pitch and cutoff (the shapes' names and glyphs). The synth sends
 // "/lfo/view=value,phase;value,phase" for the newest note at most 30 times a
 // second (ModView.lfos, P's meter timer), "fast" for an LFO too fast to
-// follow (the whole line lights up), and nothing in silence (the line alone).
+// follow (the whole line turns bold), and nothing in silence (the line alone).
 // No transition; a page not shown is left alone.
 
 import { socket } from "./socket.js";
