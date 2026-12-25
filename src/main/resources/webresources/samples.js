@@ -21,6 +21,10 @@
 // (/samples/uses) and whether the sound now does; they keep the name and play
 // the fallback. Built-in samples can't be deleted. No rename: patches name
 // their sample by file name.
+//
+// OSC 2 can take OSC 1's signal instead (/osc/2/gran/source): the sheet's
+// first entry, "OSC 1", which the chip then says; picking a sample goes back
+// (the synth clears the source).
 
 import { socket } from "./socket.js";
 import { ask } from "./modal.js";
@@ -28,7 +32,7 @@ import { ask } from "./modal.js";
 const DESK = document.body.classList.contains("desk");
 const state = {
 	1: { wanted: "", sample: null },
-	2: { wanted: "", sample: null },
+	2: { wanted: "", sample: null, live: false, follows: true }, // live: OSC 1's signal, no sample
 };
 const listeners = [];
 let list = null; // [{ name, label, bundled }]
@@ -36,11 +40,16 @@ let list = null; // [{ name, label, bundled }]
 /** the name as shown: without ".wav" */
 export const labelOf = (name) => String(name || "").replace(/\.wav$/i, "");
 
-/** cb(n, { wanted, sample }) on every change of oscillator n's sample;
+/** cb(n, { wanted, sample, live }) on every change of oscillator n's sample;
  * sample: { name, seconds, root, outline: [min, max, …] in −1..1 } or null */
 export function onSample(cb) {
 	listeners.push(cb);
 }
+
+/** OSC 1's recording (LiveGrains): the seconds it keeps, and from which
+ * Movement (0..1, ×0.95) the grains follow what is played */
+export const LIVE_SECONDS = 2.5;
+export const liveFollows = (v) => 4 * (2 * v - 1) * Math.abs(2 * v - 1) >= 0.95;
 
 export function sampleOf(n) {
 	return state[n];
@@ -143,6 +152,21 @@ async function openPicker(n) {
 		head.appendChild(del);
 	}
 	box.appendChild(head);
+	if (n === 2 && !deleting) {
+		const b = document.createElement("button");
+		b.type = "button";
+		b.className = "sample-osc1";
+		b.textContent = "OSC 1";
+		const off = document.body.dataset.osc1 === "off";
+		b.title = off ? "OSC 1 is off: nothing to record" : "Grains from OSC 1's signal, recorded as it plays";
+		b.classList.toggle("faint", off);
+		b.classList.toggle("on", state[2].live);
+		b.addEventListener("click", () => {
+			if (!state[2].live) socket.send("/osc/2/gran/source", 1);
+			closeSheet();
+		});
+		head.insertBefore(b, head.children[1] ?? null);
+	}
 	let bundled = null;
 	for (const it of items) {
 		if (bundled !== null && bundled !== it.bundled) box.appendChild(Object.assign(document.createElement("hr")));
@@ -161,14 +185,14 @@ async function openPicker(n) {
 			b.appendChild(c);
 		}
 		b.title = it.bundled ? "Built in" : `${it.name}: in ${usesText(it.uses || 0)}`;
-		if (it.name === state[n].wanted) b.classList.add("on");
+		if (it.name === state[n].wanted && !state[n].live) b.classList.add("on");
 		if (deleting && it.bundled) b.disabled = true;
 		b.addEventListener("click", () => {
 			if (deleting) {
 				if (!it.bundled) remove(it);
 				return;
 			}
-			if (it.name !== state[n].wanted) pick(n, it.name);
+			if (it.name !== state[n].wanted || state[n].live) pick(n, it.name);
 			closeSheet();
 		});
 		box.appendChild(b);
@@ -255,12 +279,14 @@ async function upload(n, file) {
 function showName(el, n) {
 	const st = state[n];
 	const label = el.querySelector(".sp-name");
-	const text = labelOf(st.wanted) || "—";
+	const text = st.live ? "OSC 1" : labelOf(st.wanted) || "—";
 	if (label.textContent !== text) label.textContent = text;
 	// missing: the patch names a file the synth doesn't have (the fallback plays)
-	const missing = !!(st.wanted && st.sample && st.sample.name !== st.wanted);
+	const missing = !!(!st.live && st.wanted && st.sample && st.sample.name !== st.wanted);
 	el.classList.toggle("missing", missing);
-	el.title = missing ? `“${labelOf(st.wanted)}” is missing: “${labelOf(st.sample.name)}” plays` : `OSC ${n} sample: ${labelOf(st.wanted)}`;
+	// following OSC 1, now is at the picture's right end: the name keeps to the left
+	el.classList.toggle("left", !!st.live && st.follows);
+	el.title = st.live ? "OSC 2's grains read OSC 1's signal" : missing ? `“${labelOf(st.wanted)}” is missing: “${labelOf(st.sample.name)}” plays` : `OSC ${n} sample: ${labelOf(st.wanted)}`;
 	el.ariaLabel = el.title;
 }
 
@@ -275,6 +301,16 @@ export function initSamples() {
 	}
 	const redraw = (n) => pickers.forEach((el) => Number(el.dataset.sampleOsc) === n && showName(el, n));
 	onSample(redraw);
+	socket.onParam("/osc/2/gran/movement", (v) => {
+		if (state[2].follows === liveFollows(v)) return;
+		state[2].follows = liveFollows(v);
+		if (state[2].live) changed(2);
+	});
+	socket.onParam("/osc/2/gran/source", (v) => {
+		if (state[2].live === v > 0) return;
+		state[2].live = v > 0;
+		changed(2);
+	});
 	for (const n of [1, 2]) {
 		socket.onCommand(`/osc/${n}/gran/sample`, (_p, value) => {
 			if (value !== state[n].wanted) {

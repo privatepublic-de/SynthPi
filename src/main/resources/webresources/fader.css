@@ -153,6 +153,10 @@ body[data-osc1="off"] .tf[data-osc="/osc/2/fm/osc1"] .tf-track,
 body[data-osc1="off"] .toggle:is([data-osc="/osc/2/sync"], [data-osc="/osc/2/west/modsrc"]) {
   opacity: var(--faint, 0.45);
 }
+/* grains from OSC 1 are in step with its cycles already */
+body[data-osc2="gran"][data-gran2="osc1"] .toggle[data-osc="/osc/2/sync"] {
+  opacity: var(--faint, 0.45);
+}
 body[data-osc1="off"] .tf[data-osc="/osc/2/modal/exciter"] .tf-track {
   opacity: calc(1 - 0.55 * min(max((var(--v, 0) - 0.9) * 10, 0), 1));
 }
@@ -1078,6 +1082,10 @@ body:not(.same-engine) .both {
   font-size: 11px; /* "266 ms", without its arrow (fader.js) */
   letter-spacing: -0.5px;
 }
+/* Granular's Buffer: "Reverse" needs the widest column in the Pi's font */
+.mod.oscblock > .side.inner[data-mod="buffer2"] {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.35fr) minmax(0, 1fr);
+}
 /* Granular's Sample: its switches' column is too narrow for "Key Follow" */
 .mod.oscblock > .side.inner .sw-name {
   white-space: normal;
@@ -1110,6 +1118,10 @@ body:not(.same-engine) .both {
   font-size: 12px;
   line-height: 16px;
   cursor: pointer;
+}
+.fui .samplepick.left {
+  right: auto;
+  left: 3px;
 }
 .fui .samplepick .sp-name {
   min-width: 0;
@@ -1159,6 +1171,17 @@ body:not(.same-engine) .both {
   margin: 2px 0;
   border: 0;
   border-top: 1px solid var(--line);
+}
+/* OSC 1's signal instead of a sample, in the head's line so the sheet still
+   fits the Pi; faint while OSC 1 is off: nothing to record */
+.select-sheet-list .sample-sheet-head button.sample-osc1 {
+  height: 40px;
+  min-width: 164px;
+  margin-right: auto;
+  font-size: 16px;
+}
+.select-sheet-list button.sample-osc1.faint {
+  opacity: var(--faint, 0.45);
 }
 .select-sheet-list button.sample-upload {
   text-align: center;

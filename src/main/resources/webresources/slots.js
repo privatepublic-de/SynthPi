@@ -57,13 +57,14 @@ const ENGINE_TARGETS = {
 	add: ["Bright", "Odd/Even", "Formant", "Focus", "Stretch", "Comb", "Shimmer"],
 	exc: ["Excite", "Position", "Damping", "Decay"],
 	fm: ["Amount", "Feedback", "Fine", "OSC 1 In"], // OSC 1 In: OSC 2 only (OSC2_ONLY)
-	gran: ["Position", "Width", "Density", "Movement", "Spray"],
+	gran: ["Position", "Width", "Density", "Movement", "Spray", "Feedback", "Reverse"], // the last two: OSC 2 only, with OSC 1 as the source
 	west: ["Timbre", "Index", "Symmetry", "AM"],
 	modal: ["Geometry", "Brightness", "Damping", "Position", "Timbre"],
 	off: [],
 };
-/** targets OSC 1 has none of: OSC 1's signal into OSC 2's FM */
-const OSC2_ONLY = [oscTarget(1, "fm", 3)];
+/** targets OSC 1 has none of: OSC 1's signal into OSC 2's FM and into its grains */
+const OSC2_ONLY = [oscTarget(1, "fm", 3), oscTarget(1, "gran", 5), oscTarget(1, "gran", 6)];
+const GRAN_LIVE = [oscTarget(2, "gran", 5), oscTarget(2, "gran", 6)];
 const OSC1_IN = oscTarget(2, "fm", 3);
 const ENGINE_KEYS = OSC_ENGINES.map((e) => e.key);
 
@@ -151,7 +152,8 @@ export function idleWhy(source, target, via = 0) {
 		const now = engineOf(osc);
 		if (key !== now) return `OSC ${osc} plays ${OSC_ENGINES.find((e) => e.key === now).name} now`;
 		if (key === "exc" && kOf(target) === 0 && source && !EXCITE_READS.has(source)) return "Excite only takes LFOs, Turing, Wheel, Velocity, Key, Random and Drift";
-		if (target === OSC1_IN && engineOf(1) === "off") return "OSC 1 is off";
+		if (GRAN_LIVE.includes(target) && !granLive) return "OSC 2's grains play a sample now, not OSC 1";
+		if ((target === OSC1_IN || GRAN_LIVE.includes(target)) && engineOf(1) === "off") return "OSC 1 is off";
 		return "";
 	}
 	if (isGlobalTarget(target) && source && !isGlobalSource(source)) return GLOBAL_ONLY;
@@ -172,13 +174,15 @@ export function idleNote(source, target, via = 0) {
 	if (!idleWhy(source, target, via)) return note;
 	const key = engineKeyOf(target);
 	if (key && key !== engineOf(oscOf(target))) note.target = OSC_ENGINES.find((e) => e.key === key).name;
-	else if (target === OSC1_IN) note.target = "OSC 1 Off";
+	else if (GRAN_LIVE.includes(target) && !granLive) note.target = "Sample";
+	else if (target === OSC1_IN || GRAN_LIVE.includes(target)) note.target = "OSC 1 Off";
 	else if (isGlobalTarget(target) && isGlobalSource(source)) note.target = "Idle";
 	else if (key || isGlobalTarget(target)) note.source = "No Effect";
 	else if (target === T.OSC1_LEVEL || target === T.OSC2_LEVEL) note.target = "Off";
 	else note.target = target === T.RESPONSE || target === T.COLOR ? "VCA" : "Serial";
 	return note;
 }
+let granLive = false;
 let ampMode = 0;
 let routing = 0;
 let unison = false;
@@ -273,6 +277,11 @@ export function isMuted(code) {
 socket.onParam("/osc/mode", () => changed());
 socket.onParam("/osc/2/mode", () => changed());
 // …and so do the Amp's Mode and the filter routing
+socket.onParam("/osc/2/gran/source", (v) => {
+	if (granLive === v > 0) return;
+	granLive = v > 0;
+	changed();
+});
 socket.onParam("/amp/lpg/mode", (v) => {
 	const m = Math.round(Math.max(0, Math.min(1, v)) * 2);
 	if (m === ampMode) return;

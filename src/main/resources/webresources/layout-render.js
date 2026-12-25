@@ -308,6 +308,7 @@ function module(mod, role) {
 		["style", `--span: ${mod.span}${gridPlace(mod)}` + (mod.inner ? `; --inner: ${mod.inner}` : "")],
 		["data-mod", mod.id],
 		["data-engine", mod.engine],
+		["data-source", mod.source],
 		["data-switch", mod.switch],
 		["data-envmod", mod.view?.id],
 		["data-off", mod.off],

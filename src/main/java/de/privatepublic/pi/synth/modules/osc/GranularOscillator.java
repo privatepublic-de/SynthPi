@@ -131,12 +131,14 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 
 	// ---- windows: one table per shape (a stepped fader: no blends between them)
 
-	private static final int WIN_SIZE = 1024;
+	static final int WIN_SIZE = 1024;
 	/** [shape][WIN_SIZE + 2]: one guard point for the linear read at the end. */
-	private static final float[][] WINDOWS = new float[WINDOW_NAMES.length][];
+	static final float[][] WINDOWS = new float[WINDOW_NAMES.length][];
 	/** [shape][i]: the window's mean square over its first i of WIN_SIZE points
 	 * (a grain cut there by the one that takes its slot) */
 	private static final float[][] PREFIX_MS = new float[WINDOW_NAMES.length][];
+	/** [shape]: its mean, what grains in step add up to per grain (LiveGrains' feedback) */
+	static final float[] WINDOW_MEAN = new float[WINDOW_NAMES.length];
 	static {
 		for (int a = 0; a < WINDOWS.length; a++) {
 			final float[] w = new float[WIN_SIZE + 2];
@@ -159,6 +161,9 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 			}
 			pm[0] = pm[1];
 			PREFIX_MS[a] = pm;
+			double sum = 0;
+			for (int i = 0; i < WIN_SIZE; i++) sum += w[i];
+			WINDOW_MEAN[a] = (float) (sum / WIN_SIZE);
 		}
 	}
 
@@ -181,16 +186,43 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 	 * overlap 1.5 to 7. */
 	private static final double OVERLAP_LAW = .75;
 	/** Octave levels: the one whose step is at most this (a little aliasing in the transition band, more top). */
-	private static final float LEVEL_STEP_MAX = 1.19f;
+	static final float LEVEL_STEP_MAX = 1.19f;
 	/** A grain's step is capped: wraps at the end take one subtraction, and nothing reads far apart. */
 	private static final float INC_MAX = 4f;
 	/** A grain longer than GRAINS grains' spacing is cut by the grain that takes
 	 * its slot: it fades out over this many samples (3 ms) before that. */
-	private static final float STEAL_FADE = 144f, INV_STEAL_FADE = 1f / STEAL_FADE;
+	static final float STEAL_FADE = 144f, INV_STEAL_FADE = 1f / STEAL_FADE;
 	/** The most make-up gain for grains cut early in their window (+30 dB). The
 	 * faders' ranges cut a window at 8 % at the earliest (40 ms of 500), where
 	 * a Hann needs ×22: the sound is then the window's rising edge, cut. */
 	private static final float STEAL_MAKEUP_MAX = 32f;
+
+	/** Position with OSC 1 as the source, in ms ({@link LiveGrains}) */
+	public static float livePositionMs(final float v) {
+		return LiveGrains.positionFrames(v) * 1000f / P.SAMPLE_RATE_HZ;
+	}
+	/** whether the grains follow OSC 1's signal at that speed */
+	public static boolean follows(final float move) {
+		return move >= LiveGrains.FOLLOW;
+	}
+
+	/** The grain sum's level (as {@link #render}): by the overlap, louder for grains cut early in their window. */
+	static float gain(final float len, final float lenMax, final float overlap, final int winIx) {
+		final float[] prefix = PREFIX_MS[winIx];
+		final float cut = Math.min(1f, lenMax / len);
+		return GAIN * Math.min((float) Math.sqrt(prefix[WIN_SIZE] / prefix[(int) (WIN_SIZE * cut)]), STEAL_MAKEUP_MAX)
+				/ (float) Math.pow(overlap, OVERLAP_LAW);
+	}
+
+	/** Grains from OSC 1's signal instead of the sample (OSC 2 only, else null). */
+	final LiveGrains live;
+	/** OSC 1's signal is recorded at this gain (the Exciter's trim taken back), set by the voice. */
+	public float extGain = 1f;
+	/** the source that plays, and its fade when it is switched under a note (0..1) */
+	private int source = 0; // 0 the sample, 1 OSC 1
+	private float sourceFade = 1f;
+	private static final float SOURCE_FADE = 1f / 256f;
+	private float[] positionBuf;
 
 	private final LFO lfo;
 	private final LFO lfo2;
@@ -262,6 +294,8 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 		evenIx = one ? P.GRAN1_EVEN : P.GRAN2_EVEN;
 		final SplittableRandom seed = Seeds.splittableApart(); // the other engines keep their seeds
 		rnd = seed.nextInt() | 1;
+		live = one ? null : new LiveGrains(rnd ^ 0x5bd1e995);
+		positionBuf = one ? null : new float[P.SAMPLE_BUFFER_SIZE];
 		MidiHandler.registerReceiver(this);
 	}
 
@@ -300,7 +334,71 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 
 	/** Buffer-rate render for OSC 2: reads am_buffer and the sync flags OSC 1 left. */
 	public void processBuffer2nd(final int nframes, final float vol, final boolean[] syncOnFrameBuffer, final float[] am_buffer, final float[] modEnvBuf, final float[] outBuf) {
-		render(0, nframes, vol, syncOnFrameBuffer, am_buffer, modEnvBuf, outBuf);
+		// a new note takes the source as it is; under a held one the old source
+		// fades out first. No branch on the switch: it is rare in play, and
+		// this runs for every sample patch too.
+		final int want = (int) Math.ceil(clamp01(P.VAL[P.GRAN2_SOURCE]));
+		if (fresh) {
+			sourceFade = Math.max(sourceFade, Math.abs(want - source)); // after a switch it is fading in
+			source = want;
+		}
+		if (source == 1) renderLive(nframes, vol, syncOnFrameBuffer, am_buffer, modEnvBuf, outBuf);
+		else render(0, nframes, vol, syncOnFrameBuffer, am_buffer, modEnvBuf, outBuf);
+		final int other = Math.abs(want - source);
+		final float step = SOURCE_FADE * (1 - 2 * other);
+		float f = sourceFade;
+		for (int i = 0; i < nframes; i++) {
+			f = clamp01(f + step);
+			outBuf[i] *= f;
+		}
+		sourceFade = f;
+		final int flip = other * (1 - (int) Math.ceil(f)); // faded out: the other one starts afresh
+		source += flip * (want - source);
+		fresh |= YES[flip];
+		spawnWait *= 1 - flip;
+		for (int g = 0; g < GRAINS; g++) gOn[g] &= YES[1 - flip];
+	}
+	/** a boolean from 0 or 1 without a comparison */
+	private static final boolean[] YES = { false, true };
+
+	/** The grains read OSC 1's signal ({@link LiveGrains}): the controls as
+	 * {@link #render} reads them, but the pitch: key, bend, glide and vibrato
+	 * are in the recording, only OSC 2's Tune and slots on Pitch 2 transpose it. Sync rests. */
+	private void renderLive(final int n, final float vol, final boolean[] sync, final float[] am, final float[] modEnvBuf, final float[] outBuf) {
+		final float sr = P.SAMPLE_RATE_HZ;
+		final float[] d = dep;
+		final float mod1 = lfo.amount1, mod2 = lfo.amount2, lfo2Val = lfo2.bufferedValueAt(0), tm = lfo.turing;
+		final float pressure = src[ModMatrix.C_PRESS], wh = P.VAL[P.MOD_WHEEL];
+		if (fresh) {
+			live.begin(spawnWait);
+			fresh = false;
+		}
+		// Position per sample, the rest once per chunk
+		final int rPos = row(ModMatrix.O_GRAN_POSITION);
+		final float posLfo = d[rPos + ModMatrix.C_LFO1] * mod1, posEnv1 = d[rPos + ModMatrix.C_ENV1];
+		final float posCtl = chunkSum(P.VAL[positionIx], rPos, lfo2Val, mod2, tm, env2Val, pressure, keyNorm, noteVelocity, wh);
+		final float[] p = positionBuf;
+		for (int i = 0; i < n; i++) p[i] = clamp01(posCtl + lfo.bufferedValueAt(i) * posLfo + modEnvBuf[i] * posEnv1);
+		final float width = widthMs(ModMatrix.sum01(P.VAL[widthIx], d, row(ModMatrix.O_GRAN_WIDTH), src)) * sr * .001f;
+		final float interval = sr / densityHz(ModMatrix.sum01(P.VAL[densityIx], d, row(ModMatrix.O_GRAN_DENSITY), src));
+		final float move = movement(ModMatrix.sum01(P.VAL[movementIx], d, row(ModMatrix.O_GRAN_MOVEMENT), src));
+		final float spray = sprayMs(ModMatrix.sum01(P.VAL[sprayIx], d, row(ModMatrix.O_GRAN_SPRAY), src)) * sr * .001f;
+		final float rate = FastCalc.exp2(P.detuneCents(true))
+				* FastCalc.exp2Pitch(P.PITCH_OCTAVES * ModMatrix.sum(0f, d, row(ModMatrix.O_GRAN_PITCH), src));
+		final float[] sum = live.render(n, am, extGain, sync, syncFrac, p, rate, width, interval, windowIndex(P.VAL[windowIx]), move, spray,
+				LiveGrains.FEEDBACK_MAX * ModMatrix.sum01(P.VAL[P.GRAN2_FEEDBACK], d, row(ModMatrix.O_GRAN_FEEDBACK), src),
+				ModMatrix.sum01(P.VAL[P.GRAN2_REVERSE], d, row(ModMatrix.O_GRAN_REVERSE), src), P.IS[onceIx]);
+		viewStart = live.viewStart;
+		// ring, as the sample's
+		final int rr = ModMatrix.R_RING * ModMatrix.W;
+		final float ringEnv1 = d[rr + ModMatrix.C_ENV1], ringLfo = d[rr + ModMatrix.C_LFO1] * mod1;
+		final float ringCtl = chunkSum(P.VAL[P.OSC2_AM], rr, lfo2Val, mod2, tm, env2Val, pressure, keyNorm, noteVelocity, wh);
+		for (int i = 0; i < n; i++) {
+			final float ring = clamp01(ringCtl + lfo.bufferedValueAt(i) * ringLfo + modEnvBuf[i] * ringEnv1);
+			outBuf[i] = sum[i] * (1 + ring * (am[i] - 1)) * vol;
+		}
+		// the pitch the voice reads (a glide from here to the next note)
+		effectiveFrequency = glideStep(effectiveFrequency, targetFrequency, glideStepSize * n);
 	}
 
 	private static float clamp01(final float v) {
@@ -577,6 +675,10 @@ public class GranularOscillator extends OscillatorBase implements IPitchBendRece
 		final float vs = viewStart;
 		if (vs < 0) return;
 		b.append(Math.round(vs * 1000) / 1000f).append('|');
+		if (source == 1) {
+			live.view(b);
+			return;
+		}
 		boolean first = true;
 		for (int g = 0; g < GRAINS; g++) {
 			final int len = gLen[g];

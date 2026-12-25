@@ -358,6 +358,11 @@ public class SynthPiAudioClient implements AudioClient {
 				P.setDirectly(P.WEST2_MODSRC, fx);
 				// FM on OSC 2: OSC 1 into its carrier on one pair, into its modulator on the other
 				P.setDirectly(P.FM2_OSC1, fx == 0 ? .8f : .2f);
+				// Granular on OSC 2: its sample on one pair, OSC 1's signal on the other,
+				// followed first and slowed down under the chord below
+				P.setDirectly(P.GRAN2_SOURCE, fx);
+				P.setDirectly(P.GRAN2_FEEDBACK, .5f);
+				P.setDirectly(P.GRAN2_REVERSE, .5f);
 				// Modal (OSC 2 only): another exciter each segment; driven by OSC 1 on one pair
 				P.setDirectly(P.MODAL2_EXCITER, ModalOscillator.exciterValue(fx == 1 ? ModalOscillator.EXT : (segment + 2) % 5, true));
 				// the lowpass gate on one pair (LPG), the plain VCA on the other
@@ -397,6 +402,7 @@ public class SynthPiAudioClient implements AudioClient {
 				renderBuffers(warm, buffers, wL, wR, SETTLE_HELD_BUFFERS / 2);
 				P.setDirectly(P.OSC1_WAVE, SETTLE_WAVES[(segment + 2) % 4]);
 				P.setDirectly(P.OSC2_WAVE, SETTLE_WAVES[(segment + 1) % 4]);
+				P.setDirectly(P.GRAN2_MOVEMENT, .6f);
 				// a slot changes its target under the chord: the fade out and in
 				final int moved = segment % (ModMatrix.SLOTS - 1);
 				P.set(ModMatrix.param(moved, ModMatrix.F_TARGET), ModMatrix.value(SLOT_TOUR_VOICE[(segment + 5) % SLOT_TOUR_VOICE.length]));
@@ -436,8 +442,8 @@ public class SynthPiAudioClient implements AudioClient {
 		ModMatrix.T_OSC1_LEVEL, ModMatrix.T_OSC2_LEVEL };
 	/** each engine's targets (k of ModMatrix.oscTarget), P.OscillatorMode order */
 	private static final int[][] SLOT_TOUR_ENGINE = { { 0, 1 }, { 0 }, { 0, 1, 2, 3, 4, 5, 6 }, { 0, 1, 2, 3 }, { 0, 1, 2, 3 },
-		{ 0, 1, 2, 3, 4 }, { 0, 1, 2, 3 }, { 0, 1, 2, 3, 4 }, {} }; // Off: none
-	/** an oscillator's engine targets per segment at most (Additive's seven go round) */
+		{ 0, 1, 2, 3, 4, 5, 6 }, { 0, 1, 2, 3 }, { 0, 1, 2, 3, 4 }, {} }; // Off: none
+	/** an oscillator's engine targets per segment at most (Additive's and Granular's seven go round) */
 	private static final int SLOT_TOUR_PER_OSC = 5;
 	private static final int[] SLOT_TOUR_GLOBAL_SOURCES = { ModMatrix.S_LFO1, ModMatrix.S_LFO2, ModMatrix.S_WHEEL,
 		ModMatrix.S_PRESS, ModMatrix.S_TURING };
@@ -1051,6 +1057,14 @@ public class SynthPiAudioClient implements AudioClient {
 					P.MOD_ENV1_PITCH2_AMOUNT, .5f},
 				{P.OSC2_SYNC, 1f, P.OSC2_TUNING, .7f, P.OSC2_AM, .6f},
 				{P.OSC2_SYNC, 0f, P.OSC2_AM, 0f, P.OSC_GLIDE_RATE, .3f, P.OSC_MONO, 1f},
+				// OSC 1 as OSC 2's source (LiveGrains), switched under held notes: following,
+				// stretched and once, backwards, frozen, following an octave up, back to the sample
+				{P.OSC_MONO, 0f, P.GRAN2_SOURCE, 1f, P.GRAN2_MOVEMENT, .75f, P.GRAN2_POSITION, .1f, P.GRAN2_WIDTH, .5f, P.GRAN2_FEEDBACK, .7f, P.GRAN2_REVERSE, .5f, P.OSC2_TUNING, .5f},
+				{P.GRAN2_MOVEMENT, .6f, P.GRAN2_ONCE, 1f, P.GRAN2_REVERSE, 1f, P.OSC2_AM, .5f},
+				{P.GRAN2_MOVEMENT, 0f, P.GRAN2_ONCE, 0f, P.GRAN2_REVERSE, 0f, P.OSC2_TUNING, .25f},
+				{P.GRAN2_MOVEMENT, .5f, P.GRAN2_REVERSE, .5f, P.OSC2_TUNING, 1f, P.GRAN2_WIDTH, 1f, P.GRAN2_WINDOW, .4f},
+				{P.GRAN2_MOVEMENT, .75f, P.GRAN2_FEEDBACK, 1f, P.OSC2_TUNING, .75f, P.GRAN2_WIDTH, .4f},
+				{P.GRAN2_SOURCE, 0f},
 			};
 			for (int pass = 0; pass < 2; pass++) {
 				P.setToDefaults();
@@ -1281,7 +1295,7 @@ public class SynthPiAudioClient implements AudioClient {
 	 * "JIT warmup sections done" log line when the warm-up changes (its
 	 * buffers less the patches, less the timed part below).
 	 */
-	private static final int WARMUP_FIXED_BUFFERS = 23400; // measured 2026-12-20, with Modal: the sections before the settle tours, less the patches and the timed part
+	private static final int WARMUP_FIXED_BUFFERS = 26200; // measured 2026-12-25, with OSC 1 into Granular: the sections before the settle tours, less the patches and the timed part
 	/** The part of those sections that renders a fixed time, not a fixed
 	 * count: twice the buffers at 64 frames (644 at 128, 2026-12-20) */
 	private static final int WARMUP_TIMED_BUFFERS_128 = 644;

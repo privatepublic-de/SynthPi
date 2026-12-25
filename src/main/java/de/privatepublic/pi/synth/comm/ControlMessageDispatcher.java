@@ -145,6 +145,11 @@ public class ControlMessageDispatcher implements IMidiNoteReceiver, IPitchBendRe
 			log.warn("Bad sample pick: {}", arg);
 			return;
 		}
+		if (withRoot && osc == 2 && P.IS[P.GRAN2_SOURCE]) {
+			// a sample instead of OSC 1's signal
+			P.set(P.GRAN2_SOURCE, 0);
+			update(P.GRAN2_SOURCE);
+		}
 		rootFromPick[osc - 1] = withRoot ? name : null;
 		SampleLibrary.select(osc, name);
 		final Sample now = SampleLibrary.current(osc);

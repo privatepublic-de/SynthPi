@@ -353,6 +353,10 @@ public final class ModView {
 			plain(out, s, oscRow(n, ModMatrix.O_GRAN_DENSITY), n == 0 ? P.GRAN1_DENSITY : P.GRAN2_DENSITY);
 			plain(out, s, oscRow(n, ModMatrix.O_GRAN_MOVEMENT), n == 0 ? P.GRAN1_MOVEMENT : P.GRAN2_MOVEMENT);
 			plain(out, s, oscRow(n, ModMatrix.O_GRAN_SPRAY), n == 0 ? P.GRAN1_SPRAY : P.GRAN2_SPRAY);
+			if (n == 1 && P.IS[P.GRAN2_SOURCE]) {
+				plain(out, s, oscRow(n, ModMatrix.O_GRAN_FEEDBACK), P.GRAN2_FEEDBACK);
+				plain(out, s, oscRow(n, ModMatrix.O_GRAN_REVERSE), P.GRAN2_REVERSE);
+			}
 			return;
 		case ADDITIVE:
 			for (int c = 0; c < ADD[n].length; c++) plain(out, s, oscRow(n, ModMatrix.O_ADD + c), ADD[n][c]);

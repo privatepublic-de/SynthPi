@@ -120,6 +120,9 @@ public class FancyParam {
 		NAME[P.FM1_KEY] = "OSC 1 FM Key Scale";
 		NAME[P.FM2_KEY] = "OSC 2 FM Key Scale";
 		NAME[P.FM2_OSC1] = "OSC 2 FM OSC 1 In";
+		NAME[P.GRAN2_SOURCE] = "OSC 2 Granular from OSC 1";
+		NAME[P.GRAN2_FEEDBACK] = "OSC 2 Granular Feedback";
+		NAME[P.GRAN2_REVERSE] = "OSC 2 Granular Reverse";
 		for (int o = 0; o < 2; o++) {
 			final String w = "OSC " + (o + 1) + " West ";
 			NAME[P.WEST1_RATIO + o] = w + "Ratio";
@@ -294,6 +297,7 @@ public class FancyParam {
 		case P.TURING_SYNC: return new int[] { P.TURING_RATE };
 		case P.DELAY_SYNC: return new int[] { P.DELAY_RATE, P.DELAY_RATE_RIGHT };
 		case P.CHORUS_TYPE: return new int[] { P.CHORUS_RATE, P.CHORUS_MOD_DEPTH };
+		case P.GRAN2_SOURCE: return new int[] { P.GRAN2_POSITION, P.GRAN2_MOVEMENT };
 		case P.REVERB_TYPE: return new int[] { P.REVERB_SIZE };
 		default:
 			for (final EnvADSR.EnvelopeParamConfig c : ENV_CONFS) {
@@ -659,6 +663,11 @@ public class FancyParam {
 		case P.GRAN2_POSITION:
 		case P.GRAN1_EVEN:
 		case P.GRAN2_EVEN:
+			if (paramindex == P.GRAN2_POSITION && P.IS[P.GRAN2_SOURCE]) {
+				final float t = GranularOscillator.livePositionMs(value); // behind OSC 1, or from the note's start
+				result = t < .05f ? "0 ms" : ms(t);
+				break;
+			}
 			result = FORMAT_INT.format(Math.round(value * 100)); // an amount: bare, no %
 			break;
 		case P.WEST1_RATIO:
@@ -770,6 +779,10 @@ public class FancyParam {
 		case P.GRAN1_MOVEMENT:
 		case P.GRAN2_MOVEMENT: {
 			final float m = GranularOscillator.movement(value);
+			if (paramindex == P.GRAN2_MOVEMENT && P.IS[P.GRAN2_SOURCE] && GranularOscillator.follows(m)) {
+				result = "Live";
+				break;
+			}
 			result = Math.abs(m) < .005f ? "Freeze" : (m > 0 ? "×" : "−×") + FORMAT_FLOAT2.format(Math.abs(m));
 			break;
 		}
@@ -779,6 +792,12 @@ public class FancyParam {
 			result = t < .05f ? "Off" : ms(t); // either way of the start (no "±": the Pi's caps are too narrow for it)
 			break;
 		}
+		case P.GRAN2_FEEDBACK:
+			result = Math.round(value * 120) + " %";
+			break;
+		case P.GRAN2_REVERSE:
+			result = Math.round(value * 100) + " %";
+			break;
 		case P.GRAN1_ROOT:
 		case P.GRAN2_ROOT:
 			result = GranularOscillator.noteName(GranularOscillator.rootNote(value));
@@ -787,6 +806,7 @@ public class FancyParam {
 		case P.GRAN2_KEY:
 		case P.GRAN1_ONCE:
 		case P.GRAN2_ONCE:
+		case P.GRAN2_SOURCE:
 			result = value > 0 ? "On" : "Off";
 			break;
 		case P.OSC1_TUNING_FINE:

@@ -59,7 +59,7 @@ import { westCycle } from "./west-wave.js";
 import { modalModes, SPAN as MODAL_SPAN } from "./modal-modes.js";
 import { INSET } from "./fader-pads.js";
 import { onLive, onRange } from "./modview.js";
-import { onSample, sampleOf } from "./samples.js";
+import { LIVE_SECONDS, liveFollows, onSample, sampleOf } from "./samples.js";
 
 const state = {
 	1: { wave: 0, set: 0, pw: 0.5, csv: null, formant: 0.5, focus: 0, nyq: null, lv: {} },
@@ -769,12 +769,50 @@ function drawModes(ctx, W, H, color, num) {
 	ctx.globalAlpha = 1;
 }
 
-/** Granular: Position, Width, Spray of each oscillator (0..1 values) */
-const gran = { 1: { position: 0, width: 0.5, spray: 0 }, 2: { position: 0, width: 0.5, spray: 0 } };
+/** Granular: Position, Width, Spray of each oscillator (0..1 values), OSC 2's
+ * Movement and Reverse for the recording's picture */
+const gran = { 1: { position: 0, width: 0.5, spray: 0 }, 2: { position: 0, width: 0.5, spray: 0, movement: 0.75, reverse: 0 } };
+
+/** OSC 1 as the source: its recording as a line of 2.5 s with a tick every
+ * half second (LiveGrains). While the note is followed now is at the right
+ * and the grains start Position behind it; slower, the note starts at the
+ * left. There the band is where they start (± Spray) and read (Width), its
+ * arrow which way they play, both with Reverse in between. */
+function drawRecording(ctx, W, H, color) {
+	const g = gran[2], follow = liveFollows(g.movement);
+	const at = (g.position * g.position) * W, width = ((0.005 * Math.pow(100, g.width)) / LIVE_SECONDS) * W, spray = ((g.spray * g.spray) / LIVE_SECONDS) * W;
+	const x0 = follow ? W - at : at;
+	const from = Math.max(0, x0 - spray - (g.reverse > 0 ? width : 0));
+	const to = Math.min(W, x0 + (follow ? 0 : spray) + (g.reverse < 1 ? width : 0));
+	ctx.fillStyle = color;
+	ctx.globalAlpha = 0.16;
+	ctx.fillRect(from, 1, Math.max(to - from, 1.5), H - 2);
+	ctx.globalAlpha = 0.75;
+	const y = H - 5;
+	ctx.fillRect(0, y, W, 1);
+	for (let k = 0; k <= 5; k++) ctx.fillRect(Math.min(W - 1, (k / 5) * W), y - 3, 1, 7);
+	ctx.globalAlpha = 1;
+	ctx.fillRect(Math.max(0, Math.min(Math.round(x0), W - 2)), 0, 2, H);
+	// the arrow keeps clear of the ends and of the source's name (opposite the start: samples.js)
+	const ax = follow ? Math.max(W * 0.45, Math.min(W - 16, x0)) : Math.max(16, Math.min(W * 0.6, x0)), ay = H / 2 - 2, L = 11;
+	ctx.strokeStyle = color;
+	ctx.lineWidth = 2;
+	ctx.beginPath();
+	ctx.moveTo(ax - L, ay);
+	ctx.lineTo(ax + L, ay);
+	for (const d of [g.reverse < 1 ? 1 : 0, g.reverse > 0 ? -1 : 0]) {
+		if (!d) continue;
+		ctx.moveTo(ax + d * (L - 5), ay - 5);
+		ctx.lineTo(ax + d * L, ay);
+		ctx.lineTo(ax + d * (L - 5), ay + 5);
+	}
+	ctx.stroke();
+}
 
 /** the sample's outline, start to end; where grains start (Position) and
  * how far the first grain reaches from there (Width, ± Spray), a band */
 function drawGrains(ctx, W, H, color, num) {
+	if (sampleOf(num).live) return drawRecording(ctx, W, H, color);
 	const smp = sampleOf(num).sample;
 	if (!smp || !smp.outline.length) return;
 	const o = smp.outline, bins = o.length / 2, mid = H / 2, amp = H / 2 - 2;

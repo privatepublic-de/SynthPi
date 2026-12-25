@@ -84,7 +84,9 @@ public final class ModMatrix {
 	/** phase 3's engine targets */
 	public static final int K_VA_SUB = 1, K_ADD_SHIMMER = 6, K_EXC_DAMPING = 2, K_EXC_DECAY = 3, K_FM_FINE = 2,
 			K_FM_OSC1 = 3, // OSC 2 only: OSC 1 In
-			K_GRAN_DENSITY = 2, K_GRAN_MOVEMENT = 3, K_GRAN_SPRAY = 4, K_WEST_SYMMETRY = 2, K_WEST_AM = 3;
+			K_GRAN_DENSITY = 2, K_GRAN_MOVEMENT = 3, K_GRAN_SPRAY = 4,
+			K_GRAN_FEEDBACK = 5, K_GRAN_REVERSE = 6, // OSC 2 only: with OSC 1 as the source
+			K_WEST_SYMMETRY = 2, K_WEST_AM = 3;
 	/** Modal's targets */
 	public static final int K_MODAL_GEOMETRY = 0, K_MODAL_BRIGHTNESS = 1, K_MODAL_DAMPING = 2, K_MODAL_POSITION = 3,
 			K_MODAL_TIMBRE = 4;
@@ -100,7 +102,7 @@ public final class ModMatrix {
 	private static final String[][] ENGINE_TARGET_NAMES = {
 		{ "Shape", "Sub" }, { "Wave" }, { "Bright", "Odd/Even", "Formant", "Focus", "Stretch", "Comb", "Shimmer" },
 		{ "Excite", "Position", "Damping", "Decay" }, { "Amount", "Feedback", "Fine", "OSC 1 In" },
-		{ "Position", "Width", "Density", "Movement", "Spray" }, { "Timbre", "Index", "Symmetry", "AM" },
+		{ "Position", "Width", "Density", "Movement", "Spray", "Feedback", "Reverse" }, { "Timbre", "Index", "Symmetry", "AM" },
 		{ "Geometry", "Brightness", "Damping", "Position", "Timbre" }, {} }; // Off: none
 	static {
 		final String[] n = VOICE_TARGET_NAMES;
@@ -176,13 +178,15 @@ public final class ModMatrix {
 			R_COLOR = 23, R_RESPONSE = 24, R_ENV1_TIME = 25, R_ENV2_TIME = 26,
 			R_OSC1_LEVEL = 27, R_OSC2_LEVEL = 28;
 	/** the first oscillator row; each oscillator has OSC_ROWS from R_OSC + OSC_ROWS · (osc − 1) */
-	public static final int R_OSC = 29, OSC_ROWS = 32;
+	public static final int R_OSC = 29, OSC_ROWS = 35;
 	public static final int O_VA_SHAPE = 0, O_TABLE_WAVE = 1, O_ADD = 2, O_EXC_EXCITE = 8, O_EXC_POSITION = 9,
 			O_FM_AMOUNT = 10, O_FM_FEEDBACK = 11, O_GRAN_POSITION = 12, O_GRAN_WIDTH = 13, O_WEST_TIMBRE = 14,
 			O_WEST_INDEX = 15, O_VA_SUB = 16, O_ADD_SHIMMER = 17, O_EXC_DAMPING = 18, O_EXC_DECAY = 19, O_FM_FINE = 20,
 			O_GRAN_DENSITY = 21, O_GRAN_MOVEMENT = 22, O_GRAN_SPRAY = 23, O_WEST_SYMMETRY = 24, O_WEST_AM = 25,
 			O_MODAL = 26, // Modal's five, O_MODAL + K_MODAL_*
-			O_FM_OSC1 = 31; // OSC 2's alone
+			// OSC 2's alone; O_GRAN_PITCH: Pitch 2 without Pitch, what transposes OSC 1's
+			// signal in Granular's recording (Pitch is in it already)
+			O_FM_OSC1 = 31, O_GRAN_FEEDBACK = 32, O_GRAN_REVERSE = 33, O_GRAN_PITCH = 34;
 	public static final int ROWS = R_OSC + 2 * OSC_ROWS;
 	/** a per-voice table's size */
 	public static final int SIZE = ROWS * W;
@@ -279,6 +283,9 @@ public final class ModMatrix {
 			}
 		}
 		ROW_A[oscTarget(2, P.OscillatorMode.FM, K_FM_OSC1)] = R_OSC + OSC_ROWS + O_FM_OSC1;
+		ROW_A[oscTarget(2, P.OscillatorMode.GRANULAR, K_GRAN_FEEDBACK)] = R_OSC + OSC_ROWS + O_GRAN_FEEDBACK;
+		ROW_A[oscTarget(2, P.OscillatorMode.GRANULAR, K_GRAN_REVERSE)] = R_OSC + OSC_ROWS + O_GRAN_REVERSE;
+		ROW_B[T_PITCH2] = R_OSC + OSC_ROWS + O_GRAN_PITCH;
 		for (int t = T_DELAY_TIME; t <= T_TURING_JITTER; t++) {
 			ROW_G[t] = G_DELAY_TIME + (t - T_DELAY_TIME);
 		}

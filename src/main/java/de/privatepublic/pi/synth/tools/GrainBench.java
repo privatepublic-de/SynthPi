@@ -48,6 +48,7 @@ public final class GrainBench {
 		System.out.printf(Locale.ROOT, "  %-36s %7s %9s %9s%n", "case", "load", "p99.9", "max");
 		final String[] cases = { "Init VA", "Table", "Additive", "Exciter", "FM", "FM, OSC 1 into modulator", "FM, OSC 1 into carrier", "Granular, Voice", "Granular, long", "Granular, long, 8 grains",
 				"Granular, long, 8 grains, spray", "Granular, long, dense short", "Granular, long, Key off",
+				"Live, FM", "Live, FM, feedback", "Live, FM, feedback, +24 st", "Live, FM, frozen", "Live, FM, reverse, feedback", "Live, FM, worst", "Live, VA, feedback", "FM, Granular Voice",
 				"West", "West, saw, deep", "West, OSC 2 on OSC 1", "Init VA, LPG", "West, LPG, Strike",
 				"Init VA, routed", "Additive, routed", "Exciter, routed", "FM, routed", "Granular, Voice, routed", "West, routed",
 				"Init VA, LPG, routed", "Modal", "Modal, Pluck", "Modal, Rain", "Modal, Blow", "Modal, Bow",
@@ -59,6 +60,18 @@ public final class GrainBench {
 			if (c.startsWith("FM")) v[P.OSC_MODE] = v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.FM);
 			if (c.endsWith("into modulator")) v[P.FM2_OSC1] = .15f;
 			if (c.endsWith("into carrier")) v[P.FM2_OSC1] = .85f;
+			if (c.startsWith("Live") || c.equals("FM, Granular Voice")) {
+				// OSC 1 into OSC 2's grains (LiveGrains), against the same pair with a sample
+				v[P.OSC_MODE] = P.modeValue(c.contains("VA") ? P.OscillatorMode.BLEP : P.OscillatorMode.FM);
+				v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.GRANULAR);
+				v[P.GRAN2_SOURCE] = c.startsWith("Live") ? 1 : 0;
+				v[P.GRAN2_POSITION] = .35f;
+				if (c.contains("feedback") || c.contains("worst")) v[P.GRAN2_FEEDBACK] = .8f;
+				if (c.contains("+24") || c.contains("worst")) v[P.OSC2_TUNING] = 1;
+				if (c.contains("frozen")) v[P.GRAN2_MOVEMENT] = .5f;
+				if (c.contains("reverse")) v[P.GRAN2_REVERSE] = 1;
+				if (c.contains("worst")) { v[P.GRAN2_WIDTH] = 1; v[P.GRAN2_DENSITY] = .8f; v[P.GRAN2_SPRAY] = .8f; v[P.GRAN2_REVERSE] = .5f; }
+			}
 			if (c.equals("Table")) v[P.OSC_MODE] = v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.WAVETABLE);
 			if (c.startsWith("Additive")) v[P.OSC_MODE] = v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.ADDITIVE);
 			if (c.startsWith("Exciter")) v[P.OSC_MODE] = v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.EXITER);

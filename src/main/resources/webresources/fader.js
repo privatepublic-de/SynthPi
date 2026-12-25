@@ -1397,7 +1397,7 @@ function wireOscBlocks() {
 			el.classList.toggle("core", on);
 			name.ariaPressed = String(on);
 			el.querySelector(".enginepick > button").ariaHasPopup = on ? "true" : "false";
-			const shown = (p) => (p.dataset.engine ?? engine) === engine && (on || !p.classList.contains("side"));
+			const shown = (p) => (p.dataset.engine ?? engine) === engine && (p.dataset.source ?? body.dataset.gran2) === body.dataset.gran2 && (on || !p.classList.contains("side"));
 			parts.forEach((p) => p.classList.toggle("hidden", !shown(p)));
 			chips.forEach((c) => c.classList.toggle("hidden", !on || c.dataset.forEngine !== engine));
 		}
@@ -1423,6 +1423,14 @@ function wireOscBlocks() {
 		}, { capture: true });
 	}
 	const soon = socket.batched(show); // both change in one patch load: once
+	// Granular on OSC 2: a sample, or OSC 1's signal (layout.js source)
+	body.dataset.gran2 = "sample";
+	socket.onParam("/osc/2/gran/source", (v) => {
+		const source = v > 0 ? "osc1" : "sample";
+		if (source === body.dataset.gran2) return;
+		body.dataset.gran2 = source;
+		soon();
+	});
 	for (const [n, path] of Object.entries(ENGINE_PATHS)) {
 		socket.onParam(path, (v) => {
 			const key = modeKeyOf(v);

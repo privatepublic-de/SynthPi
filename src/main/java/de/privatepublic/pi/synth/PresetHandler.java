@@ -756,9 +756,9 @@ public class PresetHandler {
 		}
 		preset.put(K.PATCH_PARAMS_LIST.key(), params);
 		// the samples of the oscillators that play one
-		if (P.isGranular(1) || P.isGranular(2)) {
+		if (P.playsSample(1) || P.playsSample(2)) {
 			final JSONArray samples = new JSONArray();
-			for (int osc = 1; osc <= 2; osc++) samples.put(P.isGranular(osc) ? SampleLibrary.selected(osc) : "");
+			for (int osc = 1; osc <= 2; osc++) samples.put(P.playsSample(osc) ? SampleLibrary.selected(osc) : "");
 			preset.put(K.PATCH_SAMPLES.key(), samples);
 		}
 		return preset;
@@ -1148,12 +1148,12 @@ public class PresetHandler {
 			}
 		}
 		boolean now = false;
-		for (int osc = 1; osc <= 2; osc++) now |= P.isGranular(osc) && SampleLibrary.selected(osc).equals(name);
+		for (int osc = 1; osc <= 2; osc++) now |= P.playsSample(osc) && SampleLibrary.selected(osc).equals(name);
 		boolean inKept = false;
 		final KeptSound k = kept;
 		if (k != null) {
 			for (int osc = 1; osc <= 2; osc++) {
-				inKept |= P.selectedOscillatorMode(k.values[osc == 1 ? P.OSC_MODE : P.OSC2_MODE]) == P.OscillatorMode.GRANULAR
+				inKept |= P.playsSample(k.values, osc)
 						&& name.equals(k.samples[osc - 1]);
 			}
 		}

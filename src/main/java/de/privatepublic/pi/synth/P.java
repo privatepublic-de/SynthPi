@@ -282,9 +282,14 @@ public class P {
 		return new String[] { SampleLibrary.selected(1), SampleLibrary.selected(2) };
 	}
 
-	/** Whether oscillator 1 or 2 is set to Granular (by the set values, as the comparison below). */
-	public static boolean isGranular(final int osc) {
-		return selectedOscillatorMode(TARGET_VAL[osc == 1 ? OSC_MODE : OSC2_MODE]) == OscillatorMode.GRANULAR;
+	/** Whether oscillator 1 or 2 plays a sample: Granular, and not from OSC 1's signal. */
+	public static boolean playsSample(final int osc) {
+		return playsSample(TARGET_VAL, osc);
+	}
+	/** … with the values {@code v} */
+	public static boolean playsSample(final float[] v, final int osc) {
+		return selectedOscillatorMode(v[osc == 1 ? OSC_MODE : OSC2_MODE]) == OscillatorMode.GRANULAR
+				&& (osc == 1 || !(v[GRAN2_SOURCE] > 0));
 	}
 
 	/** True if a stored parameter of the sound differs from what it started
@@ -303,7 +308,7 @@ public class P {
 		// a sample counts where its oscillator plays it
 		final String[] samples = PATCH_BASELINE_SAMPLES;
 		for (int osc = 1; osc <= 2; osc++) {
-			if (isGranular(osc) && !SampleLibrary.selected(osc).equals(samples[osc - 1])) {
+			if (playsSample(osc) && !SampleLibrary.selected(osc).equals(samples[osc - 1])) {
 				return true;
 			}
 		}
@@ -330,7 +335,7 @@ public class P {
 	public static final int SLOT2_DEPTH = 398;
 
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 482;
+	public static final int PARAM_STORE_SIZE = 485;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -1172,6 +1177,12 @@ public class P {
 	 * stack), above it into its carrier, beside its own modulator; ½ = off,
 	 * as in older patches (FmOscillator.osc1Radians). OSC 2 only. */
 	public static final int FM2_OSC1 = 481;
+	/** Granular on OSC 2 reads OSC 1's signal instead of a sample (LiveGrains;
+	 * 0 = the sample, as in older patches), how much of the grains goes back
+	 * into its recording (0 … 120 %), and the share of them that play backwards. */
+	public static final int GRAN2_SOURCE = 482;
+	public static final int GRAN2_FEEDBACK = 483;
+	public static final int GRAN2_REVERSE = 484;
 	/** the outermost unison voices at full Detune, in cents either way */
 	private static final float UNISON_CENTS = 50f;
 
@@ -1248,6 +1259,7 @@ public class P {
 		FM1_FEEDBACK,
 		FM2_FEEDBACK,
 		FM2_OSC1,
+		GRAN2_FEEDBACK,
 		WEST1_INDEX,
 		WEST2_INDEX,
 		WEST1_TIMBRE,
@@ -1512,6 +1524,9 @@ public class P {
 		OSC_PATH[GRAN2_ONCE] = "/osc/2/gran/once";
 		OSC_PATH[GRAN1_EVEN] = "/osc/1/gran/even";
 		OSC_PATH[GRAN2_EVEN] = "/osc/2/gran/even";
+		OSC_PATH[GRAN2_SOURCE] = "/osc/2/gran/source";
+		OSC_PATH[GRAN2_FEEDBACK] = "/osc/2/gran/feedback";
+		OSC_PATH[GRAN2_REVERSE] = "/osc/2/gran/reverse";
 
 		// LFO 2
 		OSC_PATH[LFO2_RATE] = "/mod/2/rate";

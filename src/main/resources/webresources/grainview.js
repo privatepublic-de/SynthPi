@@ -18,11 +18,14 @@
 // a second costs a third of a core), and a page not shown is left alone.
 
 import { socket } from "./socket.js";
-import { onSample, sampleOf } from "./samples.js";
+import { LIVE_SECONDS, liveFollows, onSample, sampleOf } from "./samples.js";
 
 const MARKS = 8; // GranularOscillator.GRAINS
 const HEAD_STEPS = 256; // ModView.HEAD_STEPS
 const DESK = document.body.classList.contains("desk");
+
+// With OSC 1 as OSC 2's source the picture is its recording's last 2.5 s
+// (LiveGrains), the shares count from its left end.
 
 export function initGrainView() {
 	if (DESK) initGrains();
@@ -34,6 +37,13 @@ export function initGrainView() {
  * the travel above it is hatched, "/osc/n/gran/widthstop=v" (v ≥ 1: none),
  * sent with Density (GranularOscillator.widthStop). Static, set on the fader. */
 function initWidthStops() {
+	// Movement with OSC 1 as the source: past ×1 there is nothing yet to read
+	const movement = [...document.querySelectorAll('.tf[data-osc="/osc/2/gran/movement"]')];
+	for (const el of movement) {
+		el.querySelector(".tf-cap")?.insertAdjacentHTML("beforebegin", '<i class="tf-stop"></i>');
+		el.style.setProperty("--stop", 0.75);
+	}
+	onSample((n, s) => n === 2 && movement.forEach((el) => el.classList.toggle("stops", s.live)));
 	for (const n of [1, 2]) {
 		const faders = [...document.querySelectorAll(`.tf[data-osc="/osc/${n}/gran/width"]`)];
 		faders.forEach((el) => el.querySelector(".tf-cap")?.insertAdjacentHTML("beforebegin", '<i class="tf-stop"></i>'));
@@ -50,6 +60,7 @@ function initWidthStops() {
 /** the Pi page: the start line and Spray around it */
 function initHeads() {
 	const spray = { 1: 0, 2: 0 };
+	let follows = true; // OSC 2's grains follow OSC 1: Spray only reaches back
 	const views = [...document.querySelectorAll('.mod[data-engine="gran"] > .scope')].map((scope) => {
 		const el = document.createElement("div");
 		el.className = "gran-live heads";
@@ -67,11 +78,13 @@ function initHeads() {
 	if (!views.length) return;
 	// GranularOscillator: Spray reaches ±1 s · v² either side
 	const reach = (n) => {
+		if (sampleOf(n).live) return (spray[n] * spray[n]) / LIVE_SECONDS;
 		const smp = sampleOf(n).sample;
 		return smp && smp.seconds > 0 ? Math.min(0.5, (spray[n] * spray[n]) / smp.seconds) : 0;
 	};
 	function place(v) {
-		const key = `${v.head}|${reach(v.n)}|${v.width}`;
+		const live = sampleOf(v.n).live;
+		const key = `${v.head}|${reach(v.n)}|${v.width}|${live}|${follows}`;
 		if (key === v.drawn) return;
 		if (v.head && ((v.page && !v.page.classList.contains("shown")) || !v.width)) return;
 		v.drawn = key;
@@ -80,7 +93,7 @@ function initHeads() {
 		const W = v.width, c = Number(v.head) / HEAD_STEPS, r = reach(v.n);
 		v.start.style.transform = `translateX(${c * W}px)`;
 		// the band, and what of it wraps round the sample's other end
-		const from = c - r, to = c + r;
+		const from = live ? Math.max(0, c - r) : c - r, to = live ? Math.min(1, c + (follows ? 0 : r)) : c + r;
 		const a = Math.max(from, 0), b = Math.min(to, 1);
 		v.band.style.transform = `translateX(${a * W}px) scaleX(${Math.max(b - a, 0) * W})`;
 		const over = from < 0 ? [1 + from, 1] : to > 1 ? [0, to - 1] : [0, 0];
@@ -99,6 +112,10 @@ function initHeads() {
 			views.forEach((v) => v.n === n && place(v));
 		});
 	}
+	socket.onParam("/osc/2/gran/movement", (x) => {
+		follows = liveFollows(x);
+		views.forEach((v) => v.n === 2 && place(v));
+	});
 	onSample((n) => views.forEach((v) => v.n === n && place(v)));
 }
 

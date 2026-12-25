@@ -436,7 +436,7 @@ const partials = (n) => ({
 // every key plays the sample at its own pitch) and Once (Movement plays it
 // once, no loop: a pluck or a strike that ends)
 const sample = (n) => ({
-	id: `sample${n}`, engine: "gran", title: "Sample", span: 2, side: true, inner: 3,
+	id: `sample${n}`, engine: "gran", title: "Sample", span: 2, side: true, inner: 3, ...(n === 2 ? { source: "sample" } : {}),
 	controls: [
 		{ kind: "fader", path: `/osc/${n}/gran/root`, label: "Root", serverLabel: true, col: 1 },
 		{ kind: "fader", path: `/osc/${n}/gran/even`, label: "Even", serverLabel: true, col: 2 },
@@ -449,6 +449,18 @@ const sample = (n) => ({
 		},
 	],
 });
+// ... and on OSC 2, with OSC 1's signal as the source instead of a sample
+// (source: fader.js wireOscBlocks shows one of the two): how much of the
+// grains is recorded again (Feedback, "Feed": the Pi's font leaves no room
+// for the whole name; its slot target has it), how many of them play backwards
+const buffer = {
+	id: "buffer2", engine: "gran", title: "Buffer", span: 2, side: true, inner: 3, source: "osc1",
+	controls: [
+		{ kind: "fader", path: "/osc/2/gran/feedback", label: "Feed", tip: "Feedback: how much of the grains is recorded again", serverLabel: true, col: 1, ghost: "osc1", mod: oscTarget(2, "gran", 5) },
+		{ kind: "fader", path: "/osc/2/gran/reverse", label: "Reverse", serverLabel: true, col: 2, ghost: "osc1", mod: oscTarget(2, "gran", 6) },
+		{ kind: "stack", col: 3, items: [{ path: "/osc/2/gran/once", label: "Once", tip: "A slowed or reversed Movement plays the recorded note once instead of looping" }] },
+	],
+};
 // FM: the depth (index) over the note (Contour: left it falls, right it
 // rises from 0, the centre static) and across the keyboard (Key Scale); on
 // OSC 2 also OSC 1's signal, for four operators (OSC 1 In: left into the
@@ -519,7 +531,7 @@ const oscBlock = (n) => ({
 	parts: [
 		...[vaOsc(n), tableOsc(n), addOsc(n), excOsc(n), fmOsc(n), granOsc(n), westOsc(n), modalOsc(n), offOsc(n)].map((m) => ({ ...m, inner: m.span < 3 ? m.span : undefined })),
 		tune(n),
-		vaSub(n), waveSet(n), partials(n), ring(n), fmDepth(n), sample(n), westFold(n), modalBody(n),
+		vaSub(n), waveSet(n), partials(n), ring(n), fmDepth(n), sample(n), ...(n === 2 ? [buffer] : []), westFold(n), modalBody(n),
 	],
 });
 
