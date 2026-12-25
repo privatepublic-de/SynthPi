@@ -21,7 +21,10 @@ import de.privatepublic.pi.synth.P;
  * a lowpass and a soft limit, so each pass is transposed again.
  * <p>
  * A grain's start moves by under one of OSC 1's cycles (from its sync marks),
- * so that grains add up in step at the transposed pitch.
+ * so that grains add up in step at the transposed pitch. What came back
+ * through the feedback has that cycle only at whole octaves up: with Feedback a
+ * grain therefore starts some whole cycles earlier or later, where the
+ * recording goes on best from what the grains have just played ({@link #fit}).
  * <p>
  * Audio thread: one per voice, allocated with it and never cleared (reads are
  * kept to what the note has recorded), no locks. What happens only now and
@@ -93,6 +96,14 @@ final class LiveGrains {
 	private final float[] fb = new float[FB];
 	private int fbAt = 0;
 	private float dcX = 0, dcY = 0, lp = 0;
+	/** The loop's soft limit bends from about here: at 1 a pass lost 2 to 3 dB
+	 * to it, and the passes after it more. */
+	private static final float KNEE = 2f;
+
+	// what the grains have played, for the start that fits it
+	private static final int PAST = 2048, FIT_POINTS = 64, FIT_STEP = 15, FIT_CYCLES = 8;
+	private final float[] past = new float[PAST];
+	private int pastAt = 0;
 
 	// the grains, and one more slot (GRAINS) that takes a start that has to wait and never plays
 	private final boolean[] on = new boolean[GRAINS + 1];
@@ -130,6 +141,7 @@ final class LiveGrains {
 		gainKnown = 0;
 		dcX = dcY = lp = 0;
 		for (int i = 0; i < FB; i++) fb[i] = 0;
+		for (int i = 0; i < PAST; i++) past[i] = 0;
 		for (int g = 0; g <= GRAINS; g++) on[g] = false;
 	}
 
@@ -200,7 +212,7 @@ final class LiveGrains {
 				y1 = f - x1 + .996f * y1;
 				x1 = f;
 				l += g * (y1 - l);
-				final float x = in[i] * inGain + feedback * soft(l);
+				final float x = in[i] * inGain + feedback * KNEE * soft(l * (1 / KNEE));
 				r += Math.max(-REC_STEP, Math.min(REC_STEP, to - r));
 				final int run = (int) Math.ceil(r); // 1 while it records, 0 when it stands still
 				if (sync[i]) {
@@ -309,6 +321,7 @@ final class LiveGrains {
 			off -= Math.floor(off);
 			at += (off - 1) * pr;
 			at += Math.max(0, Math.ceil((lo + 2 - at) / pr)) * pr; // not before the note
+			if (feedback > 0) at = fit(at, pr, back ? -rate : rate, k, lo + Math.max(2, least - pr), lo + most, now, startAt);
 			// too short yet: this start waits for the next chunk (it goes to the spare slot)
 			final float need = Math.min(want, Math.max(LEN_MIN, .25f * want));
 			final int ok = (int) Math.max(0f, Math.min(1f, len / need)) * plays;
@@ -350,15 +363,49 @@ final class LiveGrains {
 		final float gStep = (gain - gr) / n;
 		for (int i = 0; i < n; i++) {
 			fb[(fbAt + i) & (FB - 1)] = a[i] * norm;
+			past[(pastAt + i) & (PAST - 1)] = a[i];
 			gr += gStep;
 			a[i] *= gr;
 		}
 		fbAt = (fbAt + n) & (FB - 1);
+		pastAt = (pastAt + n) & (PAST - 1);
 		gainPrev = gain;
 		gainKnown = 1;
 		// the sounding grains' places, for the picture
 		for (int g = 0; g < GRAINS; g++) viewAt[g] = (float) (pos[g] - left0) * share;
 		return a;
+	}
+
+	/** The start within {@link #FIT_CYCLES} cycles of {@code at} from which the
+	 * recording, read backwards in time from it, is most like the grains' last
+	 * 20 ms: the best normalised correlation, the nearer one of equals. */
+	private double fit(final double at, final double pr, final float rate, final int k, final double from, final double to,
+			final double now, final int startAt) {
+		final float[] d = tape[k];
+		final int mask = d.length - 1;
+		final double sc = 1.0 / (1 << k);
+		double best = at;
+		float most = -1e9f;
+		for (int c = -FIT_CYCLES; c <= FIT_CYCLES; c++) {
+			final double a = at + c * pr;
+			float xy = 0, yy = 1e-6f;
+			for (int i = 0; i < FIT_POINTS; i++) {
+				// the past ends a chunk's start before the grain does
+				final int ago = 1 + i * FIT_STEP;
+				final double q = Math.max(from, Math.min(now, a - (double) rate * (ago + startAt))) * sc;
+				final long j = (long) q;
+				final float t = (float) (q - j), y0 = d[(int) (j & mask)], y = y0 + t * (d[(int) ((j + 1) & mask)] - y0);
+				xy += y * past[(pastAt - ago) & (PAST - 1)];
+				yy += y * y;
+			}
+			// out of reach: never better than any that is in reach
+			final float out = (float) Math.min(1, Math.max(0, Math.ceil(Math.max(from - a, a - to))));
+			final float score = xy / (float) Math.sqrt(yy) * (1 - .01f * Math.abs(c)) - 1e6f * out * Math.min(1, Math.abs(c));
+			final boolean better = score > most;
+			best = better ? a : best;
+			most = better ? score : most;
+		}
+		return best;
 	}
 
 	// the grain to start, from the block that places it

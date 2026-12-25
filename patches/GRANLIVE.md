@@ -189,3 +189,20 @@ So OSC 1 as source costs about what a sample does, under the limit of 40 %.
 **Patches** store no sample for OSC 2 while its source is OSC 1 (`P.playsSample`). A factory bank of 209 patches measures the same as before.
 
 Not judged by ear. Not looked at on the Pi's own panel, and the cost of the moving line there isn't measured.
+
+## The feedback's climb, reworked (2026-12-26)
+
+Played by the author, transposed feedback didn't build up like a shimmer. Measured with a held sine at 100 %, clean tone of pass 2 and 3 against pass 1: +12 st −3 and −7 dB, +7 st −8 and −13 (200 ms grains: −11 and −20), −12 st −25 and −22. Two causes, each confirmed by changing it alone:
+
+- **Grains out of step.** They were lined up with OSC 1's cycle. What has been through the feedback has that cycle only at whole octaves up; at other intervals its phase jumped from grain to grain, so it smeared, and long grains cancelled.
+- **The limiter bent too early,** which took 2 to 3 dB from every pass.
+
+Now, with Feedback up, a grain may start up to 8 whole cycles of OSC 1 earlier or later, which leaves the first pass in step, and takes the start whose recording goes on best from the grains' last 20 ms (`LiveGrains.fit`: normalised correlation, 17 candidates × 64 points per grain). The limiter's knee is twice as high. The grain's place moves by up to 8 cycles for it (73 ms at A2).
+
+| Pass 2 and 3 against pass 1 | 50 ms grains | 200 ms grains |
+|---|---|---|
+| +12 st | −1.4, −3.5 dB | −1.3, −3.0 |
+| +7 st | −1.9, −3.9 | −1.6, −3.5 |
+| −12 st | −1.5, −4.0 | −1.4, −3.9 |
+
+`GrainCheck --live 3` checks it ("Feedback climbs"). Feedback at 0 is bit-identical (36 renders). It stays bounded over 12 s at 120 %, but untransposed feedback gets louder than before. Cost on the Mac: not measurable (5.8 % against 5.8 %); on the Pi not measured. The loop still belongs to the voice and ends with its note.

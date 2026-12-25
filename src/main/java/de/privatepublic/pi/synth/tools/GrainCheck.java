@@ -334,6 +334,22 @@ public final class GrainCheck {
 		return 1200 * Math.log(peak(y, (int) (from * P.SAMPLE_RATE_HZ), 32768, P.SAMPLE_RATE_HZ, want) / want) / Math.log(2);
 	}
 
+	/** the level of a steady tone near hz (1.5 % either way: the oscillators drift) */
+	private static double tone(float[] y, double from, double to, double hz) {
+		final int o = (int) (from * P.SAMPLE_RATE_HZ), n = (int) ((to - from) * P.SAMPLE_RATE_HZ);
+		double best = 1e-9;
+		for (double f = hz * .985; f <= hz * 1.015; f += .4) {
+			double re = 0, im = 0;
+			for (int i = 0; i < n; i++) {
+				final double w = .5 - .5 * Math.cos(2 * Math.PI * i / n), p = 2 * Math.PI * f * i / P.SAMPLE_RATE_HZ;
+				re += w * y[o + i] * Math.cos(p);
+				im += w * y[o + i] * Math.sin(p);
+			}
+			best = Math.max(best, Math.hypot(re, im) * 4 / n);
+		}
+		return 20 * Math.log10(best);
+	}
+
 	private static void verdict(boolean ok, String f, Object... a) {
 		System.out.printf(Locale.ROOT, "  " + f + (ok ? "%n" : " PROBLEM%n"), a);
 		if (!ok) problems++;
@@ -450,6 +466,17 @@ public final class GrainCheck {
 				b.append(String.format(Locale.ROOT, "  %s %6.1f %6.1f %6.1f dB peak %.2f", m, x, db(y, 5, 6), z, pk));
 			}
 			verdict(ok, "%3.0f %% %+3d st reverse %.1f:%s", fb * 120, st, rev, b);
+		}
+		System.out.println("\n== Feedback climbs: a held sine, each pass transposed again; dB against the pass before (without the grains' fit: -7 and less)");
+		for (int st : new int[] { 12, 7, 4, -5, -12 }) for (double[] g : new double[][] { { 50, 31 }, { 200, 20 } }) {
+			final float[] v = live(P.OscillatorMode.FM);
+			v[P.FM1_AMOUNT] = v[P.FM1_FEEDBACK] = 0;
+			grains(v, .35f, g[0], g[1]);
+			v[P.GRAN2_FEEDBACK] = .8333f;
+			v[P.OSC2_TUNING] = .5f + st / 48f;
+			final float[] y = render(v, new int[] { 57 }, 3.2, 0);
+			final double r = Math.pow(2, st / 12.), a = tone(y, 2, 3, 220 * r), b = tone(y, 2, 3, 220 * r * r), c = tone(y, 2, 3, 220 * r * r * r);
+			verdict(b - a > -5 && c - b > -5, "%+3d st, %3.0f ms: %5.1f %5.1f", st, g[0], b - a, c - b);
 		}
 		}
 		if (part != 0 && part != 4) return;
