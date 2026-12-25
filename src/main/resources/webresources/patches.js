@@ -113,6 +113,7 @@ class Patches {
 		});
 		this.saveWindow.querySelector(".existing-patches").appendChild(this.saveGrid.el);
 
+		WIDE_LIST.addEventListener("change", () => this._columnOrder());
 		this._wireToolbar();
 		this._wireServerListeners();
 		// prefetch so even the first open is instant
@@ -442,22 +443,22 @@ class Patches {
 		list.scrollTop = scroll;
 	}
 
-	/** The list is a grid of two columns filled row by row; each type's
-	 * shown patches should read down the left column, then down the right.
-	 * So the rows of each group are put in the order that fills it that way
-	 * (left of row r: the r-th, right: the r-th of the second half), the
-	 * hidden ones after them. this.items and this.order keep name order,
+	/** The list is a grid of two columns (three on a wide desktop, WIDE_LIST)
+	 * filled row by row; each type's shown patches should read down the first
+	 * column, then down the next. So the rows of each group are put in the
+	 * order that fills it that way, the hidden ones after them. this.items and this.order keep name order,
 	 * for previous / next. */
 	_columnOrder() {
+		const cols = document.body.classList.contains("desk") && WIDE_LIST.matches ? 3 : 2;
 		for (const h of this.heads || []) {
 			const mine = this.rows.filter((row) => row.type === h.group);
 			const shown = mine.filter((row) => !row.el.hidden);
-			const rows = Math.ceil(shown.length / 2);
-			const els = [];
-			for (let r = 0; r < rows; r++) {
-				els.push(shown[r].el);
-				if (r + rows < shown.length) els.push(shown[r + rows].el);
-			}
+			// the first `longer` columns hold one row more than the others
+			const least = Math.floor(shown.length / cols), longer = shown.length % cols;
+			const els = shown.map((_, i) => {
+				const r = Math.floor(i / cols), c = i % cols;
+				return shown[c * least + Math.min(c, longer) + r].el;
+			});
 			for (const row of mine) if (row.el.hidden) els.push(row.el);
 			h.el.after(...els);
 		}
@@ -1119,6 +1120,10 @@ const FILTER_TABS = [
 // Type fills it row by row (7 + 7); the other facets but the engines stand in pairs,
 // one above the other: opposites where there are some (Bright over Dark).
 const GRID_COLUMNS = 7;
+
+// the desktop's list has three columns from this width; the same query as
+// #patchlistwindow's in fader.css
+const WIDE_LIST = window.matchMedia("(min-width: 1140px)");
 const PAIR_ORDER = {
 	character: ["Bright", "Dark", "Clean", "Dirty", "Warm", "Metallic", "Airy", "Hollow"],
 	behaviour: ["Punchy", "Slow", "Rhythmic", "Evolving", "Expressive"],

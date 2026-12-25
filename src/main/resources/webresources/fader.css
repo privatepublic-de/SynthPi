@@ -2265,7 +2265,7 @@ body[data-filter-routing="serial"]:not([data-unison="on"]) .spread-only .tf-why 
   border-radius: 6px;
   white-space: nowrap;
 }
-/* patch browser: two columns of large rows */
+/* patch browser: two columns of large rows (three on a wide desktop, below) */
 /* fixed size: filtering down to a few patches must not shrink the dialog */
 .fui #patchlistwindow {
   width: 660px;
@@ -2302,6 +2302,16 @@ body.desk #patchlistwindow[data-view="banks"] {
   overflow-y: scroll; /* always the same width, filtered short or not */
   margin: 10px -12px 0 0;
   padding-right: 6px;
+}
+/* a wide desktop window: a third column of rows as wide as the two were
+   (the same query as WIDE_LIST in patches.js, which orders the rows) */
+@media (min-width: 1140px) {
+  body.desk #patchlistwindow {
+    width: 980px;
+  }
+  body.desk #patchlistwindow .listcontent {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 /* how to play the loaded patch: always two lines high, so the list keeps its
    place from patch to patch */
@@ -2433,7 +2443,7 @@ body.desk #patchlistwindow[data-view="banks"] {
   color: var(--on-fill);
 }
 /* ---- tag chips: list filter and save dialog (patches.js) -----------------
-   Both dialogs are 660 px wide inside and put the chips on one grid of 7
+   Both dialogs are 660 px wide inside (the browser 980 on a wide desktop) and put the chips on one grid of 7
    columns and 2 rows (GRID_COLUMNS, tagBand): Type fills it, Sound stands in
    opposite pairs with Plays at the right edge, Engine likewise with Mono and
    Glide. Chips never hide (holes in the grid); one no patch passes dims. */
