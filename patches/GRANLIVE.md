@@ -182,7 +182,7 @@ So OSC 1 as source costs about what a sample does, under the limit of 40 %.
 **The page differs from the plan in four places:**
 
 - "OSC 1" stands in the sample list's head line, so the list still fits the Pi without scrolling.
-- The Feedback fader is called "Feed": the Pi's font has no room for the whole name beside Reverse and Once. Its slot target has the full name.
+- The Feedback fader is called "Fdbk": the Pi's font has no room for the whole name beside Reverse and Once. Its slot target has the full name.
 - The chip with the source's name moves to the left while the grains follow, since now is at the right.
 - A note slowed while it is held shows its live line behind the place where it was slowed; the static line shows where the next note will start.
 

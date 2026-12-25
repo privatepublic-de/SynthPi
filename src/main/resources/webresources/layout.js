@@ -451,12 +451,12 @@ const sample = (n) => ({
 });
 // ... and on OSC 2, with OSC 1's signal as the source instead of a sample
 // (source: fader.js wireOscBlocks shows one of the two): how much of the
-// grains is recorded again (Feedback, "Feed": the Pi's font leaves no room
+// grains is recorded again (Feedback, "Fdbk": the Pi's font leaves no room
 // for the whole name; its slot target has it), how many of them play backwards
 const buffer = {
 	id: "buffer2", engine: "gran", title: "Buffer", span: 2, side: true, inner: 3, source: "osc1",
 	controls: [
-		{ kind: "fader", path: "/osc/2/gran/feedback", label: "Feed", tip: "Feedback: how much of the grains is recorded again", serverLabel: true, col: 1, ghost: "osc1", mod: oscTarget(2, "gran", 5) },
+		{ kind: "fader", path: "/osc/2/gran/feedback", label: "Fdbk", tip: "Feedback: how much of the grains is recorded again", serverLabel: true, col: 1, ghost: "osc1", mod: oscTarget(2, "gran", 5) },
 		{ kind: "fader", path: "/osc/2/gran/reverse", label: "Reverse", serverLabel: true, col: 2, ghost: "osc1", mod: oscTarget(2, "gran", 6) },
 		{ kind: "stack", col: 3, items: [{ path: "/osc/2/gran/once", label: "Once", tip: "A slowed or reversed Movement plays the recorded note once instead of looping" }] },
 	],
