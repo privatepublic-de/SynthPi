@@ -3130,6 +3130,14 @@ body.osk-open #savepatchwindow .save-replace-open {
 body.desk #settingswindow {
   width: 680px;
 }
+/* its top edge stands still from tab to tab, only the foot moves with the
+   content (centred, title and tabs jumped); 5vh above and below at full height */
+@media (min-width: 821px) {
+  body.desk #settingswindow {
+    top: 5vh;
+    transform: translate(-50%, 0);
+  }
+}
 /* the dialog scrolls as a whole: title and × stay on top */
 #settingswindow .modal-header {
   position: sticky;
