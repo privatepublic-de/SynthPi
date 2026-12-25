@@ -101,6 +101,10 @@ class Patches {
 		});
 		this.browseGrid.el.classList.add("browse-banks");
 		this.loadWindow.querySelector(".listcontent").after(this.browseGrid.el);
+		// the loaded patch's play hint, under the list and the bank grid alike
+		this.hintEl = document.createElement("div");
+		this.hintEl.className = "patch-hint";
+		this.loadWindow.append(this.hintEl);
 		// save dialog: pick a slot (replace a patch or fill an empty one)
 		this.saveGrid = new BankGrid({
 			banks: () => USER_BANK_LIST,
@@ -348,6 +352,21 @@ class Patches {
 		this.loadWindow.querySelectorAll(".patch-entry[data-id]").forEach((el) => {
 			el.classList.toggle("current", el.dataset.id === id);
 		});
+		this._renderHint();
+	}
+
+	/** How to play the loaded patch, as its author wrote it. By id or place
+	 * only, never by name: an Init or a random patch may be called like a
+	 * stored one. Empty for patches without a hint (its room stays, so the
+	 * list doesn't move). */
+	_renderHint() {
+		const at = this.place;
+		const item = this.currentId !== null
+			? this.items.find((p) => p.id === this.currentId)
+			: at && this.items.find((p) => p.midibank === at.bank && p.slot === at.slot);
+		const text = (item && item.hint) || "";
+		// a sentence on screen; the bank's files write it in lower case
+		this.hintEl.textContent = text && text[0].toUpperCase() + text.slice(1);
 	}
 
 	_renderPatchList(data) {

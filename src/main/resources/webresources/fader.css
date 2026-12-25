@@ -2303,6 +2303,20 @@ body.desk #patchlistwindow[data-view="banks"] {
   margin: 10px -12px 0 0;
   padding-right: 6px;
 }
+/* how to play the loaded patch: always two lines high, so the list keeps its
+   place from patch to patch */
+.fui .patch-hint {
+  flex: none;
+  box-sizing: border-box;
+  height: 42px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--surface-hi);
+  font-size: 13px;
+  line-height: 17px;
+  color: var(--ink-dim);
+  overflow: hidden;
+}
 .fui #patchlistwindow .listcontent::-webkit-scrollbar {
   width: 6px;
 }
@@ -3683,7 +3697,8 @@ body.osk-open #patchlistwindow {
 }
 body.osk-open #patchlistwindow .modal-header,
 body.osk-open #patchlistwindow .tag-band,
-body.osk-open #patchlistwindow .tag-band-labels {
+body.osk-open #patchlistwindow .tag-band-labels,
+body.osk-open #patchlistwindow .patch-hint {
   display: none;
 }
 

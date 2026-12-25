@@ -3,7 +3,7 @@
   "name": "Singing Bowl",
   "tags": ["Bell", "Metallic", "Slow"],
   "status": "approved",
-  "hint": "a singing bowl: the strike rings at once, and while you hold the key the rubbed bowl swells up under it, wavering slowly; the wheel softens the strike to a quiet hum under the rubbed bowl; pressure brings the high partials out",
+  "hint": "hold a key: after the strike the rubbed bowl swells up under it, wavering slowly; the wheel softens the strike to a hum; pressure brings out the high partials",
   "showcases": "the same bell body on both oscillators (Geometry 86): OSC 1 struck by a soft mallet, OSC 2 bowed and 5 cents sharp, so the two waver against each other; Contour lets the bowed one brighten over 1.5 s; LFO 2 moves its Position",
   "origin": "Modal pilot 2026-12-21: Singing Bowl",
   "version": 30,

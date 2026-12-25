@@ -1672,6 +1672,11 @@ public class PresetHandler {
 					entry.put(K.UI_MIDI_BANK.key(), bank);
 					entry.put(K.PATCH_SLOT.key(), pp.slot);
 				}
+				// how to play it (factory patches): the browser's foot shows the loaded one's
+				final String hint = p.optString("hint", "").replaceAll("\\p{Cntrl}", " ").trim();
+				if (!hint.isEmpty()) {
+					entry.put("hint", hint);
+				}
 				if (complete) {
 					entry.put("version", p.optInt("version", 1));
 					entry.put(K.PATCH_PARAMS_LIST.key(), p.getJSONArray(K.PATCH_PARAMS_LIST.key()));
