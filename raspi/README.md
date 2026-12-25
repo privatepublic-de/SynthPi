@@ -96,7 +96,7 @@ Only the synth and its service, nothing else on the Pi is changed. Don't use `se
 Open `http://synthpi.local:31415/` in a browser, or `http://synthpi.local:31415/fader.html` on a small tablet. The first start warms up for a while and shows its progress. Then:
 
 - **Sound:** pick your card in Settings → Sound → Output Device. If it isn't there, check that `aplay -l` lists it.
-- **MIDI:** plug a USB keyboard into the Pi and tick it in Settings → MIDI Inputs.
+- **MIDI:** plug a USB keyboard into the Pi and switch it on in Settings → MIDI Inputs.
 - **Switch off** with `sudo poweroff` before you pull the plug: the synth stores its last sound then.
 
 **Update:** build and copy the jar as in step 1, then on the Pi:

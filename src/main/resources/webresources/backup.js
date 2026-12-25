@@ -74,7 +74,7 @@ export class Backup {
 
 	async _load(file) {
 		this.busy = true;
-		this.message = `Loading “${file.name}” …`;
+		this.message = `Loading “${file.name}”…`;
 		this.fill();
 		let text;
 		try {

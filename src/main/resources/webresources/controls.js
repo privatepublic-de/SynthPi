@@ -83,6 +83,10 @@ export class Select {
 		// `(idx + 0.5) / N` on send and `floor(v * N)` on receive so every
 		// option maps to a unique bucket and idx=N-1 doesn't overflow.
 		this.stepFloor = element.dataset.stepFloor !== undefined;
+		// "Cut" mapping: the engine reads the param as `(int)(val * (N - 1))`
+		// (the LFO's shape), so .3 is the second of six, not the third. Only
+		// the way in differs: what a pick sends is the same either way
+		this.stepCut = element.dataset.stepCut !== undefined;
 		const options = element.dataset.list.split(",");
 		this.optionCount = options.length;
 		// the switches under the options (.switches, layout.js foot) stay last;
@@ -108,7 +112,9 @@ export class Select {
 			socket.onParam(this.path, (v) => {
 				const idx = this.stepFloor
 					? Math.min(Math.floor(v * this.optionCount), this.optionCount - 1)
-					: Math.round(v * (this.optionCount - 1));
+					: this.stepCut
+						? Math.max(0, Math.min(this.optionCount - 1, Math.floor(v * (this.optionCount - 1) + 1e-3)))
+						: Math.round(v * (this.optionCount - 1));
 				this._setSelected(idx);
 			});
 		}

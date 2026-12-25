@@ -129,7 +129,7 @@ async function openPicker(n) {
 	const head = document.createElement("div");
 	head.className = "sample-sheet-head";
 	const title = document.createElement("span");
-	title.textContent = deleting ? "Tap a sample to delete it" : `OSC ${n} Sample`;
+	title.textContent = deleting ? "Pick a Sample to Delete" : `OSC ${n} Sample`;
 	head.appendChild(title);
 	if (own) {
 		const del = document.createElement("button");

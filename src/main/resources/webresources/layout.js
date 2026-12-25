@@ -648,7 +648,7 @@ export const PAGES = [
 					{ kind: "select", path: "/fx/reverb/type", label: "Type", options: ["Room", "Plate"], col: 1 },
 					{ kind: "fader", path: "/fx/reverb/oneknob", label: "Amount", col: 2, mod: MT.REVERB_AMOUNT },
 					{ kind: "fader", path: "/fx/reverb/size", label: "Size", col: 3 },
-					{ kind: "fader", path: "/fx/reverb/damp", label: "Damp", col: 4 },
+					{ kind: "fader", path: "/fx/reverb/damp", label: "Damping", col: 4 },
 					{ kind: "fader", path: "/fx/reverb/width", label: "Width", col: 5 },
 					{ kind: "fader", path: "/fx/reverb/predelay", label: "Pre-delay", col: 6 },
 				],
@@ -665,7 +665,7 @@ export const PAGES = [
 				header: [{ kind: "switch", mod: "LFO {n}", left: true }],
 				controls: [
 					{
-						kind: "select", path: "/mod/{n}/type", label: "Shape", options: ["Sine", "Tri", "Down", "Up", "Square", "S&H"], glyphs: true, col: 1,
+						kind: "select", path: "/mod/{n}/type", label: "Shape", options: ["Sine", "Tri", "Down", "Up", "Square", "S&H"], glyphs: true, stepCut: true, col: 1,
 						foot: [
 							{ path: "/mod/{n}/sync", label: "Sync", tip: "Rate in note values of the MIDI clock" },
 							{ path: "/mod/{n}/reset", label: "Retrig", tip: "Restart the LFO on each note" },

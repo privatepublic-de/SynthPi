@@ -386,8 +386,12 @@ body.fui {
   border-radius: 8px 8px 0 0;
   background: color-mix(in srgb, var(--color) 14%, var(--surface));
 }
+/* the title: its page's colour, a step lighter where that is dark (AMP's teal) */
+.cat4 {
+  --title: color-mix(in srgb, var(--tint-4) 78%, var(--ink));
+}
 .mod > header .t {
-  color: var(--color);
+  color: var(--title, var(--color));
   font-size: 16px;
   white-space: nowrap;
 }
@@ -1070,6 +1074,10 @@ body:not(.same-engine) .both {
 .mod.oscblock > .side[data-mod^="sub"] .tf[data-osc$="/divide"] .tf-cap {
   font-size: 11px; /* "−1 Oct" */
 }
+.mod.oscblock > .side[data-mod="fmindex2"] .tf[data-osc$="/contour"] .tf-cap {
+  font-size: 11px; /* "266 ms", without its arrow (fader.js) */
+  letter-spacing: -0.5px;
+}
 /* Granular's Sample: its switches' column is too narrow for "Key Follow" */
 .mod.oscblock > .side.inner .sw-name {
   white-space: normal;
@@ -1746,7 +1754,7 @@ body[data-osc1="off"] .tf.osc1-only > label,
 body[data-osc2="off"] .tf.osc2-only > label,
 body:not([data-unison="on"]) .tf.unison-only > label,
 body[data-filter-routing="serial"]:not([data-unison="on"]) .tf.spread-only > label {
-  opacity: var(--faint, 0.4); /* still legible on the Pi's panel, but clearly off */
+  opacity: var(--faint, 0.5); /* still legible on the Pi's panel, but clearly off */
 }
 /* a ghost fader: no track, no value, only an outline of where it goes and
    a short note at its top saying why (layout-render GHOST_WHY): an empty
@@ -1821,7 +1829,7 @@ body[data-filter-routing="serial"]:not([data-unison="on"]) .spread-only .tf-why 
 }
 /* Sync while OSC 2 ring-modulates: the engine skips it */
 .fui .toggle.idle {
-  opacity: var(--faint, 0.4);
+  opacity: var(--faint, 0.5);
 }
 /* ---- MTX: the 12 modulation slots (slotlist.js) ----------------------------
    Two columns of six rows, slots 1–6 left. A row is one surface: its
@@ -2150,6 +2158,10 @@ body[data-filter-routing="serial"]:not([data-unison="on"]) .spread-only .tf-why 
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
 }
+/* one group, named by the dialog's title: the chips take its room too */
+.slotpick-g.untitled > .slotpick-gt {
+  display: none;
+}
 .fui .slotpick-c {
   height: 34px;
   margin: 0;
@@ -2226,6 +2238,10 @@ body[data-filter-routing="serial"]:not([data-unison="on"]) .spread-only .tf-why 
   max-height: 90vh;
   overflow-y: auto;
   box-shadow: none; /* large blurred shadows are slow to paint on the Pi 3B */
+}
+/* every dialog's title the same size, Settings' too */
+.fui .modal-header {
+  font-size: 18px;
 }
 /* dialogs that scroll (Settings): the patch list's slim dark scrollbar, not
    the system's light one */
@@ -2563,7 +2579,7 @@ body.desk #patchlistwindow[data-view="banks"] {
   color: var(--ink-dim);
 }
 .fui .facet-tabs .tag-clear.zero {
-  opacity: var(--faint, 0.35);
+  opacity: var(--faint, 0.5);
 }
 /* the grid */
 .fui .tag-band,
@@ -2601,6 +2617,7 @@ body.desk #patchlistwindow[data-view="banks"] {
 /* a name wider than its chip steps down (fitTags in patches.js) */
 .fui .tag.fit-1 .t { font-size: 13px; }
 .fui .tag.fit-2 .t { font-size: 12px; letter-spacing: -0.2px; }
+.fui .tag.fit-2 { gap: 2px; padding: 0 6px; }
 /* a group right after another one (Plays after Sound): a gap and a rule */
 .fui .tag.group-start,
 .fui .tag-band-labels .group-start {
@@ -2617,7 +2634,7 @@ body.desk #patchlistwindow[data-view="banks"] {
 }
 .fui .tag .n {
   font-size: 11px;
-  color: var(--ink-off);
+  color: var(--ink-dim);
 }
 /* picked: the selection grey */
 .fui .tag.on {
@@ -2629,7 +2646,7 @@ body.desk #patchlistwindow[data-view="banks"] {
   color: inherit;
 }
 .fui .tag.zero {
-  opacity: var(--faint, 0.38);
+  opacity: var(--faint, 0.5);
 }
 .fui .tag-band-labels {
   margin: 14px 0 0;
@@ -2716,7 +2733,7 @@ body.desk #patchlistwindow[data-view="banks"] {
   color: var(--ink-dim);
 }
 .fui .facet-tabs .src.zero {
-  opacity: var(--faint, 0.38);
+  opacity: var(--faint, 0.6);
 }
 
 /* Save is the browser's main action: filled in teal, so it
@@ -3120,7 +3137,6 @@ body.desk #settingswindow {
   z-index: 2;
   margin: 0 -24px 4px;
   padding: 14px 24px 12px;
-  font-size: 22px;
   background: var(--color-body);
 }
 .settings-content {
@@ -3143,8 +3159,9 @@ body.desk #settingswindow {
 }
 .set-tabs button {
   height: 40px;
-  min-width: 84px;
+  min-width: 72px;
   padding: 0 10px;
+  white-space: nowrap;
   font: inherit;
   font-size: 17px;
   font-weight: normal;
@@ -3250,6 +3267,11 @@ body.desk #settingswindow {
   box-sizing: border-box;
   border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
 }
+/* a MIDI input: its name, its channel, its switch, in line with the other
+   tabs' switches */
+.midi-port-row {
+  grid-template-columns: minmax(0, 1fr) 160px 72px;
+}
 #settingswindow .set-tab > .setting-row:first-child,
 #settingswindow .set-group > .setting-row:first-child,
 #settingswindow .set-tab > .midi-port-list > .midi-port-row:first-child,
@@ -3320,21 +3342,21 @@ body.desk #settingswindow {
 
 /* on / off: a slide switch like those in the columns, at the column's right
    edge; the box itself is hidden in the row's label (the whole row toggles) */
-#settingswindow .settings-form .setting-row input.sw-input {
+#settingswindow .settings-form :is(.setting-row, .midi-port-row) input.sw-input {
   position: absolute;
   width: 1px;
   height: 1px;
   margin: 0;
   opacity: 0;
 }
-#settingswindow .settings-form .setting-row .sw-track {
+#settingswindow .settings-form :is(.setting-row, .midi-port-row) .sw-track {
   --color: var(--set-on);
   justify-self: end;
   width: 72px;
   height: 36px;
   border-radius: 18px;
 }
-#settingswindow .settings-form .setting-row .sw-track::after {
+#settingswindow .settings-form :is(.setting-row, .midi-port-row) .sw-track::after {
   top: 3px;
   bottom: 3px;
   left: 3px;
@@ -3458,41 +3480,34 @@ body.desk #settingswindow {
   font-size: 16px;
   color: var(--ink-off);
 }
-.midi-port-row label.settings-checkbox {
+.midi-port-row .port-switch {
+  display: contents;
+  cursor: pointer;
+}
+.midi-port-row .set-name {
+  grid-area: 1 / 1;
   display: flex;
-  align-items: center;
-  gap: 14px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
   min-width: 0;
   min-height: 44px;
-  cursor: pointer;
+  line-height: 1.2;
+}
+.midi-port-row .sw-track {
+  grid-area: 1 / 3;
+}
+.midi-port-row select,
+.midi-port-row .select-btn {
+  grid-area: 1 / 2;
 }
 .midi-port-row .port-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.midi-port-row .port-unavail-note {
-  flex: none;
-}
 .midi-port-row.port-unavailable .port-name {
   color: var(--ink-off);
-}
-#settingswindow .settings-form .midi-port-row input[type="checkbox"] {
-  -webkit-appearance: none;
-  appearance: none;
-  flex: none;
-  width: 14px;
-  height: 14px;
-  margin: 0 3px;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  box-shadow: inset 0 0 0 2px var(--ink-off);
-  cursor: pointer;
-}
-#settingswindow .settings-form .midi-port-row input[type="checkbox"]:checked {
-  background: var(--set-on);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--set-on) 30%, transparent);
 }
 /* the channel only matters for an enabled port */
 .midi-port-row:not(:has(input:checked)) select,
@@ -3750,7 +3765,7 @@ body:not(.desk) #outstrip {
   background: color-mix(in srgb, var(--color) 14%, var(--surface));
 }
 #outstrip > header .t {
-  color: var(--color);
+  color: var(--title);
   font-size: 16px;
 }
 #outstrip > header .sp {
@@ -4455,7 +4470,7 @@ body.notestrip-open .mod.has-under > .stack .sw-track {
 /* a fader that does nothing right now (data-idle-on is 0): dimmed, still works */
 .tf.idle > label,
 .tf.idle .tf-track {
-  opacity: var(--faint, 0.45);
+  opacity: var(--faint, 0.55);
 }
 
 /* ---- Granular Width's stop (grainview.js) --------------------------------- */
@@ -4657,7 +4672,7 @@ body.fui.warming #outstrip > header > .t {
   pointer-events: none;
 }
 body.fui.connecting:not(.shuttingdown)::after {
-  content: "Waiting for the synth …";
+  content: "Waiting for the synth…";
   position: fixed;
   left: 50%;
   top: 50%;
@@ -4671,7 +4686,7 @@ body.fui.connecting:not(.shuttingdown)::after {
   border-radius: 8px;
 }
 body.fui.connecting.restarting::after {
-  content: "Synth is restarting …";
+  content: "The synth is restarting…";
 }
 /* the synth ignores input while its JIT warm-up runs (socket.js): a row of
    cells, lit up to the progress like a level meter, the per cent beside the
@@ -5164,7 +5179,7 @@ body.connecting #idle-screen {
 }
 /* a bank without patches: its name dims */
 .fui .bank-tabs .bank-tab.none:not(.on) {
-  opacity: var(--faint, 0.55);
+  opacity: var(--faint, 0.75);
 }
 .fui .bank-tabs .page-tab {
   font-size: 13px;
@@ -5346,6 +5361,9 @@ body.connecting #idle-screen {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+.wifi-list .settings-section-label {
+  margin-top: 14px;
 }
 .wifi-list[hidden],
 .wifi-bar[hidden],

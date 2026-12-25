@@ -169,7 +169,7 @@ Global sources only. Read once per audio buffer in `AnalogSynth.process`.
 | 905 | Out Volume | added to the master (23), clamp 0..1, then `VALX` | `AnalogSynth:289-295` | 3 |
 | 906–908 | Turing Rate, Chance, Jitter | added (245, 243, 244), clamp 0..1 | `TuringMachine:136`, `176-191` | 3 |
 
-Not targets: the FX types (a swap empties the lines and is silent for some buffers), Pre-delay (an integer jump: it clicks), Reverb Size, Damp and Width (each change runs `updateSettings` through `P.setDirectly`, `P.java:2087-2099`; they need a per-buffer path of their own first, so they wait), Turing Length and Lag, the Sync switches.
+Not targets: the FX types (a swap empties the lines and is silent for some buffers), Pre-delay (an integer jump: it clicks), Reverb Size, Damping and Width (each change runs `updateSettings` through `P.setDirectly`, `P.java:2087-2099`; they need a per-buffer path of their own first, so they wait), Turing Length and Lag, the Sync switches.
 
 ## Engine
 
@@ -416,7 +416,7 @@ Each phase ships on its own.
 
 ### 4. Drift and the random patches
 
-Picked by the user after phase 3 (2026-12-20), of the three things this file put off: the random patches reach the newer sources and targets (the `Randomizer` bullet in "Around the migration"), and one more kind of Random (Decision 4). Reverb Size, Damp and Width as targets still wait for their per-buffer path.
+Picked by the user after phase 3 (2026-12-20), of the three things this file put off: the random patches reach the newer sources and targets (the `Randomizer` bullet in "Around the migration"), and one more kind of Random (Decision 4). Reverb Size, Damping and Width as targets still wait for their per-buffer path.
 
 - **Drift**, source 15: a slow wander of each voice, bipolar, never restarted at a note. The user picked it alone of the kinds proposed (a shared per-note Random that could reach the FX, Random per chord, a unipolar Random: not wanted).
 - **`Randomizer`** rolls routings beyond the grid's, checked with `RandomReport` before and after (the same seed, the same counts by class).

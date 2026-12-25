@@ -36,7 +36,7 @@ public class FancyParam {
 		NAME[P.CHORUS_MOD_DEPTH] = "Chorus Depth";
 		NAME[P.REVERB_ONE_KNOB] = "Reverb Amount";
 		NAME[P.REVERB_SIZE] = "Reverb Size";
-		NAME[P.REVERB_DAMP] = "Reverb Damp";
+		NAME[P.REVERB_DAMP] = "Reverb Damping";
 		NAME[P.REVERB_WIDTH] = "Reverb Width";
 		NAME[P.REVERB_PREDELAY] = "Reverb Pre-delay";
 		NAME[P.REVERB_TYPE] = "Reverb Type";
@@ -304,12 +304,13 @@ public class FancyParam {
 	}
 	private static final int[] NO_PEERS = {};
 
-	/** an envelope's or the delay's time: "85 ms", "0.46 s", "12.5 s" */
+	/** an envelope's or the delay's time: "85 ms", "460 ms", "1.25 s", "12.5 s" */
 	private static String timeText(final long millis) {
-		if (millis < 100) return millis + " ms";
-		if (millis < 10000) return (float) Math.round(millis/1000d * 100) / 100 + " s";
-		return (float) Math.round(millis/1000d * 10) / 10 + " s";
+		return millis < 10 ? millis + " ms" : ms(millis);
 	}
+
+	/** the filter types, as layout.js names them */
+	private static final String[] FILTER_TYPES = { "LP24", "LP12", "BP", "HP", "Notch", "Allpass" };
 
 	/** the subs' dividers, as layout.js names them */
 	private static final String[] SUB_DIVIDERS = { "\u22121 Oct", "\u00f73", "\u22122 Oct", "\u00f75" };
@@ -352,8 +353,10 @@ public class FancyParam {
 		return db < .05 ? "0 dB" : MINUS + (db < 9.95 ? FORMAT_FLOAT.format(db) : FORMAT_INT.format(Math.round(db))) + " dB";
 	}
 
-	/** a time: one decimal below 10 ms, seconds from 1 s */
+	/** a time, everywhere the same: one decimal below 10 ms, seconds from 1 s
+	 * (two decimals, one from 10 s) */
 	private static String ms(final float t) {
+		if (t >= 9995f) return FORMAT_FLOAT.format(t / 1000) + " s";
 		if (t >= 999.5f) return FORMAT_FLOAT2.format(t / 1000) + " s";
 		return (t < 9.95f ? FORMAT_FLOAT.format(t) : FORMAT_INT.format(Math.round(t))) + " ms";
 	}
@@ -472,9 +475,7 @@ public class FancyParam {
 		}
 		case P.TURING_LAG: {
 			final float ms = TuringMachine.lagMs(value);
-			if (ms <= 0) result = "Off";
-			else if (ms < 999.5f) result = Math.round(ms) + " ms";
-			else result = FORMAT_FLOAT2.format(ms / 1000) + " s";
+			result = ms <= 0 ? "Off" : ms < 9.95f ? Math.round(ms) + " ms" : ms(ms);
 			break;
 		}
 		case P.OSC_SUB_WAVE:
@@ -559,15 +560,13 @@ public class FancyParam {
 		case P.EXC2_DECAY: {
 			final float t = ExciterOscillator.decaySeconds(value);
 			if (Float.isInfinite(t)) result = "∞";
-			else if (t < 1) result = Math.round(t * 1000) + " ms";
-			else if (t < 10) result = FORMAT_FLOAT2.format(t) + " s";
-			else result = FORMAT_FLOAT.format(t) + " s";
+			else result = ms(t * 1000);
 			break;
 		}
 		case P.EXC1_POSITION:
 		case P.EXC2_POSITION:
 			// share of the string length from its end; ½ = the middle
-			result = value > 0 ? FORMAT_INT.format(ExciterOscillator.positionFraction(value) * 100) + " %" : "Off";
+			result = value > 0 ? FORMAT_INT.format(ExciterOscillator.positionFraction(value) * 100) : "Off";
 			break;
 		case P.OSC2_SYNC:
 		case P.FILTER1_ENV_VELOCITY_SENS:
@@ -616,7 +615,7 @@ public class FancyParam {
 			break;
 		case P.FILTER1_TYPE:
 		case P.FILTER2_TYPE:
-			result = P.selectedFilterType(value).name();
+			result = FILTER_TYPES[P.selectedFilterType(value).ordinal()];
 			break;
 		case P.FM1_RATIO:
 		case P.FM2_RATIO: {
@@ -660,7 +659,7 @@ public class FancyParam {
 		case P.GRAN2_POSITION:
 		case P.GRAN1_EVEN:
 		case P.GRAN2_EVEN:
-			result = FORMAT_INT.format(Math.round(value * 100)) + " %";
+			result = FORMAT_INT.format(Math.round(value * 100)); // an amount: bare, no %
 			break;
 		case P.WEST1_RATIO:
 		case P.WEST2_RATIO: {
@@ -748,7 +747,7 @@ public class FancyParam {
 			break;
 		case P.LPG_COLOR: {
 			final float hz = AnalogSynthVoice.lpgTopHz(value);
-			result = hz < 995 ? FORMAT_INT.format(Math.round(hz)) + " Hz" : FORMAT_FLOAT.format(hz / 1000) + " kHz";
+			result = hz < 995 ? FORMAT_INT.format(Math.round(hz)) + " Hz" : (hz < 9950 ? FORMAT_FLOAT : FORMAT_INT).format(hz / 1000) + " kHz";
 			break;
 		}
 		case P.AMP_ENV_STRIKE:
@@ -851,7 +850,7 @@ public class FancyParam {
 		}
 		case P.CHORUS_FEEDBACK: {
 			final int pc = Math.round(Chorus.flangerFeedback(value) * 100);
-			result = pc == 0 ? "0" : (pc > 0 ? "+" : MINUS) + Math.abs(pc) + " %";
+			result = pc == 0 ? "0" : (pc > 0 ? "+" : MINUS) + Math.abs(pc);
 			break;
 		}
 		case P.REVERB_PREDELAY:

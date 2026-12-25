@@ -528,8 +528,11 @@ class TouchFader {
 						this.cap.title = t;
 					} else {
 						// a level's dB (Level 1 / 2, the Sub's, Volume): the number alone fits
-						// beside a range mark, the bubble and aria have the unit
-						this.cap.textContent = t.replace(/ dB$/, "");
+						// beside a range mark, the bubble and aria have the unit; so
+						// does the Turing's Length ("12 steps"). A Contour in a
+						// narrow column (OSC 2's FM) leaves out its arrow, not its
+						// unit: which side of the centre the cap is on says the same
+						this.cap.textContent = (this.path === "/osc/2/fm/contour" ? t.replace(/^[↑↓] /, "") : t).replace(/ (?:dB|steps)$/, "");
 					}
 					this._valueText();
 				});

@@ -17,7 +17,7 @@ public class LFO {
 
 	public final static int WAVE_COUNT = 6;
 	public final static int WAVE_COUNT_CALC = WAVE_COUNT-1;
-	public final static String[] WAVE_NAMES = new String[] {"SIN","TRG","RUP","RDN", "SQR", "SH"};
+	public final static String[] WAVE_NAMES = new String[] { "Sine", "Tri", "Down", "Up", "Square", "S&H" }; // as layout.js names them
 	/** Index of the sample & hold wave in {@link #TABLES}. */
 	private final static int WAVE_SH = 5;
 	public static int WAVE_LENGHT = (int)P.SAMPLE_RATE_HZ;

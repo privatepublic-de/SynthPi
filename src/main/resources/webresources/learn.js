@@ -16,6 +16,7 @@
 import { socket } from "./socket.js";
 
 const PARAM_FLASH_MS = 8000;
+const LEARN_OFF = "MIDI Learn", LEARN_ON = "Point at a control, then move a MIDI controller. Click here to end";
 
 class Learn {
 	constructor() {
@@ -40,14 +41,20 @@ class Learn {
 	_start() {
 		this.active = true;
 		document.body.classList.add("learnmode");
-		if (this.btn) this.btn.classList.add("active");
+		if (this.btn) {
+			this.btn.classList.add("active");
+			this.btn.textContent = LEARN_ON; // what to do now, and that it is on
+		}
 		document.addEventListener("mouseover", this._onMouseOver);
 	}
 
 	_stop() {
 		this.active = false;
 		document.body.classList.remove("learnmode");
-		if (this.btn) this.btn.classList.remove("active");
+		if (this.btn) {
+			this.btn.classList.remove("active");
+			this.btn.textContent = LEARN_OFF;
+		}
 		document.removeEventListener("mouseover", this._onMouseOver);
 		socket.send("/command/learn/stop", 1);
 		this.currentTarget = null;

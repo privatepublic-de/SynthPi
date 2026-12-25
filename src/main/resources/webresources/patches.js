@@ -61,7 +61,7 @@ class Patches {
 		this.searchEl = document.createElement("input");
 		this.searchEl.type = "search";
 		this.searchEl.className = "patch-search";
-		this.searchEl.placeholder = "Name";
+		this.searchEl.placeholder = "Search Names";
 		this.searchEl.setAttribute("aria-label", "Search patch names");
 		this.searchEl.autocomplete = "off";
 		this.searchEl.spellcheck = false;
@@ -123,7 +123,7 @@ class Patches {
 	/** Open the patch list now (cached or "Loading…"), refresh in background. */
 	openPatchList() {
 		if (this.listJSON === null) {
-			this.loadWindow.querySelector(".listcontent").innerHTML = '<div class="loading">Loading patches …</div>';
+			this.loadWindow.querySelector(".listcontent").innerHTML = '<div class="loading">Loading patches…</div>';
 		}
 		modal.open(this.loadWindow);
 		this._fitShownBand(); // measured hidden before: now it has its width
@@ -174,8 +174,8 @@ class Patches {
 		const roll = async (engineOnly) => {
 			if (this.warnRandomize) {
 				const q = engineOnly
-					? `Randomize all parameters of the current patch, staying in ${engineName}?`
-					: "Randomize all parameters of the current patch?";
+					? `Randomize the current sound, keeping its engines (${engineName})?`
+					: "Randomize the current sound?";
 				if (!(await modal.ask(q, "Randomize"))) return;
 				this.warnRandomize = false;
 			}
@@ -190,8 +190,8 @@ class Patches {
 				const engines = [...new Set(keys)].map((k) => ENGINES_SHOWN.find((e) => e.key === k));
 				engineName = engines.map((e) => e.name).join(" + ");
 				engineBtn.innerHTML = engines.map((e) => `<span class="tile" data-engine="${e.key}">${engineGlyph(e.glyph)}</span>`).join("");
-				engineBtn.title = `A random patch with the same engines: ${engineName}`;
-				engineBtn.setAttribute("aria-label", `Randomize within ${engineName}`);
+				engineBtn.title = `A random sound with the same engines: ${engineName}`;
+				engineBtn.setAttribute("aria-label", `Randomize, keeping the engines: ${engineName}`);
 			});
 			for (const path of Object.values(ENGINE_PATHS)) socket.onParam(path, name);
 		}
@@ -402,7 +402,7 @@ class Patches {
 		this.initPicker?.setPatches(this.items);
 		this.noMatch = document.createElement("div");
 		this.noMatch.className = "empty";
-		this.noMatch.textContent = "No patch matches. Tap a lit tag to drop it, shorten the name, or Clear.";
+		this.noMatch.textContent = "No patch matches. Drop a lit tag, shorten the name, or Clear.";
 		this._renderFilter();
 		this._applyFilter();
 		this._scrollToCurrent(); // list arrived or changed while open
@@ -497,7 +497,7 @@ class Patches {
 		name.textContent = item.name;
 		const meta = document.createElement("span");
 		meta.className = "meta";
-		meta.textContent = item.auto.join(" ");
+		meta.textContent = item.auto.join(", ");
 		// whose it is and where it sits: "U1·3" / "F1·13", as on the patch button
 		const slot = document.createElement("span");
 		slot.className = `slot ${item.source}`;
@@ -920,7 +920,7 @@ class Patches {
 		if ((this.saveAuto || []).length) {
 			const s = document.createElement("span");
 			s.className = "save-auto";
-			s.textContent = this.saveAuto.join(" ");
+			s.textContent = this.saveAuto.join(", ");
 			s.title = "Set by the sound";
 			box.appendChild(s);
 		}
@@ -1008,8 +1008,8 @@ class Patches {
 		this.saveGrid.mark(l && l.source === "user" && Number.isInteger(l.slot) ? { bank: l.midibank, slot: l.slot } : null);
 		const own = l && l.source === "user";
 		this.saveWindow.querySelector(".save-replace .save-note").textContent = own
-			? "Tap an empty slot to save there (your patch stays where it is), or a patch to replace it."
-			: "Tap an empty slot to save there, or a patch to replace it.";
+			? "Pick an empty slot to save there (your patch stays where it is), or a patch to replace it."
+			: "Pick an empty slot to save there, or a patch to replace it.";
 	}
 
 	/** A slot of the save dialog's grid. */

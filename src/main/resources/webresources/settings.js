@@ -79,7 +79,7 @@ class Settings {
 	/** Open now (cached or "Loading…"), refresh from the synth in background. */
 	open() {
 		if (this._settingsJSON === null) {
-			this.modalEl.querySelector(".settings-content").innerHTML = '<div class="loading">Loading settings …</div>';
+			this.modalEl.querySelector(".settings-content").innerHTML = '<div class="loading">Loading settings…</div>';
 		}
 		this._dirty = false;
 		this.wifi.reset();
@@ -137,19 +137,18 @@ class Settings {
 		const enabledCount = ports.filter((p) => p.enabled).length;
 		const portRow = (p) => {
 			const channelOptions = [
-				`<option value="0" ${p.channel === 0 ? "selected" : ""}>All ch.</option>`,
+				`<option value="0" ${p.channel === 0 ? "selected" : ""}>All channels</option>`,
 				...range(1, 17).map((n) =>
-					`<option value="${n}" ${p.channel === n ? "selected" : ""}>Ch. ${n}</option>`),
+					`<option value="${n}" ${p.channel === n ? "selected" : ""}>Channel ${n}</option>`),
 			].join("");
 			const cls = ["midi-port-row"];
 			if (!p.available) cls.push("port-unavailable");
 			if (!p.enabled && enabledCount > 0) cls.push("port-more");
 			return `
 				<div class="${cls.join(" ")}">
-					<label class="settings-checkbox" title="${escHtml(p.vendor || "")}">
-						<input type="checkbox" name="midiport" data-key="${escHtml(p.key)}" ${p.enabled ? "checked" : ""}>
-						<span class="port-name">${escHtml(p.name)}</span>
-						${!p.available ? `<small class="port-unavail-note">Not connected</small>` : ""}
+					<label class="port-switch" title="${escHtml(p.vendor || "")}">
+						<span class="set-name"><span class="port-name">${escHtml(p.name)}</span>${!p.available ? "<small>Not connected</small>" : ""}</span>
+						<input type="checkbox" class="sw-input" name="midiport" data-key="${escHtml(p.key)}" ${p.enabled ? "checked" : ""}><span class="sw-track" aria-hidden="true"></span>
 					</label>
 					<select name="midichan" data-key="${escHtml(p.key)}">${channelOptions}</select>
 				</div>`;
@@ -230,6 +229,7 @@ class Settings {
 				</div>
 				<div class="set-tab" data-tab="sound" role="tabpanel">
 					<label class="setting-row">${name("Polyphony", "Most voices at once. Fewer need less computing power")}<select name="polyphonyvoices">${polyOptions}</select></label>
+					<label class="setting-row">${name("Pitch Bend Range")}<select name="pitchbendrange">${bendOptions}</select></label>
 					<label class="setting-row">${name("Output Limiter", "Keeps loud chords from clipping")}${sw("limiterenabled", s.limiterenabled)}</label>
 					<label class="setting-row">${name("Output Device", "Restarts the synth")}<select name="audiodevicename">${deviceOptions}</select></label>
 					<label class="setting-row">${name("Buffer Size", "Smaller: less delay. Larger: fewer dropouts. Restarts the synth")}<select name="audiobuffersize">${bufferOptions}</select></label>
@@ -238,7 +238,6 @@ class Settings {
 				<div class="set-tab" data-tab="midi" role="tabpanel">
 					<label class="setting-row">${name("Velocity Curve", "Soft: less force for loud notes. Hard: more. MIDI keyboards only")}<select name="velocitycurve">${curveOptions}</select></label>
 					<label class="setting-row">${name("Pressure Curve", "Soft: less force for full effect. Hard: ignores a resting finger")}<select name="pressurecurve">${pressureOptions}</select></label>
-					<label class="setting-row">${name("Pitch Bend Range")}<select name="pitchbendrange">${bendOptions}</select></label>
 					<label class="setting-row">${name("Standard Pitch Bend", "On for macOS. If bends jump or go the wrong way, try the other setting")}${sw("pitchbendfix", s.pitchbendfix)}</label>
 					<label class="setting-row">${name("Follow MIDI Clock", "Synced LFOs, loops and delay follow a MIDI clock, not the tempo button")}${sw("midiclock", s.midiclock !== false)}</label>
 					<label class="setting-row">${name("Program Numbers From 0", "Slots count 0–127, like MIDI program changes")}${sw("programfrom0", s.programfrom0)}</label>
@@ -427,7 +426,7 @@ function showShutdownScreen(reboot) {
 		el.innerHTML = '<div class="shutdown-title"></div><div class="shutdown-text"></div>';
 		document.body.appendChild(el);
 	}
-	el.querySelector(".shutdown-title").textContent = reboot ? "Restarting …" : "Shutting Down …";
+	el.querySelector(".shutdown-title").textContent = reboot ? "Restarting…" : "Shutting Down…";
 	el.querySelector(".shutdown-text").textContent = reboot
 		? "The SynthPi will be back in about a minute."
 		: "Unplug the power once the green light on the Pi has stopped flashing (about 15 seconds).";

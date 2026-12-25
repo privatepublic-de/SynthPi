@@ -41,7 +41,7 @@ export class Wifi {
 				<div class="wifi-join-title"></div>
 				<label class="setting-row wifi-ssid-row"><span>Network Name</span>
 					<input type="text" name="wifi-ssid" data-osk="raw" maxlength="32" spellcheck="false" autocapitalize="off"></label>
-				<label class="setting-row wifi-psk-row"><span>Password<small class="wifi-open-hint">empty for an open network</small></span>
+				<label class="setting-row wifi-psk-row"><span>Password<small class="wifi-open-hint">Empty for an open network</small></span>
 					<input type="password" name="wifi-psk" data-osk="raw" maxlength="64" spellcheck="false" autocapitalize="off"></label>
 				<label class="setting-row wifi-show-row"><span>Show Password</span>
 					<input type="checkbox" class="sw-input" name="wifi-show"><span class="sw-track" aria-hidden="true"></span></label>
@@ -156,7 +156,7 @@ export class Wifi {
 		const nets = this.networks;
 		let html = "";
 		if (nets === null || (this.scanning && !nets.length)) {
-			html += `<div class="wifi-empty">Looking for networks …</div>`;
+			html += `<div class="wifi-empty">Looking for networks…</div>`;
 		} else if (!nets.length) {
 			html += `<div class="wifi-empty">${this.scanError ? esc(this.scanError) : "No networks in reach."}</div>`;
 		}
@@ -165,17 +165,17 @@ export class Wifi {
 			html += `
 				<button type="button" class="wifi-net${n.inuse ? " inuse" : ""}" data-ssid="${esc(n.ssid)}" data-security="${esc(n.security || "")}">
 					<span class="wifi-name">${esc(n.ssid)}</span>
-					<small>${n.inuse ? "connected · " : savedSsids.has(n.ssid) ? "saved · " : ""}${secured ? esc(n.security) : "open"}</small>
+					<small>${n.inuse ? "Connected · " : savedSsids.has(n.ssid) ? "Saved · " : ""}${secured ? esc(n.security) : "Open"}</small>
 					<span class="wifi-signal">${n.signal} %</span>
 				</button>`;
 		}
-		html += `<button type="button" class="wifi-net wifi-other"><span class="wifi-name">Other Network…</span><small>a hidden network, by name</small></button>`;
+		html += `<button type="button" class="wifi-net wifi-other"><span class="wifi-name">Other Network…</span><small>A hidden network, by its name</small></button>`;
 		if (saved.length) {
 			html += `<div class="settings-section-label">Saved Networks</div>`;
 			for (const c of saved) {
 				html += `
 					<div class="setting-row system-row wifi-saved">
-						<span>${esc(c.ssid || c.name)}${c.active ? " <small>connected</small>" : ""}</span>
+						<span>${esc(c.ssid || c.name)}${c.active ? " <small>Connected</small>" : ""}</span>
 						<span class="system-buttons"><button type="button" class="wifi-forget" data-uuid="${esc(c.uuid)}" data-ssid="${esc(c.ssid || c.name)}" data-active="${c.active ? 1 : 0}">Forget</button></span>
 					</div>`;
 			}
@@ -259,7 +259,7 @@ export class Wifi {
 		document.activeElement?.blur?.();
 		this.busy = true;
 		this.view.classList.add("busy");
-		this._msg(`Connecting to ${ssid} … this can take up to 45 seconds.`);
+		this._msg(`Connecting to ${ssid}… This can take up to 45 seconds.`);
 		let r;
 		try {
 			r = await getJSON("/wifi/connect", {

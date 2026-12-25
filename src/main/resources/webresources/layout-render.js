@@ -98,6 +98,7 @@ function control(ctl, n) {
 				["data-osc", fill(ctl.path, n)],
 				["data-list", ctl.options.join(",")],
 				["data-step-floor", !!ctl.stepFloor],
+				["data-step-cut", !!ctl.stepCut],
 			])}>${ctl.lead ? switches(ctl.lead, n, "lead") : ""}${ctl.foot ? switches(ctl.foot, n) : ""}</div>`;
 		case "routing":
 			// the options in a row over the signal-flow drawing (routing.js)

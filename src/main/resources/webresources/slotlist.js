@@ -166,7 +166,7 @@ export function pick(kind, current, { source = 0, target = 0 } = {}) {
 	picker.title.textContent = kind === "target" ? "Target" : "Source";
 	picker.more.hidden = true;
 	if (kind === "target") fillTargets(current, source);
-	else picker.body.replaceChildren(group("Sources", sourceChips(current, target && isGlobalTarget(target)), "wide"));
+	else picker.body.replaceChildren(group("", sourceChips(current, target && isGlobalTarget(target)), "wide untitled"));
 	picker.el.classList.add("shown");
 	return new Promise((resolve) => (picker.resolve = resolve));
 }
