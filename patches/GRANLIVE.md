@@ -179,12 +179,13 @@ So OSC 1 as source costs about what a sample does, under the limit of 40 %.
 
 **Compiled code** (Pi 4B, the jar by hand on two voice threads, silent, with realtime priorities, eight voices at buffer 64): every case played for the first time after the warm-up, the source switched under a chord, a slowed note past its wrap, Once past its stop, the wheel freezing, slots on Pitch 2, Feedback and Reverse, short notes from five engines. No code of the grains or of the voice's rendering was thrown away; no resync and no missed deadline from the first note on; load 22 % on average, 50 % at the peak.
 
-**The page differs from the plan in four places:**
+**The page differs from the plan in five places:**
 
 - "OSC 1" stands in the sample list's head line, so the list still fits the Pi without scrolling.
 - The Feedback fader is called "Fdbk": the Pi's font has no room for the whole name beside Reverse and Once. Its slot target has the full name.
 - The chip with the source's name moves to the left while the grains follow, since now is at the right.
 - A note slowed while it is held shows its live line behind the place where it was slowed; the static line shows where the next note will start.
+- In Live the line stands at Position from the note's first moment, though the recording doesn't reach that far back yet. At first it slid there from the right, and looked like playing backwards.
 
 **Patches** store no sample for OSC 2 while its source is OSC 1 (`P.playsSample`). A factory bank of 209 patches measures the same as before.
 

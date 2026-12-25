@@ -267,13 +267,15 @@ final class LiveGrains {
 		final int plays = 1 - (int) (onceOn * Math.min(1f, under + over));
 
 		// ---- for the picture: 2.5 s as a line, now at its end while the note
-		// follows, else the oldest frame there is at its start
+		// follows, else the oldest frame there is at its start. Following, the
+		// line stands at Position from the note's first moment, though the
+		// recording doesn't reach that far back yet (it slid there: read as reverse).
 		final double left0 = following * (wp - (double) keep) + (1 - following) * lo;
 		final float share = 1f / Math.max(keep, (1 - following) * have);
 		final float side = followed ? -1f : 1f;
 		double line = Math.min(wp, h + side * pos0);
 		line -= full * Math.floor((line - lo) / Math.max(1f, have)) * have;
-		viewStart = plays * (Math.max(0f, Math.min(VIEW_END, (float) (Math.max(lo, line) - left0) * share)) + 1) - 1;
+		viewStart = plays * (Math.max(0f, Math.min(VIEW_END, (float) (Math.max(left0, line) - left0) * share)) + 1) - 1;
 
 		// ---- a grain to start in this chunk (they are at least 240 frames apart)
 		final float cyc = Math.max(1e-3f, Math.min(4800f, per));
