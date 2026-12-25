@@ -1,10 +1,9 @@
 package de.privatepublic.pi.synth.tools;
 
 import de.privatepublic.pi.synth.sample.SampleLibrary;
-import java.io.File;
+import java.io.InputStream;
 import java.nio.FloatBuffer;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -27,6 +26,7 @@ import de.privatepublic.pi.synth.PresetHandler;
 import de.privatepublic.pi.synth.comm.MidiHandler;
 import de.privatepublic.pi.synth.modules.AnalogSynth;
 import de.privatepublic.pi.synth.modules.mod.LFO;
+import de.privatepublic.pi.synth.modules.mod.ModMatrix;
 import de.privatepublic.pi.synth.modules.osc.WaveTables;
 import de.privatepublic.pi.synth.util.Seeds;
 
@@ -43,8 +43,10 @@ import de.privatepublic.pi.synth.util.Seeds;
  * Phases ({@code --phase}, default all):
  * <ul>
  * <li>single: every parameter alone at 0, ½ and 1, on the defaults and on
- * the first factory patch of each engine</li>
- * <li>random: whole random patches, half the values at 0 or 1; each broken
+ * the first factory patch of each engine, and on patches made up to use all
+ * of FM (OSC 1 into OSC 2's too), West and Modal</li>
+ * <li>random: whole random patches, half the values at 0 or 1, any two
+ * engines, slots on sources and targets that exist; each broken
  * one is shrunk to the few parameters it needs to break</li>
  * <li>live: a chord held while random parameters jump every buffer (engine,
  * filter type, routing, delay type switched mid-note)</li>
@@ -219,7 +221,8 @@ public final class ParamFuzz {
 				final int perBuffer = 1 + rnd.nextInt(8);
 				rs.add(run("live #" + r + " (" + perBuffer + " changes/buffer)", v, (buf, rr) -> {
 					for (int k = 0; k < perBuffer; k++) {
-						P.set(rr.nextInt(P.PARAM_STORE_SIZE), rr.nextBoolean() ? (rr.nextBoolean() ? 0f : 1f) : rr.nextFloat());
+						final int ix = rr.nextInt(P.PARAM_STORE_SIZE);
+						P.set(ix, isCode(ix) ? randomCode(ix, rr, P.TARGET_VAL) : rr.nextBoolean() ? (rr.nextBoolean() ? 0f : 1f) : rr.nextFloat());
 					}
 				}, new Random(seed * 7 + r)));
 			}
@@ -237,6 +240,19 @@ public final class ParamFuzz {
 					final float[] v = defaults.clone();
 					v[ix] = x;
 					rs.add(run("range patch " + name(ix) + "=" + x, v, null, new Random(ix)));
+				}
+			}
+			// OSC 1 into OSC 2's FM is read by FM alone, the slots only where one is routed
+			for (Map.Entry<String, float[]> b : bases.entrySet()) {
+				if (!b.getKey().startsWith("FM fed")) continue;
+				for (int ix : new int[] { P.FM2_OSC1, P.FM2_AMOUNT, P.FM2_FEEDBACK, ModMatrix.param(0, ModMatrix.F_SOURCE),
+						ModMatrix.param(0, ModMatrix.F_TARGET), ModMatrix.param(0, ModMatrix.F_DEPTH), ModMatrix.param(0, ModMatrix.F_VIA) }) {
+					for (float x : odd) {
+						rs.add(run("range set " + b.getKey() + " " + name(ix) + "=" + x, b.getValue(), (buf, rr) -> { if (buf == 2) P.set(ix, x); }, new Random(ix)));
+						final float[] v = b.getValue().clone();
+						v[ix] = x;
+						rs.add(run("range patch " + b.getKey() + " " + name(ix) + "=" + x, v, null, new Random(ix)));
+					}
 				}
 			}
 			report("range", rs);
@@ -268,15 +284,49 @@ public final class ParamFuzz {
 			final double p = rnd.nextDouble();
 			v[i] = p < 0.25 ? 0f : p < 0.5 ? 1f : rnd.nextFloat();
 		}
+		v[P.OSC_MODE] = randomCode(P.OSC_MODE, rnd, v);
+		v[P.OSC2_MODE] = randomCode(P.OSC2_MODE, rnd, v);
+		for (int s = 0; s < ModMatrix.SLOTS; s++) {
+			for (int field : new int[] { ModMatrix.F_SOURCE, ModMatrix.F_TARGET, ModMatrix.F_VIA }) {
+				final int ix = ModMatrix.param(s, field);
+				v[ix] = randomCode(ix, rnd, v);
+			}
+		}
 		return v;
+	}
+
+	/** Whether a parameter stores a code or an engine: a random float (or 0
+	 * and 1) there is no routing at all, and mostly VA or Off. */
+	private static boolean isCode(int ix) {
+		if (ix == P.OSC_MODE || ix == P.OSC2_MODE) return true;
+		final int field = (ix - P.SLOT_FIRST) % ModMatrix.FIELDS;
+		return ix >= P.SLOT_FIRST && ix < P.SLOT_FIRST + ModMatrix.SLOTS * ModMatrix.FIELDS
+			&& (field == ModMatrix.F_SOURCE || field == ModMatrix.F_TARGET || field == ModMatrix.F_VIA);
+	}
+
+	/** Any engine; any source, every third time none; every third via; any
+	 * target, half of them a control of the engines in {@code v}. */
+	private static float randomCode(int ix, Random rnd, float[] v) {
+		final P.OscillatorMode[] engines = P.OscillatorMode.values();
+		if (ix == P.OSC_MODE || ix == P.OSC2_MODE) return P.modeValue(engines[rnd.nextInt(engines.length)]);
+		final int field = (ix - P.SLOT_FIRST) % ModMatrix.FIELDS;
+		if (field == ModMatrix.F_SOURCE) return rnd.nextInt(3) == 0 ? 0 : ModMatrix.value(1 + rnd.nextInt(ModMatrix.SOURCES - 1));
+		if (field == ModMatrix.F_VIA) return rnd.nextInt(3) > 0 ? 0 : ModMatrix.value(1 + rnd.nextInt(ModMatrix.SOURCES - 1));
+		final boolean own = rnd.nextBoolean();
+		final int[] fit = java.util.stream.IntStream.rangeClosed(1, ModMatrix.CODE_MAX).filter(ModMatrix::isKnownTarget)
+			.filter(c -> ModMatrix.oscOf(c) == 0 ? !own
+				: P.selectedOscillatorMode(v[ModMatrix.oscOf(c) == 1 ? P.OSC_MODE : P.OSC2_MODE]).ordinal() == ModMatrix.engineOf(c)).toArray();
+		return fit.length == 0 ? 0 : ModMatrix.value(fit[rnd.nextInt(fit.length)]);
 	}
 
 	/** One factory patch of each engine, the first in the bank. */
 	private static Map<String, float[]> enginePatches() throws Exception {
 		final Map<String, float[]> m = new LinkedHashMap<>();
-		final File f = new File("src/main/resources/factory-patches.json");
-		if (!f.exists()) return m;
-		final JSONArray a = new JSONArray(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+		// from the jar: by path, a run from another folder silently lost every base but the defaults
+		final JSONArray a;
+		try (InputStream in = ParamFuzz.class.getResourceAsStream("/factory-patches.json")) {
+			a = new JSONArray(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+		}
 		for (int i = 0; i < a.length(); i++) {
 			final float[] v = PresetHandler.valuesOf(a.getJSONObject(i));
 			m.putIfAbsent(P.selectedOscillatorMode(v[P.OSC_MODE]).name(), v);
@@ -348,7 +398,39 @@ public final class ParamFuzz {
 			w[P.MODAL2_CONTOUR] = .25f;
 			m.put(P.OscillatorMode.MODAL.name() + " driven", w);
 		}
+		// OSC 1 into OSC 2's FM (four operators), into the modulator and into
+		// the carrier, from an FM pair, a string (its ×4 undone), grains and a
+		// body; synced, fed back, pointy waves, the feed swept by slots
+		m.put("FM fed by FM", fed(P.OscillatorMode.FM, 0));
+		m.put("FM fed by Exciter", fed(P.OscillatorMode.EXITER, 1));
+		m.put("FM fed by Granular", fed(P.OscillatorMode.GRANULAR, 0));
+		m.put("FM fed by Modal", fed(P.OscillatorMode.MODAL, 1));
 		return m;
+	}
+
+	private static float[] fed(P.OscillatorMode osc1, float feed) {
+		final float[] v = P.defaultValues().clone();
+		v[P.OSC_MODE] = P.modeValue(osc1);
+		v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.FM);
+		v[P.AMP_ENV_S] = 1;
+		v[P.OSC1_LEVEL] = feed == 0 ? 0 : v[P.OSC1_LEVEL]; // unheard, and heard as well
+		v[P.OSC2_SYNC] = 1;
+		v[P.OSC2_AM] = .5f;
+		v[P.FM1_AMOUNT] = .8f;
+		v[P.FM1_FEEDBACK] = 1;
+		v[P.FM2_AMOUNT] = .8f;
+		v[P.FM2_FEEDBACK] = 1;
+		v[P.FM2_RATIO] = FmOscillator.ratioValue(7);
+		v[P.FM2_MODWAVE] = FmWaves.value(FmWaves.LOGSAW);
+		v[P.FM2_CARWAVE] = FmWaves.value(FmWaves.SQUARE);
+		v[P.FM2_OSC1] = feed;
+		final int[] sources = { ModMatrix.S_LFO1, ModMatrix.S_ENV1, ModMatrix.S_WHEEL, ModMatrix.S_PRESS };
+		for (int s = 0; s < sources.length; s++) {
+			v[ModMatrix.param(s, ModMatrix.F_SOURCE)] = ModMatrix.value(sources[s]);
+			v[ModMatrix.param(s, ModMatrix.F_TARGET)] = ModMatrix.value(ModMatrix.oscTarget(2, P.OscillatorMode.FM, ModMatrix.K_FM_OSC1));
+			v[ModMatrix.param(s, ModMatrix.F_DEPTH)] = (s & 1) == 0 ? 1 - feed : feed; // across to the other side, and back
+		}
+		return v;
 	}
 
 	/** Shrinks broken runs to the parameters they need to break (8 distinct ones at most). */

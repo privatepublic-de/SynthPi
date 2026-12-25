@@ -1044,10 +1044,20 @@ public class Randomizer {
 
 	// ── Four operators ─────────────────────────────────────────────────────────
 
+	/** whether a slot moves this target */
+	private static boolean routedTo(int target) {
+		for (int s = 0; s < ModMatrix.SLOTS; s++) {
+			if (ModMatrix.code(P.VAL[ModMatrix.param(s, ModMatrix.F_TARGET)]) == target
+					&& ModMatrix.code(P.VAL[ModMatrix.param(s, ModMatrix.F_SOURCE)]) != ModMatrix.S_NONE
+					&& !neutral(ModMatrix.param(s, ModMatrix.F_DEPTH))) return true;
+		}
+		return false;
+	}
+
 	/** FM on OSC 2: now and then with OSC 1's signal in its modulator or its
 	 * carrier, mostly where OSC 1 is FM too; struck sounds let it fall with
-	 * the note; OSC 1 now and then only modulates, its share of the level
-	 * OSC 2's. */
+	 * the note; OSC 1 now and then only modulates (never where a slot turns
+	 * OSC 1·2), its share of the level OSC 2's. */
 	private static void fourOperators(Archetype a, P.OscillatorMode osc1, P.OscillatorMode osc2) {
 		if (osc2 != P.OscillatorMode.FM || !osc1.sounds()) return;
 		final boolean wild = a == Archetype.WILD;
@@ -1065,7 +1075,8 @@ public class Randomizer {
 			routesLeft = 0;
 		}
 		P.setDirectly(P.FM2_OSC1, .5f + .5f * side * still);
-		if (OPERATORS.nextFloat() < .4f) {
+		// (not where the wheel or an LFO turns OSC 1·2: with one side Off that mostly does nothing)
+		if (OPERATORS.nextFloat() < .4f && !routedTo(ModMatrix.T_MIX)) {
 			final double both = Math.pow(P.VAL[P.OSC1_LEVEL], 8) + Math.pow(P.VAL[P.OSC2_LEVEL], 8); // power
 			P.setDirectly(P.OSC1_LEVEL, 0);
 			P.setDirectly(P.OSC2_LEVEL, (float) Math.min(1, Math.pow(both, 1 / 8.)));

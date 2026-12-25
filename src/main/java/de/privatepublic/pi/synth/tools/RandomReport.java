@@ -193,6 +193,11 @@ public final class RandomReport {
 		if ((f1 && v[P.FILTER1_ENV_DELAY] > 0) || (env1 && v[P.MOD_ENV1_DELAY] > 0)) a.add("env-delay");
 		if ((f1 && v[P.FILTER1_ENV_ONESHOT] > 0) || (env1 && v[P.MOD_ENV1_ONESHOT] > 0)) a.add("one-shot");
 		if (v[P.MOD_AMOUNT_BASE] > 0 && v[P.MOD_RATE] > 0.6f) a.add("lfo-fast");
+		if (P.selectedOscillatorMode(v[P.OSC2_MODE]) == P.OscillatorMode.FM && P.selectedOscillatorMode(v[P.OSC_MODE]).sounds()
+				&& (v[P.FM2_OSC1] != .5f || routedTo(v, ModMatrix.oscTarget(2, P.OscillatorMode.FM, ModMatrix.K_FM_OSC1)))) {
+			a.add("4-op"); // OSC 1 into OSC 2's FM
+			if (v[P.OSC1_LEVEL] == 0) a.add("4-op-unheard"); // OSC 1 as a modulator alone
+		}
 		if (turing) a.add("turing");
 		if (wheel) a.add("wheel");
 		return a;
