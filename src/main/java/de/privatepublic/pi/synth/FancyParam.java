@@ -119,6 +119,7 @@ public class FancyParam {
 		NAME[P.FM2_CONTOUR] = "OSC 2 FM Contour";
 		NAME[P.FM1_KEY] = "OSC 1 FM Key Scale";
 		NAME[P.FM2_KEY] = "OSC 2 FM Key Scale";
+		NAME[P.FM2_OSC1] = "OSC 2 FM OSC 1 In";
 		for (int o = 0; o < 2; o++) {
 			final String w = "OSC " + (o + 1) + " West ";
 			NAME[P.WEST1_RATIO + o] = w + "Ratio";
@@ -647,6 +648,12 @@ public class FancyParam {
 		case P.FM2_KEY: {
 			final int k = Math.round((value - .5f) * 200);
 			result = k == 0 ? "Off" : signed(k);
+			break;
+		}
+		case P.FM2_OSC1: {
+			// which operator takes OSC 1 (Mod, Car) and how deep, in radians as Amount
+			final float rad = FmOscillator.osc1Radians(value);
+			result = Math.abs(rad) < .05f ? "Off" : (rad < 0 ? "M " : "C ") + index(Math.abs(rad));
 			break;
 		}
 		case P.GRAN1_POSITION:

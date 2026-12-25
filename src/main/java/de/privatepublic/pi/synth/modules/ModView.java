@@ -332,6 +332,7 @@ public final class ModView {
 			plain(out, s, oscRow(n, ModMatrix.O_FM_AMOUNT), n == 0 ? P.FM1_AMOUNT : P.FM2_AMOUNT);
 			plain(out, s, oscRow(n, ModMatrix.O_FM_FEEDBACK), n == 0 ? P.FM1_FEEDBACK : P.FM2_FEEDBACK);
 			quartic(out, s, oscRow(n, ModMatrix.O_FM_FINE), n == 0 ? P.FM1_FINE : P.FM2_FINE);
+			if (n == 1) plain(out, s, oscRow(n, ModMatrix.O_FM_OSC1), P.FM2_OSC1);
 			return;
 		case WEST:
 			plain(out, s, oscRow(n, ModMatrix.O_WEST_TIMBRE), n == 0 ? P.WEST1_TIMBRE : P.WEST2_TIMBRE);

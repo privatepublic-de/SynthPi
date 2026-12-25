@@ -450,12 +450,16 @@ const sample = (n) => ({
 	],
 });
 // FM: the depth (index) over the note (Contour: left it falls, right it
-// rises from 0, the centre static) and across the keyboard (Key Scale)
+// rises from 0, the centre static) and across the keyboard (Key Scale); on
+// OSC 2 also OSC 1's signal, for four operators (OSC 1 In: left into the
+// modulator, right into the carrier; its slot target is "OSC 1 In 2"): three
+// columns in the extra's two then, too narrow for "Key Scale" on the Pi
 const fmDepth = (n) => ({
-	id: `fmindex${n}`, engine: "fm", title: "FM Depth", span: 2, side: true,
+	id: `fmindex${n}`, engine: "fm", title: "FM Depth", span: 2, side: true, ...(n === 2 ? { inner: 3 } : {}),
 	controls: [
 		{ kind: "fader", path: `/osc/${n}/fm/contour`, label: "Contour", bipolar: true, serverLabel: true, col: 1 },
-		{ kind: "fader", path: `/osc/${n}/fm/key`, label: "Key Scale", bipolar: true, serverLabel: true, col: 2 },
+		{ kind: "fader", path: `/osc/${n}/fm/key`, label: n === 2 ? "Key" : "Key Scale", bipolar: true, serverLabel: true, col: 2 },
+		...(n === 2 ? [{ kind: "fader", path: "/osc/2/fm/osc1", label: "OSC 1", bipolar: true, serverLabel: true, col: 3, mod: oscTarget(2, "fm", 3) }] : []),
 	],
 });
 // West: the fold depth over the note (Contour: left it falls, right it rises

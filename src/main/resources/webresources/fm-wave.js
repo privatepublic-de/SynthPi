@@ -44,14 +44,31 @@ const CARRIER = Array.from({ length: WAVES }, (_, w) => {
 
 const frac = (x) => x - Math.floor(x);
 
+/** OSC 1 In in cycles of phase (FmOscillator.osc1Radians): below 0 into the modulator, above into the carrier */
+const osc1In = (v) => {
+	const c = 2 * v - 1;
+	return (INDEX_MAX * c * Math.abs(c)) / (2 * Math.PI);
+};
+
 /**
  * One pair's output over `cycles` carrier cycles, `n` points, y about -1..1:
  * the modulator's feedback settles over the same stretch first. p: fader
- * values { ratio, amount, feedback, modwave, carwave } (0..1).
+ * values { ratio, amount, feedback, modwave, carwave, osc1 } (0..1). `other`:
+ * OSC 1's faders when it plays FM too, for OSC 1 In; any other engine there is
+ * taken as a sine, both at the note (its Tune would seldom close the
+ * picture); null: OSC 1 is off.
  */
-export function fmCycle(p, n = 240) {
+export function fmCycle(p, other = {}, n = 240) {
 	const ratio = fmRatio(p.ratio);
-	const cycles = ratio < 1 ? Math.round(1 / ratio) : 1; // until the pair repeats
+	const into = other ? osc1In(p.osc1 ?? 0.5) : 0;
+	const first = into && other.ratio !== undefined ? fmCycle({ ...other, osc1: 0.5 }) : null;
+	const span = (r) => (r < 1 ? Math.round(1 / r) : 1);
+	const cycles = Math.max(span(ratio), first ? span(fmRatio(other.ratio)) : 1); // until the pair repeats
+	const osc1 = (pc) => {
+		if (!first) return sin2pi(frac(pc));
+		return first[Math.round(frac(pc / span(fmRatio(other.ratio))) * (first.length - 1))];
+	};
+	const toMod = Math.min(into, 0), toCar = Math.max(into, 0);
 	const index = (INDEX_MAX * p.amount * p.amount) / (2 * Math.PI);
 	const fb = (FEEDBACK_MAX * p.feedback * p.feedback) / (2 * Math.PI) / 2;
 	const mw = step(p.modwave, WAVES), cw = step(p.carwave, WAVES);
@@ -61,10 +78,12 @@ export function fmCycle(p, n = 240) {
 	for (let pass = 0; pass < 2; pass++) {
 		for (let i = 0; i <= n; i++) {
 			const pc = (i / n) * cycles;
-			const m = wave(mw, frac(pc * ratio + fb * (y1 + y2)));
+			const x = into ? osc1(pc) : 0;
+			const m = wave(mw, frac(pc * ratio + fb * (y1 + y2) - toMod * x));
 			y2 = y1;
 			y1 = m;
-			out[i] = cw === 0 ? sin2pi(frac(pc + index * m)) : (wave(cw, frac(pc + index * m)) - dc) * gain;
+			const qc = frac(pc + index * m + toCar * x);
+			out[i] = cw === 0 ? sin2pi(qc) : (wave(cw, qc) - dc) * gain;
 		}
 	}
 	return out;

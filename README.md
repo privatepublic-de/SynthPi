@@ -12,7 +12,7 @@ A polyphonic software synthesizer in Java, played over MIDI and controlled from 
   |---|---|
   | VA | Virtual analogue: sine, triangle, saw and pulse with variable shape, sync, ring modulation and a sub oscillator |
   | West | Complex oscillator after the Buchla 259: FM, AM and a wavefolder |
-  | FM | Two pairs of operators with the eight waves of Yamaha's OPL3 |
+  | FM | Two pairs of operators with the eight waves of Yamaha's OPL3; OSC 1 can modulate OSC 2, for four operators |
   | Additive | 24 partials (adjustable) with brightness, formant, comb and stretch |
   | Table | Eight wavetable sets |
   | Granular | Grains from a sample: 16 are built in, or upload your own WAV |

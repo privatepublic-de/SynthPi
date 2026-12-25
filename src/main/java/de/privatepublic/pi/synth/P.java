@@ -330,7 +330,7 @@ public class P {
 	public static final int SLOT2_DEPTH = 398;
 
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 481;
+	public static final int PARAM_STORE_SIZE = 482;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -1167,6 +1167,11 @@ public class P {
 	 * 0 = as recorded, as in older patches. */
 	public static final int GRAN1_EVEN = 479;
 	public static final int GRAN2_EVEN = 480;
+	/** OSC 1's signal into OSC 2's FM, for four operators (with FM on OSC 1:
+	 * two pairs in one voice): bipolar, below ½ into OSC 2's modulator (a
+	 * stack), above it into its carrier, beside its own modulator; ½ = off,
+	 * as in older patches (FmOscillator.osc1Radians). OSC 2 only. */
+	public static final int FM2_OSC1 = 481;
 	/** the outermost unison voices at full Detune, in cents either way */
 	private static final float UNISON_CENTS = 50f;
 
@@ -1242,6 +1247,7 @@ public class P {
 		FM2_AMOUNT,
 		FM1_FEEDBACK,
 		FM2_FEEDBACK,
+		FM2_OSC1,
 		WEST1_INDEX,
 		WEST2_INDEX,
 		WEST1_TIMBRE,
@@ -1452,6 +1458,7 @@ public class P {
 		OSC_PATH[FM2_CARWAVE] = "/osc/2/fm/carwave";
 		OSC_PATH[FM1_KEY] = "/osc/1/fm/key";
 		OSC_PATH[FM2_KEY] = "/osc/2/fm/key";
+		OSC_PATH[FM2_OSC1] = "/osc/2/fm/osc1";
 		OSC_PATH[FM1_CONTOUR] = "/osc/1/fm/contour";
 		OSC_PATH[FM2_CONTOUR] = "/osc/2/fm/contour";
 		OSC_PATH[WEST1_RATIO] = "/osc/1/west/ratio";
@@ -1890,6 +1897,7 @@ public class P {
 			d[FM2_AMOUNT] = .35f;
 			d[FM1_KEY] = .5f;
 			d[FM2_KEY] = .5f;
+			d[FM2_OSC1] = .5f; // off
 			// Contour static (Additive, FM)
 			d[ADD1_CONTOUR] = .5f;
 			d[ADD2_CONTOUR] = .5f;

@@ -1220,7 +1220,9 @@ public class AnalogSynthVoice {
 				osc2_blep.processBuffer2nd(nframes, osc2Vol, syncBuffer, am_buffer, modEnvBuf, osc2OutBuf);
 				break;
 			case FM:
+				// OSC 1's signal into its operators: at its own level, not the Exciter's trim
 				osc2_fm.env2Val = env2Snap;
+				osc2_fm.extGain = 1f / carrierTrim;
 				osc2_fm.processBuffer2nd(nframes, osc2Vol, syncBuffer, am_buffer, modEnvBuf, osc2OutBuf);
 				break;
 			case GRANULAR:

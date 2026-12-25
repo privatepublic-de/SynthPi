@@ -145,9 +145,11 @@ body {
   font-size: 18px;
 }
 /* OSC 1 Off: what takes OSC 1's signal gets nothing (Ringmod, Sync 2,
-   West's OSC 1 switch, Modal's OSC 1 exciter step): dimmed, still usable */
+   West's OSC 1 switch, FM's OSC 1 In, Modal's OSC 1 exciter step): dimmed, still usable */
 body[data-osc1="off"] .tf[data-osc="/osc/2/am"] > label,
 body[data-osc1="off"] .tf[data-osc="/osc/2/am"] .tf-track,
+body[data-osc1="off"] .tf[data-osc="/osc/2/fm/osc1"] > label,
+body[data-osc1="off"] .tf[data-osc="/osc/2/fm/osc1"] .tf-track,
 body[data-osc1="off"] .toggle:is([data-osc="/osc/2/sync"], [data-osc="/osc/2/west/modsrc"]) {
   opacity: var(--faint, 0.45);
 }
@@ -1059,9 +1061,10 @@ body:not(.same-engine) .both {
   font-size: 12px;
   letter-spacing: -0.3px;
 }
-/* and the Sub's caps apart as Voice's and Mix's are, 6 px with the columns'
+/* and the Sub's caps (and OSC 2's FM Depth) apart as Voice's and Mix's are, 6 px with the columns'
    gap; the names keep the columns' width */
-.mod.oscblock > .side[data-mod^="sub"] {
+.mod.oscblock > .side[data-mod^="sub"],
+.mod.oscblock > .side[data-mod="fmindex2"] {
   --tf-w: min(42px, 100% - 2 * var(--tf-cap) - 3px);
 }
 .mod.oscblock > .side[data-mod^="sub"] .tf[data-osc$="/divide"] .tf-cap {
@@ -1701,6 +1704,12 @@ body:not([data-unison="on"]) .mod[data-mod="glide"] .unison-only {
 .modtarget > label.fit-1,
 .modtarget > label.fit-2 {
   padding: 0 3px;
+}
+/* OSC 2's FM Depth has three columns: "Contour" in the Pi's font takes the gaps too */
+.oscblock .mod[data-mod="fmindex2"] .tf > label,
+.oscblock > .side[data-mod="fmindex2"] .tf > label {
+  max-width: calc(100% + 3px);
+  margin-inline: -1.5px;
 }
 /* Mix's narrow columns: "Ringmod" in the Pi's font just fits its pill */
 .mod[data-mod="oscmix"] .tf > label.fit-2 {

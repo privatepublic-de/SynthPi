@@ -17,6 +17,13 @@ import de.privatepublic.pi.synth.util.FastCalc;
  * the eight {@link FmWaves}. OSC 1 and OSC 2 are two such pairs: Mix,
  * Ringmod, OSC 2 Tune and Sync work between them as in the other engines.
  *
+ * OSC 2 can also take OSC 1's signal, whatever engine plays there (OSC 1 In,
+ * {@link P#FM2_OSC1}): with FM on OSC 1 that makes four operators, into the
+ * modulator a stack (M1 → C1 → M2 → C2), into the carrier two modulators
+ * side by side (M1 → C1 and M2 → C2). It is taken before Level 1, so OSC 1
+ * may modulate unheard. Its depth has no cap: it may alias into FM noise,
+ * on purpose.
+ *
  * The index follows Amount plus its matrix column (Wave n), times Key
  * scaling (Key) and the {@link Contour} (falling or rising over the note), and is capped by Carson's rule so the main
  * sidebands stay below {@link #NYQUIST_SHARE} of the sample rate, but never
@@ -82,11 +89,23 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 		return FEEDBACK_MAX * v * v;
 	}
 
+	/** OSC 1 In at v, in radians: below 0 into the modulator, above into the
+	 * carrier, on Amount's curve either way. */
+	public static float osc1Radians(final float v) {
+		final float c = 2 * v - 1;
+		return INDEX_MAX * c * Math.abs(c);
+	}
+
 	/** Index half-life in seconds for the Contour fader; 0 = no decay (static or swell). */
 	public static float decaySeconds(final float c) {
 		final float v = Contour.decayPos(c);
 		return v >= 0 ? DECAY_SHORTEST * (float) Math.pow(DECAY_SPAN, Math.min(v, 1f)) : 0;
 	}
+
+	/** OSC 1's signal as a modulator: louder than this is clipped (as West's) */
+	private static final float EXT_CLAMP = 2f;
+	/** what OSC 1's signal is multiplied by first (OSC 2; the voice undoes the Exciter's trim) */
+	public float extGain = 1;
 
 	private final LFO lfo;
 	private final LFO lfo2;
@@ -100,7 +119,8 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 	/** Contour: the decay's factor, and the swell's distance from full (1 − its factor) */
 	private float decayEnv = 1, swellLeft = 1;
 	// the per-buffer part of Amount, Feedback and the index cap where the last buffer ended
-	private float amountPrev, feedbackPrev, capPrev, decayPrev;
+	private float amountPrev, feedbackPrev, capPrev, decayPrev, osc1Prev;
+	private float modPush = 0;        // what OSC 1 last pushed the modulator by (cycles)
 	private boolean fresh = true;
 
 
@@ -135,6 +155,7 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 		fb1 = 0;
 		fb2 = 0;
 		carPush = 0;
+		modPush = 0;
 		decayEnv = 1;
 		swellLeft = 1;
 		fresh = true;
@@ -216,6 +237,14 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 		final float fbEnv1 = d[rf + ModMatrix.C_ENV1];
 		final float feedbackCtl = chunkSum(P.VAL[feedbackIx], rf, lfo2Val, mod2Amount, tmv, env2v, pressure, kn, nv, wh);
 
+		// OSC 1 In (OSC 2): as Amount; ½ is off
+		final int ro = row(ModMatrix.O_FM_OSC1);
+		final float o1Lfo = d[ro + ModMatrix.C_LFO1] * modAmount;
+		final float o1Env1 = d[ro + ModMatrix.C_ENV1];
+		final float osc1Ctl = second ? chunkSum(P.VAL[P.FM2_OSC1], ro, lfo2Val, mod2Amount, tmv, env2v, pressure, kn, nv, wh) : .5f;
+		final float extG = extGain;
+		final float extScale = INDEX_MAX * INV_2PI;
+
 		// Fine with its matrix row: ±100 cents at full depth, added to the knob's cents
 		final float fine = Math.max(-1f, Math.min(1f, ModMatrix.sum(P.VALXC[fineIx], dep, row(ModMatrix.O_FM_FINE), src)));
 		final float ratio = ratio(P.VAL[ratioIx]) * FastCalc.exp2(fine * (100f / 1200f));
@@ -266,6 +295,7 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 		if (fresh) {
 			amountPrev = amountCtl;
 			feedbackPrev = feedbackCtl;
+			osc1Prev = osc1Ctl;
 			capPrev = cap;
 			// a swell starts from 0 (a static Contour leaves swellLeft unused)
 			decayPrev = decayEnv * (1 - swellLeft * Contour.on(swellSec));
@@ -275,6 +305,8 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 		final float amtStep = (amountCtl - amountPrev) * invN;
 		float fbRamp = feedbackPrev;
 		final float fbStep = (feedbackCtl - feedbackPrev) * invN;
+		float o1Ramp = osc1Prev;
+		final float o1Step = (osc1Ctl - osc1Prev) * invN;
 		float capRamp = capPrev;
 		final float capStep = (cap - capPrev) * invN;
 		float decRamp = decayPrev;
@@ -282,7 +314,7 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 		final float indexScale = INDEX_MAX * INV_2PI * keyGain;
 		final float fbScale = feedbackRadians(1) * INV_2PI * .5f; // × Feedback² × the sum of the last two
 
-		float pc = phC, pm = phM, y1 = fb1, y2 = fb2, push = carPush;
+		float pc = phC, pm = phM, y1 = fb1, y2 = fb2, push = carPush, pushM = modPush;
 
 		for (int i = from; i < to; i++) {
 			effFreq = glideStep(effFreq, targetFreq, glide); // without an if (OscillatorBase.glideStep)
@@ -301,19 +333,34 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 			final float fbv = clamp01(fbRamp + lfoVal * fbLfo + modEnvVal * fbEnv1);
 			amtRamp += amtStep;
 			fbRamp += fbStep;
+			o1Ramp += o1Step;
 			capRamp += capStep;
 			decRamp += decStep;
 
-			// modulator, pushed by its own last two outputs
-			float qm = pm + fbScale * fbv * fbv * (y1 + y2);
+			// OSC 1's signal, pushing the modulator (extM) or the carrier (extC);
+			// one of them is 0, without an if
+			float extM = 0, extC = 0;
+			if (second) {
+				final float c = 2 * Math.max(0f, Math.min(1f, o1Ramp + lfoVal * o1Lfo + modEnvVal * o1Env1)) - 1;
+				final float toMod = Math.max(0f, -c), toCar = Math.max(0f, c);
+				final float x = extScale * Math.max(-EXT_CLAMP, Math.min(EXT_CLAMP, am_buffer[i] * extG));
+				extM = toMod * toMod * x;
+				extC = toCar * toCar * x;
+			}
+
+			// modulator, pushed by its own last two outputs and by OSC 1
+			float qm = pm + fbScale * fbv * fbv * (y1 + y2) + extM;
 			qm -= (float) Math.floor(qm);
-			final float m = FmWaves.eval(modWave, qm, modEdge);
+			// (OSC 1 speeds its phase up: a pointy wave's jumps spread over the actual step)
+			final float mEdge = Math.max(modEdge, Math.min(.2f, FmWaves.EDGE_SAMPLES * Math.abs(extM - pushM)));
+			pushM = extM;
+			final float m = FmWaves.eval(modWave, qm, mEdge);
 			y2 = y1;
 			y1 = m;
-			// carrier, pushed by the modulator
+			// carrier, pushed by the modulator and by OSC 1
 			// (a pointy carrier's jumps spread over its actual phase step, which
 			// the modulator speeds up)
-			final float pushNow = idx * m;
+			final float pushNow = idx * m + extC;
 			final float carEdge = FmWaves.edge(Math.abs(incC + pushNow - push));
 			push = pushNow;
 			float qc = pc + pushNow;
@@ -323,15 +370,16 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 			if (second) {
 				if (syncIs && syncOnFrameBuffer[i]) {
 					// restart both operators with OSC 1's cycle; fade the jump
-					final float mAfter = FmWaves.eval(modWave, 0, modEdge);
-					final float after = carrier(carWave, 0, carEdge, carShape, carDc, carGain);
+					final float mAfter = FmWaves.eval(modWave, extM - (float) Math.floor(extM), mEdge);
+					final float pushAfter = idx * mAfter + extC;
+					final float after = carrier(carWave, pushAfter - (float) Math.floor(pushAfter), carEdge, carShape, carDc, carGain);
 					syncCorrection += val - after;
 					syncFadeRemaining = SYNC_FADE_SAMPLES;
 					syncCorrectionStep = syncCorrection / SYNC_FADE_SAMPLES;
 					pc = 0;
 					pm = 0;
 					y1 = mAfter;
-					push = idx * mAfter;
+					push = pushAfter;
 					val = after;
 				}
 				final float ring = FastCalc.ensureRange(ringCtl + lfoVal * modAmount * lfoRingAmt + modEnvVal * ampModAmount, 0, 1);
@@ -360,15 +408,18 @@ public class FmOscillator extends OscillatorBase implements IPitchBendReceiver {
 		// a bounded modulator can't run away; this only keeps NaN out for good
 		if (!(y1 <= 2 && y1 >= -2)) y1 = 0;
 		if (!(y2 <= 2 && y2 >= -2)) y2 = 0;
-		if (!(push <= 8 && push >= -8)) push = 0;
+		if (!(push <= 64 && push >= -64)) push = 0;
+		if (!(pushM <= 64 && pushM >= -64)) pushM = 0;
 		phC = pc;
 		phM = pm;
 		fb1 = y1;
 		fb2 = y2;
 		carPush = push;
+		modPush = pushM;
 		effectiveFrequency = effFreq;
 		amountPrev = amountCtl;
 		feedbackPrev = feedbackCtl;
+		osc1Prev = osc1Ctl;
 		capPrev = cap;
 		decayPrev = decayEnd;
 		decayEnv = decayNow;

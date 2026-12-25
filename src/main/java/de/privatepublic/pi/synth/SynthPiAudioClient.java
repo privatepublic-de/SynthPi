@@ -356,6 +356,8 @@ public class SynthPiAudioClient implements AudioClient {
 				P.setDirectly(P.OSC2_SYNC, fx);
 				// West on OSC 2: its own modulator on one pair, OSC 1's on the other
 				P.setDirectly(P.WEST2_MODSRC, fx);
+				// FM on OSC 2: OSC 1 into its carrier on one pair, into its modulator on the other
+				P.setDirectly(P.FM2_OSC1, fx == 0 ? .8f : .2f);
 				// Modal (OSC 2 only): another exciter each segment; driven by OSC 1 on one pair
 				P.setDirectly(P.MODAL2_EXCITER, ModalOscillator.exciterValue(fx == 1 ? ModalOscillator.EXT : (segment + 2) % 5, true));
 				// the lowpass gate on one pair (LPG), the plain VCA on the other
@@ -433,7 +435,7 @@ public class SynthPiAudioClient implements AudioClient {
 		ModMatrix.T_SPREAD, ModMatrix.T_COLOR, ModMatrix.T_RESPONSE, ModMatrix.T_ENV1_TIME, ModMatrix.T_ENV2_TIME,
 		ModMatrix.T_OSC1_LEVEL, ModMatrix.T_OSC2_LEVEL };
 	/** each engine's targets (k of ModMatrix.oscTarget), P.OscillatorMode order */
-	private static final int[][] SLOT_TOUR_ENGINE = { { 0, 1 }, { 0 }, { 0, 1, 2, 3, 4, 5, 6 }, { 0, 1, 2, 3 }, { 0, 1, 2 },
+	private static final int[][] SLOT_TOUR_ENGINE = { { 0, 1 }, { 0 }, { 0, 1, 2, 3, 4, 5, 6 }, { 0, 1, 2, 3 }, { 0, 1, 2, 3 },
 		{ 0, 1, 2, 3, 4 }, { 0, 1, 2, 3 }, { 0, 1, 2, 3, 4 }, {} }; // Off: none
 	/** an oscillator's engine targets per segment at most (Additive's seven go round) */
 	private static final int SLOT_TOUR_PER_OSC = 5;
@@ -747,8 +749,8 @@ public class SynthPiAudioClient implements AudioClient {
 		}
 		int k = FmWaves.COUNT;
 		steps[k++] = new float[] {P.FM1_AMOUNT, 1f, P.FM2_AMOUNT, 0f, P.FM1_RATIO, 1f, P.FM2_RATIO, 0f, P.FM1_FINE, .9f};
-		steps[k++] = new float[] {P.FM1_CONTOUR, .15f, P.FM2_CONTOUR, .8f, P.FM1_KEY, 1f, P.FM2_KEY, .2f, P.FM2_AMOUNT, .8f, P.FM2_FINE, .1f};
-		steps[k++] = new float[] {P.FM1_CONTOUR, .9f, P.FM2_CONTOUR, .3f, P.FM1_KEY, 0f, P.FM2_KEY, .8f};
+		steps[k++] = new float[] {P.FM1_CONTOUR, .15f, P.FM2_CONTOUR, .8f, P.FM1_KEY, 1f, P.FM2_KEY, .2f, P.FM2_AMOUNT, .8f, P.FM2_FINE, .1f, P.FM2_OSC1, .1f};
+		steps[k++] = new float[] {P.FM1_CONTOUR, .9f, P.FM2_CONTOUR, .3f, P.FM1_KEY, 0f, P.FM2_KEY, .8f, P.FM2_OSC1, .9f};
 		steps[k++] = new float[] {P.FM1_CONTOUR, .5f, P.FM2_CONTOUR, .5f, P.FM1_KEY, .5f, P.FM2_KEY, .5f, P.FM1_RATIO, FmOscillator.ratioValue(1)};
 		steps[k++] = new float[] {P.MOD_AMOUNT_BASE, .6f, P.MOD_PITCH_AMOUNT, .8f, P.MOD_WAVE1_AMOUNT, 1f, P.MOD_PW2_AMOUNT, 0f,
 			P.MOD_ENV1_WAVE2_AMOUNT, .9f, P.MOD_ENV1_PW1_AMOUNT, .8f};
@@ -781,6 +783,19 @@ public class SynthPiAudioClient implements AudioClient {
 			renderBuffers(warm, buffers, wL, wR, fmDecayFloorBuffers());
 			noteAll(warm, chord, ShortMessage.NOTE_OFF);
 			renderBuffers(warm, buffers, wL, wR, 30);
+			// OSC 1 into OSC 2's operators, every engine there (an Exciter's trim
+			// undone): the modulator in one pass, the carrier in the other
+			P.setToDefaults();
+			P.setDirectly(P.AMP_ENV_S, 1f);
+			P.setDirectly(P.FM2_OSC1, pass);
+			for (final P.OscillatorMode mode : P.OscillatorMode.values()) {
+				P.setModes(mode, P.OscillatorMode.FM);
+				P.setDirectly(P.FM2_MODWAVE, FmWaves.value(mode.ordinal() % FmWaves.COUNT));
+				noteAll(warm, chord, ShortMessage.NOTE_ON);
+				renderBuffers(warm, buffers, wL, wR, 24);
+				noteAll(warm, chord, ShortMessage.NOTE_OFF);
+				renderBuffers(warm, buffers, wL, wR, 8);
+			}
 		}
 	}
 

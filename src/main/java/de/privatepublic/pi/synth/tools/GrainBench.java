@@ -46,7 +46,7 @@ public final class GrainBench {
 		final double deadlineUs = BUF * 1e6 / P.SAMPLE_RATE_HZ;
 		System.out.printf(Locale.ROOT, "buffer %d (%.0f µs), 8 voices, warm %.0f s, measured %.0f s%n", BUF, deadlineUs, warm, measure);
 		System.out.printf(Locale.ROOT, "  %-36s %7s %9s %9s%n", "case", "load", "p99.9", "max");
-		final String[] cases = { "Init VA", "Table", "Additive", "Exciter", "FM", "Granular, Voice", "Granular, long", "Granular, long, 8 grains",
+		final String[] cases = { "Init VA", "Table", "Additive", "Exciter", "FM", "FM, OSC 1 into modulator", "FM, OSC 1 into carrier", "Granular, Voice", "Granular, long", "Granular, long, 8 grains",
 				"Granular, long, 8 grains, spray", "Granular, long, dense short", "Granular, long, Key off",
 				"West", "West, saw, deep", "West, OSC 2 on OSC 1", "Init VA, LPG", "West, LPG, Strike",
 				"Init VA, routed", "Additive, routed", "Exciter, routed", "FM, routed", "Granular, Voice, routed", "West, routed",
@@ -57,6 +57,8 @@ public final class GrainBench {
 			final float[] v = P.defaultValues().clone();
 			String s1 = SampleLibrary.BUNDLED[0], s2 = SampleLibrary.BUNDLED[0];
 			if (c.startsWith("FM")) v[P.OSC_MODE] = v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.FM);
+			if (c.endsWith("into modulator")) v[P.FM2_OSC1] = .15f;
+			if (c.endsWith("into carrier")) v[P.FM2_OSC1] = .85f;
 			if (c.equals("Table")) v[P.OSC_MODE] = v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.WAVETABLE);
 			if (c.startsWith("Additive")) v[P.OSC_MODE] = v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.ADDITIVE);
 			if (c.startsWith("Exciter")) v[P.OSC_MODE] = v[P.OSC2_MODE] = P.modeValue(P.OscillatorMode.EXITER);
@@ -102,7 +104,7 @@ public final class GrainBench {
 		final P.OscillatorMode m = P.selectedOscillatorMode(v[P.OSC_MODE]);
 		final java.util.List<Integer> t = new java.util.ArrayList<>();
 		final int[][] eng = { { ModMatrix.K_VA_SUB }, {}, { ModMatrix.K_ADD_SHIMMER }, { ModMatrix.K_EXC_DAMPING, ModMatrix.K_EXC_DECAY },
-			{ ModMatrix.K_FM_FINE }, { ModMatrix.K_GRAN_DENSITY, ModMatrix.K_GRAN_MOVEMENT, ModMatrix.K_GRAN_SPRAY },
+			{ ModMatrix.K_FM_FINE, ModMatrix.K_FM_OSC1 }, { ModMatrix.K_GRAN_DENSITY, ModMatrix.K_GRAN_MOVEMENT, ModMatrix.K_GRAN_SPRAY },
 			{ ModMatrix.K_WEST_SYMMETRY, ModMatrix.K_WEST_AM },
 			{ ModMatrix.K_MODAL_GEOMETRY, ModMatrix.K_MODAL_BRIGHTNESS, ModMatrix.K_MODAL_DAMPING, ModMatrix.K_MODAL_POSITION }, {} };
 		for (int osc = 1; osc <= 2; osc++) for (int k : eng[m.ordinal()]) t.add(ModMatrix.oscTarget(osc, m, k));

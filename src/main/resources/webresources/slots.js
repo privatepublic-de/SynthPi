@@ -56,12 +56,15 @@ const ENGINE_TARGETS = {
 	wt: ["Wave"],
 	add: ["Bright", "Odd/Even", "Formant", "Focus", "Stretch", "Comb", "Shimmer"],
 	exc: ["Excite", "Position", "Damping", "Decay"],
-	fm: ["Amount", "Feedback", "Fine"],
+	fm: ["Amount", "Feedback", "Fine", "OSC 1 In"], // OSC 1 In: OSC 2 only (OSC2_ONLY)
 	gran: ["Position", "Width", "Density", "Movement", "Spray"],
 	west: ["Timbre", "Index", "Symmetry", "AM"],
 	modal: ["Geometry", "Brightness", "Damping", "Position", "Timbre"],
 	off: [],
 };
+/** targets OSC 1 has none of: OSC 1's signal into OSC 2's FM */
+const OSC2_ONLY = [oscTarget(1, "fm", 3)];
+const OSC1_IN = oscTarget(2, "fm", 3);
 const ENGINE_KEYS = OSC_ENGINES.map((e) => e.key);
 
 /** an engine target's oscillator (1, 2), 0 for any other code */
@@ -117,7 +120,7 @@ export function targetGroups() {
 		const now = engineOf(n);
 		// an engine an oscillator can't take (layout.js hiddenEngines): no targets of it there
 		const keys = [now, ...ENGINES_SHOWN.filter((e) => e.key !== now && !e.silent && !e[n === 1 ? "osc2Only" : "osc1Only"]).map((e) => e.key)];
-		return keys.map((key) => ({ title: `OSC ${n}`, engine: key, now: key === now, codes: ENGINE_TARGETS[key].map((_t, k) => oscTarget(n, key, k)) }));
+		return keys.map((key) => ({ title: `OSC ${n}`, engine: key, now: key === now, codes: ENGINE_TARGETS[key].map((_t, k) => oscTarget(n, key, k)).filter((c) => !OSC2_ONLY.includes(c)) }));
 	};
 	return [
 		{ title: VOICE_GROUPS[0][0], codes: VOICE_GROUPS[0][1] },
@@ -148,6 +151,7 @@ export function idleWhy(source, target, via = 0) {
 		const now = engineOf(osc);
 		if (key !== now) return `OSC ${osc} plays ${OSC_ENGINES.find((e) => e.key === now).name} now`;
 		if (key === "exc" && kOf(target) === 0 && source && !EXCITE_READS.has(source)) return "Excite only takes LFOs, Turing, Wheel, Velocity, Key, Random and Drift";
+		if (target === OSC1_IN && engineOf(1) === "off") return "OSC 1 is off";
 		return "";
 	}
 	if (isGlobalTarget(target) && source && !isGlobalSource(source)) return GLOBAL_ONLY;
@@ -168,6 +172,7 @@ export function idleNote(source, target, via = 0) {
 	if (!idleWhy(source, target, via)) return note;
 	const key = engineKeyOf(target);
 	if (key && key !== engineOf(oscOf(target))) note.target = OSC_ENGINES.find((e) => e.key === key).name;
+	else if (target === OSC1_IN) note.target = "OSC 1 Off";
 	else if (isGlobalTarget(target) && isGlobalSource(source)) note.target = "Idle";
 	else if (key || isGlobalTarget(target)) note.source = "No Effect";
 	else if (target === T.OSC1_LEVEL || target === T.OSC2_LEVEL) note.target = "Off";

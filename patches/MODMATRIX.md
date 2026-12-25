@@ -144,6 +144,7 @@ Listed as `+k`; OSC 1's code is `128 + 32·engine + k`, OSC 2's `512 + 32·engin
 | FM | 0 | Amount | added (328 / 329), clamp 0..1, per-chunk part ramped, LFO 1 and Env 1 per sample; the index cap reads Feedback's per-chunk part | `FmOscillator:260-263`, `361-362` | 1 |
 | FM | 1 | Feedback | added (330 / 331), as Amount | `FmOscillator:266-268`, `292-296`, `364` | 1 |
 | FM | 2 | Fine | added (326 / 327), ±100 cents, per chunk | `FmOscillator` per buffer | 3 |
+| FM | 3 | OSC 1 In (OSC 2 only) | added (481), clamp 0..1, .5 = off; per-chunk part ramped, LFO 1 and Env 1 per sample | `FmOscillator.render` | 2026-12-25 |
 | Granular | 0 | Position | added (344 / 345), **wraps** (no clamp), at each grain's start | `GranularOscillator:385-389`, `497-499` | 1 |
 | Granular | 1 | Width | added (346 / 347), clamp 0..1, at grain start; the per-chunk part sets the gain and cut length | `GranularOscillator:391-409`, `521` | 1 |
 | Granular | 2–4 | Density, Movement, Spray | added, clamp 0..1, per chunk (Density costs a `pow` per chunk already) | `GranularOscillator` `render` | 3 |

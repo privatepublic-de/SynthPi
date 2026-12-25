@@ -411,6 +411,7 @@ Two modulator → carrier pairs: OSC 1 and OSC 2 each one pair; Mix, Ring, OSC 2
 | `/osc/n/fm/modwave`, `/carwave` | `round(v·7)`: Sine, Half, Abs, Pulse, Alt, Camel, Square, Log Saw (the OPL3's eight; Log Saw is the OPL's exponential ramp) | 0 |
 | `/osc/n/fm/contour` | bipolar, format 20 (was the shared Decay, `/osc/fm/decay`). **c ≤ .48 decay:** index half-life 0.02 s · 500^(c/.48) (20 ms … 10 s). **.48–.52 static.** **c ≥ .52 swell:** index × (1 − 2^(−t/τ)), τ = 0.01·300^w s, w = (c−.52)/.48 (10 ms … 3 s). Restarts at note-on, legato keeps it running. Old Decay v → c = .48·v, 0 → .5 | .5 |
 | `/osc/n/fm/key` | index × 2^(−2·VALC·k), k = octaves from A4 / 4 clamped ±1: +1 = ×¼ four octaves up and ×4 four down; 0.5 = off; per oscillator since format 20 | .5 |
+| `/osc/2/fm/osc1` | OSC 2 only: OSC 1's raw signal (any engine, before Level 1, an Exciter's ×4 undone, clamped ±2) as a modulator, 12 rad · c², c = 2v − 1 (v = fader + slots on OSC 1 In 2, clamped 0..1): c < 0 into the modulator's phase (the stack M1→C1→M2→C2), c > 0 into the carrier's beside its own modulator. Label "M 3.8" / "C 3.8" in radians. Not scaled by Key or Contour, no cap: it may alias into noise, on purpose. Into the modulator it only sounds with OSC 2's Amount up. OSC 1's Tune is its operators' ratio (+12 = 2:1, +19 and +2 ¢ = 3:1) | .5 (off) |
 
 - **Bounds:** the index is capped per buffer by Carson's rule, the main sidebands under 0.45·fs: `cap = ((MAXF − hc·f0)/(hm·fm) − 1)/hc`, hm = 1 + .35·(mod wave harmonics − 1) + .5·feedback rad, never below **2 rad** (`INDEX_FLOOR`; since 2026-12-18, was a stricter bound with a tail and feedback at full weight, which left high ratios with nearly no index). So high notes and high ratios keep some FM and alias a little; pointy carriers blend to a sine where their harmonics, weighted the same way (1 + .35·(h − 1)), don't fit: from about G7, and wave jumps are spread over their actual phase step.
 - **Levels:** carrier waves are DC-free and scaled to the sine's RMS. At defaults about −15.5 dB RMS (VA −14).
@@ -773,3 +774,4 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 478 | `/mod/env/2/oneshot` | MOD_ENV2_ONESHOT | 0 |
 | 479 | `/osc/1/gran/even` | GRAN1_EVEN | 0 |
 | 480 | `/osc/2/gran/even` | GRAN2_EVEN | 0 |
+| 481 | `/osc/2/fm/osc1` | FM2_OSC1 | 0.5 |

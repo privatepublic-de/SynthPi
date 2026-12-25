@@ -46,6 +46,8 @@ public class Randomizer {
 	private static Random TURNS = new Random();
 	/** The rolls for Granular's Even, a stream of their own like TURNS. */
 	private static Random LEVELLING = new Random();
+	/** The rolls for OSC 1 into OSC 2's FM (fourOperators), a stream of their own like TURNS. */
+	private static Random OPERATORS = new Random();
 	private static volatile String lastArchetype = "";
 
 	/** Offline tools (tools.RandomReport): repeatable rolls from now on. */
@@ -54,6 +56,7 @@ public class Randomizer {
 		EXTRA = new Random(seed * 31 + 0x4D47L);
 		TURNS = new Random(seed * 31 + 0x4E56L);
 		LEVELLING = new Random(seed * 31 + 0x4556L);
+		OPERATORS = new Random(seed * 31 + 0x4F50L);
 	}
 
 	/** The level trim of a roll on other values, for tools.RandomLevels: the cut in dB. */
@@ -535,6 +538,8 @@ public class Randomizer {
 		// and the envelopes' Delay and One Shot
 		filterEnvelopeTurns(archetype);
 		env1Turns(archetype, osc1, osc2);
+		// and OSC 1 into OSC 2's FM: four operators
+		fourOperators(archetype, osc1, osc2);
 
 		// all of it together, WILD too: turned down where it would lean on the
 		// limiter (a ringing filter alone adds 30 dB); no draws, never up
@@ -1034,6 +1039,36 @@ public class Randomizer {
 			routesLeft--;
 			log.debug("Random routing: {} -> {} at {}", ModMatrix.SOURCE_NAMES[source], ModMatrix.targetName(target), e);
 			return;
+		}
+	}
+
+	// ── Four operators ─────────────────────────────────────────────────────────
+
+	/** FM on OSC 2: now and then with OSC 1's signal in its modulator or its
+	 * carrier, mostly where OSC 1 is FM too; struck sounds let it fall with
+	 * the note; OSC 1 now and then only modulates, its share of the level
+	 * OSC 2's. */
+	private static void fourOperators(Archetype a, P.OscillatorMode osc1, P.OscillatorMode osc2) {
+		if (osc2 != P.OscillatorMode.FM || !osc1.sounds()) return;
+		final boolean wild = a == Archetype.WILD;
+		final boolean struck = a == Archetype.PLUCK || a == Archetype.KEYS || a == Archetype.BASS;
+		if (OPERATORS.nextFloat() >= (wild ? .6f : osc1 == P.OscillatorMode.FM ? .45f : .25f)) return;
+		final float side = OPERATORS.nextBoolean() ? 1 : -1;
+		// share of the fader's half: 1–5 rad, WILD up to all 12
+		final float deep = wild ? .3f + .7f * OPERATORS.nextFloat() : .3f + .35f * OPERATORS.nextFloat();
+		float still = deep;
+		if (struck && OPERATORS.nextFloat() < .7f) {
+			// most of it from the Amp Env, if a slot is free
+			routesLeft = 1;
+			route(ModMatrix.S_AMP_ENV, ModMatrix.oscTarget(2, osc2, ModMatrix.K_FM_OSC1), side * .35f * deep);
+			if (routesLeft == 0) still = .3f * deep;
+			routesLeft = 0;
+		}
+		P.setDirectly(P.FM2_OSC1, .5f + .5f * side * still);
+		if (OPERATORS.nextFloat() < .4f) {
+			final double both = Math.pow(P.VAL[P.OSC1_LEVEL], 8) + Math.pow(P.VAL[P.OSC2_LEVEL], 8); // power
+			P.setDirectly(P.OSC1_LEVEL, 0);
+			P.setDirectly(P.OSC2_LEVEL, (float) Math.min(1, Math.pow(both, 1 / 8.)));
 		}
 	}
 

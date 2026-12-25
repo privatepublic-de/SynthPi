@@ -298,6 +298,7 @@ public final class ParamFuzz {
 			v[P.FM2_CONTOUR] = .8f;
 			v[P.FM1_KEY] = .7f;
 			v[P.FM2_KEY] = .3f;
+			v[P.FM2_OSC1] = .1f;
 			m.put(P.OscillatorMode.FM.name(), v);
 		}
 		// West: its Init is gentle; one that uses all of it beside it (deep

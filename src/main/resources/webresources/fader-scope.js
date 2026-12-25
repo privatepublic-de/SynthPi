@@ -69,6 +69,7 @@ const readLive = () => (LIVE = getComputedStyle(document.documentElement).getPro
 const livePaths = (n) => ({
 	wave: `/osc/${n}/wave`, pw: `/osc/${n}/pw`, position: EXC_PATHS[n].position,
 	amount: `/osc/${n}/fm/amount`, feedback: `/osc/${n}/fm/feedback`,
+	...(n === 2 ? { osc1: "/osc/2/fm/osc1" } : {}),
 	timbre: `/osc/${n}/west/timbre`, index: `/osc/${n}/west/index`,
 	formant: `/osc/${n}/add/formant`, focus: `/osc/${n}/add/focus`,
 });
@@ -467,7 +468,7 @@ function drawWaveSet(canvas, ctx, W, H, color, s) {
 // FM: each pair's faders (FmOscillator defaults until the synth sends them)
 const fm = {
 	1: { ratio: 2 / 19, amount: 0.35, feedback: 0, modwave: 0, carwave: 0 },
-	2: { ratio: 2 / 19, amount: 0.35, feedback: 0, modwave: 0, carwave: 0 },
+	2: { ratio: 2 / 19, amount: 0.35, feedback: 0, modwave: 0, carwave: 0, osc1: 0.5 },
 };
 // West: each oscillator's faders (WestOscillator defaults until the synth sends them)
 const west = {
@@ -603,12 +604,15 @@ function draw(canvas, num) {
 	}
 	else if (m === "exc") renderExciter(num, ctx, W, H, color, ink(), !!canvas.closest(".oscblock.core"));
 	else if (m === "fm") {
-		const y = fmCycle(fm[num]);
+		// OSC 1 In: OSC 1's own cycle where it plays FM too, else a sine
+		const e1 = engineOf(1);
+		const other = e1 === "off" ? null : e1 === "fm" ? fm[1] : {};
+		const y = fmCycle(fm[num], other);
 		// y[last] closes the repeat (= y[0]): one repeat is y.length - 1 points
 		traceCycles(ctx, W, H, color, y.length - 1, (i) => Math.max(-1, Math.min(1, y[i])));
 		const lv = s.lv;
-		if (lv.amount !== undefined || lv.feedback !== undefined) {
-			const z = fmCycle({ ...fm[num], amount: lv.amount ?? fm[num].amount, feedback: lv.feedback ?? fm[num].feedback });
+		if (lv.amount !== undefined || lv.feedback !== undefined || lv.osc1 !== undefined) {
+			const z = fmCycle({ ...fm[num], amount: lv.amount ?? fm[num].amount, feedback: lv.feedback ?? fm[num].feedback, osc1: lv.osc1 ?? fm[num].osc1 }, other);
 			traceCycles(ctx, W, H, LIVE, z.length - 1, (i) => Math.max(-1, Math.min(1, z[i])), 5, 1.5);
 		}
 	}
@@ -785,6 +789,7 @@ export function initFaderScopes() {
 			socket.onParam(`/osc/${num}/fm/${key}`, (v) => {
 				fm[num][key] = v;
 				if (engineOf(num) === "fm") scheduleRender(num);
+				if (num === 1 && engineOf(2) === "fm" && fm[2].osc1 !== 0.5) scheduleRender(2);
 			});
 		}
 	}

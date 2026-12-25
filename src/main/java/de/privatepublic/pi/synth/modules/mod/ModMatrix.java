@@ -83,6 +83,7 @@ public final class ModMatrix {
 			K_FM_AMOUNT = 0, K_FM_FEEDBACK = 1, K_GRAN_POSITION = 0, K_GRAN_WIDTH = 1, K_WEST_TIMBRE = 0, K_WEST_INDEX = 1;
 	/** phase 3's engine targets */
 	public static final int K_VA_SUB = 1, K_ADD_SHIMMER = 6, K_EXC_DAMPING = 2, K_EXC_DECAY = 3, K_FM_FINE = 2,
+			K_FM_OSC1 = 3, // OSC 2 only: OSC 1 In
 			K_GRAN_DENSITY = 2, K_GRAN_MOVEMENT = 3, K_GRAN_SPRAY = 4, K_WEST_SYMMETRY = 2, K_WEST_AM = 3;
 	/** Modal's targets */
 	public static final int K_MODAL_GEOMETRY = 0, K_MODAL_BRIGHTNESS = 1, K_MODAL_DAMPING = 2, K_MODAL_POSITION = 3,
@@ -98,7 +99,7 @@ public final class ModMatrix {
 	private static final String[] VOICE_TARGET_NAMES = new String[GLOBAL_BASE];
 	private static final String[][] ENGINE_TARGET_NAMES = {
 		{ "Shape", "Sub" }, { "Wave" }, { "Bright", "Odd/Even", "Formant", "Focus", "Stretch", "Comb", "Shimmer" },
-		{ "Excite", "Position", "Damping", "Decay" }, { "Amount", "Feedback", "Fine" },
+		{ "Excite", "Position", "Damping", "Decay" }, { "Amount", "Feedback", "Fine", "OSC 1 In" },
 		{ "Position", "Width", "Density", "Movement", "Spray" }, { "Timbre", "Index", "Symmetry", "AM" },
 		{ "Geometry", "Brightness", "Damping", "Position", "Timbre" }, {} }; // Off: none
 	static {
@@ -175,12 +176,13 @@ public final class ModMatrix {
 			R_COLOR = 23, R_RESPONSE = 24, R_ENV1_TIME = 25, R_ENV2_TIME = 26,
 			R_OSC1_LEVEL = 27, R_OSC2_LEVEL = 28;
 	/** the first oscillator row; each oscillator has OSC_ROWS from R_OSC + OSC_ROWS · (osc − 1) */
-	public static final int R_OSC = 29, OSC_ROWS = 31;
+	public static final int R_OSC = 29, OSC_ROWS = 32;
 	public static final int O_VA_SHAPE = 0, O_TABLE_WAVE = 1, O_ADD = 2, O_EXC_EXCITE = 8, O_EXC_POSITION = 9,
 			O_FM_AMOUNT = 10, O_FM_FEEDBACK = 11, O_GRAN_POSITION = 12, O_GRAN_WIDTH = 13, O_WEST_TIMBRE = 14,
 			O_WEST_INDEX = 15, O_VA_SUB = 16, O_ADD_SHIMMER = 17, O_EXC_DAMPING = 18, O_EXC_DECAY = 19, O_FM_FINE = 20,
 			O_GRAN_DENSITY = 21, O_GRAN_MOVEMENT = 22, O_GRAN_SPRAY = 23, O_WEST_SYMMETRY = 24, O_WEST_AM = 25,
-			O_MODAL = 26; // Modal's five, O_MODAL + K_MODAL_*
+			O_MODAL = 26, // Modal's five, O_MODAL + K_MODAL_*
+			O_FM_OSC1 = 31; // OSC 2's alone
 	public static final int ROWS = R_OSC + 2 * OSC_ROWS;
 	/** a per-voice table's size */
 	public static final int SIZE = ROWS * W;
@@ -276,6 +278,7 @@ public final class ModMatrix {
 				ROW_A[oscTarget(osc, P.OscillatorMode.MODAL, k)] = r + O_MODAL + k;
 			}
 		}
+		ROW_A[oscTarget(2, P.OscillatorMode.FM, K_FM_OSC1)] = R_OSC + OSC_ROWS + O_FM_OSC1;
 		for (int t = T_DELAY_TIME; t <= T_TURING_JITTER; t++) {
 			ROW_G[t] = G_DELAY_TIME + (t - T_DELAY_TIME);
 		}
