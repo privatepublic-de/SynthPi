@@ -101,7 +101,7 @@ final class LiveGrains {
 	private static final float KNEE = 2f;
 
 	// what the grains have played, for the start that fits it
-	private static final int PAST = 2048, FIT_POINTS = 64, FIT_STEP = 15, FIT_CYCLES = 8;
+	private static final int PAST = 2048, FIT_POINTS = 32, FIT_STEP = 31, FIT_CYCLES = 8, FIT_REACH = 4096;
 	private final float[] past = new float[PAST];
 	private int pastAt = 0;
 
@@ -278,8 +278,9 @@ final class LiveGrains {
 		// ---- a grain to start in this chunk (they are at least 240 frames apart)
 		final float cyc = Math.max(1e-3f, Math.min(4800f, per));
 		final float vInc = rate / cyc * Math.min(1f, per); // 0 until the period is known
-		int k = 0;
-		while (k < LEVELS - 1 && rate > GranularOscillator.LEVEL_STEP_MAX * (1 << k)) k++;
+		// the octave level, 0 to 2: one up for each of the two steps that rate is over
+		final int k = (int) (Math.max(0f, Math.min(1f, (float) Math.ceil(rate - GranularOscillator.LEVEL_STEP_MAX)))
+				+ Math.max(0f, Math.min(1f, (float) Math.ceil(rate - 2 * GranularOscillator.LEVEL_STEP_MAX))));
 		int startAt = n, g0 = GRAINS;
 		float wt = wait - n;
 		if (wt <= 0) {
@@ -321,7 +322,8 @@ final class LiveGrains {
 			off -= Math.floor(off);
 			at += (off - 1) * pr;
 			at += Math.max(0, Math.ceil((lo + 2 - at) / pr)) * pr; // not before the note
-			if (feedback > 0) at = fit(at, pr, back ? -rate : rate, k, lo + Math.max(2, least - pr), lo + most, now, startAt);
+			// without Feedback only where it is; no if, or C2 drops the case it saw less of
+			at = fit((int) Math.ceil(Math.min(1f, feedback)) * FIT_CYCLES, at, pr, back ? -rate : rate, k, lo + Math.max(2, least - pr), lo + most, now, startAt);
 			// too short yet: this start waits for the next chunk (it goes to the spare slot)
 			final float need = Math.min(want, Math.max(LEN_MIN, .25f * want));
 			final int ok = (int) Math.max(0f, Math.min(1f, len / need)) * plays;
@@ -376,26 +378,30 @@ final class LiveGrains {
 		return a;
 	}
 
-	/** The start within {@link #FIT_CYCLES} cycles of {@code at} from which the
+	/** The start within {@code cycles} cycles of {@code at} from which the
 	 * recording, read backwards in time from it, is most like the grains' last
 	 * 20 ms: the best normalised correlation, the nearer one of equals. */
-	private double fit(final double at, final double pr, final float rate, final int k, final double from, final double to,
+	private double fit(final int cycles, final double at, final double pr, final float rate, final int k, final double from, final double to,
 			final double now, final int startAt) {
 		final float[] d = tape[k];
 		final int mask = d.length - 1;
-		final double sc = 1.0 / (1 << k);
+		final float sc = 1f / (1 << k), back = -rate * sc;
 		double best = at;
 		float most = -1e9f;
-		for (int c = -FIT_CYCLES; c <= FIT_CYCLES; c++) {
+		for (int c = -cycles; c <= cycles; c++) {
 			final double a = at + c * pr;
+			// relative to a frame well before all it reads, so a cast rounds down
+			final long base = (long) (a * sc) - FIT_REACH;
+			final float p0 = (float) (a * sc - base) + back * (1 + startAt), step = back * FIT_STEP;
+			final float lowest = (float) Math.max(0, from * sc - base), highest = (float) Math.min(2 * FIT_REACH, now * sc - base);
+			final int b = (int) (base & mask);
 			float xy = 0, yy = 1e-6f;
 			for (int i = 0; i < FIT_POINTS; i++) {
 				// the past ends a chunk's start before the grain does
-				final int ago = 1 + i * FIT_STEP;
-				final double q = Math.max(from, Math.min(now, a - (double) rate * (ago + startAt))) * sc;
-				final long j = (long) q;
-				final float t = (float) (q - j), y0 = d[(int) (j & mask)], y = y0 + t * (d[(int) ((j + 1) & mask)] - y0);
-				xy += y * past[(pastAt - ago) & (PAST - 1)];
+				final float q = Math.max(lowest, Math.min(highest, p0 + i * step));
+				final int j = (int) q;
+				final float y0 = d[(b + j) & mask], y = y0 + (q - j) * (d[(b + j + 1) & mask] - y0);
+				xy += y * past[(pastAt - 1 - i * FIT_STEP) & (PAST - 1)];
 				yy += y * y;
 			}
 			// out of reach: never better than any that is in reach

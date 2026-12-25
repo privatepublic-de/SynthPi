@@ -197,7 +197,7 @@ Played by the author, transposed feedback didn't build up like a shimmer. Measur
 - **Grains out of step.** They were lined up with OSC 1's cycle. What has been through the feedback has that cycle only at whole octaves up; at other intervals its phase jumped from grain to grain, so it smeared, and long grains cancelled.
 - **The limiter bent too early,** which took 2 to 3 dB from every pass.
 
-Now, with Feedback up, a grain may start up to 8 whole cycles of OSC 1 earlier or later, which leaves the first pass in step, and takes the start whose recording goes on best from the grains' last 20 ms (`LiveGrains.fit`: normalised correlation, 17 candidates × 64 points per grain). The limiter's knee is twice as high. The grain's place moves by up to 8 cycles for it (73 ms at A2).
+Now, with Feedback up, a grain may start up to 8 whole cycles of OSC 1 earlier or later, which leaves the first pass in step, and takes the start whose recording goes on best from the grains' last 20 ms (`LiveGrains.fit`: normalised correlation, 17 candidates × 32 points per grain). The limiter's knee is twice as high. The grain's place moves by up to 8 cycles for it (73 ms at A2).
 
 | Pass 2 and 3 against pass 1 | 50 ms grains | 200 ms grains |
 |---|---|---|
@@ -205,4 +205,15 @@ Now, with Feedback up, a grain may start up to 8 whole cycles of OSC 1 earlier o
 | +7 st | −1.9, −3.9 | −1.6, −3.5 |
 | −12 st | −1.5, −4.0 | −1.4, −3.9 |
 
-`GrainCheck --live 3` checks it ("Feedback climbs"). Feedback at 0 is bit-identical (36 renders). It stays bounded over 12 s at 120 %, but untransposed feedback gets louder than before. Cost on the Mac: not measurable (5.8 % against 5.8 %); on the Pi not measured. The loop still belongs to the voice and ends with its note.
+`GrainCheck --live 3` checks it ("Feedback climbs"). Feedback at 0 is bit-identical (36 renders). It stays bounded over 12 s at 120 %, but untransposed feedback gets louder than before. The loop still belongs to the voice and ends with its note.
+
+Cost on the Pi 4B (`GrainBench`, one thread, eight voices, buffer 64), load and 99.9th percentile:
+
+| Case | Before | Now |
+|---|---|---|
+| Feedback | 34.2 %, 685 µs | 36.6 %, 771 µs |
+| Feedback, +24 st | 34.5 %, 672 µs | 35.6 %, 871 µs |
+| Reverse and feedback | 35.2 %, 716 µs | 35.6 %, 954 µs |
+| Worst | 45.5 %, 908 µs | 45.6 %, 878 µs |
+
+Live on two threads, with realtime priorities: 23 % on average, 45 % at the peak, no resync and no grain code thrown away while playing. The first version had both, one resync as the source was switched: an `if (feedback > 0)` whose other side the warm-up hardly played. Without Feedback the search now runs with its one candidate instead, and the settle tours play Feedback off and on in turn.

@@ -361,7 +361,7 @@ public class SynthPiAudioClient implements AudioClient {
 				// Granular on OSC 2: its sample on one pair, OSC 1's signal on the other,
 				// followed first and slowed down under the chord below
 				P.setDirectly(P.GRAN2_SOURCE, fx);
-				P.setDirectly(P.GRAN2_FEEDBACK, .5f);
+				P.setDirectly(P.GRAN2_FEEDBACK, .5f * (segment & 1));
 				P.setDirectly(P.GRAN2_REVERSE, .5f);
 				// Modal (OSC 2 only): another exciter each segment; driven by OSC 1 on one pair
 				P.setDirectly(P.MODAL2_EXCITER, ModalOscillator.exciterValue(fx == 1 ? ModalOscillator.EXT : (segment + 2) % 5, true));
