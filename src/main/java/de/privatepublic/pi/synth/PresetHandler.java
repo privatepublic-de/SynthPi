@@ -1,5 +1,8 @@
 package de.privatepublic.pi.synth;
 
+import de.privatepublic.pi.synth.sync.NoteValues;
+import de.privatepublic.pi.synth.modules.mod.EnvADSR.EnvelopeParamConfig;
+import de.privatepublic.pi.synth.modules.mod.EnvADSR;
 import de.privatepublic.pi.synth.modules.osc.ModalOscillator;
 import de.privatepublic.pi.synth.sample.SampleLibrary;
 import de.privatepublic.pi.synth.modules.osc.AdditiveOscillator;
@@ -254,9 +257,11 @@ public class PresetHandler {
 	 *   <li>29 — Choke at 0 (Modal on OSC 2 with OSC 1 as exciter) is Free, no
 	 *       limit on the held ring; older loads at 0 get a hair above it, the
 	 *       10 ¢ it was.</li>
+	 *   <li>30 — a synced envelope loop lasts the note values of Attack and
+	 *       Decay together ({@link #syncedAttackFrom29}).</li>
 	 * </ul>
 	 */
-	public static final int CURRENT_PATCH_VERSION = 29;
+	public static final int CURRENT_PATCH_VERSION = 30;
 
 	/** What the last format 23 conversion did (the load's notice, the audit). */
 	public static volatile GridSlots.Report lastMigration = null;
@@ -403,6 +408,39 @@ public class PresetHandler {
 		if (version < 29 && Math.round(v[P.MODAL2_EXCITER] * ModalOscillator.EXT) == ModalOscillator.EXT
 				&& ModalOscillator.isFree(v[P.MODAL2_META])) {
 			v[P.MODAL2_META] = .001f;
+		}
+		if (version < 30) {
+			syncedAttackFrom29(v);
+		}
+	}
+
+	/** Version 29 → 30: a synced loop lasted the Decay's note value, with the
+	 * Attack a time in it. The loop stays as long: Attack and Decay become the
+	 * two note values that add up to it, the rise nearest to the old one (at
+	 * 120 BPM). A rise under two thirds of the shortest value, a pluck, gets
+	 * the bottom step, and Decay stays. */
+	private static void syncedAttackFrom29(final float[] v) {
+		for (final EnvelopeParamConfig c : new EnvelopeParamConfig[] {P.ENV_CONF_AMP, P.ENV_CONF_FILTER1,
+				P.ENV_CONF_FILTER2, P.ENV_CONF_MOD_ENV, P.ENV_CONF_MOD_ENV2}) {
+			if (v[c.indexLoop] <= 0 || v[c.indexSync] <= 0) continue;
+			final double rise = EnvADSR.riseMillis(v[c.indexA]) / 500;
+			int attack = -1, decay = NoteValues.loopIndex(v[c.indexD]);
+			final float loop = NoteValues.BEATS[decay];
+			if (rise >= NoteValues.BEATS[0] * 2 / 3) {
+				double nearest = Double.MAX_VALUE;
+				for (int a = 0; a < NoteValues.COUNT; a++) {
+					for (int d = 0; d < NoteValues.COUNT; d++) {
+						final double off = Math.abs(Math.log(NoteValues.BEATS[a] / rise));
+						if (Math.abs(NoteValues.BEATS[a] + NoteValues.BEATS[d] - loop) < 1e-3 && off < nearest) {
+							nearest = off;
+							attack = a;
+							decay = d;
+						}
+					}
+				}
+			}
+			v[c.indexA] = NoteValues.risePosition(attack);
+			v[c.indexD] = decay / (float) (NoteValues.COUNT - 1);
 		}
 	}
 

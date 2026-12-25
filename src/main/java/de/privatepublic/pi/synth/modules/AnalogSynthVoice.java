@@ -955,6 +955,12 @@ public class AnalogSynthVoice {
 		osc1.glideKey(nframes);
 		osc2.glideKey(nframes);
 		final float on1 = osc1 == playing1 ? 1f : 0f, on2 = osc2 == playing2 ? 1f : 0f;
+		// synced envelope loops: on the beat, as the synced LFOs
+		envelope.followBeat();
+		modEnvelope.followBeat();
+		env2.followBeat();
+		filter1.followBeat();
+		filter2.followBeat();
 		// Render per-voice LFOs for this chunk before any bufferedValueAt() reads below.
 		lfo.renderBuffer(nframes);
 		lfo2.renderBuffer(1); // control rate: the block's one value

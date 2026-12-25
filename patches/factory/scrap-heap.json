@@ -6,7 +6,7 @@
   "hint": "hit any key: a different piece of scrap every time, the harder the bigger; the wheel lets the heap ring and slide",
   "showcases": "West's AM on velocity, Random throws pitch, FM and ring time, Drift via Wheel",
   "origin": "Unison batch 2026-12-22: Scrap Heap",
-  "version": 29,
+  "version": 30,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

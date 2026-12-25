@@ -6,7 +6,7 @@
   "hint": "arpeggios and broken chords; the wheel deepens the tremolo and speeds it up",
   "showcases": "finger-plucked harp strings (soft, sine-like excitation near the middle) with an octave shimmer, a tremolo whose rate wanders, a light ping-pong",
   "origin": "Bank batch 4: Tremolo Harp",
-  "version": 29,
+  "version": 30,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

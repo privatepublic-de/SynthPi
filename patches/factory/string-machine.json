@@ -7,7 +7,7 @@
   "hint": "wide chords, let them overlap; the wheel opens it further",
   "showcases": "a divide-down string machine: a 4' saw and the 8' saw its Sub divides from it, thinned by a fixed high-pass, through the Ensemble chorus with no other movement",
   "origin": "Bank batch 1: String Machine",
-  "version": 29,
+  "version": 30,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

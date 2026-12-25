@@ -6,7 +6,7 @@
   "hint": "chords with both hands; the wheel adds vibrato",
   "showcases": "an organ from partials with a short noise click at the start, some Overdrive and Chorus",
   "origin": "Pi user patch 2026-12-21: Nice Organ",
-  "version": 29,
+  "version": 30,
   "date": 1796425282566,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

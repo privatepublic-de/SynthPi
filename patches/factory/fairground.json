@@ -6,7 +6,7 @@
   "hint": "waltzes and full chords; pressure starts the tremulant, the wheel lets the pipes go sour",
   "showcases": "Additive and West side by side, West's AM, the tremulant through a via",
   "origin": "Unison batch 2026-12-22: Fairground",
-  "version": 29,
+  "version": 30,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

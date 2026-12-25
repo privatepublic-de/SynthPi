@@ -7,7 +7,7 @@
   "hint": "one low key, or two, for a long time: the lift is stuck and somebody is humming; the wheel gets it moving",
   "showcases": "Lift Squeak at a twentieth of its speed through a tuned band-pass, Lueh far below it; the wheel brings Movement back",
   "origin": "Foley pilot 2026-12-24 (the author's own recordings)",
-  "version": 29,
+  "version": 30,
   "date": 1798150986576,
   "samples": ["Lift Squeak.wav", "Lueh.wav"],
   "params": [

@@ -6,7 +6,7 @@
   "hint": "a cast church bell with its minor third: play single notes, low, and let them ring; harder strikes are brighter; the wheel drops the third out",
   "showcases": "two Modal bodies share a bell's partials: OSC 1 an octave down (Geometry 39, a little stretched: the hum, prime, quint and nominal), OSC 2 three semitones up (the tierce, the minor third no single Geometry has) and the bright metal of the strike",
   "origin": "Modal pilot 2026-12-21: Minster Bell",
-  "version": 29,
+  "version": 30,
   "date": 1797889402991,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

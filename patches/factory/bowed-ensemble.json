@@ -7,7 +7,7 @@
   "hint": "slow string chords; velocity bows harder, the wheel turns the section to tremolo",
   "showcases": "a viola section frozen mid-bow, velocity bows harder; the wheel crossfades to the violins' tremolo",
   "origin": "Granular pilot 1 (2026-12-17/18)",
-  "version": 29,
+  "version": 30,
   "date": 1797548999906,
   "samples": ["Viola.wav", "Violin Tremolo.wav"],
   "params": [

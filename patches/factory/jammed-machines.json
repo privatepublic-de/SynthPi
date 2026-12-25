@@ -7,7 +7,7 @@
   "hint": "hold two or three notes: two machines hammer 3 against 4 and misfire; the wheel jams the first until it screeches",
   "showcases": "Table and FM, a filter and synced LFO each, Turing misfires, the wheel on LFO 1's Depth",
   "origin": "Unison batch 2026-12-22: Jammed Machines",
-  "version": 29,
+  "version": 30,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

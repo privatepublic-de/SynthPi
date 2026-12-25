@@ -6,7 +6,7 @@
   "hint": "fast runs, two mallets; velocity is the mallet's hardness, the wheel turns wood into metal",
   "showcases": "",
   "origin": "FM probes 2026-12-12 (Pi user patch): Wood Marimba",
-  "version": 29,
+  "version": 30,
   "date": 1797076798314,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

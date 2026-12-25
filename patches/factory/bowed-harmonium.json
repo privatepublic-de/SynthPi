@@ -7,7 +7,7 @@
   "hint": "slow, sustained chords; the wheel opens the filter",
   "showcases": "two Table oscillators with noise and Overdrive, a slow bowed attack",
   "origin": "Pi user patch 2026-12-21: Bowed Harmonium",
-  "version": 29,
+  "version": 30,
   "date": 1797290105182,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

@@ -7,7 +7,7 @@
   "hint": "hold chords: they duck on every beat as if a kick were pushing them; the wheel pumps harder and opens up",
   "showcases": "sidechain-style duck from two synced LFOs on Vol (1/4 and 1/8, trough on the beat), synced delay",
   "origin": "Clockwork pilot 2026-12-19 (user edit on the Pi)",
-  "version": 29,
+  "version": 30,
   "date": 1797689544267,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

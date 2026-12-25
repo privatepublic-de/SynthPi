@@ -6,7 +6,7 @@
   "hint": "one 1:1 FM pair to start from: Amount sets the brightness, Ratio the colour; the wheel is a gentle vibrato",
   "showcases": "one modulator-to-carrier pair of sines at 1:1, index 1.5 rad, no Decay or Key, an open filter, no effects",
   "origin": "Bank inits: Init FM",
-  "version": 29,
+  "version": 30,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

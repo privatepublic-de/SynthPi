@@ -7,7 +7,7 @@
   "hint": "mono lines with glide; the wheel turns the square to a scream",
   "showcases": "",
   "origin": "FM probes 2026-12-12 (Pi user patch): AdLib Hero",
-  "version": 29,
+  "version": 30,
   "date": 1797076276101,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

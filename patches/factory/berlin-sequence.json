@@ -7,7 +7,7 @@
   "hint": "hold one note or a chord: the line plays itself in 1/16 on the clock; velocity bites, the wheel opens and squelches",
   "showcases": "Turing machine as a 16-step pitch sequencer on the clock (exact semitones), synced ramp LFOs gate and pluck each step",
   "origin": "Clockwork pilot 2026-12-19",
-  "version": 29,
+  "version": 30,
   "date": 1797689084191,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

@@ -6,7 +6,7 @@
   "hint": "the Sync set near its start; Wave tears it up; the wheel is a gentle vibrato",
   "showcases": "one wavetable oscillator, an open filter, no effects",
   "origin": "Bank inits: Init Table",
-  "version": 29,
+  "version": 30,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

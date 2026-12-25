@@ -7,7 +7,7 @@
   "hint": "one long low note, press to open it, then the wheel, slowly: it starts to howl, pulses in tempo and tears",
   "showcases": "Mono Unison 3, synced pulse via Wheel, the flanger and a 6 ms delay as a howling comb",
   "origin": "Unison batch 2026-12-22: Tear It Open",
-  "version": 29,
+  "version": 30,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

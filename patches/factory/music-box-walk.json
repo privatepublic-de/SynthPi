@@ -7,7 +7,7 @@
   "hint": "play a melody: every note takes the next of seven hammers, some an octave up; the wheel lets it ring",
   "showcases": "Turing Key on the Exciter: every note takes the next of seven hammers (Excite, Position, octave layer)",
   "origin": "Clockwork pilot 2026-12-19",
-  "version": 29,
+  "version": 30,
   "date": 1797689084191,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

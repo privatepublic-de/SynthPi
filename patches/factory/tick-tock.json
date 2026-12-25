@@ -7,7 +7,7 @@
   "hint": "hold a note: a clock ticks three against four, tock high and low; the wheel winds it up into a ratchet",
   "showcases": "FM ticks from a synced amp loop in triplets against a 3-step Turing line; wheel adds a 1/32 ratchet",
   "origin": "Clockwork pilot 2026-12-19",
-  "version": 29,
+  "version": 30,
   "date": 1797689084191,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},
@@ -23,7 +23,7 @@
     {"index": 11, "val": 0.370041, "path": "/filter/1/env/2"},
     {"index": 12, "val": 0.0, "path": "/filter/1/env/3"},
     {"index": 13, "val": 0.370041, "path": "/filter/1/env/4"},
-    {"index": 14, "val": 0.105737, "path": "/amp/env/1"},
+    {"index": 14, "val": 0.0, "path": "/amp/env/1"},
     {"index": 15, "val": 0.217391, "path": "/amp/env/2"},
     {"index": 16, "val": 0.0, "path": "/amp/env/3"},
     {"index": 17, "val": 0.247462, "path": "/amp/env/4"},

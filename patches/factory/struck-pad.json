@@ -7,7 +7,7 @@
   "hint": "chords: each starts as a plucked string and swells into a pad; velocity picks harder, the wheel opens and adds air",
   "showcases": "Exciter string on OSC 1, a VA saw fading in on OSC 2 by Env 1 over 1.4 s; Ensemble chorus into the Plate",
   "origin": "Two Engines pilot 2026-12-19",
-  "version": 29,
+  "version": 30,
   "date": 1797690817485,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

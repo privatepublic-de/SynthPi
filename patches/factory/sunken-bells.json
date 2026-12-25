@@ -6,7 +6,7 @@
   "hint": "single notes, far apart; they sink as they ring; the wheel sinks them a whole tone deeper and darker",
   "showcases": "bright struck strings a fifth apart whose pitch sinks over seconds, under a dark tape echo",
   "origin": "Bank batch 2: Sunken Bells",
-  "version": 29,
+  "version": 30,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

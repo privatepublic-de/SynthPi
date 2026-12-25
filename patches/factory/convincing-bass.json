@@ -7,7 +7,7 @@
   "hint": "bass lines; play harder for more bite; the wheel adds vibrato",
   "showcases": "two plucked strings with noise in the pick, velocity on the filter, Overdrive",
   "origin": "Pi user patch 2026-12-21: Convincing Bass",
-  "version": 29,
+  "version": 30,
   "date": 1796429188923,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

@@ -7,7 +7,7 @@
   "hint": "slow choir chords in the middle of the keyboard; vibrato comes in by itself",
   "showcases": "a VP-330 style choir on VA with fixed formant filters",
   "origin": "Pi user patch 2026-12-21: VP Choir",
-  "version": 29,
+  "version": 30,
   "date": 1796856243380,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

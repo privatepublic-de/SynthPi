@@ -265,11 +265,15 @@ public class FancyParam {
 	private static final EnvADSR.EnvelopeParamConfig[] ENV_CONFS = {
 		P.ENV_CONF_AMP, P.ENV_CONF_FILTER1, P.ENV_CONF_FILTER2, P.ENV_CONF_MOD_ENV, P.ENV_CONF_MOD_ENV2 };
 
-	/** The envelope whose Decay fader this is, while its loop is synced (the
-	 * fader then picks the loop's note value); else null. */
-	private static EnvADSR.EnvelopeParamConfig syncedLoopOf(final int paramindex) {
+	/** The note value of an envelope's Attack or Decay fader while its loop is
+	 * synced (the loop lasts both together); else null. */
+	private static String syncedLoopText(final int paramindex, final float value) {
 		for (final EnvADSR.EnvelopeParamConfig c : ENV_CONFS) {
-			if (c.indexD == paramindex) return c.loopSynced() ? c : null;
+			if (c.indexD == paramindex && c.loopSynced()) return NoteValues.LABEL[NoteValues.loopIndex(value)];
+			if (c.indexA == paramindex && c.loopSynced()) {
+				final int step = NoteValues.riseIndex(value);
+				return step < 0 ? timeText((long) EnvADSR.MIN_TIME_MILLIS) : NoteValues.LABEL[step];
+			}
 		}
 		return null;
 	}
@@ -292,7 +296,7 @@ public class FancyParam {
 		case P.REVERB_TYPE: return new int[] { P.REVERB_SIZE };
 		default:
 			for (final EnvADSR.EnvelopeParamConfig c : ENV_CONFS) {
-				if (c.indexSync == paramindex || c.indexLoop == paramindex) return new int[] { c.indexD };
+				if (c.indexSync == paramindex || c.indexLoop == paramindex) return new int[] { c.indexA, c.indexD };
 			}
 			return NO_PEERS;
 		}
@@ -519,9 +523,9 @@ public class FancyParam {
 		case P.MOD_ENV2_A:
 		case P.MOD_ENV2_D:
 		case P.MOD_ENV2_R:
-			final EnvADSR.EnvelopeParamConfig loopConf = syncedLoopOf(paramindex);
-			if (loopConf != null) {
-				result = NoteValues.LABEL[NoteValues.loopIndex(value)];
+			final String loopText = syncedLoopText(paramindex, value);
+			if (loopText != null) {
+				result = loopText;
 				break;
 			}
 			result = timeText(Math.round(EnvADSR.MIN_TIME_MILLIS+(EnvADSR.MAX_TIME_MILLIS-EnvADSR.MIN_TIME_MILLIS)*(value*value*value*value)));

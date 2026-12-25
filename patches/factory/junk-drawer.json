@@ -6,7 +6,7 @@
   "hint": "a kit, not a scale: every key is another bit of cutlery, glass or cork, and some keys burp; the wheel throws it all down the stairs",
   "showcases": "Kitchen with Key Follow off, Key moves Position: each key reads its own spot; Random detunes the hits, the wheel feeds a short echo",
   "origin": "Foley pilot 2026-12-24 (the author's own recordings)",
-  "version": 29,
+  "version": 30,
   "date": 1798150986574,
   "samples": ["Kitchen.wav", "Kitchen.wav"],
   "params": [

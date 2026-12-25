@@ -6,7 +6,7 @@
   "hint": "plucked lines and chords with a twang: each note snaps open in a folded, bent burst and rings down to a sine; play harder for more; the wheel holds the fold open",
   "showcases": "Gate → Timbre and a fast Env 1 → Index (through zero) on a 1:1 sine, Symmetry off centre for the even harmonics; the gate pinged with a short decay",
   "origin": "West pilot 2026-12-20: Folded Pluck",
-  "version": 29,
+  "version": 30,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

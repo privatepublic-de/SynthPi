@@ -6,7 +6,7 @@
   "hint": "stabs and short chords, velocity = how hard it breaks; the wheel detunes the damage",
   "showcases": "crushed bits and a Scan wave, LFO 1 at audio rate as FM, its depth from a velocity envelope; band-pass and drive",
   "origin": "AI wild: Broken Speaker",
-  "version": 29,
+  "version": 30,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

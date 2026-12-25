@@ -6,7 +6,7 @@
   "hint": "high single notes and sparse chords; the wheel turns it to the twelfth and thins it to dust",
   "showcases": "noise-excited strings plucked at the very end, each note excited differently (S&H), a twelfth above, a huge tail",
   "origin": "Bank batch 2: Starfield",
-  "version": 29,
+  "version": 30,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

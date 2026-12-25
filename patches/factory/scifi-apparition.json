@@ -7,7 +7,7 @@
   "hint": "hold a low note and let it appear; the wheel makes the sound jump about more",
   "showcases": "LFO 1 on the FM Amount of OSC 1, its depth on the wheel; noise and Chorus",
   "origin": "Pi user patch 2026-12-21: Scifi Apperations",
-  "version": 29,
+  "version": 30,
   "date": 1797293975791,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

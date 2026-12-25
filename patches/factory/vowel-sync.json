@@ -7,7 +7,7 @@
   "hint": "mono lines with slides: a voice saying 'ya' over a synced saw; the wheel opens the mouth and the sync, pressure screams",
   "showcases": "Table Vowels on OSC 1 under a VA saw hard-synced to it a fifth up; wheel moves the vowel and the sync pitch",
   "origin": "Two Engines pilot 2026-12-19",
-  "version": 29,
+  "version": 30,
   "date": 1797694319127,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

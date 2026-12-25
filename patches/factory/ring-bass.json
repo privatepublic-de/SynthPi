@@ -7,7 +7,7 @@
   "hint": "mono bass lines; hit hard for the ring; the wheel tears the sync open",
   "showcases": "a low sync sweep against crushed bits, ring-modulated by velocity, a driven ladder",
   "origin": "Bank batch 3: Ring Bass",
-  "version": 29,
+  "version": 30,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

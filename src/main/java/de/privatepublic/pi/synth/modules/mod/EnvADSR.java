@@ -31,12 +31,20 @@ public class EnvADSR {
 	private float slope;
 	private float curve;
 	/** Loop synced to the MIDI clock (taken at each loop start): it restarts
-	 * after {@link #loopLength} samples instead of when the decay has faded. */
+	 * after {@link #loopLength} samples instead of when the decay has faded.
+	 * {@link #followBeat} keeps that length on the beat. */
 	private boolean loopSynced = false;
 	private int loopLength = 0;
 	private int loopCount = 0;
-	/** Fraction of a sample left over from the last loop, so loops don't drift off the beat. */
-	private double loopCarry = 0;
+	/** The loops' grid, in beats of the {@link TempoClock}: it starts with the
+	 * note's attack, as a Retrig LFO's cycles do with the note; this loop's
+	 * length and where it ends. */
+	private double loopOrigin = 0, loopBeats = 1, loopEnd = 1;
+	/** {@link TempoClock#jumped} when the grid was last placed */
+	private double jumpedSeen = 0;
+	/** note-ons so far (any thread), and those {@link #followBeat} has placed the grid for */
+	private volatile int notes = 0;
+	private int notesSeen = 0;
 	/** Factors on the attack and on the decay / release times (the Amp Env's
 	 * Attack and Time matrix columns), taken at note-on (attack, decay) and
 	 * note-off (release); the voice sets them just before. 1 = the faders. */
@@ -90,7 +98,7 @@ public class EnvADSR {
 					state = State.DECAY_LOOP;
 					if (loopSynced) {
 						// fade to zero in what is left of the loop
-						final int left = Math.max(16, loopLength - loopCount);
+						final int left = Math.max(MIN_FALL, loopLength - loopCount);
 						decayCoeff = (float) (Math.exp(Math.log(ZERO_THRESHOLD / Math.max(value, ZERO_THRESHOLD)) / left) - 1);
 					}
 				}
@@ -114,7 +122,8 @@ public class EnvADSR {
 		case DECAY_LOOP:
 			if (loopSynced) {
 				if (++loopCount >= loopLength) {
-					start(velocityFactor, 0);
+					// on from the beat it ended on (or from now, had it stood still)
+					start(velocityFactor, 0, Math.max(loopEnd, TempoClock.beatPhase));
 				} else if (value > ZERO_THRESHOLD) {
 					value += decayCoeff * value;
 				}
@@ -122,7 +131,7 @@ public class EnvADSR {
 			}
 			value += decayCoeff * value;
 			if (value<ZERO_THRESHOLD) {
-				start(velocityFactor, 0);
+				start(velocityFactor, 0, TempoClock.beatPhase);
 			}
 			break;
 		case RELEASE:
@@ -149,11 +158,36 @@ public class EnvADSR {
 	
 	/** A note starts the envelope, after its Delay. */
 	public void noteOn(final float velocity) {
-		start(velocity, (int) (MAX_TIME_MILLIS * conf.delay() / P.MILLIS_PER_SAMPLE_FRAME));
+		start(velocity, (int) (MAX_TIME_MILLIS * conf.delay() / P.MILLIS_PER_SAMPLE_FRAME), loopOrigin);
+		notes++;
 	}
 
-	/** The attack, {@code wait} samples from now (0: a loop's next round). */
-	private void start(final float velocity, final int wait) {
+	/**
+	 * Before each control chunk: keeps a synced loop on the beat. The samples
+	 * left in it follow from the beat position, as a synced LFO's phase, so
+	 * the two stay together whatever the clock does (a new tempo, a correction,
+	 * a jump on Start, which takes the note's grid along). Worked out for every
+	 * envelope, without a branch (a note-on is rare here).
+	 */
+	public void followBeat() {
+		final double now = TempoClock.beatPhase, perSample = TempoClock.beatsPerSample;
+		final int n = notes;
+		final int fresh = (notesSeen - n) >>> 31; // 1: a note started since
+		notesSeen = n;
+		final double shift = TempoClock.jumped - jumpedSeen;
+		jumpedSeen = TempoClock.jumped;
+		loopOrigin += shift;
+		loopEnd += shift;
+		// where the note's attack begins (after its Delay) or began
+		final double begin = now + (waitLeft - loopCount) * perSample;
+		loopOrigin += fresh * (begin - loopOrigin);
+		loopEnd += fresh * (begin + loopBeats - loopEnd);
+		loopLength = Math.max(1, loopCount - waitLeft + (int) ((loopEnd - now) / perSample + .5));
+	}
+
+	/** The attack, {@code wait} samples from now (0: a loop's next round, which
+	 * begins at beat {@code from}). */
+	private void start(final float velocity, final int wait, final double from) {
 		waitLeft = waitLength = wait;
 		if (conf.velSens()) {
 			velocityFactor = velocity;
@@ -164,6 +198,20 @@ public class EnvADSR {
 		float attackOvershoot = velocityFactor+velocityFactor*.05f;
 		timeAttack = time(conf.attack(), attackScale);
 		timeDecay = time(conf.decay(), timeScale);
+		loopCount = 0;
+		loopSynced = conf.loopSynced();
+		if (loopSynced) {
+			// one loop = the note values of Attack and Decay together, on the
+			// note's grid (after another value was picked, the first one is shorter)
+			final int step = NoteValues.riseIndex(P.VAL[conf.indexA]);
+			final double riseBeats = step < 0 ? 0 : NoteValues.BEATS[step];
+			loopBeats = riseBeats + NoteValues.BEATS[NoteValues.loopIndex(P.VAL[conf.indexD])];
+			loopEnd = loopOrigin + (Math.floor((from - loopOrigin) / loopBeats + GRID_TOLERANCE) + 1) * loopBeats;
+			loopLength = Math.max(MIN_LOOP, (int) ((loopEnd - from) / TempoClock.beatsPerSample + .5));
+			// the peak where the Attack's note value ends, or in a shortened loop at its end
+			final double rise = Math.min(riseBeats / TempoClock.beatsPerSample, loopLength - MIN_FALL);
+			timeAttack = Math.max(MIN_TIME_MILLIS, (float) (rise / (2 * RISE_SHARE) * P.MILLIS_PER_SAMPLE_FRAME));
+		}
 		float dur = (timeAttack*2)/P.MILLIS_PER_SAMPLE_FRAME;
 		float rdur = 1.0f / dur;
 		float rdur2 = rdur * rdur;
@@ -171,16 +219,6 @@ public class EnvADSR {
 		slope = 4.0f * attackOvershoot * (rdur - rdur2);
 		curve = -8.0f * attackOvershoot * rdur2;
 		value = ZERO_THRESHOLD;
-		final boolean wasSynced = loopSynced && state == State.DECAY_LOOP;
-		loopSynced = conf.loopSynced();
-		if (loopSynced) {
-			// one loop = the Decay fader's note value at the stable tempo
-			final double exact = NoteValues.BEATS[NoteValues.loopIndex(P.VAL[conf.indexD])] * TempoClock.samplesPerBeat
-				+ (wasSynced ? loopCarry : 0);
-			loopLength = Math.max(32, (int) exact);
-			loopCarry = exact - loopLength;
-			loopCount = 0;
-		}
 //		attackCoeff = initStep(ZERO_THRESHOLD, velocityFactor, timeAttack);
 		striking = strike && !conf.loopMode();
 		oneShot = conf.oneShot() && !conf.loopMode();
@@ -291,6 +329,18 @@ public class EnvADSR {
 		default:
 			return -1;
 		}
+	}
+
+	/** the attack reaches its level in this share of twice its time (it aims 5 % too high) */
+	private static final float RISE_SHARE = riseTime(1 / 1.05f);
+	/** a synced loop's least length and fall, in samples */
+	private static final int MIN_LOOP = 32, MIN_FALL = 16;
+	/** a loop that starts this share of one before the grid's line starts on it */
+	private static final double GRID_TOLERANCE = 1e-3;
+
+	/** how long an unsynced attack at this fader position rises until its peak */
+	public static float riseMillis(final float fader) {
+		return time(fader * fader * fader * fader, 1f) * 2 * RISE_SHARE;
 	}
 
 	private static float riseTime(final float share) {
@@ -404,7 +454,8 @@ public class EnvADSR {
 		public boolean oneShot() {
 			return indexOneShot >= 0 && P.IS[indexOneShot];
 		}
-		/** Loop on and synced: one loop lasts the note value of the Decay fader. */
+		/** Loop on and synced: one loop lasts the note values of the
+		 * Attack and the Decay fader together, its rise the Attack's. */
 		public boolean loopSynced() {
 			return P.IS[indexLoop] && P.IS[indexSync];
 		}

@@ -7,7 +7,7 @@
   "hint": "low and short, or hold a note and push the wheel: the kazoo falls apart into an idling motor",
   "showcases": "Kazoo grains over a VA saw an octave down; the wheel takes Density from 110 to 9 grains a second",
   "origin": "Foley pilot 2026-12-24 (the author's own recordings)",
-  "version": 29,
+  "version": 30,
   "date": 1798150986572,
   "samples": ["Kazoo.wav", ""],
   "params": [

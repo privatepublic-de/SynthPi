@@ -6,7 +6,7 @@
   "hint": "slow chords with space between them; the wheel bends the echoes, doubles the wow and wears the tape dull",
   "showcases": "e-piano frames into a tape echo near the edge, its time wandering at two rates",
   "origin": "Bank batch 2: Tape Memory",
-  "version": 29,
+  "version": 30,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

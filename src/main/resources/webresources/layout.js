@@ -249,7 +249,7 @@ const GLIDE = {
 	],
 };
 
-const SYNC_LOOP_TIP = "With Loop on: one loop lasts the Decay fader's note value of the MIDI clock";
+const SYNC_LOOP_TIP = "With Loop on: one loop lasts the note values of Attack and Decay together, on the MIDI clock";
 const STRIKE_TIP = "Every note plays attack and decay to zero, however long the key is held: Sustain and Release do nothing (not with Loop)";
 
 const ONESHOT_TIP = "Every note plays the envelope once to its end, however long the key is held: Delay, Attack, Decay to the Sustain level, then Release (not with Loop)";

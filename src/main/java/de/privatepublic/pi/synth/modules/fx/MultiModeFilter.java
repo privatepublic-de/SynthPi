@@ -89,6 +89,11 @@ public class MultiModeFilter {
 	public float viewEnvPosition() { return filterEnv.viewPosition(); }
 	public float viewTrack() { return frqKeyTrackMult; }
 
+	/** Before each chunk: its envelope's synced loop follows the beat. */
+	public void followBeat() {
+		filterEnv.followBeat();
+	}
+
 	public void noteOff() {
 		filterEnv.noteOff();
 	}

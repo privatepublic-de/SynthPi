@@ -7,7 +7,7 @@
   "hint": "slow chords from C2 to C5: a tiled bathroom full of the same singer; the wheel sends the low half of the choir up two octaves",
   "showcases": "Lueh frozen on both oscillators, OSC 2 an octave down; each voice drifts for itself; the wheel is a two-octave glissando of OSC 2",
   "origin": "Foley pilot 2026-12-24 (the author's own recordings)",
-  "version": 29,
+  "version": 30,
   "date": 1798150986570,
   "samples": ["Lueh.wav", "Lueh.wav"],
   "params": [

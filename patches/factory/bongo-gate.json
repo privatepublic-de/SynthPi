@@ -6,7 +6,7 @@
   "hint": "hand drums: tap the keys; a short, round, woody ping, the gate closing over the tone; the wheel lets it ring a little longer",
   "showcases": "the lowpass gate struck (LPG, Strike) with a low Color, so its closing lowpass is the drum's body; a steady gentle fold, a small pitch drop",
   "origin": "West pilot 2026-12-20: Bongo Gate",
-  "version": 29,
+  "version": 30,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

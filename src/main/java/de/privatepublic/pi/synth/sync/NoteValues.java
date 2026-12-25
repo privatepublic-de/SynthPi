@@ -64,9 +64,20 @@ public final class NoteValues {
 		return COUNT - 1 - step(v, COUNT);
 	}
 
-	/** Envelope loop (Decay fader): up is longer. */
+	/** A synced envelope loop's fall (Decay fader): up is longer. */
 	public static int loopIndex(final float v) {
 		return step(v, COUNT);
+	}
+
+	/** A synced envelope loop's rise (Attack fader): up is longer; -1, the
+	 * fader's bottom step: none, as fast as an attack gets. */
+	public static int riseIndex(final float v) {
+		return step(v, COUNT + 1) - 1;
+	}
+
+	/** The Attack fader's position of a {@link #riseIndex}. */
+	public static float risePosition(final int index) {
+		return (index + 1) / (float) COUNT;
 	}
 
 	/** Delay Time: up is longer, up to one bar. */

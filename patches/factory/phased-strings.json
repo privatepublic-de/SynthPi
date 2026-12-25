@@ -7,7 +7,7 @@
   "hint": "wide, held chords; the phaser turns once in four bars, at the tempo; the wheel opens it further",
   "showcases": "String Machine through a phaser: a notch swept by LFO 1, synced so that every voice moves together",
   "origin": "String Machine re-voicing 2026-12-24",
-  "version": 29,
+  "version": 30,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

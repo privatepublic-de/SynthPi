@@ -6,7 +6,7 @@
   "hint": "a complex oscillator to start from: Timbre folds the sine, Index adds through-zero FM, Ratio sets its colour; the wheel is a gentle vibrato",
   "showcases": "its own sine modulator at 1:1, a little FM (Index 0.3), a gentle fold (Timbre 30), Symmetry centred, no AM or Contour, an open filter, no effects",
   "origin": "Bank inits: Init West",
-  "version": 29,
+  "version": 30,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

@@ -9,7 +9,7 @@
 // skips sustain (EnvADSR): that section gets a tinted band between two bars,
 // and the release falls from half way up its end: a note can be let go at any
 // level of the loop.
-// Same picture with Sync, where the whole loop lasts the Decay note value.
+// Same picture with Sync, where Attack and Decay are note values.
 // With Strike on (data-strike, the Amp Env) and no Loop every note is attack
 // and a decay to zero, the key doesn't matter: the curve ends there, no
 // sustain, no release.

@@ -7,7 +7,7 @@
   "hint": "mono lines with glide: each note barks open and settles into a buzzing fold; pressure folds further and brings vibrato; the wheel drives the FM through zero",
   "showcases": "a 1.5:1 triangle modulator (a sub-octave buzz), Env 1 on Timbre and Index, LFO 2 swaying Symmetry, the gate as LP",
   "origin": "West pilot 2026-12-20: Easel Lead",
-  "version": 29,
+  "version": 30,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

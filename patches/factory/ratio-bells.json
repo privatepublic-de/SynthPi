@@ -6,7 +6,7 @@
   "hint": "struck metal: low notes gong, high notes chime; each note rings on in the gate; the wheel rings OSC 2 against OSC 1",
   "showcases": "two West oscillators, 1.5:1 and 7:1 through-zero FM, OSC 2 a twelfth up and slightly sharp; the gate struck with a slow vactrol",
   "origin": "West pilot 2026-12-20: Ratio Bells",
-  "version": 29,
+  "version": 30,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

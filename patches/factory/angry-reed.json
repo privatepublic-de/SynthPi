@@ -7,7 +7,7 @@
   "hint": "mono, nasal tunes with ornaments; press harder and the note tears, the wheel opens the throat",
   "showcases": "West's AM on pressure, Unison 2",
   "origin": "Unison batch 2026-12-22: Angry Reed",
-  "version": 29,
+  "version": 30,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

@@ -7,7 +7,7 @@
   "hint": "slow chords, swelling; the wheel brings the horns closer, brighter and rasping",
   "showcases": "slow detuned saw brass far away in the hall: soft swells, a dark filter, lots of room",
   "origin": "Bank batch 3: Distant Horns",
-  "version": 29,
+  "version": 30,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

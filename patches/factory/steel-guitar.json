@@ -6,7 +6,7 @@
   "hint": "strummed chords and picking; the wheel slides up a whole tone",
   "showcases": "two bright exciter strings an octave apart (12-string), picked near the bridge",
   "origin": "Bank batch 1: Steel Guitar",
-  "version": 29,
+  "version": 30,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

@@ -7,7 +7,7 @@
   "hint": "fanfares and fat chords, three notes at a time; hit hard for the rasp; the wheel makes the whole regiment growl",
   "showcases": "Kazoo on both oscillators, an octave apart, two voices a note: Random and Drift keep the ranks ragged, a 27 Hz LFO is the growl",
   "origin": "Foley pilot 2026-12-24 (the author's own recordings)",
-  "version": 29,
+  "version": 30,
   "date": 1798150986572,
   "samples": ["Kazoo.wav", "Kazoo.wav"],
   "params": [

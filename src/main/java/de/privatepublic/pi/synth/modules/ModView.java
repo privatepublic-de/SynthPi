@@ -591,13 +591,13 @@ public final class ModView {
 	/** AnalogSynthVoice.scaleAmpEnv / EnvADSR.time: the Amp Env's Attack and
 	 * Time (Decay, Release) targets, read at note-on / off, scale the time by
 	 * 2^(±6 octaves); time = fader⁴, so the fader by 2^(1.5 · sum). With Loop
-	 * and Sync, Decay is a note value and isn't scaled. */
+	 * and Sync, Attack and Decay are note values and aren't scaled. */
 	private static void ampEnv(final Out out, final Sources s) {
 		final float[] sum = new float[2];
 		if (s.routed[ModMatrix.R_AMP_ATTACK]) {
 			s.sum(ModMatrix.R_AMP_ATTACK, ALL, sum);
 			clamp1(sum);
-			envTime(out, P.AMP_ENV_A, sum);
+			if (!(P.IS[P.AMP_ENV_LOOP] && P.IS[P.AMP_ENV_SYNC])) envTime(out, P.AMP_ENV_A, sum);
 		}
 		if (s.routed[ModMatrix.R_AMP_TIME]) {
 			s.sum(ModMatrix.R_AMP_TIME, ALL, sum);

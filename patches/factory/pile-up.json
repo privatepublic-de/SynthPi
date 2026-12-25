@@ -7,7 +7,7 @@
   "hint": "one note at a time: seven voices crash into it from all sides; pressure tears the sync, the wheel throws them out again",
   "showcases": "Mono Unison 7, Drift via Env 1 and via Wheel, hard sync",
   "origin": "Unison batch 2026-12-22: Pile-Up",
-  "version": 29,
+  "version": 30,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

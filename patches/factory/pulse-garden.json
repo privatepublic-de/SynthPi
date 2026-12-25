@@ -7,7 +7,7 @@
   "hint": "hold chords; two loops at different speeds make the rhythm; the wheel speeds up the vowels",
   "showcases": "looping amp and filter envelopes out of step, LFO 2 gliding through the vowels and against them a resonant peak",
   "origin": "AI wild: Pulse Garden",
-  "version": 29,
+  "version": 30,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

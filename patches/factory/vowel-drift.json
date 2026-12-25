@@ -7,7 +7,7 @@
   "hint": "hold notes: the voice wanders through its vowels; the wheel turns it into a machine",
   "showcases": "the Voice frozen, Position wandering through its vowels on a slow LFO; the wheel shortens the grains",
   "origin": "Granular pilot 1 (2026-12-17/18)",
-  "version": 29,
+  "version": 30,
   "date": 1797548999906,
   "samples": ["Voice.wav", "Voice.wav"],
   "params": [

@@ -7,7 +7,7 @@
   "hint": "dry bass lines, one note at a time; hold a note to let it decay; the wheel adds vibrato",
   "showcases": "a mono VA bass that decays to nothing, no sustain",
   "origin": "Pi user patch 2026-12-21: Plucky Synbass",
-  "version": 29,
+  "version": 30,
   "date": 1797891019016,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

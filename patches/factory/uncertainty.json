@@ -7,7 +7,7 @@
   "hint": "hold a key or a chord: a pinged pentatonic pattern on the tempo, each ping a different fold; the wheel lets the pattern wander",
   "showcases": "Turing on Pitch in exact semitones, LFO 1 synced Ramp Down on Level pinging the LPG, the Gate back on Timbre and Index for the twang, LFO 2 S&H on Timbre and Symmetry",
   "origin": "West pilot 2026-12-20: Uncertainty",
-  "version": 29,
+  "version": 30,
   "date": 0,
   "params": [
     {"index": 1, "val": 0.0, "path": "/play/mod/wheel"},

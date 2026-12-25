@@ -6,7 +6,7 @@
   "hint": "chords: every note holds like a pedalled piano that never fades; the wheel moves it on and roughens the shimmer",
   "showcases": "Piano frozen just after the hammer (square grains on OSC 1), an octave-up layer; wheel: Width 2 down, Position 1 on",
   "origin": "Granular pilot 1 (2026-12-17/18)",
-  "version": 29,
+  "version": 30,
   "date": 1797548999906,
   "samples": ["Piano.wav", "Piano.wav"],
   "params": [

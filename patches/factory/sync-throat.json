@@ -7,7 +7,7 @@
   "hint": "monophonic lines; every note opens a throat, the wheel stretches it",
   "showcases": "VA OSC 1 hard-syncing a Granular voice an octave and a fifth up; Env 1 and the wheel on Pitch 2",
   "origin": "Granular pilot 1 (2026-12-17/18)",
-  "version": 29,
+  "version": 30,
   "date": 1797548999906,
   "samples": ["", "Voice.wav"],
   "params": [
