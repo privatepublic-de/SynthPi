@@ -25,7 +25,10 @@
 //    and Spray as a band (the grains' first reach).
 //  - FM: calculated here (fm-wave.js) from the pair's Ratio, Amount,
 //    Feedback and waves: the carrier until the pair repeats, without the
-//    Decay and Key scaling that change it while a note plays.
+//    Decay and Key scaling that change it while a note plays. While OSC 1
+//    feeds OSC 2's (the OSC 1 fader or a slot on it), OSC 2's display is
+//    half the four operators' algorithm (drawAlgorithm), half one repeat of
+//    the wave; it changes with settings only, never with the sound.
 //  - West: calculated here too (west-wave.js) from Ratio, Index, Mod Wave,
 //    Timbre, Symmetry and AM, without the Contour.
 //  - Modal: the body's partials (modal-modes.js) from Geometry, Brightness
@@ -50,12 +53,12 @@
 
 import { isDaylight, onDaylight } from "./daylight.js";
 import { socket } from "./socket.js";
-import { EXC_PATHS, ENGINE_PATHS, engineOf, modeKeyOf } from "./layout.js";
+import { ENGINES_SHOWN, EXC_PATHS, ENGINE_PATHS, engineOf, modeKeyOf } from "./layout.js";
 import { fmCycle } from "./fm-wave.js";
 import { westCycle } from "./west-wave.js";
 import { modalModes, SPAN as MODAL_SPAN } from "./modal-modes.js";
 import { INSET } from "./fader-pads.js";
-import { onLive } from "./modview.js";
+import { onLive, onRange } from "./modview.js";
 import { onSample, sampleOf } from "./samples.js";
 
 const state = {
@@ -481,6 +484,15 @@ const modal = {
 	2: { geometry: 0.6, brightness: 0.6, position: 0.3 },
 };
 
+/** OSC 1 into OSC 2's FM: what the algorithm draws beside the faders in `fm`:
+ * OSC 1's level, and how far slots move a control (key -> [low, high]) */
+const algo = { level: 1, range: {} };
+const ALGO_RANGES = {
+	osc1: "/osc/2/fm/osc1", amount2: "/osc/2/fm/amount", amount1: "/osc/1/fm/amount", level: "/osc/1/level",
+};
+/** OSC 1 feeds OSC 2's FM now, or a slot lets it */
+const isFed = () => engineOf(2) === "fm" && engineOf(1) !== "off" && (fm[2].osc1 !== 0.5 || !!algo.range.osc1);
+
 /** every display of oscillator `num` (one per engine, only one of them shown) */
 function canvasesFor(num) {
 	return document.querySelectorAll(`canvas[data-scope="${num}"]`);
@@ -540,6 +552,104 @@ function trace(ctx, W, H, color, n, yAt, pad = 5, width = 2) {
 		i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
 	}
 	ctx.stroke();
+}
+
+const OP = 13; // px: an operator's box
+const ALGO_MIN = 84; // px: narrower the boxes would touch
+/** The four operators in w × H px: OSC 1's pair above, OSC 2's below, each box
+ * with its oscillator's number, a modulator outlined, a carrier filled (OSC 1
+ * playing another engine: one box with its glyph). OSC 1 goes down into M2,
+ * or over into C2; both while slots carry the fader across its centre, the
+ * way it isn't set to fainter. A line is as strong as what it carries, and
+ * missing where nothing passes: M -> C by Amount, C1 on to the output by
+ * Level 1. */
+function drawAlgorithm(ctx, w, H, canvas) {
+	const css = getComputedStyle(canvas);
+	const ink = css.getPropertyValue("--on-fill").trim();
+	const color1 = css.getPropertyValue("--engine1").trim(), color2 = css.color;
+	const top = Math.round(H * 0.27), low = Math.round(H * 0.73), half = OP / 2;
+	const end = w - 3;
+	const x = { m1: 0.105 * w, c1: 0.325 * w, m2: 0.575 * w, c2: 0.8 * w }; // the boxes' centres
+	ctx.lineWidth = 1.5;
+	ctx.lineJoin = "round";
+	/** through the points, an arrowhead at the last */
+	const line = (color, weight, ...points) => {
+		if (weight <= 0) return;
+		ctx.strokeStyle = ctx.fillStyle = color;
+		ctx.globalAlpha = 0.35 + 0.65 * Math.min(1, weight);
+		const [px, py] = points[points.length - 2], [ex, ey] = points[points.length - 1];
+		const dx = Math.sign(ex - px), dy = Math.sign(ey - py);
+		ctx.beginPath();
+		points.slice(0, -1).forEach(([a, b], i) => (i ? ctx.lineTo(a, b) : ctx.moveTo(a, b)));
+		ctx.lineTo(ex - 3 * dx, ey - 3 * dy);
+		ctx.stroke();
+		ctx.beginPath();
+		ctx.moveTo(ex, ey);
+		ctx.lineTo(ex - 4 * dx - 3 * dy, ey - 4 * dy - 3 * dx);
+		ctx.lineTo(ex - 4 * dx + 3 * dy, ey - 4 * dy + 3 * dx);
+		ctx.fill();
+		ctx.globalAlpha = 1;
+	};
+	/** a rounded box's path (arcTo: every browser has it) */
+	const round = (l, t, bw, bh, r = 2.5) => {
+		ctx.moveTo(l + r, t);
+		ctx.arcTo(l + bw, t, l + bw, t + bh, r);
+		ctx.arcTo(l + bw, t + bh, l, t + bh, r);
+		ctx.arcTo(l, t + bh, l, t, r);
+		ctx.arcTo(l, t, l + bw, t, r);
+		ctx.closePath();
+	};
+	const box = (color, cx, cy, n, filled) => {
+		ctx.strokeStyle = ctx.fillStyle = color;
+		ctx.beginPath();
+		round(cx - half + 0.75, cy - half + 0.75, OP - 1.5, OP - 1.5);
+		ctx.stroke();
+		if (filled) {
+			ctx.fill();
+			ctx.fillStyle = ink;
+		}
+		ctx.font = `bold 10px ${css.fontFamily}`;
+		ctx.textAlign = "center";
+		ctx.textBaseline = "middle";
+		ctx.fillText(n, cx, cy + 0.75);
+		ctx.textAlign = "left";
+		ctx.textBaseline = "alphabetic";
+	};
+	/** a control's value, or the most slots make of it */
+	const most = (v, range) => Math.max(v, range?.[1] ?? 0);
+	// each way's depth: as set, else half of what slots reach
+	const set = 2 * fm[2].osc1 - 1, [lo, hi] = algo.range.osc1 ?? [fm[2].osc1, fm[2].osc1];
+	const depth = (as, reach) => (as > 0 ? 0.45 + 0.55 * as : reach > 0.01 ? 0.01 + 0.1 * reach : 0);
+	const toMod = depth(-set, 1 - 2 * lo), toCar = depth(set, 2 * hi - 1);
+
+	const from = x.c1 + half + 1;
+	line(color1, most(algo.level, algo.range.level), [from, top], [end, top]);
+	line(color1, toMod, [x.c1, top + half], [x.c1, low], [x.m2 - half, low]);
+	line(color1, toCar, [from, top], [x.c2, top], [x.c2, low - half]);
+	line(color2, most(fm[2].amount, algo.range.amount2), [x.m2 + half, low], [x.c2 - half, low]);
+	line(color2, 1, [x.c2 + half, low], [end, low]);
+	if (engineOf(1) === "fm") {
+		line(color1, most(fm[1].amount, algo.range.amount1), [x.m1 + half, top], [x.c1 - half, top]);
+		box(color1, x.m1, top, "1", false);
+		box(color1, x.c1, top, "1", true);
+	} else {
+		const left = x.m1 - half, wide = x.c1 + half - left;
+		ctx.fillStyle = color1;
+		ctx.beginPath();
+		round(left, top - half, wide, OP);
+		ctx.fill();
+		const glyph = ENGINES_SHOWN.find((e) => e.key === engineOf(1)).glyph, k = 0.62;
+		ctx.save();
+		ctx.translate(left + wide / 2 - 16 * k, top - 9 * k);
+		ctx.scale(k, k);
+		ctx.strokeStyle = ink;
+		ctx.lineWidth = 1.5 / k;
+		ctx.lineCap = "round";
+		ctx.stroke(new Path2D(glyph));
+		ctx.restore();
+	}
+	box(color2, x.m2, low, "2", false);
+	box(color2, x.c2, low, "2", true);
 }
 
 /** the size each display was last drawn at, none while its picture is out of date */
@@ -608,13 +718,23 @@ function draw(canvas, num) {
 		const e1 = engineOf(1);
 		const other = e1 === "off" ? null : e1 === "fm" ? fm[1] : {};
 		const y = fmCycle(fm[num], other);
+		// half the display is the algorithm, the wave one repeat then
+		const fed = num === 2 && isFed(), x = fed ? Math.max(Math.round(W / 2), ALGO_MIN) : 0;
 		// y[last] closes the repeat (= y[0]): one repeat is y.length - 1 points
-		traceCycles(ctx, W, H, color, y.length - 1, (i) => Math.max(-1, Math.min(1, y[i])));
+		const wave = (y, colour, pad, width) => {
+			const at = (i) => Math.max(-1, Math.min(1, y[i % (y.length - 1)]));
+			trace(ctx, W - x, H, colour, (y.length - 1) * (fed ? 1 : CYCLES), at, pad, width);
+		};
+		if (fed) drawAlgorithm(ctx, x, H, canvas);
+		ctx.save();
+		ctx.translate(x, 0);
+		wave(y, color);
 		const lv = s.lv;
 		if (lv.amount !== undefined || lv.feedback !== undefined || lv.osc1 !== undefined) {
 			const z = fmCycle({ ...fm[num], amount: lv.amount ?? fm[num].amount, feedback: lv.feedback ?? fm[num].feedback, osc1: lv.osc1 ?? fm[num].osc1 }, other);
-			traceCycles(ctx, W, H, LIVE, z.length - 1, (i) => Math.max(-1, Math.min(1, z[i])), 5, 1.5);
+			wave(z, LIVE, 5, 1.5);
 		}
+		ctx.restore();
 	}
 	else if (m === "west") {
 		const y = westCycle(west[num]);
@@ -789,9 +909,21 @@ export function initFaderScopes() {
 			socket.onParam(`/osc/${num}/fm/${key}`, (v) => {
 				fm[num][key] = v;
 				if (engineOf(num) === "fm") scheduleRender(num);
-				if (num === 1 && engineOf(2) === "fm" && fm[2].osc1 !== 0.5) scheduleRender(2);
+				if (num === 1 && isFed()) scheduleRender(2);
 			});
 		}
+	}
+	// what else the algorithm shows
+	socket.onParam(ALGO_RANGES.level, (v) => {
+		algo.level = v;
+		if (isFed()) scheduleRender(2);
+	});
+	const display2 = document.querySelector('canvas[data-scope="2"]');
+	for (const [key, path] of Object.entries(ALGO_RANGES)) {
+		onRange(path, display2, (range) => {
+			algo.range[key] = range;
+			if (engineOf(2) === "fm") scheduleRender(2);
+		});
 	}
 	for (const num of [1, 2]) {
 		for (const key of Object.keys(west[num])) {
@@ -839,6 +971,7 @@ export function initFaderScopes() {
 			last = key;
 			state[num].csv = null; // the previous engine's shape; the new one's follows in the same frame
 			scheduleRender(num);
+			if (num === 1 && engineOf(2) === "fm") scheduleRender(2); // OSC 1 may feed it
 		});
 	}
 	// sizes are known only once a page is laid out: redraw a display when

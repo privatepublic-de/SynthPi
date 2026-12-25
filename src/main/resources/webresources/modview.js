@@ -38,6 +38,12 @@ export function onLive(path, el, fn) {
 	add(path, { el, follow: fn });
 }
 
+/** a display that shows how far a control can be moved: fn([low, high] or
+ * undefined without a routing), when a setting changed, while el's page is shown */
+export function onRange(path, el, fn) {
+	add(path, { el, range: fn });
+}
+
 /** the dots on a display that say where each sounding note is on it (the
  * envelope graphs, the LFO's shape), laid over it right after the element
  * `under`: returns place([[left, top], ...]), CSS lengths, the newest note's
@@ -113,6 +119,7 @@ function drawMark(c, v) {
 }
 
 function drawRange(c, v) {
+	if (c.range) return c.range(v);
 	if (c.follow) return;
 	c.el.classList.toggle(`reach${c.axis}`, !!v);
 	if (!v) {
