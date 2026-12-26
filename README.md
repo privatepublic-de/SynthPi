@@ -37,7 +37,7 @@ mvn package
 java -jar target/SynthPi-1.0.0-SNAPSHOT-boxed.jar
 ```
 
-A small window opens and your browser shows the synth, at `http://localhost:31415/`. The first seconds are a warm-up. Then play the keys on screen, or switch your keyboard on in Settings → MIDI Inputs.
+A small window opens and your browser shows the synth, at `http://localhost:31415/`. The first seconds are a warm-up. Then play the keys on screen, or on a MIDI keyboard: one you plug in plays at once, on all channels (Settings → MIDI Inputs switches it off or picks a channel).
 
 The page is open to every device on your network, without a password.
 

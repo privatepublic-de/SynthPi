@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.Timer;
 import java.util.TimerTask;
+import java.util.regex.Pattern;
 
 import javax.sound.midi.InvalidMidiDataException;
 import javax.sound.midi.MidiDevice;
@@ -63,6 +64,29 @@ public class MidiHandler {
 			String v = info.getVendor() != null ? info.getVendor().trim() : "";
 			return v.isEmpty() ? info.getName() : info.getName() + " [" + v + "]";
 		}
+
+		/** The entry of a port seen for the first time: on, all channels, unless it is no controller. */
+		static PortConfig firstSeen(MidiDevice.Info info) {
+			return new PortConfig(makeKey(info), info.getName(),
+					info.getVendor() != null ? info.getVendor().trim() : "", isController(info), 0);
+		}
+
+		/**
+		 * False for ports that would play what no one played on a keyboard: Java's own
+		 * sequencer, the Mac's IAC buses (other programs' MIDI), the VirMIDI ports of the
+		 * Pi's network bridge (setup-rtpmidi.sh switches on the one it feeds) and a
+		 * controller's second port for a DAW, whose buttons and faders send notes too.
+		 */
+		private static boolean isController(MidiDevice.Info info) {
+			final String name = info.getName();
+			final String vendor = info.getVendor() != null ? info.getVendor().trim() : "";
+			return !name.equals("Real Time Sequencer")
+					&& !vendor.equals("Apple Inc.")
+					&& !name.startsWith("VirMIDI")
+					&& !DAW_PORT.matcher(name).find();
+		}
+
+		private static final Pattern DAW_PORT = Pattern.compile("\\b(DAW|MCU|HUI)\\b", Pattern.CASE_INSENSITIVE);
 	}
 
 	/** Populated by PresetHandler.updateSettings() before MidiHandler.init() runs. */
@@ -104,7 +128,8 @@ public class MidiHandler {
 	private static List<IPitchBendReceiver> pitchbendReceivers = new ArrayList<>();
 	public static Receiver s_receiver;
 
-	private volatile int detectedDeviceCount = 0;
+	/** The devices of the last scan, by key; null: scan again. */
+	private volatile List<String> scannedDevices = null;
 	private final Map<String, MidiDevice> openedDevices = new LinkedHashMap<>();
 	private final Map<String, Transmitter> openedTransmitters = new LinkedHashMap<>();
 	private final Map<String, PortReceiver> openedReceivers = new LinkedHashMap<>();
@@ -127,7 +152,11 @@ public class MidiHandler {
 			@Override
 			public void run() {
 				MidiDevice.Info[] infos = MidiSystem.getMidiDeviceInfo();
-				if (infos.length == detectedDeviceCount) return;
+				// by key, not by count: one controller may be swapped for another between two looks
+				final List<String> found = new ArrayList<>();
+				for (MidiDevice.Info info : infos) found.add(PortConfig.makeKey(info));
+				if (found.equals(scannedDevices)) return;
+				scannedDevices = found;
 				log.info("MIDI device change. Scanning devices...");
 
 				Set<String> currentKeys = new HashSet<>();
@@ -140,7 +169,11 @@ public class MidiHandler {
 						synchronized (MidiHandler.this) {
 							if (!openedDevices.containsKey(key)) {
 								PortConfig cfg = portConfigs.get(key);
-								if (cfg != null && cfg.enabled) {
+								if (cfg == null) {
+									cfg = PortConfig.firstSeen(info);
+									portConfigs.put(key, cfg);
+								}
+								if (cfg.enabled) {
 									openDevice(key, device);
 								}
 							}
@@ -159,7 +192,6 @@ public class MidiHandler {
 						closeDevice(key);
 					}
 				}
-				detectedDeviceCount = infos.length;
 			}
 		}, 0, 5000);
 	}
@@ -177,7 +209,7 @@ public class MidiHandler {
 			openedTransmitters.put(key, trans);
 			log.info("Opened MIDI device: {}", device.getDeviceInfo());
 			SynthPi.uiMessage("MIDI device opened: " + device.getDeviceInfo());
-		} catch (MidiUnavailableException e) {
+		} catch (MidiUnavailableException | RuntimeException e) { // (thrown on, it would end the watcher)
 			log.warn("Could not open MIDI device {}: {}", key, e.getMessage());
 		}
 	}
@@ -249,9 +281,7 @@ public class MidiHandler {
 		for (MidiDevice.Info info : infos) {
 			String key = PortConfig.makeKey(info);
 			if (savedKeys.contains(key) || !liveKeys.contains(key)) continue;
-			PortConfig cfg = new PortConfig(key, info.getName(),
-					info.getVendor() != null ? info.getVendor().trim() : "",
-					false, 0);
+			PortConfig cfg = PortConfig.firstSeen(info);
 			cfg.available = true;
 			result.add(cfg);
 			// a port's output twin has the same name and vendor (same key):
@@ -263,11 +293,11 @@ public class MidiHandler {
 
 	/**
 	 * Applies a new port configuration received from the UI.
-	 * Opens newly-enabled devices, closes newly-disabled ones.
+	 * Opens newly-enabled devices, closes newly-disabled ones. A port the page doesn't
+	 * name was attached after its settings were opened, and stays as it is.
 	 * Called by PresetHandler.updateSettings() at runtime (after init).
 	 */
 	public synchronized void applyPortConfig(List<PortConfig> configs) {
-		portConfigs.clear();
 		for (PortConfig cfg : configs) {
 			portConfigs.put(cfg.key, cfg);
 		}
@@ -288,11 +318,13 @@ public class MidiHandler {
 				openDevice(cfg.key, available.get(cfg.key));
 			} else if (!cfg.enabled && openedDevices.containsKey(cfg.key)) {
 				closeDevice(cfg.key);
+			} else if (cfg.enabled && openedReceivers.containsKey(cfg.key)) {
+				openedReceivers.get(cfg.key).portChannel = cfg.channel;
 			}
 		}
 
-		// Force the timer to re-scan on its next tick so detectedDeviceCount stays accurate.
-		detectedDeviceCount = -1;
+		// Force the timer to re-scan on its next tick.
+		scannedDevices = null;
 	}
 
 	/** The velocity of a note from the screen when it tells none. */
@@ -382,7 +414,7 @@ public class MidiHandler {
 	private static int nextPortId = 0;
 
 	private class PortReceiver implements Receiver {
-		private final int portChannel; // 0 = all, 1–16
+		private volatile int portChannel; // 0 = all, 1–16
 		/** This port, as a clock source ({@link ClockInput}). */
 		final int id = nextPortId++;
 
