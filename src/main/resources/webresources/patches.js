@@ -668,10 +668,9 @@ class Patches {
 			const show = matching.has(row.item) && (picked.length === 0 || picked.includes(row.type));
 			row.el.hidden = !show;
 			if (!show) continue;
-			// no type picked: a long list, its headers mostly out of sight, so a
-			// row says all its types; else only the one that isn't its header's
-			const other = row.item.types.find((t) => t !== row.type);
-			typeLine(row.el, picked.length === 0 ? row.item.types.join(", ") : other ? `also ${other}` : "");
+			// every row says all its types; while types are picked, the one it
+			// is listed under stands out
+			typeLine(row.el, row.item.types, picked.length === 0 ? null : row.type);
 			shownGroups.add(row.type);
 			if (!banks && !stepped.has(row.item)) {
 				stepped.add(row.item);
@@ -737,7 +736,7 @@ class Patches {
 	 * to save the current sound there. */
 	_browseCell(b, p, at) {
 		if (p) {
-			typeLine(b, p.types.join(", "));
+			typeLine(b, p.types);
 			b.title = `${slotLabel(at.bank, at.slot)} ${p.name}`;
 			b.addEventListener("click", () => {
 				this.loadPatch(p);
@@ -1022,7 +1021,7 @@ class Patches {
 			b.addEventListener("click", () => this._submitSave(null, null, false, at));
 			return;
 		}
-		typeLine(b, typesOf((this.vocab && this.vocab.type) || [], p.tags || []).join(", "));
+		typeLine(b, typesOf((this.vocab && this.vocab.type) || [], p.tags || []));
 		const loadedId = this.saveLoaded && this.saveLoaded.source === "user" ? this.saveLoaded.id : null;
 		b.title = `Replace ${label} “${p.name}” with the current sound`;
 		b.addEventListener("click", () => this._submitSave(p.id, p.name, p.id === loadedId));
@@ -1271,12 +1270,12 @@ function typesOf(vocabTypes, tags) {
 }
 
 /** Writes a row or slot's types in words on a small line under its name
- * (.stack, fader.css), again when they change. No text: the name stands
- * alone. */
-function typeLine(el, text) {
+ * (.stack, fader.css), again when they change, the type `hit` marked. No
+ * types: the name stands alone. */
+function typeLine(el, types, hit = null) {
 	let line = el.querySelector(".types");
 	if (!line) {
-		if (!text) return;
+		if (!types.length) return;
 		const name = el.querySelector(".pname");
 		const stack = document.createElement("span");
 		stack.className = "stack";
@@ -1285,8 +1284,18 @@ function typeLine(el, text) {
 		line.className = "types";
 		stack.append(name, line);
 	}
-	if (line.textContent !== text) line.textContent = text;
-	line.hidden = !text;
+	const key = `${types.join(", ")}|${hit || ""}`;
+	if (line.dataset.key === key) return;
+	line.dataset.key = key;
+	line.textContent = "";
+	types.forEach((t, i) => {
+		if (i) line.append(", ");
+		const word = document.createElement("span");
+		word.textContent = t;
+		if (t === hit) word.className = "hit";
+		line.append(word);
+	});
+	line.hidden = !types.length;
 }
 
 // Tiny HTML-escape; patch names are user-supplied so we can't trust them in

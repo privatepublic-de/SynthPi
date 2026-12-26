@@ -2420,7 +2420,13 @@ body.desk #patchlistwindow[data-view="banks"] {
 .fui .modal .patch-entry .types {
   font-size: 12px;
 }
-.fui .modal .current .types {
+/* the picked type a row is listed under */
+.fui .modal .types .hit {
+  font-weight: bold;
+  color: var(--ink);
+}
+.fui .modal .current .types,
+.fui .modal .current .types .hit {
   color: inherit;
 }
 /* a user patch's delete (patches.js _deleteButton): a square beside the row */
