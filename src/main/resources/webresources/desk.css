@@ -168,6 +168,9 @@ body.fui.desk {
   box-shadow: none;
   border-top: 1px solid var(--line);
 }
+.desk #keyboard[hidden] {
+  display: none; /* the top bar's keyboard button (keyboard.js) */
+}
 
 /* the keys narrow with the window (33 white keys beside the wheels and the
    Pedal) instead of scrolling sideways and cutting off the Pedal */
@@ -223,6 +226,9 @@ body.desk.learnmode #topbar {
   align-self: center;
   flex: 0 0 58px;
   margin: 0 8px 0 0; /* the row has its gaps */
+}
+.desk #keyboard .sw-track {
+  margin: 0;
 }
 
 /* floating panels: a soft shadow on top of the hard edge (fader.css

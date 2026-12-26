@@ -26,6 +26,9 @@
         <button id="patch-next" class="stepbtn" title="Next patch" aria-label="Next patch"><svg viewBox="0 0 24 24"><path d="M9 5 L16 12 L9 19"/></svg></button>
       </div>
       <button id="btn-learn" class="textbtn" title="Hover a control, then move a MIDI controller">MIDI Learn</button>
+      <button id="btn-keys" class="iconbtn" title="Keyboard" aria-label="Keyboard" aria-pressed="true">
+        <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 13v6M15 13v6"/><rect x="7.5" y="5" width="3" height="8" rx="0.5" fill="currentColor"/><rect x="13.5" y="5" width="3" height="8" rx="0.5" fill="currentColor"/></svg>
+      </button>
       <button id="btn-panic" class="iconbtn panicbtn" title="Panic: silence all notes" aria-label="Panic">
         <svg viewBox="0 0 24 24"><defs><mask id="panic-note"><rect width="24" height="24" fill="#fff"/><ellipse cx="10.3" cy="15.6" rx="2.5" ry="2" fill="#000"/><path d="M12.7 15.4V6.6c1.3 1 3 1.7 3.6 3.2" fill="none" stroke="#000" stroke-width="2"/></mask></defs><path class="fill" mask="url(#panic-note)" d="M8.3 1.5H15.7L22.5 8.3V15.7L15.7 22.5H8.3L1.5 15.7V8.3Z"/></svg>
       </button>
@@ -51,7 +54,8 @@
     </div>
 
     <!-- Bottom: pitch/mod wheels + 60-key on-screen piano (MIDI 36-95) +
-         sustain pedal toggle. keyboard.js wires note play, computer-
+         sustain pedal toggle, shown and hidden by #btn-keys.
+         keyboard.js wires note play, computer-
          keyboard MIDI input, and the visual pressed state. -->
     <div id="keyboard" class="row cat0">
       <div class="tf wheel cat4" data-osc="/play/mod/pitchbend" data-label="Bend" data-bipolar data-push-return></div>

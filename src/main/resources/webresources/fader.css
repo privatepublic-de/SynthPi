@@ -1290,9 +1290,12 @@ body:not(.same-engine) .both {
   color: var(--on-color, var(--on-fill));
 }
 /* switches in a column (layout-render switches()): the name on top like a
-   fader's, under it a rounded frame with a pill in it: left and grey = off,
-   right and in colour = on. One width, however wide the column. No
-   transition (Pi repaints cost audio). Under a select's options they sit at
+   fader's, under it a slide switch, the large form of the lamps on a display:
+   off an outline with a grey knob at the left, on filled with the colour, the
+   knob at the right. No word in it: the narrowest columns (23 px on a small
+   desktop pane) have no room for one. One shape everywhere, 9:5, which only
+   a very narrow column scales down, never squeezes. The whole field is the
+   button, 28 px high under the name. No transition (Pi repaints cost audio). Under a select's options they sit at
    the column's foot; one that switches the whole module (.lead: the
    filter's On) heads the column, over the label. */
 .fui .switches {
@@ -1328,44 +1331,40 @@ body:not(.same-engine) .both {
 }
 .sw-track {
   position: relative;
+  flex: none;
   align-self: center;
   box-sizing: border-box;
-  width: min(58px, 100%);
-  height: 28px;
-  border: 1.5px solid var(--unlit);
-  border-radius: 14px;
+  width: min(36px, calc(100% + 2px)); /* a little into the column's padding */
+  aspect-ratio: 9 / 5;
+  margin: 1px 0 7px; /* nearer to its own name than to the next */
+  border: 1.5px solid var(--ink-off);
+  border-radius: 10px;
   background: var(--well);
 }
 .sw-track::after {
-  content: "Off";
+  content: "";
   position: absolute;
   top: 2.5px;
   bottom: 2.5px;
   left: 2.5px;
-  width: 58%;
-  border-radius: 10px;
-  background: var(--unlit);
-  color: var(--ink);
-  font-size: 12px;
-  line-height: 20px;
-  text-align: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--ink-off);
 }
 .ns-hold.on .sw-track,
 .toggle.sw.selected .sw-track {
   border-color: var(--color);
-  background: color-mix(in srgb, var(--color) 32%, var(--well));
+  background: var(--color);
 }
 .ns-hold.on .sw-track::after,
 .toggle.sw.selected .sw-track::after {
-  content: "On";
   left: auto;
   right: 2.5px;
-  background: var(--color);
-  color: var(--on-fill);
+  background: var(--on-color, var(--on-fill));
 }
 /* the note strip open: the page is a quarter shorter and option lists lose
-   the most. Switches under one take a single line, the name beside a small
-   pill without its word (both words don't fit the column); the options sit
+   the most. Switches under one take a single line, the name beside a
+   smaller switch; the options sit
    closer, and the FX page, two modules high, gets lower headers. */
 body.notestrip-open .col.select {
   gap: 2px;
@@ -1388,14 +1387,8 @@ body.notestrip-open .col.select > .switches:not(.lead) .sw-name {
   letter-spacing: -0.3px;
 }
 body.notestrip-open .col.select > .switches:not(.lead) .sw-track {
-  flex: 0 0 26px;
-  height: 16px;
-}
-body.notestrip-open .col.select > .switches:not(.lead) .sw-track::after {
-  content: "";
-  top: 2px;
-  bottom: 2px;
-  width: 10px;
+  width: 27px;
+  margin: 0;
 }
 body.notestrip-open .page[data-page="fx"] .mod {
   --head: 30px;
@@ -3377,8 +3370,8 @@ body.desk #settingswindow {
   border-radius: 6px;
 }
 
-/* on / off: a slide switch like those in the columns, at the column's right
-   edge; the box itself is hidden in the row's label (the whole row toggles) */
+/* on / off: a slide switch at the column's right edge, large enough to say
+   On or Off, unlike those in the pages' columns; the box itself is hidden in the row's label (the whole row toggles) */
 #settingswindow .settings-form :is(.setting-row, .midi-port-row) input.sw-input {
   position: absolute;
   width: 1px;
@@ -3391,15 +3384,23 @@ body.desk #settingswindow {
   justify-self: end;
   width: 72px;
   height: 36px;
+  margin: 0;
+  border-color: var(--unlit);
   border-radius: 18px;
 }
 #settingswindow .settings-form :is(.setting-row, .midi-port-row) .sw-track::after {
+  content: "Off";
   top: 3px;
   bottom: 3px;
   left: 3px;
+  width: 58%;
+  aspect-ratio: auto;
   border-radius: 14px;
+  background: var(--unlit);
+  color: var(--ink);
   font-size: 15px;
   line-height: 27px;
+  text-align: center;
 }
 #settingswindow .settings-form input.sw-input:checked + .sw-track {
   border-color: var(--color);
@@ -4077,8 +4078,7 @@ body.desk #limiter > i {
 .mod.has-under > .under {
   grid-row: 3;
 }
-/* the note strip open: the graph is ~90 px high, so its switches sit
-   closer and their pills are a little lower */
+/* the note strip open: the graph is ~90 px high, so its switches sit closer */
 body.notestrip-open .mod.has-under > .stack .switches {
   gap: 2px;
 }
@@ -4086,7 +4086,7 @@ body.notestrip-open .mod.has-under > .stack .sw {
   gap: 1px;
 }
 body.notestrip-open .mod.has-under > .stack .sw-track {
-  height: 24px;
+  margin-bottom: 3px;
 }
 /* a filter and its envelope: the pad and the graph in one row, equally high,
    over one row of half-height faders; Type beside both. The faders' caps
@@ -4900,7 +4900,7 @@ body.connecting #warmup {
   background: transparent;
 }
 #notestrip .ns-hold > .sw-track {
-  width: 52px;
+  margin: 0;
 }
 .ns-bend {
   flex: 0 0 48px;

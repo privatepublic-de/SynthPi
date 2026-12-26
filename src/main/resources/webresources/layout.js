@@ -70,8 +70,7 @@
 //             kept out of the header (LFO Sync and Retrig under Shape, the
 //             OSC 2 Key Follow under Wave)
 //   lead      select only: as foot, but at the top of the column, over the
-//             label: a switch for the whole module (the filter's On;
-//             bare: no name over it)
+//             label: a switch for the whole module (the filter's On)
 //   stack     items: [{ path, label, tip, idleOn }]: switches in a
 //             column (Mono, the Turing clock's Sync and Per Note)
 //   routing   options (path, like a select) in a row over the drawing of
@@ -555,7 +554,7 @@ export const PAGES = [
 				controls: [
 					{
 						kind: "select", path: "/filter/{n}/type", label: "Type", options: FILTER_TYPES, col: 1,
-						lead: [{ path: "/filter/{n}/enable", label: "On", bare: true }],
+						lead: [{ path: "/filter/{n}/enable", label: "On" }],
 					},
 					{
 						kind: "pad", col: "2 / span 5", type: "/filter/{n}/type",

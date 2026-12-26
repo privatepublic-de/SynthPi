@@ -16,7 +16,7 @@ import { isDepth, depthText, depthLabel, curvedText } from "./matrix.js";
 import { ENGINES_SHOWN, ENGINE_PATHS, engineOf, modeKeyOf } from "./layout.js";
 import { buildFaderPages, buildDeskPanes } from "./layout-render.js";
 import { initLearn } from "./learn.js";
-import { initKeyboard } from "./keyboard.js";
+import { initKeyboard, keyboardShown } from "./keyboard.js";
 import { isKiosk, startActivityPing } from "./kiosk.js";
 import { initSamples } from "./samples.js";
 import { initGrainView } from "./grainview.js";
@@ -41,6 +41,7 @@ const DESK_PANES_KEY = "synthpi.desk.panes"; // one or two panes: their pages
 const DESK_LAST_KEY = "synthpi.desk.last"; // three or more: the last pane's page
 // window height from which the desktop stacks two rows of panes
 const DESK_TWO_ROWS_H = 940;
+const DESK_KEYBOARD_H = 112; // what the keyboard row takes of it; hidden, two rows fit that much sooner
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 // Fader detents, in px of finger travel. The touch panel reports a last move
@@ -1049,12 +1050,13 @@ function initTabs(isDesk) {
 	let timer = 0;
 	window.addEventListener("resize", () => {
 		clearTimeout(timer);
-		timer = setTimeout(() => {
-			layout();
-			fitLabels(); // the columns changed, also with the same panes
-		}, 150);
+		timer = setTimeout(relayout, 150);
 	});
-	return { get panes() { return panes; }, get fixed() { return isFixed(); }, show };
+	const relayout = () => {
+		layout();
+		fitLabels(); // the columns changed, also with the same panes
+	};
+	return { get panes() { return panes; }, get fixed() { return isFixed(); }, show, relayout };
 }
 
 /** A fader's name too wide for its column (the Pi's font runs wider, a
@@ -1103,7 +1105,7 @@ function deskGrid() {
 	const w = window.innerWidth;
 	const h = window.innerHeight;
 	const cols = w < 1180 ? 1 : w < 2100 ? 2 : 3;
-	const rows = cols > 1 && h >= DESK_TWO_ROWS_H ? 2 : 1;
+	const rows = cols > 1 && h >= DESK_TWO_ROWS_H - (keyboardShown() ? 0 : DESK_KEYBOARD_H) ? 2 : 1;
 	return { cols, rows };
 }
 
@@ -1537,7 +1539,7 @@ document.addEventListener("DOMContentLoaded", () => {
 	initModView();
 	if (isDesk) {
 		initLearn();
-		initKeyboard();
+		initKeyboard(tabs.relayout);
 	} else {
 		initNoteStrip();
 	}

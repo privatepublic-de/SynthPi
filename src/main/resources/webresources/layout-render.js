@@ -167,12 +167,10 @@ function control(ctl, n) {
 }
 
 /** switches in a column (over or under a select's options, a stack): the
- * name over a rounded frame with a pill in it that says On or Off */
+ * name over a slide switch */
 function switches(items, n, cls = "") {
 	return `<div class="switches${cls ? ` ${cls}` : ""}">${items
-		.map((it) => `<div${attrs([["class", "toggle sw"], ...switchAttrs(it, n), ["aria-label", it.label]])}>${
-			it.bare ? "" : `<span class="sw-name">${esc(it.label)}</span>`
-		}<span class="sw-track"></span></div>`)
+		.map((it) => `<div${attrs([["class", "toggle sw"], ...switchAttrs(it, n), ["aria-label", it.label]])}><span class="sw-name">${esc(it.label)}</span><span class="sw-track"></span></div>`)
 		.join("")}</div>`;
 }
 

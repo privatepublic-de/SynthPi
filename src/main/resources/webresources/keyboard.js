@@ -2,11 +2,21 @@
 // All three are entry points for note play; group them in one module
 // since they share the /play/note/<n>=<velocity>|0 protocol. The Mod wheel
 // stays where it is left (a mouse cannot hold it while playing a key).
+// The top bar's keyboard button hides the row (kept per browser); the
+// computer keyboard plays on without it.
 
 import { socket } from "./socket.js";
 import { velocityAt } from "./velocity.js";
 
 const FIRST_NOTE = 36;
+const HIDDEN_KEY = "synthpi.desk.keyboard"; // "0" = hidden; its own key, the Pi page's strip has another
+
+/** the row's state for this browser; also the pane grid's (fader.js), which has more room without it */
+let shown = true;
+try {
+	shown = localStorage.getItem(HIDDEN_KEY) !== "0";
+} catch { /* no storage: shown */ }
+export const keyboardShown = () => shown;
 
 // KEYMAP uses KeyboardEvent.code (layout-independent — refers to the
 // physical US-QWERTY position), so a German-layout user pressing the
@@ -25,9 +35,45 @@ const KEYMAP = {
 };
 
 class Keyboard {
-	constructor() {
+	/** onShow: called after the row was shown or hidden (the panes' room changed) */
+	constructor(onShow) {
+		this.root = document.getElementById("keyboard");
+		this.releases = []; // per key: lets go of it if this page holds it
 		this._wireOnScreenKeys();
 		this._wireComputerKeyboard();
+		this._wireButton(onShow);
+	}
+
+	/** The top bar's button. On the click, not the press: the page moves. */
+	_wireButton(onShow) {
+		const button = document.getElementById("btn-keys");
+		// a Wheel or Pedal set here goes back when the row is hidden, or it would
+		// colour every sound unseen; one only the MIDI controller moved stays
+		const used = new Set();
+		this.root.querySelectorAll('[data-osc="/play/mod/wheel"], [data-osc="/play/sustain"]').forEach((el) => {
+			for (const type of ["pointerdown", "wheel", "keydown"]) {
+				el.addEventListener(type, () => used.add(el.dataset.osc), { capture: true, passive: true });
+			}
+		});
+		const render = () => {
+			this.root.hidden = !shown;
+			button.classList.toggle("on", shown);
+			button.setAttribute("aria-pressed", String(shown));
+		};
+		render();
+		button.addEventListener("click", () => {
+			shown = !shown;
+			try {
+				localStorage.setItem(HIDDEN_KEY, shown ? "1" : "0");
+			} catch { /* kept for this page only */ }
+			if (!shown) {
+				this.releases.forEach((release) => release());
+				for (const path of used) if (socket.value(path) > 0) socket.send(path, 0);
+				used.clear();
+			}
+			render();
+			onShow();
+		});
 	}
 
 	/**
@@ -56,6 +102,7 @@ class Keyboard {
 				socket.send(path, 0);
 			};
 
+			this.releases.push(release);
 			el.addEventListener("mousedown", (e) => press(e.clientY));
 			el.addEventListener("mouseup", release);
 			el.addEventListener("mouseleave", release);
@@ -160,6 +207,6 @@ class Keyboard {
 	}
 }
 
-export function initKeyboard() {
-	return new Keyboard();
+export function initKeyboard(onShow) {
+	return new Keyboard(onShow);
 }
