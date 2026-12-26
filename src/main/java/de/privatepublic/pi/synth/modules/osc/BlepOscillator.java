@@ -128,6 +128,12 @@ public class BlepOscillator extends OscillatorBase implements IPitchBendReceiver
 		subShift = 0f;
 	}
 
+	/** A legato note (mono, a key still held): the new pitch only; the wave,
+	 * its sub and sync run on (started again, the wave jumped: a click). */
+	public void legato(final float frequency, final float velocity) {
+		super.trigger(frequency, velocity);
+	}
+
 	/** OSC 2's sub starts to follow OSC 1's cycles, from where its own
 	 * count left it; until two marks are in, at the played key's pitch. */
 	private void startSubSync(final float pos) {

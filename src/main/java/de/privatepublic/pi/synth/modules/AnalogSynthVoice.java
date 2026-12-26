@@ -287,15 +287,16 @@ public class AnalogSynthVoice {
 	/** what the global pair reads of the last voice rendered */
 	LFO voiceLfo() { return lfo; }
 
-	/** A legato note: FM, Granular and West take the new pitch only
+	/** A legato note: VA, FM, Granular and West take the new pitch only
 	 * (operators, grains and playhead, phases run on), Modal strikes its
 	 * ringing body again at the new pitch, the other engines (and one new to
 	 * this note) are triggered. */
-	private static void legato(final OscillatorBase osc, final OscillatorBase playing, final FmOscillator fm,
+	private static void legato(final OscillatorBase osc, final OscillatorBase playing, final BlepOscillator va, final FmOscillator fm,
 			final GranularOscillator gran, final WestOscillator west, final ModalOscillator modal,
 			final float frequency, final float velocity) {
 		osc.glideFrom = AnalogSynth.lastTriggeredFrequency; // every engine glides from the note before
-		if (osc == fm && osc == playing) fm.legato(frequency, velocity);
+		if (osc == va && osc == playing) va.legato(frequency, velocity);
+		else if (osc == fm && osc == playing) fm.legato(frequency, velocity);
 		else if (osc == gran && osc == playing) gran.legato(frequency, velocity);
 		else if (osc == west && osc == playing) west.legato(frequency, velocity);
 		else if (osc == modal && osc == playing) modal.legato(frequency, velocity);
@@ -786,8 +787,8 @@ public class AnalogSynthVoice {
 		final OscillatorBase osc1 = osc1(P.VAL_OSC1_MODE);
 		final OscillatorBase osc2 = osc2(P.VAL_OSC2_MODE);
 		osc1.startPhase = osc2.startPhase = uniPhase;
-		legato(osc1, playing1, osc1_fm, osc1_gran, osc1_west, osc1_modal, frequency, velocity);
-		legato(osc2, playing2, osc2_fm, osc2_gran, osc2_west, osc2_modal, frequency, velocity);
+		legato(osc1, playing1, osc1_blep, osc1_fm, osc1_gran, osc1_west, osc1_modal, frequency, velocity);
+		legato(osc2, playing2, osc2_blep, osc2_fm, osc2_gran, osc2_west, osc2_modal, frequency, velocity);
 		playing1 = osc1;
 		playing2 = osc2;
 		followKey(frequency);
