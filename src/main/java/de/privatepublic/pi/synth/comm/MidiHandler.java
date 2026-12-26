@@ -52,8 +52,8 @@ public class MidiHandler {
 		public boolean available; // runtime only, not persisted to disk
 
 		public PortConfig(String key, String name, String vendor, boolean enabled, int channel) {
-			this.key = key;
-			this.name = name;
+			this.key = withoutCard(key);
+			this.name = withoutCard(name);
 			this.vendor = vendor;
 			this.enabled = enabled;
 			this.channel = channel;
@@ -62,7 +62,18 @@ public class MidiHandler {
 		/** Stable key derived from device name + vendor (no unique OS-level ID in JavaSound). */
 		public static String makeKey(MidiDevice.Info info) {
 			String v = info.getVendor() != null ? info.getVendor().trim() : "";
-			return v.isEmpty() ? info.getName() : info.getName() + " [" + v + "]";
+			final String name = withoutCard(info.getName());
+			return v.isEmpty() ? name : name + " [" + v + "]";
+		}
+
+		/**
+		 * A port's name or key without the number of its ALSA card: Linux gives a USB
+		 * keyboard another one from start to start ("Xkey37 [hw:0,0,0]", "[hw:2,0,0]"),
+		 * and it is still the same keyboard. VirMIDI's card is pinned (setup-rtpmidi.sh).
+		 */
+		static String withoutCard(String name) {
+			return name.startsWith("VirMIDI") ? name
+					: ALSA_FIRST.matcher(ALSA_CARD.matcher(name).replaceFirst(" [$1]")).replaceFirst("");
 		}
 
 		/** The entry of a port seen for the first time: on, all channels, unless it is no controller. */
@@ -75,7 +86,8 @@ public class MidiHandler {
 		 * False for ports that would play what no one played on a keyboard: Java's own
 		 * sequencer, the Mac's IAC buses (other programs' MIDI), the VirMIDI ports of the
 		 * Pi's network bridge (setup-rtpmidi.sh switches on the one it feeds) and a
-		 * controller's second port for a DAW, whose buttons and faders send notes too.
+		 * controller's second port for a DAW, whose buttons and faders send notes too;
+		 * and for ALSA's "[default]", a second name of the first card's port.
 		 */
 		private static boolean isController(MidiDevice.Info info) {
 			final String name = info.getName();
@@ -83,9 +95,13 @@ public class MidiHandler {
 			return !name.equals("Real Time Sequencer")
 					&& !vendor.equals("Apple Inc.")
 					&& !name.startsWith("VirMIDI")
+					&& !name.endsWith("[default]")
 					&& !DAW_PORT.matcher(name).find();
 		}
 
+		/** " [hw:card,device,subdevice]", and what is left of it for a card's first port. */
+		private static final Pattern ALSA_CARD = Pattern.compile(" \\[hw:\\d+,(\\d+,\\d+)\\]");
+		private static final Pattern ALSA_FIRST = Pattern.compile(" \\[0,0\\]");
 		private static final Pattern DAW_PORT = Pattern.compile("\\b(DAW|MCU|HUI)\\b", Pattern.CASE_INSENSITIVE);
 	}
 
@@ -144,7 +160,9 @@ public class MidiHandler {
 		s_receiver = new MidiInputFilter();
 
 		for (PortConfig cfg : SAVED_PORT_CONFIGS) {
-			portConfigs.put(cfg.key, cfg);
+			// older files hold a port once per card number it had: on if it was on under any
+			final PortConfig before = portConfigs.get(cfg.key);
+			if (before == null || cfg.enabled && !before.enabled) portConfigs.put(cfg.key, cfg);
 		}
 
 		Timer timer = new Timer("MIDIWatcher", true);
