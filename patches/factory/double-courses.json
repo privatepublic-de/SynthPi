@@ -60,7 +60,7 @@
     {"index": 61, "val": 0.3, "path": "/mod/1/type"},
     {"index": 62, "val": 1.0, "path": "/mod/1/reset"},
     {"index": 65, "val": 0.0, "path": "/fx/chorus/drywet"},
-    {"index": 66, "val": 0.0, "path": "/mod/1/amount"},
+    {"index": 66, "val": 1.0, "path": "/mod/1/amount"},
     {"index": 67, "val": 0.0, "path": "/mod/env/loop"},
     {"index": 68, "val": 0.0, "path": "/filter/1/env/loop"},
     {"index": 69, "val": 0.0, "path": "/filter/2/env/loop"},
