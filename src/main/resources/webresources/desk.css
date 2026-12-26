@@ -39,6 +39,9 @@ body.fui.desk {
   grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)) 62px;
   grid-template-rows: repeat(var(--rows, 1), minmax(0, 1fr));
   max-height: calc(var(--rows, 1) * 720px);
+  /* the top row's line, as between the rows: here and not on the panes, so
+     it runs over the Out strip too and the strip stays level with the pages */
+  border-top: 1px solid var(--line);
 }
 .desk .pane {
   min-width: 0;
