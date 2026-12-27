@@ -76,7 +76,8 @@ echo "== synthpi.local: announced over IPv4 only"
 # again, took its own name for another device's and was synthpi-2.local until
 # the next restart (2026-12-27).
 if [ -f /etc/avahi/avahi-daemon.conf ]; then
-  sed -i -E 's/^#?use-ipv6=.*/use-ipv6=no/' /etc/avahi/avahi-daemon.conf
+  # the second: else it still announces the IPv6 addresses, over IPv4
+  sed -i -E -e 's/^#?use-ipv6=.*/use-ipv6=no/' -e 's/^#?publish-aaaa-on-ipv4=.*/publish-aaaa-on-ipv4=no/' /etc/avahi/avahi-daemon.conf
 fi
 
 echo "== network: NetworkManager keyfiles instead of netplan"
