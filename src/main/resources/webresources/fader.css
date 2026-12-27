@@ -1573,6 +1573,14 @@ body:not([data-unison="on"]) .mod[data-mod="glide"] .unison-only {
   line-height: 15px;
   color: var(--color, var(--ink-dim));
 }
+.drag-bubble .db-zones {
+  font-size: 14px;
+  line-height: 17px;
+  color: var(--ink);
+}
+.drag-bubble .db-zones:empty {
+  display: none;
+}
 .drag-bubble .db-fine[hidden] {
   display: none;
 }
@@ -1687,6 +1695,38 @@ body:not([data-unison="on"]) .mod[data-mod="glide"] .unison-only {
 }
 .tf-cent.c50 {
   width: 44%;
+}
+/* what joins in where on a fader (layout.js zones: Shimmer's intervals): a
+   line at each start, the name in its stretch; too low for names (the note
+   strip open) the lines alone, the drag bubble tells them */
+.tf-zone,
+.tf-zone-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(13px + var(--t) * (100% - 26px));
+  pointer-events: none;
+}
+.tf-zone {
+  height: 1px;
+  background: color-mix(in srgb, var(--color) 60%, transparent);
+}
+.tf-zone-name {
+  transform: translateY(50%);
+  font-size: 10.5px;
+  line-height: 12px;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--ink);
+  /* gone while the cap touches it: a name cut in half reads worse than none
+     (13 px of cap, 4 of letters; the factor makes it all or nothing) */
+  overflow: hidden;
+  max-height: clamp(0px, (max(var(--v, 0) - var(--t), var(--t) - var(--v, 0)) * (100cqh - 26px) - 17px) * 1000, 12px);
+}
+@container (max-height: 120px) {
+  .tf-zone-name {
+    display: none;
+  }
 }
 /* a glyph fader's cap (Granular's Window, the Sub's Wave): the value's shape */
 .tf-cap svg {

@@ -58,6 +58,9 @@
 //             (Formant does nothing at Focus 0); it still works;
 //             idleWhenOn: dimmed while it is on instead (the Turing Rate
 //             with Key)
+//   zones     fader, bipolar: [[name, from], ...] what joins in where, upwards
+//             (Frost's Shimmer, its intervals: FrostReverb.interval): lines
+//             and names on the track, in the drag bubble all that play
 //   row       2: a second row of controls under the first
 //   title     a module's caption; an array: one per column (a side
 //             module whose two columns do different jobs)
@@ -666,7 +669,8 @@ export const PAGES = [
 					{ kind: "fader", path: "/fx/reverb/width", label: "Width", col: 5 },
 					// one place, two controls: Frost comes late by itself
 					{ kind: "fader", path: "/fx/reverb/predelay", label: "Pre-delay", only: "room", col: 6 },
-					{ kind: "fader", path: "/fx/reverb/shimmer", label: "Shimmer", bipolar: true, serverLabel: true, only: "frost", col: 6 },
+					{ kind: "fader", path: "/fx/reverb/shimmer", label: "Shimmer", bipolar: true, serverLabel: true, only: "frost", col: 6,
+						zones: [["Oct ↓", 0], ["Oct", 0.5], ["5th", 0.625], ["7th", 0.75], ["9th", 0.875]] },
 				],
 			},
 		],

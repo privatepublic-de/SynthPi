@@ -138,8 +138,8 @@ const dragBubble = {
 			this.el = document.createElement("div");
 			this.el.className = "drag-bubble";
 			this.el.setAttribute("aria-hidden", "true");
-			this.el.innerHTML = '<span class="db-name"></span><span class="db-value"></span><span class="db-fine" hidden></span>';
-			[this.name, this.value, this.fineEl] = this.el.children;
+			this.el.innerHTML = '<span class="db-name"></span><span class="db-value"></span><span class="db-zones"></span><span class="db-fine" hidden></span>';
+			[this.name, this.value, this.zonesEl, this.fineEl] = this.el.children;
 			document.body.appendChild(this.el);
 		}
 		// the page's colour (--color is set on the page, the bubble is on the body)
@@ -147,6 +147,7 @@ const dragBubble = {
 		this.name.textContent = fader.labelEl.textContent;
 		this.keep = null;
 		this.text(fader.capValue());
+		this.zones(fader.zoneText());
 		this.fine("");
 		this.el.hidden = false;
 		this.move(e);
@@ -157,6 +158,10 @@ const dragBubble = {
 		this.value.textContent = t;
 		// a wider text grows over the fine scale: place it again
 		if (this.keep) this.move(this.at, this.keep);
+	},
+	/** what plays at the value (zones), under it; a fader with zones keeps the line */
+	zones(t) {
+		if (this.zonesEl.textContent !== t) this.zonesEl.textContent = t;
 	},
 	/** the fine control's speed ("×¼"), "" at full speed */
 	fine(t) {
@@ -471,6 +476,15 @@ class TouchFader {
 			}
 			this.cap.insertAdjacentHTML("beforebegin", marks);
 		}
+		// what joins in where (layout.js zones): a line at each start, its name
+		// in the middle of its stretch, by the cap's centre
+		this.zones = (el.dataset.zones?.split(",") ?? []).map((z) => ({ name: z.split(":")[0], from: Number(z.split(":")[1]) }));
+		this.cap.insertAdjacentHTML("beforebegin", this.zones
+			.map(({ name, from }, i) => {
+				const to = this.zones[i + 1]?.from ?? 1;
+				return `${from > 0 ? `<span class="tf-zone" style="--t:${from}"></span>` : ""}<span class="tf-zone-name" style="--t:${(from + to) / 2}">${name}</span>`;
+			})
+			.join(""));
 		// a ghost fader's reason, shown in its emptied track while inactive (fader.css)
 		if (el.dataset.why) {
 			const why = document.createElement("span");
@@ -545,6 +559,15 @@ class TouchFader {
 	capValue() {
 		if (this.bipolar && !this.serverLabel && isDepth(this.path)) return this.capText; // "+50 %"
 		return this.serverLabel && this.capText !== undefined ? this.capText : this.cap.textContent;
+	}
+
+	/** the names of all that play at its value (zones), "" without: right of
+	 * the centre each one joins the ones before, left of it there is one */
+	zoneText() {
+		const p = Math.round((this.value - 0.5) * 200);
+		if (!this.zones.length || p === 0) return "";
+		if (p < 0) return this.zones[0].name;
+		return this.zones.filter((z) => z.from >= 0.5 && (this.value > z.from)).map((z) => z.name).join(" · ");
 	}
 
 	setLabel(text) {
@@ -928,8 +951,12 @@ class TouchFader {
 	}
 
 	_valueText() {
-		this.el.setAttribute("aria-valuetext", this.capValue());
-		if (this.bubble) dragBubble.text(this.capValue());
+		const zones = this.zoneText();
+		this.el.setAttribute("aria-valuetext", this.capValue() + (zones && `, ${zones}`));
+		if (this.bubble) {
+			dragBubble.text(this.capValue());
+			dragBubble.zones(zones);
+		}
 	}
 }
 
