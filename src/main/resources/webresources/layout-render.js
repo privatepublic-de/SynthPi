@@ -43,6 +43,7 @@ function attrs(pairs) {
 function common(ctl, base, n) {
 	const cls = [base];
 	if (ctl.ghost) cls.push(GHOST_CLASS[ctl.ghost]);
+	if (ctl.only) cls.push(`only-${ctl.only}`); // shares its place with another
 	if (ctl.row === 2) cls.push("r2"); // second row of controls in its module
 	if (ctl.tall) cls.push("tall"); // both rows
 	if (ctl.under) cls.push("under"); // a short fader under the column's switches
@@ -170,9 +171,13 @@ function control(ctl, n) {
  * name over a slide switch */
 function switches(items, n, cls = "") {
 	return `<div class="switches${cls ? ` ${cls}` : ""}">${items
-		.map((it) => `<div${attrs([["class", "toggle sw"], ...switchAttrs(it, n), ["aria-label", it.label]])}><span class="sw-name">${esc(it.label)}</span><span class="sw-track"></span></div>`)
+		.map((it) => `<div${attrs([["class", `toggle sw${it.only ? ` only-${it.only}` : ""}`], ...switchAttrs(it, n), ["aria-label", it.label]])}>${switchName(it, n)}<span class="sw-track"></span></div>`)
 		.join("")}</div>`;
 }
+
+/** a switch's name; of a matrix target the pill that opens its routings (as a pad's axis names) */
+const switchName = (it, n) =>
+	it.mod === undefined ? `<span class="sw-name">${esc(it.label)}</span>` : `<span${attrs([["class", "sw-name"], ["data-mtx", mtxCol(it.mod, n)]])}><b>${esc(it.label)}</b></span>`;
 
 /** switches on a display (the envelope graph's corner) or in a header: lamp
  * chips in one dark well; extra = attributes of the well (an instance's data-sub) */

@@ -91,6 +91,29 @@ public class P {
 		}
 	}
 
+	/** The reverb's Type ({@link #REVERB_TYPE}): 0, ½, 1. Frost came between
+	 * the two there were, so stored patches kept their values. */
+	public static enum ReverbType {
+		ROOM("Room"), FROST("Frost"), PLATE("Plate");
+		private final String label;
+		ReverbType(String label) {
+			this.label = label;
+		}
+		@Override
+		public String toString() {
+			return label;
+		}
+		private static final ReverbType[] ALL = values();
+		/** the type a stored value selects */
+		public static ReverbType of(final float val) {
+			return ALL[Math.max(0, Math.min(ALL.length - 1, Math.round(val * (ALL.length - 1))))];
+		}
+		/** the stored value of this type */
+		public float value() {
+			return ordinal() / (float) (ALL.length - 1);
+		}
+	}
+
 	/** The Chorus's Type ({@link #CHORUS_TYPE}), stored as ordinal / 2 since patch format 21. */
 	public static enum ChorusType {
 		SWEEP("Sweep"), ENSEMBLE("Ensemble"), FLANGER("Flanger");
@@ -335,7 +358,7 @@ public class P {
 	public static final int SLOT2_DEPTH = 398;
 
 	/** Number of available parameters */
-	public static final int PARAM_STORE_SIZE = 485;
+	public static final int PARAM_STORE_SIZE = 487;
 	
 	/** float value of parameter (0 - 1) */
 	public static final float[] VAL = new float[PARAM_STORE_SIZE];
@@ -435,6 +458,8 @@ public class P {
 	
 	public static FilterType[] VAL_FILTER_TYPE_FOR = new FilterType[] {FilterType.LOWPASS, FilterType.ALLPASS};
 	public static FilterRouting VAL_FILTER_ROUTING = FilterRouting.SERIAL;
+	/** The reverb's Type, decoded from {@link #REVERB_TYPE}. */
+	public static ReverbType VAL_REVERB_TYPE = ReverbType.ROOM;
 	/** The Chorus's Type, decoded from {@link #CHORUS_TYPE}. */
 	public static ChorusType VAL_CHORUS_TYPE = ChorusType.SWEEP;
 	/** Each oscillator's engine (OSC_MODE, OSC2_MODE). */
@@ -1008,7 +1033,8 @@ public class P {
 	public static final int FM_DECAY_V19 = 336;
 	/** Key scaling of OSC 1's index (OSC 2's: FM2_KEY) */
 	public static final int FM1_KEY = 337;
-	/** Reverb type: 0 Room (Freeverb), on = Plate (PlateReverb, Mutable
+	/** Reverb type ({@link ReverbType}): 0 Room (Freeverb), ½ Frost
+	 * (FrostReverb, spectral snippets), 1 Plate (PlateReverb, Mutable
 	 * Instruments Elements' plate); 0 keeps older patches unchanged. */
 	public static final int REVERB_TYPE = 338;
 	/** OSC 2's engine, as OSC_MODE (values: {@link #modeValue}) */
@@ -1183,6 +1209,11 @@ public class P {
 	public static final int GRAN2_SOURCE = 482;
 	public static final int GRAN2_FEEDBACK = 483;
 	public static final int GRAN2_REVERSE = 484;
+	/** Frost's Shimmer (the reverb Type; bipolar, ½ = off): snippets an octave
+	 * up, then a fifth, a seventh, a ninth above that; to the left an octave
+	 * down. Its Freeze: on from FrostReverb.FREEZE_AT, by its switch or a slot. */
+	public static final int REVERB_SHIMMER = 485;
+	public static final int REVERB_FREEZE = 486;
 	/** the outermost unison voices at full Detune, in cents either way */
 	private static final float UNISON_CENTS = 50f;
 
@@ -1504,6 +1535,8 @@ public class P {
 		OSC_PATH[LPG_COLOR] = "/amp/lpg/color";
 		OSC_PATH[AMP_ENV_STRIKE] = "/amp/env/strike";
 		OSC_PATH[REVERB_TYPE] = "/fx/reverb/type";
+		OSC_PATH[REVERB_SHIMMER] = "/fx/reverb/shimmer";
+		OSC_PATH[REVERB_FREEZE] = "/fx/reverb/freeze";
 		OSC_PATH[GRAN1_POSITION] = "/osc/1/gran/position";
 		OSC_PATH[GRAN2_POSITION] = "/osc/2/gran/position";
 		OSC_PATH[GRAN1_WIDTH] = "/osc/1/gran/width";
@@ -1780,6 +1813,7 @@ public class P {
 			d[REVERB_SIZE] = .5f;
 			d[REVERB_DAMP] = .55f;
 			d[REVERB_WIDTH] = 1f;
+			d[REVERB_SHIMMER] = .5f;
 			d[CHORUS_RATE] = .5f;
 			d[CHORUS_MOD_DEPTH] = .5f;
 			d[CHORUS_FEEDBACK] = .5f;
@@ -2252,6 +2286,9 @@ public class P {
 		case CHORUS_TYPE:
 			VAL_CHORUS_TYPE = ChorusType.of(val);
 			break;
+		case REVERB_TYPE:
+			VAL_REVERB_TYPE = ReverbType.of(val);
+			break;
 		case OSC_MODE:
 			VAL_OSC1_MODE = selectedOscillatorMode(val);
 			break;
@@ -2263,7 +2300,7 @@ public class P {
 		case REVERB_DAMP:
 		case REVERB_WIDTH:
 		case REVERB_PREDELAY:
-			// notify the reverb objects (both: switching the type needs no update)
+			// notify the reverb objects (Room and Plate: Frost reads its own; switching the type needs no update)
 			if (reverbObject!=null) {
 				reverbObject.updateSettings();
 			}

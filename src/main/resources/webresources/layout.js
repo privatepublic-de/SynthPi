@@ -26,6 +26,8 @@
 //             is /mod/env, Env 2 /mod/env/2). A UI may show them side by
 //             side or switch between them (`switch` names that group: the
 //             tabs switch the modules of that group only).
+//   only      "frost" | "room": shown while the reverb's Type is Frost / is not,
+//             two controls sharing one place
 //   ghost     "split" | "digital" | "flanger" | "lpg": shown but inactive
 //             unless filter routing is Parallel or Per OSC (serial
 //             routing is mono: no filter mix, no spread) / the delay is digital
@@ -180,7 +182,7 @@ export const MT = {
 	ENV_AMOUNT1: 17, ENV_AMOUNT2: 18, DRIVE1: 19, DRIVE2: 20, FILTER_MIX: 21, SPREAD: 22, COLOR: 23, RESPONSE: 24,
 	ENV1_TIME: 25, ENV2_TIME: 26, OSC1_LEVEL: 28, OSC2_LEVEL: 29,
 	DELAY_FEEDBACK: 897, DELAY_MIX: 898, CHORUS_MIX: 899, CHORUS_RATE: 900, CHORUS_DEPTH: 901, CHORUS_FEEDBACK: 902,
-	REVERB_AMOUNT: 903, OVERDRIVE: 904, OUT_VOLUME: 905, TURING_RATE: 906, TURING_CHANCE: 907, TURING_JITTER: 908,
+	REVERB_AMOUNT: 903, OVERDRIVE: 904, OUT_VOLUME: 905, TURING_RATE: 906, TURING_CHANCE: 907, TURING_JITTER: 908, REVERB_FREEZE: 909,
 };
 /** the code of oscillator n's (1, 2) control k of engine key: 128 + 32 · engine + k for
  * OSC 1, from 512 for OSC 2 (k: ModMatrix K_*, each engine's targets in order) */
@@ -656,12 +658,15 @@ export const PAGES = [
 				// its type first, like the chorus's and the delay's
 				id: "reverb", title: "Reverb", span: 6, piRow: 2, piCol: "6 / span 6",
 				controls: [
-					{ kind: "select", path: "/fx/reverb/type", label: "Type", options: ["Room", "Plate"], col: 1 },
+					{ kind: "select", path: "/fx/reverb/type", label: "Type", options: ["Room", "Frost", "Plate"], col: 1,
+						foot: [{ path: "/fx/reverb/freeze", label: "Freeze", only: "frost", mod: MT.REVERB_FREEZE, tip: "Frost stops listening and plays on with what it holds" }] },
 					{ kind: "fader", path: "/fx/reverb/oneknob", label: "Amount", col: 2, mod: MT.REVERB_AMOUNT },
-					{ kind: "fader", path: "/fx/reverb/size", label: "Size", col: 3 },
+					{ kind: "fader", path: "/fx/reverb/size", label: "Size", nameBy: { path: "/fx/reverb/type", names: ["Size", "Memory", "Size"] }, col: 3 },
 					{ kind: "fader", path: "/fx/reverb/damp", label: "Damping", col: 4 },
 					{ kind: "fader", path: "/fx/reverb/width", label: "Width", col: 5 },
-					{ kind: "fader", path: "/fx/reverb/predelay", label: "Pre-delay", col: 6 },
+					// one place, two controls: Frost comes late by itself
+					{ kind: "fader", path: "/fx/reverb/predelay", label: "Pre-delay", only: "room", col: 6 },
+					{ kind: "fader", path: "/fx/reverb/shimmer", label: "Shimmer", bipolar: true, serverLabel: true, only: "frost", col: 6 },
 				],
 			},
 		],

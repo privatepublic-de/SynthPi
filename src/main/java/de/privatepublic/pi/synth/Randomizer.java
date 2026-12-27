@@ -48,6 +48,8 @@ public class Randomizer {
 	private static Random LEVELLING = new Random();
 	/** The rolls for OSC 1 into OSC 2's FM (fourOperators), a stream of their own like TURNS. */
 	private static Random OPERATORS = new Random();
+	/** Frost instead of the rolled reverb: a stream of its own again */
+	private static Random FROST = new Random();
 	private static volatile String lastArchetype = "";
 
 	/** Offline tools (tools.RandomReport): repeatable rolls from now on. */
@@ -57,6 +59,7 @@ public class Randomizer {
 		TURNS = new Random(seed * 31 + 0x4E56L);
 		LEVELLING = new Random(seed * 31 + 0x4556L);
 		OPERATORS = new Random(seed * 31 + 0x4F50L);
+		FROST = new Random(seed * 31 + 0x4652L);
 	}
 
 	/** The level trim of a roll on other values, for tools.RandomLevels: the cut in dB. */
@@ -540,6 +543,7 @@ public class Randomizer {
 		env1Turns(archetype, osc1, osc2);
 		// and OSC 1 into OSC 2's FM: four operators
 		fourOperators(archetype, osc1, osc2);
+		frost(archetype);
 
 		// all of it together, WILD too: turned down where it would lean on the
 		// limiter (a ringing filter alone adds 30 dB); no draws, never up
@@ -1052,6 +1056,28 @@ public class Randomizer {
 					&& !neutral(ModMatrix.param(s, ModMatrix.F_DEPTH))) return true;
 		}
 		return false;
+	}
+
+	/** Frost in place of the rolled reverb now and then, where the sound leaves
+	 * room for a cloud half a second behind it: a middling Memory and tone,
+	 * every other time with Shimmer. */
+	private static void frost(final Archetype a) {
+		if (P.VAL[P.REVERB_ONE_KNOB] <= 0) return;
+		final float chance = switch (a) {
+			case PAD, DRONE -> .25f;
+			case PLUCK, KEYS -> .12f;
+			case WILD -> .2f;
+			default -> 0; // it blurs what a bass or a lead plays
+		};
+		if (FROST.nextFloat() >= chance) return;
+		P.setDirectly(P.REVERB_TYPE, P.ReverbType.FROST.value());
+		P.setDirectly(P.REVERB_SIZE, .3f + .5f * FROST.nextFloat()); // 0.6 to 5.6 s back
+		P.setDirectly(P.REVERB_DAMP, .3f + .4f * FROST.nextFloat());
+		if (FROST.nextFloat() < .5f) {
+			// mostly octaves up, now and then the higher intervals, seldom down
+			final float r = FROST.nextFloat();
+			P.setDirectly(P.REVERB_SHIMMER, r < .2f ? .15f + .25f * FROST.nextFloat() : r < .8f ? .55f + .12f * FROST.nextFloat() : .7f + .3f * FROST.nextFloat());
+		}
 	}
 
 	/** FM on OSC 2: now and then with OSC 1's signal in its modulator or its

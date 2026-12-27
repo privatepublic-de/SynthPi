@@ -19,6 +19,7 @@ import de.privatepublic.pi.synth.modules.fx.DigitalDelay;
 import de.privatepublic.pi.synth.modules.fx.DistortionExp;
 import de.privatepublic.pi.synth.modules.fx.TapeDelay;
 import de.privatepublic.pi.synth.modules.fx.Freeverb;
+import de.privatepublic.pi.synth.modules.fx.FrostReverb;
 import de.privatepublic.pi.synth.modules.fx.PlateReverb;
 import de.privatepublic.pi.synth.modules.fx.IProcessor;
 import de.privatepublic.pi.synth.modules.fx.Limiter;
@@ -251,7 +252,8 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 	private final IProcessor bassBooster = new BassBooster();
 	private final Freeverb reverb = new Freeverb(P.SAMPLE_RATE_HZ, P.SAMPLE_BUFFER_SIZE);
 	private final PlateReverb plate = newPlate();
-	private boolean plateActive = false;
+	private final FrostReverb frost;
+	private P.ReverbType reverbActive = P.ReverbType.ROOM;
 	// 1.5 ms lookahead (that much latency), so peaks never reach the soft
 	// clip. 1 s release as in MK2: a short release rides low notes' waveforms
 	// and sounds distorted; a long one acts like a gentle compressor on peaks.
@@ -273,15 +275,17 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 
 	/** @param receiveMidi false for a throw-away instance (JIT warm-up) */
 	public AnalogSynth(boolean receiveMidi) {
-		this(receiveMidi, receiveMidi ? P.VOICE_THREADS : 1);
+		this(receiveMidi, receiveMidi ? P.VOICE_THREADS : 1, receiveMidi);
 	}
 
 	/**
 	 * @param receiveMidi false for a throw-away instance (JIT warm-up, offline tools)
 	 * @param voiceThreads 2: half the voices on the worker thread (the live
 	 *        engine and its warm-up, one engine at a time)
+	 * @param background the Frost's hops on a thread of their own (those two again)
 	 */
-	public AnalogSynth(boolean receiveMidi, int voiceThreads) {
+	public AnalogSynth(boolean receiveMidi, int voiceThreads, boolean background) {
+		frost = new FrostReverb(P.SAMPLE_RATE_HZ, P.SAMPLE_BUFFER_SIZE, background);
 		worker = voiceThreads > 1 ? worker() : null;
 		lanes = new float[P.POLYPHONY_MAX][][];
 		for (int i = 0; i < lanes.length; i++) lanes[i] = new float[][] { new float[P.SAMPLE_BUFFER_SIZE], new float[P.SAMPLE_BUFFER_SIZE] };
@@ -487,17 +491,18 @@ public class AnalogSynth implements ISynth, IMidiNoteReceiver {
 		}
 		if (!isClearing(activeDelay)) activeDelay.process(nframes, outputs);
 		stagePeak(4, outputL, outputR, nframes);
-		// Room or Plate (P.REVERB_TYPE); only the selected one runs. On a swap
+		// Room, Frost or Plate (P.REVERB_TYPE); only the selected one runs. On a swap
 		// the newly selected one is emptied, as the delays are, so a tail it
 		// held from before can't come back.
-		final boolean wantPlate = P.IS[P.REVERB_TYPE];
-		if (wantPlate != plateActive) {
-			queueClear(wantPlate ? plate : reverb);
-			plateActive = wantPlate;
+		final P.ReverbType wantReverb = P.VAL_REVERB_TYPE;
+		final Clearable activeReverb = wantReverb == P.ReverbType.PLATE ? plate : wantReverb == P.ReverbType.FROST ? frost : reverb;
+		if (wantReverb != reverbActive) {
+			queueClear(activeReverb);
+			reverbActive = wantReverb;
 		}
-		final Clearable activeReverb = plateActive ? plate : reverb;
 		if (!isClearing(activeReverb)) {
-			if (plateActive) plate.process(nframes, outputs);
+			if (wantReverb == P.ReverbType.PLATE) plate.process(nframes, outputs);
+			else if (wantReverb == P.ReverbType.FROST) frost.process(nframes, outputs);
 			else reverb.process(nframes, outputs);
 		}
 		stagePeak(5, outputL, outputR, nframes);

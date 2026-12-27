@@ -142,15 +142,22 @@ public final class SampleLibrary {
 			load(name);
 			return;
 		}
-		if (loader == null) {
-			loader = Executors.newSingleThreadExecutor(r -> {
-				final Thread t = new Thread(r, "SampleLoader");
-				t.setDaemon(true);
-				t.setPriority(Thread.MIN_PRIORITY);
-				return t;
-			});
-		}
+		startLoader();
 		loader.execute(() -> load(name));
+	}
+
+	/** Starts the loading thread. Before the audio thread (SynthPiAudioClient):
+	 * a thread takes on the scheduling of the one that starts it, and that is
+	 * realtime on the Pi. */
+	public static synchronized void startLoader() {
+		if (loader != null) return;
+		loader = Executors.newSingleThreadExecutor(r -> {
+			final Thread t = new Thread(r, "SampleLoader");
+			t.setDaemon(true);
+			t.setPriority(Thread.MIN_PRIORITY);
+			return t;
+		});
+		loader.execute(() -> { }); // the thread comes with the first job
 	}
 
 	/** The sample name oscillator 1 or 2 asked for last (it may be loading,

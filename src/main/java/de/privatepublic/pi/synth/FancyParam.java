@@ -7,6 +7,7 @@ import de.privatepublic.pi.synth.modules.AnalogSynthVoice;
 import de.privatepublic.pi.synth.modules.fx.MultiModeFilter;
 import de.privatepublic.pi.synth.modules.fx.Chorus;
 import de.privatepublic.pi.synth.modules.fx.Freeverb;
+import de.privatepublic.pi.synth.modules.fx.FrostReverb;
 import de.privatepublic.pi.synth.modules.fx.PlateReverb;
 import de.privatepublic.pi.synth.modules.mod.EnvADSR;
 import de.privatepublic.pi.synth.modules.mod.LFO;
@@ -40,6 +41,8 @@ public class FancyParam {
 		NAME[P.REVERB_WIDTH] = "Reverb Width";
 		NAME[P.REVERB_PREDELAY] = "Reverb Pre-delay";
 		NAME[P.REVERB_TYPE] = "Reverb Type";
+		NAME[P.REVERB_SHIMMER] = "Reverb Shimmer";
+		NAME[P.REVERB_FREEZE] = "Reverb Freeze";
 		NAME[P.DELAY_WET] = "Delay Amount";
 		NAME[P.DELAY_FEEDBACK] = "Delay Feedback";
 		NAME[P.DELAY_RATE] = "Delay Time";
@@ -598,7 +601,11 @@ public class FancyParam {
 		case P.DELAY_SYNC:
 		case P.TURING_SYNC:
 		case P.TURING_KEY:
+		case P.REVERB_FREEZE:
 			result = value>0?"On":"Off";
+			break;
+		case P.REVERB_TYPE:
+			result = P.ReverbType.of(value).toString();
 			break;
 		case P.CHORUS_TYPE:
 			result = P.ChorusType.of(value).toString();
@@ -851,8 +858,12 @@ public class FancyParam {
 			result = FORMAT_INT.format((1-value)*100)+"/"+FORMAT_INT.format(value*100);
 			break;
 		case P.REVERB_SIZE: {
-			// the tail's RT60
-			final float t = P.IS[P.REVERB_TYPE] ? PlateReverb.decaySeconds(value) : Freeverb.decaySeconds(value);
+			// the tail's RT60; Frost: how far back its snippets come from
+			final float t = switch (P.VAL_REVERB_TYPE) {
+				case PLATE -> PlateReverb.decaySeconds(value);
+				case FROST -> FrostReverb.memorySeconds(value);
+				default -> Freeverb.decaySeconds(value);
+			};
 			result = t < 10 ? FORMAT_FLOAT.format(t) + " s" : Math.round(t) + " s";
 			break;
 		}
@@ -871,6 +882,11 @@ public class FancyParam {
 		case P.CHORUS_FEEDBACK: {
 			final int pc = Math.round(Chorus.flangerFeedback(value) * 100);
 			result = pc == 0 ? "0" : (pc > 0 ? "+" : MINUS) + Math.abs(pc);
+			break;
+		}
+		case P.REVERB_SHIMMER: {
+			final int pc = Math.round((value - .5f) * 200);
+			result = pc == 0 ? "Off" : (pc > 0 ? "+" : MINUS) + Math.abs(pc) + " %";
 			break;
 		}
 		case P.REVERB_PREDELAY:

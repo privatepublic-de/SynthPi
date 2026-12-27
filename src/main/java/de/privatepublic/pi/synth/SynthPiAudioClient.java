@@ -1,5 +1,6 @@
 package de.privatepublic.pi.synth;
 
+import de.privatepublic.pi.synth.modules.fx.FrostReverb;
 import de.privatepublic.pi.synth.sample.SampleLibrary;
 import java.lang.management.CompilationMXBean;
 import java.lang.management.ManagementFactory;
@@ -74,6 +75,10 @@ public class SynthPiAudioClient implements AudioClient {
 			server = provider.createServer(config, client);
 		}
 
+		// background threads that would inherit the audio thread's realtime
+		// scheduling (synthpi-rt) if its warm-up started them
+		FrostReverb.startWorker();
+		SampleLibrary.startLoader();
 		Thread runner = new Thread(new Runnable() {
 			public void run() {
 				try {
@@ -206,7 +211,7 @@ public class SynthPiAudioClient implements AudioClient {
 	private void runWarmup() {
 		// as many voice threads as the live engine: the worker's hand-over and
 		// its voices' lanes are compiled here, on the worker the live engine keeps
-		final AnalogSynth warm = new AnalogSynth(false, P.VOICE_THREADS);
+		final AnalogSynth warm = new AnalogSynth(false, P.VOICE_THREADS, true);
 		final FloatBuffer wL = FloatBuffer.allocate(P.SAMPLE_BUFFER_SIZE);
 		final FloatBuffer wR = FloatBuffer.allocate(P.SAMPLE_BUFFER_SIZE);
 		final List<FloatBuffer> buffers = new ArrayList<>(2);
@@ -385,10 +390,10 @@ public class SynthPiAudioClient implements AudioClient {
 				P.setDirectly(P.CHORUS_DEPTH, .5f);
 				P.setDirectly(P.DELAY_WET, .3f);
 				P.setDirectly(P.REVERB_ONE_KNOB, .5f);
-				P.setDirectly(P.REVERB_TYPE, fx);
-				// the three chorus types in turn, not per fx pass: a third pass
+				// the three reverb types and the three chorus types in turn, not per fx pass: a third pass
 				// would make the tours half as long again
 				P.setDirectly(P.CHORUS_TYPE, P.ChorusType.values()[segment % P.ChorusType.values().length].value());
+				P.setDirectly(P.REVERB_TYPE, P.ReverbType.values()[segment / 2 % P.ReverbType.values().length].value());
 				P.setDirectly(P.CHORUS_FEEDBACK, .8f);
 				P.setDirectly(P.DELAY_TYPE, fx);
 				final P.OscillatorMode m1 = mode, m2 = modes[(mode.ordinal() + fx) % modes.length];
@@ -477,7 +482,7 @@ public class SynthPiAudioClient implements AudioClient {
 					: (sl * 5 + segment) % ModMatrix.SOURCES;
 			P.setNow(ModMatrix.param(sl, ModMatrix.F_SOURCE), ModMatrix.value(source));
 			P.setNow(ModMatrix.param(sl, ModMatrix.F_TARGET), ModMatrix.value(global
-					? ModMatrix.T_DELAY_TIME + segment % (ModMatrix.T_TURING_JITTER - ModMatrix.T_DELAY_TIME + 1) : targets.get(sl)));
+					? ModMatrix.T_DELAY_TIME + segment % (ModMatrix.T_GLOBAL_LAST - ModMatrix.T_DELAY_TIME + 1) : targets.get(sl)));
 			P.setNow(ModMatrix.param(sl, ModMatrix.F_DEPTH), (sl + segment) % 2 == 0 ? .64f : .38f);
 			P.setNow(ModMatrix.param(sl, ModMatrix.F_VIA), ModMatrix.value(via));
 			P.setNow(ModMatrix.param(sl, ModMatrix.F_INVERT), (sl + segment) % 3 == 0 ? 1f : 0f);
@@ -1233,6 +1238,7 @@ public class SynthPiAudioClient implements AudioClient {
 			{P.CHORUS_TYPE, P.ChorusType.ENSEMBLE.value(), P.CHORUS_DEPTH, .5f, P.REVERB_ONE_KNOB, .5f, P.REVERB_PREDELAY, .5f},
 			{P.CHORUS_TYPE, P.ChorusType.FLANGER.value(), P.CHORUS_DEPTH, .5f, P.CHORUS_FEEDBACK, .2f},
 			{P.REVERB_TYPE, 1f, P.REVERB_ONE_KNOB, .5f, P.REVERB_PREDELAY, .5f},
+			{P.REVERB_TYPE, P.ReverbType.FROST.value(), P.REVERB_ONE_KNOB, .5f, P.REVERB_SHIMMER, 1f},
 		};
 		final float[] d = P.defaultValues();
 		for (P.OscillatorMode mode : new P.OscillatorMode[] {P.OscillatorMode.BLEP, P.OscillatorMode.WAVETABLE}) {

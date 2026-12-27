@@ -129,6 +129,7 @@ Global sources (the only ones a global target takes): LFO 1, LFO 2, Wheel, Press
 | 904 | FX Drive | knob + Σ, clamp 0..1, then the knob's curves, per buffer | ±1 |
 | 905 | Out Volume | the master: knob + Σ, clamp 0..1, then v⁴, per buffer | ±1 |
 | 906–908 | Turing Rate, Chance, Jitter | knob + Σ, clamp 0..1, per buffer (Rate free only) | ±1 |
+| 909 | Reverb Freeze | switch + Σ ≥ .25 = frozen, read once a hop (171 ms); Type Frost only | ±1 |
 
 Engine targets (k): VA Shape 0 (Width, clamp .05–.95, per sample); Table Wave 0 (5 ms smoothing of wheel and pressure, the rest ramped per chunk); Additive Bright 0, Odd/Even 1, Formant 2, Focus 3, Stretch 4, Comb 5 (per 32-sample block); Exciter Excite 0 (centred, ±1, **at note-on**, from the global LFOs at their knobs, Turing, Wheel, Velocity, Key, Random, Drift), Position 1 (2 ms one-pole); FM Amount 0, Feedback 1 (ramped, LFO 1 / Env 1 per sample); Granular Position 0 (wraps), Width 1 (at grain start); West Timbre 0, Index 1 (ramped). Phase 3, each knob + Σ clamped 0..1 once per chunk: VA Sub 1 (its level; above 0 the sub plays); Additive Shimmer 6 (the partials' ratios recomputed when it moves); Exciter Damping 2 (≤ .97), Decay 3; FM Fine 2 (`VALXC + Σ`, ±100 cents at full depth); Granular Density 2, Movement 3, Spray 4; West Symmetry 2, AM 3 (ramped like Timbre). A slot on another engine's target is idle and plays again when the engine comes back.
 
@@ -270,7 +271,10 @@ Chain: overdrive → bass boost → chorus → delay → reverb → ×volume →
 | `/fx/reverb/damp` | comb damping .4·v: 0 bright, 1 dark. Default .55 | .3–.7 |
 | `/fx/reverb/width` | Freeverb width: 1 full stereo (default, as before format 8), 0 mono tail | |
 | `/fx/reverb/predelay` | 250·v² ms before the tail (0 off, .2 = 10 ms, .5 = 63 ms, 1 = 250 ms); cleared by Panic | .2–.5 |
-| `/fx/reverb/type` | 0 **Room** (Freeverb: 8 parallel combs + 4 allpasses a side; its longest comb flutters at ~30 Hz, the metallic ring), > 0 **Plate** (`PlateReverb`, Mutable Instruments Elements' plate: 4 input allpasses, a modulated figure-eight loop, no comb ring). Same Amount, Width, Pre-delay laws and wet level (±1 dB); Size sets the same RT60 but never below 1.4 s (`PlateReverb.decaySeconds`, the label follows the type); Damping sets the loop low-pass, .97 − .67·v at 32 kHz (0 bright, 1 dark). Pi 3B: Plate 1.8 % of a core, Room 3.5 %. Default 0 (older patches unchanged) | Plate for pads, keys, anything long; Room for short rooms |
+| `/fx/reverb/type` | 0 **Room** (Freeverb: 8 parallel combs + 4 allpasses a side; its longest comb flutters at ~30 Hz, the metallic ring), ½ **Frost** (next rows), 1 **Plate** (`PlateReverb`, Mutable Instruments Elements' plate: 4 input allpasses, a modulated figure-eight loop, no comb ring). Same Amount, Width, Pre-delay laws and wet level (±1 dB); Size sets the same RT60 but never below 1.4 s (`PlateReverb.decaySeconds`, the label follows the type); Damping sets the loop low-pass, .97 − .67·v at 32 kHz (0 bright, 1 dark). Pi 3B: Plate 1.8 % of a core, Room 3.5 %. Default 0 (older patches unchanged) | Plate for pads, keys, anything long; Room for short rooms |
+| Type Frost (`FrostReverb`) | the input's spectra, one per 171 ms, 34 s of them; 17 half-octave bands each play snippets out of it, crossfaded, with random phases. The wet comes .35–.5 s late and has no attacks. Amount as the others; Size is **Memory**: snippets from up to .17·2^(6.3v) s back (.17 s at 0, 1.5 s at .5, 13 s at 1), each .35·2^(5·(.2+.5v)) s long; Damping tilts the tone (.4 − v: neutral at .4, dark above); Width the bands' places; Pre-delay has no effect. Pi 4B: 2 % of a core, on a thread of its own | Memory .3–.8; pads, drones, sparse plucks |
+| `/fx/reverb/shimmer` | bipolar, Frost only. Right: snippets an octave up over the first quarter, then + fifth, minor seventh, ninth above that, one a quarter; left: an octave down. ½ off | .55–.7 |
+| `/fx/reverb/freeze` | Frost only: stops listening, plays on with what the Memory holds. Takes hold 1 s after the sound began, so a patch stored with it on isn't silent | matrix: Wheel at + depth |
 | `/fx/delay/type` | 0 tape, > 0 digital | |
 | `/fx/delay/wet` | wet = v² (format 9 and older: wet = v, migrated as √v); out = in·(1−wet) + delayed·wet. **Line input = L+R** (+6 dB for centred sound). wet 1 = no dry | .39–.55 (wet .15–.3) |
 | `/fx/delay/feedback` | linear VAL. Decays for any fb < 1; 1.0 holds forever. Build-up under sustained input: digital 1/(1−fb), tape 1/(1−fb²) | .25–.5 |
@@ -775,3 +779,5 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 479 | `/osc/1/gran/even` | GRAN1_EVEN | 0 |
 | 480 | `/osc/2/gran/even` | GRAN2_EVEN | 0 |
 | 481 | `/osc/2/fm/osc1` | FM2_OSC1 | 0.5 |
+| 485 | `/fx/reverb/shimmer` | REVERB_SHIMMER | 0.5 |
+| 486 | `/fx/reverb/freeze` | REVERB_FREEZE | 0 |

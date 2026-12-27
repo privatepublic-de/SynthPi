@@ -1470,6 +1470,9 @@ function wireGhosts() {
 	socket.onParam("/fx/chorus/ensemble", (v) => {
 		document.body.dataset.chorusType = ["sweep", "ensemble", "flanger"][Math.round(v * 2)] || "sweep";
 	});
+	socket.onParam("/fx/reverb/type", (v) => {
+		document.body.dataset.reverbType = ["room", "frost", "plate"][Math.round(clamp01(v) * 2)];
+	});
 	socket.onParam("/amp/lpg/mode", (v) => {
 		document.body.dataset.ampMode = ["vca", "lpg", "lp"][Math.round(Math.max(0, Math.min(1, v)) * 2)] || "vca";
 	});

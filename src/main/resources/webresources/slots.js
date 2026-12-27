@@ -88,7 +88,7 @@ const VOICE_NAMES = {
 	[T.DELAY_FEEDBACK]: "Delay Feedback", [T.DELAY_MIX]: "Delay Amount", [T.CHORUS_MIX]: "Chorus Amount",
 	[T.CHORUS_RATE]: "Chorus Rate", [T.CHORUS_DEPTH]: "Chorus Depth", [T.CHORUS_FEEDBACK]: "Chorus Feedback",
 	[T.REVERB_AMOUNT]: "Reverb Amount", [T.OVERDRIVE]: "FX Drive", [T.OUT_VOLUME]: "Out Volume",
-	[T.TURING_RATE]: "Turing Rate", [T.TURING_CHANCE]: "Turing Chance", [T.TURING_JITTER]: "Turing Jitter",
+	[T.TURING_RATE]: "Turing Rate", [T.TURING_CHANCE]: "Turing Chance", [T.TURING_JITTER]: "Turing Jitter", [T.REVERB_FREEZE]: "Reverb Freeze",
 };
 
 /** a target's name: "Cutoff 1", "Formant 1" */
@@ -110,7 +110,7 @@ const VOICE_GROUPS = [
 	["Mod", [T.LFO1_DEPTH, T.LFO1_RATE, T.LFO2_DEPTH, T.LFO2_RATE, T.TURING_RATE, T.TURING_CHANCE, T.TURING_JITTER]],
 	["Envelopes", [T.AMP_ATTACK, T.AMP_TIME, T.ENV1_TIME, T.ENV2_TIME]],
 	["FX", [T.DELAY_TIME, T.DELAY_FEEDBACK, T.DELAY_MIX, T.CHORUS_MIX, T.CHORUS_RATE, T.CHORUS_DEPTH, T.CHORUS_FEEDBACK,
-		T.REVERB_AMOUNT, T.OVERDRIVE, T.OUT_VOLUME]],
+		T.REVERB_AMOUNT, T.REVERB_FREEZE, T.OVERDRIVE, T.OUT_VOLUME]],
 ];
 
 /** every target group: Pitch, OSC 1, OSC 2 (each engine's targets, the
@@ -163,6 +163,7 @@ export function idleWhy(source, target, via = 0) {
 	// places Unison's voices)
 	if ((target === T.RESPONSE || target === T.COLOR) && ampMode === 0) return "off in VCA mode (Amp module)";
 	if ((target === T.FILTER_MIX || (target === T.SPREAD && !unison)) && routing === 0) return "off in Serial routing (Filters module)";
+	if (target === T.REVERB_FREEZE && !frost) return "the Reverb's Type is not Frost";
 	const osc = target === T.OSC1_LEVEL ? 1 : target === T.OSC2_LEVEL ? 2 : 0;
 	if (osc && engineOf(osc) === "off") return `OSC ${osc} is off`;
 	return "";
@@ -176,6 +177,7 @@ export function idleNote(source, target, via = 0) {
 	if (key && key !== engineOf(oscOf(target))) note.target = OSC_ENGINES.find((e) => e.key === key).name;
 	else if (GRAN_LIVE.includes(target) && !granLive) note.target = "Sample";
 	else if (target === OSC1_IN || GRAN_LIVE.includes(target)) note.target = "OSC 1 Off";
+	else if (target === T.REVERB_FREEZE && !frost && isGlobalSource(source)) note.target = "Not Frost";
 	else if (isGlobalTarget(target) && isGlobalSource(source)) note.target = "Idle";
 	else if (key || isGlobalTarget(target)) note.source = "No Effect";
 	else if (target === T.OSC1_LEVEL || target === T.OSC2_LEVEL) note.target = "Off";
@@ -184,6 +186,7 @@ export function idleNote(source, target, via = 0) {
 }
 let granLive = false;
 let ampMode = 0;
+let frost = false;
 let routing = 0;
 let unison = false;
 
@@ -286,6 +289,13 @@ socket.onParam("/amp/lpg/mode", (v) => {
 	const m = Math.round(Math.max(0, Math.min(1, v)) * 2);
 	if (m === ampMode) return;
 	ampMode = m;
+	changed();
+});
+// …and the reverb's Type
+socket.onParam("/fx/reverb/type", (v) => {
+	const f = Math.round(v * 2) === 1;
+	if (f === frost) return;
+	frost = f;
 	changed();
 });
 socket.onParam("/filter/parallel", (v) => {

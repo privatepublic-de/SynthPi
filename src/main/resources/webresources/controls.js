@@ -23,10 +23,10 @@ export function onPress(el, fn) {
 	let pressed = false;
 	el.addEventListener("pointerdown", (e) => {
 		pressed = e.pointerType === "touch";
-		if (pressed) fn();
+		if (pressed) fn(e);
 	});
 	el.addEventListener("click", (e) => {
-		if (!pressed || !e.detail) fn(); // detail 0: the keyboard
+		if (!pressed || !e.detail) fn(e); // detail 0: the keyboard
 		pressed = false;
 	});
 }
@@ -38,7 +38,8 @@ export class Toggle {
 		this.value = false;
 		if (element.tagName !== "BUTTON") pressable(element, "switch");
 		this._setValue(false);
-		onPress(element, () => this._userSetValue(!this.value));
+		// (a tap on a modulatable switch's name opens its routings: modsheet.js)
+		onPress(element, (e) => e.target.closest?.(".modlink") || this._userSetValue(!this.value));
 		if (this.path) {
 			socket.onParam(this.path, (v) => this._setValue(v > 0));
 		}

@@ -73,11 +73,13 @@ public final class ModMatrix {
 	public static final int OSC1_BASE = 128, OSC2_BASE = 512, ENGINE_SPAN = 32, GLOBAL_BASE = 896;
 	public static final int T_DELAY_TIME = 896, T_DELAY_FEEDBACK = 897, T_DELAY_MIX = 898, T_CHORUS_MIX = 899,
 			T_CHORUS_RATE = 900, T_CHORUS_DEPTH = 901, T_CHORUS_FEEDBACK = 902, T_REVERB_AMOUNT = 903, T_OVERDRIVE = 904,
-			T_OUT_VOLUME = 905, T_TURING_RATE = 906, T_TURING_CHANCE = 907, T_TURING_JITTER = 908;
+			T_OUT_VOLUME = 905, T_TURING_RATE = 906, T_TURING_CHANCE = 907, T_TURING_JITTER = 908, T_REVERB_FREEZE = 909;
+	/** the last global target */
+	public static final int T_GLOBAL_LAST = T_REVERB_FREEZE;
 	/** the global targets' names, from T_DELAY_TIME on */
 	private static final String[] GLOBAL_TARGET_NAMES = { "Delay Time", "Delay Feedback", "Delay Amount", "Chorus Amount",
 			"Chorus Rate", "Chorus Depth", "Chorus Feedback", "Reverb Amount", "FX Drive", "Out Volume", "Turing Rate",
-			"Turing Chance", "Turing Jitter" };
+			"Turing Chance", "Turing Jitter", "Reverb Freeze" };
 	// k of each engine's targets (P.OscillatorMode order: VA 0, Table 1, Additive 2, Exciter 3, FM 4, Granular 5, West 6, Modal 7)
 	public static final int K_VA_SHAPE = 0, K_TABLE_WAVE = 0, K_ADD_BRIGHT = 0, K_EXC_EXCITE = 0, K_EXC_POSITION = 1,
 			K_FM_AMOUNT = 0, K_FM_FEEDBACK = 1, K_GRAN_POSITION = 0, K_GRAN_WIDTH = 1, K_WEST_TIMBRE = 0, K_WEST_INDEX = 1;
@@ -199,7 +201,8 @@ public final class ModMatrix {
 	/** the global table's rows */
 	public static final int G_SPARE = 0, G_DELAY_TIME = 1, G_DELAY_FEEDBACK = 2, G_DELAY_MIX = 3, G_CHORUS_MIX = 4,
 			G_CHORUS_RATE = 5, G_CHORUS_DEPTH = 6, G_CHORUS_FEEDBACK = 7, G_REVERB_AMOUNT = 8, G_OVERDRIVE = 9,
-			G_OUT_VOLUME = 10, G_TURING_RATE = 11, G_TURING_CHANCE = 12, G_TURING_JITTER = 13, G_ROWS = 14;
+			G_OUT_VOLUME = 10, G_TURING_RATE = 11, G_TURING_CHANCE = 12, G_TURING_JITTER = 13,
+			G_REVERB_FREEZE = 14, G_ROWS = 15;
 
 	/** the global table (the FX's targets), filled by {@link #fillGlobal} once per audio buffer */
 	public static final float[] G = new float[G_ROWS * W];
@@ -286,7 +289,7 @@ public final class ModMatrix {
 		ROW_A[oscTarget(2, P.OscillatorMode.GRANULAR, K_GRAN_FEEDBACK)] = R_OSC + OSC_ROWS + O_GRAN_FEEDBACK;
 		ROW_A[oscTarget(2, P.OscillatorMode.GRANULAR, K_GRAN_REVERSE)] = R_OSC + OSC_ROWS + O_GRAN_REVERSE;
 		ROW_B[T_PITCH2] = R_OSC + OSC_ROWS + O_GRAN_PITCH;
-		for (int t = T_DELAY_TIME; t <= T_TURING_JITTER; t++) {
+		for (int t = T_DELAY_TIME; t <= T_GLOBAL_LAST; t++) {
 			ROW_G[t] = G_DELAY_TIME + (t - T_DELAY_TIME);
 		}
 	}

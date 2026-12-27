@@ -1329,6 +1329,13 @@ body:not(.same-engine) .both {
   white-space: nowrap;
   color: var(--ink);
 }
+/* of a modulatable switch the name is a pill of its own (.modable > b): it
+   opens the routings, the rest of the field switches */
+.sw-name > b {
+  display: inline-block;
+  font-weight: inherit;
+  line-height: 17px;
+}
 .sw-track {
   position: relative;
   flex: none;
@@ -1385,6 +1392,9 @@ body.notestrip-open .col.select > .switches:not(.lead) > .sw {
 body.notestrip-open .col.select > .switches:not(.lead) .sw-name {
   font-size: 12px;
   letter-spacing: -0.3px;
+}
+body.notestrip-open .col.select > .switches:not(.lead) .sw-name > b {
+  padding: 0 3px;
 }
 body.notestrip-open .col.select > .switches:not(.lead) .sw-track {
   width: 27px;
@@ -1771,6 +1781,17 @@ body[data-osc2="off"] .tf.osc2-only > label,
 body:not([data-unison="on"]) .tf.unison-only > label,
 body[data-filter-routing="serial"]:not([data-unison="on"]) .tf.spread-only > label {
   opacity: var(--faint, 0.5); /* still legible on the Pi's panel, but clearly off */
+}
+/* two controls in one place: Pre-delay, Frost's Shimmer (visibility, so both
+   can be measured); Frost's Freeze, whose place stays empty for the other
+   types: the Type's options don't move under the finger */
+.only-room,
+.only-frost {
+  grid-row: 1;
+}
+body[data-reverb-type="frost"] .only-room,
+body:not([data-reverb-type="frost"]) .only-frost {
+  visibility: hidden;
 }
 /* a ghost fader: no track, no value, only an outline of where it goes and
    a short note at its top saying why (layout-render GHOST_WHY): an empty

@@ -73,6 +73,7 @@ public final class ModView {
 		GLOBAL_PARAM[ModMatrix.G_TURING_RATE] = P.TURING_RATE;
 		GLOBAL_PARAM[ModMatrix.G_TURING_CHANCE] = P.TURING_CHANCE;
 		GLOBAL_PARAM[ModMatrix.G_TURING_JITTER] = P.TURING_JITTER;
+		GLOBAL_PARAM[ModMatrix.G_REVERB_FREEZE] = P.REVERB_FREEZE;
 	}
 
 	/** the additive controls of each oscillator, in AdditiveOscillator's order */
