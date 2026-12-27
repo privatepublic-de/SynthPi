@@ -71,6 +71,14 @@ mkdir -p /etc/NetworkManager/conf.d
 printf '[connection]\nwifi.powersave = 2\n' > /etc/NetworkManager/conf.d/synthpi-wifi-powersave.conf
 iw dev wlan0 set power_save off 2>/dev/null || true
 
+echo "== synthpi.local: announced over IPv4 only"
+# When the Wi-Fi got its IPv6 addresses during the boot, avahi announced itself
+# again, took its own name for another device's and was synthpi-2.local until
+# the next restart (2026-12-27).
+if [ -f /etc/avahi/avahi-daemon.conf ]; then
+  sed -i -E 's/^#?use-ipv6=.*/use-ipv6=no/' /etc/avahi/avahi-daemon.conf
+fi
+
 echo "== network: NetworkManager keyfiles instead of netplan"
 # Raspberry Pi OS stores NetworkManager's connections as netplan YAML
 # (/etc/netplan/90-NM-*.yaml). At every start, Raspberry Pi's NetworkManager

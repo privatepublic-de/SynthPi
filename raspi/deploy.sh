@@ -4,7 +4,16 @@
 #   raspi/deploy.sh --setup    also copy raspi/ to the Pi and run setup.sh
 #   raspi/deploy.sh --nobuild  skip mvn package
 set -euo pipefail
-HOST="${SYNTHPI_HOST:-pi@synthpi.local}"
+# SYNTHPI_HOST, else the first of these that answers: the name the Pi announces
+# itself, then the one a Fritz!Box gives it
+HOST="${SYNTHPI_HOST:-}"
+if [ -z "$HOST" ]; then
+  for h in synthpi.local synthpi.fritz.box; do
+    if nc -z -w 3 "$h" 22 2>/dev/null; then HOST="pi@$h"; break; fi
+  done
+  [ -n "$HOST" ] || { echo "No Pi at synthpi.local or synthpi.fritz.box. Name it: SYNTHPI_HOST=pi@<address> raspi/deploy.sh"; exit 1; }
+  echo "Pi: $HOST"
+fi
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SETUP=0; BUILD=1
 for a in "$@"; do
