@@ -1,6 +1,6 @@
 # SynthPi
 
-A polyphonic software synthesizer in Java, played over MIDI and controlled from any web browser. It runs on a Mac or PC, and as a standalone instrument on a Raspberry Pi, with or without a touchscreen.
+A polyphonic software synthesizer in Java, played over MIDI and controlled from any web browser. It runs on a Mac or PC, and as a standalone instrument on a Raspberry Pi, with or without a touchscreen. Why Java? Because my C++ is worse than my piano playing, and because I wanted to know whether Java can do real-time DSP at all. It can, as long as you never let the garbage collector take a solo.
 
 **[User manual](https://github.com/privatepublic-de/SynthPi/wiki)**: how to play it, make sounds and set it up.
 
