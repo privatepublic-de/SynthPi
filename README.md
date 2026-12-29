@@ -2,6 +2,8 @@
 
 A polyphonic software synthesizer in Java, played over MIDI and controlled from any web browser. It runs on a Mac or PC, and as a standalone instrument on a Raspberry Pi, with or without a touchscreen.
 
+**[User manual](https://github.com/privatepublic-de/SynthPi/wiki)**: how to play it, make sounds and set it up.
+
 ![The desktop page on a large window: oscillators, filters, amp, effects, modulation and its routings side by side](screenshots/desktop.png)
 
 ## What it does
