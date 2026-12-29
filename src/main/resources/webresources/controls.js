@@ -14,6 +14,10 @@ export function pressable(el, role) {
 	});
 }
 
+/** A wheel event's turn up (negative) or down. With Shift held, macOS hands
+ * a mouse wheel's turn over as a sideways one of the same sign. */
+export const wheelTurn = (e) => (e.shiftKey && !e.deltaY ? e.deltaX : e.deltaY);
+
 /** fn when a finger lands on el, not when it lifts (a tap's click comes 80 to
  * 150 ms later), any finger: a second one's tap makes no click, so a switch
  * works while another finger holds a note. The mouse and the keyboard still

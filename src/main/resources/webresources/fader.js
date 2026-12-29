@@ -8,7 +8,7 @@
 // graphs, scopes.
 
 import { socket, formatLabel } from "./socket.js";
-import { Toggle, Select, GLYPHS, engineGlyph, onPress } from "./controls.js";
+import { Toggle, Select, GLYPHS, engineGlyph, onPress, wheelTurn } from "./controls.js";
 import { initPatches } from "./patches.js";
 import { initSettings } from "./settings.js";
 import { initTempo } from "./tempo.js";
@@ -845,7 +845,7 @@ class TouchFader {
 		if (touchesDown.size || performance.now() - lastTouch < TOUCH_WHEEL_QUIET_MS) return;
 		// a mouse notch is ~100 px of delta, a trackpad sends many small ones
 		const per = e.shiftKey ? 40 : 12;
-		this.wheel += this.horiz ? e.deltaX || -e.deltaY : -e.deltaY;
+		this.wheel += (this.horiz && !e.shiftKey && e.deltaX) || -wheelTurn(e);
 		const steps = Math.trunc(this.wheel / per);
 		if (!steps) return;
 		this.wheel -= steps * per;

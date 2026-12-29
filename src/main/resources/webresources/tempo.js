@@ -9,6 +9,7 @@
 // clock is followed right now (a clock always wins, unless Follow MIDI
 // Clock is switched off in the settings).
 
+import { wheelTurn } from "./controls.js";
 import { socket } from "./socket.js";
 import * as modal from "./modal.js";
 
@@ -138,8 +139,9 @@ class Tempo {
 		});
 		el.addEventListener("wheel", (e) => {
 			e.preventDefault();
-			if (this.locked || e.deltaY === 0) return;
-			this.set(tempo.internal + (e.deltaY < 0 ? 1 : -1) * (e.shiftKey ? 10 : 1));
+			const turn = wheelTurn(e);
+			if (this.locked || turn === 0) return;
+			this.set(tempo.internal + (turn < 0 ? 1 : -1) * (e.shiftKey ? 10 : 1));
 		}, { passive: false });
 		el.addEventListener("keydown", (e) => {
 			const step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key];
