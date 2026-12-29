@@ -79,10 +79,10 @@ The eight styles follow the Type tags: Pad, Strings, Brass, Keys, Bass, Lead, Pl
 
 The Init button (`/command/initpatch`) stops resetting to hard-coded defaults. It opens a small picker:
 
-- **Engine:** VA, Table, Additive, Exciter, FM, in the engine colours, like the OSC page's Engine buttons. OSC 1's current engine is preselected; a pick sets it on both oscillators.
+- **Engine:** every engine but Off, in the engine colours, like the OSC page's Engine buttons. OSC 1's current engine is preselected; a pick sets it on both oscillators.
 - **Style:** Plain (just the engine's Init) or one of the eight styles.
 
-Picking loads the engine's Init, then lays the style template's style part over it. Five Inits and eight styles cover 45 starting points without 45 patches.
+Picking loads the engine's Init, then lays the style template's style part over it. Eight Inits, each plain or in one of eight styles, cover 72 starting points without 72 patches.
 
 - **Baseline:** the result counts as the new baseline, like Init today (`P.PATCH_BASELINE`), so the patch button shows no modified dot.
 - **Name:** style and engine, such as "Pad FM"; Plain gives "Init FM".
@@ -104,7 +104,7 @@ Layering needs one place that lists which parameters belong to the oscillator pa
 
 Built as `PatchParts` (the split, `layer`), `PresetHandler.initSound` / `initPatch(engine, styleSlot)` (`/command/initpatch=<engine> <slot>`, -1 = Plain; a whole merged value array loaded like a patch, nothing on the audio thread), and `initpicker.js` (the Init button in the patch browser's header). `tools/patches.py` reads the split from `PatchParts.java` and refuses a style template whose OSC part differs from Init VA's. `PatchReport --inits OUT.json` renders every engine × style.
 
-This touches the engine side only through patch loading, not the audio thread. It still falls under the engine freeze, so ask before building it.
+This touches the engine side only through patch loading, not the audio thread.
 
 ## Build steps
 

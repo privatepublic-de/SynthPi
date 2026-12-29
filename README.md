@@ -15,14 +15,14 @@ A polyphonic software synthesizer in Java, played over MIDI and controlled from 
   | FM | Two pairs of operators with the eight waves of Yamaha's OPL3; OSC 1 can modulate OSC 2, for four operators |
   | Additive | 24 partials (adjustable) with brightness, formant, comb and stretch |
   | Table | Eight wavetable sets |
-  | Granular | Grains from a sample: 16 are built in, or upload your own WAV |
+  | Granular | Grains from a sample: 23 are built in, or upload your own WAV. On OSC 2 also grains of what OSC 1 plays, live or frozen |
   | Exciter | Plucked strings (Karplus-Strong) |
   | Modal | Struck, blown and bowed resonators after Mutable Instruments Elements |
 
 - **Unison** in mono and in poly, glide, two filters in series, in parallel or one per oscillator, and a lowpass gate
 - **Modulation**: 12 free routings from two LFOs, five envelopes, a Turing machine, velocity, pressure (per key where the keyboard sends it), random and more
 - **Effects**: overdrive, chorus / ensemble / flanger, tape or digital delay, room, plate or spectral-freeze (Frost) reverb
-- **Over 150 factory patches** in four banks, starting points for your own, a random patch generator, and your own patches with tags and backup
+- **Over 200 factory patches** in four banks, each with a hint on how to play it, starting points for your own, a random patch generator, and your own patches with tags and backup
 - **MIDI**: learn, clock sync, bank and program changes, expression pedal, velocity and pressure curves
 
 ## Run it

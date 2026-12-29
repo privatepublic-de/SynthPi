@@ -7,7 +7,7 @@ Paths relative to `src/main/java/de/privatepublic/pi/synth/`. `v` = raw 0..1 val
 
 ## 0. Gotchas, and defaults that aren't neutral
 
-- **`"version": 29` (the current format, `PresetHandler.CURRENT_PATCH_VERSION`) is required in the patch JSON.** A missing version reads as 1. Then `migrate()` remaps `/osc/mode` (v1→v2→v3, v10→v11: four engines in steps of ⅓ become five in steps of ¼, and before v16, where it was both oscillators' engine, copies it to `/osc/2/mode`) and overwrites `EXC2_EXCITE`/`EXC2_DAMPING` with OSC1/OSC2 wave. In Exciter mode it also copies Wave1-LFO depth into Wave2 (PresetHandler.java:80-98, 194-196, 378-389). The patch values are laid over `P.defaultValues()`, not over the current state.
+- **`"version": 30` (the current format, `PresetHandler.CURRENT_PATCH_VERSION`) is required in the patch JSON.** A missing version reads as 1. Then `migrate()` remaps `/osc/mode` (v1→v2→v3, v10→v11: four engines in steps of ⅓ become five in steps of ¼, and before v16, where it was both oscillators' engine, copies it to `/osc/2/mode`) and overwrites `EXC2_EXCITE`/`EXC2_DAMPING` with OSC1/OSC2 wave. In Exciter mode it also copies Wave1-LFO depth into Wave2 (PresetHandler.java:80-98, 194-196, 378-389). The patch values are laid over `P.defaultValues()`, not over the current state.
 - **LFO Depth (`/mod/1/amount`, `/mod/2/amount`, "Depth" in the UI) defaults to 1.** Every slot's depth defaults to neutral 0.5, so a slot works as soon as its depth is set. A patch that wants a source (e.g. the wheel) to bring the LFO in sets Depth to 0. Patches written before 2026-12-05 store their Depth, so they are unchanged.
 - **Ring is a depth (since patch format v7).** `/osc/2/am` crossfades OSC2 from itself (0) into OSC1·OSC2 (1); the ratio comes from OSC2's Tune. Before v7 it set OSC2's frequency to target·4·amount and switched to the full product; `migrate()` converts (§4.4).
 - **Filters 1 and 2 are both off by default.** `/filter/n/enable` = 0. The filter env ADSR is all 0 (2 ms blip), and mod env 1 is all 0 with S = 0.
@@ -53,7 +53,7 @@ The modulation slots default to empty (depth 0.5), but slot 1 holds LFO 1 → Cu
 | /osc/2/exc/excite · /damping | .3333 · .5 | = string 1 |
 | /osc/n/exc/decay | 1 | no extra loss |
 
-The full 269-row table is in the appendix.
+The full table is in the appendix.
 
 ## 2. Modulation matrix (slots, patch format 23)
 
@@ -120,7 +120,7 @@ Global sources (the only ones a global target takes): LFO 1, LFO 2, Wheel, Press
 | 22 | Spread | knob + Σ, clamp 0..1, per chunk | ±1 |
 | 23, 24 | LPG Color, LPG Response | the gate's knobs + Σ, clamp 0..1, per chunk | ±1 |
 | 25, 26 | Env 1 / 2 Decay/Release | as Amp Decay/Release, on Env 1 / 2's Decay (note-on) and Release (note-off) | ÷64..×64 |
-| 128 + 32·e + k | OSC 1's engine targets (e in `P.OscillatorMode` order: VA 0, Table 1, Additive 2, Exciter 3, FM 4, Granular 5, West 6) | below | |
+| 128 + 32·e + k | OSC 1's engine targets (e in `P.OscillatorMode` order: VA 0, Table 1, Additive 2, Exciter 3, FM 4, Granular 5, West 6, Modal 7) | below | |
 | 512 + 32·e + k | OSC 2's, the same | | |
 | 896 | Delay Time | `base · (1 + 0.5·Σ)` from the global sources (LFOs at their Depth knobs) | ±50 % |
 | 897, 898 | Delay Feedback, Amount | knob + Σ, clamp 0..1 (Amount then v²), per buffer | ±1 |
@@ -131,7 +131,7 @@ Global sources (the only ones a global target takes): LFO 1, LFO 2, Wheel, Press
 | 906–908 | Turing Rate, Chance, Jitter | knob + Σ, clamp 0..1, per buffer (Rate free only) | ±1 |
 | 909 | Reverb Freeze | switch + Σ ≥ .25 = frozen, read once a hop (171 ms); Type Frost only | ±1 |
 
-Engine targets (k): VA Shape 0 (Width, clamp .05–.95, per sample); Table Wave 0 (5 ms smoothing of wheel and pressure, the rest ramped per chunk); Additive Bright 0, Odd/Even 1, Formant 2, Focus 3, Stretch 4, Comb 5 (per 32-sample block); Exciter Excite 0 (centred, ±1, **at note-on**, from the global LFOs at their knobs, Turing, Wheel, Velocity, Key, Random, Drift), Position 1 (2 ms one-pole); FM Amount 0, Feedback 1 (ramped, LFO 1 / Env 1 per sample); Granular Position 0 (wraps), Width 1 (at grain start); West Timbre 0, Index 1 (ramped). Phase 3, each knob + Σ clamped 0..1 once per chunk: VA Sub 1 (its level; above 0 the sub plays); Additive Shimmer 6 (the partials' ratios recomputed when it moves); Exciter Damping 2 (≤ .97), Decay 3; FM Fine 2 (`VALXC + Σ`, ±100 cents at full depth); Granular Density 2, Movement 3, Spray 4; West Symmetry 2, AM 3 (ramped like Timbre). A slot on another engine's target is idle and plays again when the engine comes back.
+Engine targets (k): VA Shape 0 (Width, clamp .05–.95, per sample); Table Wave 0 (5 ms smoothing of wheel and pressure, the rest ramped per chunk); Additive Bright 0, Odd/Even 1, Formant 2, Focus 3, Stretch 4, Comb 5 (per 32-sample block); Exciter Excite 0 (centred, ±1, **at note-on**, from the global LFOs at their knobs, Turing, Wheel, Velocity, Key, Random, Drift), Position 1 (2 ms one-pole); FM Amount 0, Feedback 1 (ramped, LFO 1 / Env 1 per sample); Granular Position 0 (wraps), Width 1 (at grain start); West Timbre 0, Index 1 (ramped). Phase 3, each knob + Σ clamped 0..1 once per chunk: VA Sub 1 (its level; above 0 the sub plays); Additive Shimmer 6 (the partials' ratios recomputed when it moves); Exciter Damping 2 (≤ .97), Decay 3; FM Fine 2 (`VALXC + Σ`, ±100 cents at full depth); Granular Density 2, Movement 3, Spray 4; West Symmetry 2, AM 3 (ramped like Timbre). Later: Modal Geometry 0, Brightness 1, Damping 2, Position 3, Timbre 4; on OSC 2 only, FM OSC 1 In 3 (§10a) and, with OSC 1 as the source, Granular Feedback 5, Reverse 6 (§10d). A slot on another engine's target is idle and plays again when the engine comes back.
 
 **Values for typical amounts** (depth value v for an effect e: v = .5 + .5·sign(e)·|e|^¼; 1 − v turns it over):
 - **Pitch (all three):** semitones s at source 1 → VALXC = s/48: +8 ¢ .6, +¼ st .634, ±25 ¢ vibrato .642, +1 st .69, +3 st .75, +7 st .81, +12 st .854, +24 st .92, +48 st 1. Pitch drops use v < .5.
@@ -283,7 +283,7 @@ Chain: overdrive → bass boost → chorus → delay → reverb → ×volume →
 
 - **Tape** (TapeDelay.java:44-87): ping-pong. The L line = input + R feedback, the R line = L feedback only, so echoes are L at T, R at 2T, L at 3T. Time changes glide (~290 ms half-time). A patch load glides from the previous patch's time. The time starts at 0 only in a fresh engine or after a delay-type switch or All Sound Off (`initPatch`). PatchReport builds a fresh engine, so its tape renders start with a glide from 0. Ignores rateright.
 - **Digital** (DigitalDelay.java:47-92): L/R taps with their own times and self-feedback; both lines get L+R.
-- **Limiter** (AnalogSynth.java:90; Limiter.java): threshold 1.0, applied **after** the volume. Attack 2 ms with no look-ahead, release 1 s.
+- **Limiter** (AnalogSynth.java:90; Limiter.java): threshold 1.0, applied **after** the volume. 1.5 ms lookahead: the gain is down when the peak arrives, so nothing passes above the threshold; release 1 s.
 - **Soft clip:** linear up to **0.9**, then rounds toward 1 (AnalogSynth.java:49-76).
 
 ## 6. LFO (modules/mod/LFO.java)
@@ -337,7 +337,7 @@ A looping line of step values; its matrix row has LFO 2's targets (plus LFO 2 am
 | Shimmer | `/osc/n/add/shimmer` | fixed random detune per partial ±1 %·v², fundamental exact (:269-270); per oscillator since format 20 |
 | wavedest, pwdest | 189–192, no path since the slots | what the old grid's two Additive columns modulated, `round(v·5)`: 0 Bright, .2 Odd/Even, .4 Formant, .6 Focus, .8 Stretch, 1 Comb; read by the format 23 migration only (every Additive control is a slot target of its own) |
 
-- With OSC2 volume 0 (mix 0), OSC2 is paused (:559).
+- With Level 2 at Off, OSC2 is paused (:559).
 - Ring and sync work as in §4.4–4.5.
 
 Starting points (unmeasured; check with PatchReport):
@@ -442,7 +442,7 @@ A complex oscillator after the Buchla 259, one per oscillator: an internal modul
 
 ## 10c. Modal (ModalOscillator.java; since patch format v24)
 
-**OSC 2 only**: `n` below is 2 (engine value 7/8 since format 25, when Off was appended at 8/8) (OSC 1's Modal indices 451, 453, … are free and have no path; an OSC 1 engine value for Modal plays as VA). The Exciter fader has six steps, `round(v·5)`.
+On both oscillators, engine value 7/8 (since format 25, when Off was appended at 8/8). OSC 2 has a sixth exciter, OSC 1's signal.
 
 A modal resonator after Mutable Instruments Elements (design and measurements: `patches/MODAL.md`): an exciter, through its lowpass (Timbre), into 32 band-pass modes (stmlib's SVF, coefficients per block of 16 samples, controls interpolated over the buffer), summed. Mode i sits at f·(i+1)·stretch, stretch growing by Elements' stiffness step per mode; modes at or above 0.45·fs are dropped (no aliasing; high notes use fewer). Mix, Ring, OSC 2 Tune / Fine / Pitch 2 and glide work as in the other engines; Sync does nothing on it (OSC 1 marks its cycles for an OSC 2 of another engine). A note clears the body, a legato note strikes it again at its new pitch, an engine change takes the note over silent.
 
@@ -463,11 +463,31 @@ A modal resonator after Mutable Instruments Elements (design and measurements: `
 - **Safety:** a govern holds the output under 4 (recovers in ~1 s); states are flushed below 1e-15 each block (no subnormals); a non-finite body starts over.
 - **Display:** the partials as lines over a log frequency axis (1 … 64 × the fundamental), each as high as its weight times √ of its Q against the fundamental's (`modal-modes.js`).
 
-## 10d. Granular: loudness and Even (sample/Loudness.java, GranularOscillator.java; since patch format v28)
+## 10d. Granular (GranularOscillator.java, LiveGrains.java, sample/Loudness.java; since patch format v18)
+
+Up to 8 grains per oscillator at once, read from a sample, on OSC 2 also from OSC 1's signal. The sample is no parameter: the patch names its files in `samples` (`[osc1, osc2]`).
+
+| path | law | default |
+|---|---|---|
+| `/osc/n/gran/position` | where in the sample grains start, 0..1 of its length | 0 |
+| `/osc/n/gran/width` | grain length 5·100^v ms (5 … 500 ms). Longer than 8 grains' spacing (8000 / Density Hz ms), a grain is cut by the next one: choppier | .5 (50 ms) |
+| `/osc/n/gran/window` | `round(v·3)`: Hann, Tri, Trapezoid, Square | 0 |
+| `/osc/n/gran/density` | grains per second, 200^v (1 … 200 Hz) | .65 (31 Hz) |
+| `/osc/n/gran/movement` | the playhead's speed, sign(c)·c²·4 (±×4; .5 = 0, frozen; .75 = ×1) | .75 (×1) |
+| `/osc/n/gran/spray` | random offset of a grain's start, ± v²·1000 ms | 0 |
+| `/osc/n/gran/root` | the sample's root key, MIDI note 12 + round(v·96) (C0 … C8) | .375 (C3) |
+| `/osc/n/gran/key` | Key Follow | 1 |
+| `/osc/n/gran/once` | the playhead stops at the sample's end (running backwards, at its start) instead of looping | 0 |
+| `/osc/n/gran/even` | below | 0 |
+| `/osc/2/gran/source` | 0 the sample, 1 **OSC 1**: its raw signal, whatever Level 1 says, recorded by each voice (`patches/GRANLIVE.md`) | 0 |
+| `/osc/2/gran/feedback` | only from OSC 1: the grains back into the recording, 120 %·v; each pass is transposed again by OSC 2's Tune | 0 |
+| `/osc/2/gran/reverse` | only from OSC 1: the share of grains that play backwards, 0 … 100 % | 0 |
+
+- **From OSC 1:** Movement from ×0.95 up follows the input (label "Live"), and Position is how far behind it grains start, v²·2.5 s; slower, the note plays stretched, 0 freezes it, and Position is a place from the note's start. Root, Key Follow, Even and Sync 2 rest. The patch stores no sample for OSC 2.
 
 - **Sample loudness:** a sample is scaled to peak 1, then raised until its loudest 400 ms have −6.2 dB RMS (plain RMS), at most +12 dB, never lowered. Bundled: Nyunga Nyunga +12, Lueh +2.2, Kazoo +11.0, Broken Beat +9.7, Coffee Sputter +9.3, Didgeridoo +9.3, Dan Tranh +8.8, Vibraphone +6.7, Wind +6.4, Fire +6.4, Violin Tremolo +5.8, Sitar +5.3, Piano and Dan Tranh Glide +5, Kitchen +4.9, Viola +4.2, Contrabass +3, Lift Squeak +2.9, Lift Rattle +2.1, Kalimba +2, Wine Glass +0.4, Voice and Bowed Vibraphone 0 dB.
 - **Even** (`/osc/n/gran/even`, 479-480): each grain × min(16, loudest / local RMS)^v, local = what the grain reads (blocks of 10 ms). 0 = as recorded, 1 = every place as loud as the loudest stretch, at most +24 dB; it also raises a tail's noise and takes away the natural decay. Taken when a grain starts; no matrix target.
-- **Format 27 → 28:** Level n × boost^-¼; under a Granular OSC 1 also Ringmod with Level 2, Modal's OSC 1 exciter (Level 2) and West's OSC 1 modulator (Index; only about right, and its AM gets stronger). Still sounds are the same; slots on Level 1 / 2 or Ringmod reach differently, and so does one on OSC 1·2 between two samples raised differently (Zither Rain with the wheel played: +1.4 dB).
+- **Format 27 → 28** (samples matched in loudness): Level n × boost^-¼; under a Granular OSC 1 also Ringmod with Level 2, Modal's OSC 1 exciter (Level 2) and West's OSC 1 modulator (Index; only about right, and its AM gets stronger). Still sounds are the same; slots on Level 1 / 2 or Ringmod reach differently, and so does one on OSC 1·2 between two samples raised differently (Zither Rain with the wheel played: +1.4 dB).
 
 ## 11. Levels: landing near −22 dB RMS
 
@@ -491,7 +511,7 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 - Overdrive (compresses toward ±1).
 
 **Headroom:**
-- Post-volume peaks above 1.0 hit the limiter: 2 ms attack, no look-ahead, 1 s release, so it pumps.
+- Post-volume peaks above 1.0 hit the limiter: 1.5 ms lookahead, 1 s release, so it pumps.
 - Above 0.9 the soft clip bends.
 - Keep the **peak < 0.9** (the plan's gate: below the soft-clip knee).
 - The ladder at high resonance, additive peaks (up to 3× raw) and pulse waves are the usual culprits.
@@ -764,6 +784,22 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 448 | `/mtx/12/depth` | slot 12 | 0.5 |
 | 449 | `/mtx/12/via` | slot 12 | code 0 |
 | 450 | `/mtx/12/invert` | slot 12 | 0 |
+| 451 | `/osc/1/modal/geometry` | MODAL1_GEOMETRY | 0.6 |
+| 452 | `/osc/2/modal/geometry` | MODAL2_GEOMETRY | 0.6 |
+| 453 | `/osc/1/modal/brightness` | MODAL1_BRIGHTNESS | 0.6 |
+| 454 | `/osc/2/modal/brightness` | MODAL2_BRIGHTNESS | 0.6 |
+| 455 | `/osc/1/modal/damping` | MODAL1_DAMPING | 0.3 |
+| 456 | `/osc/2/modal/damping` | MODAL2_DAMPING | 0.3 |
+| 457 | `/osc/1/modal/position` | MODAL1_POSITION | 0.3 |
+| 458 | `/osc/2/modal/position` | MODAL2_POSITION | 0.3 |
+| 459 | `/osc/1/modal/exciter` | MODAL1_EXCITER | 0 |
+| 460 | `/osc/2/modal/exciter` | MODAL2_EXCITER | 0 |
+| 461 | `/osc/1/modal/timbre` | MODAL1_TIMBRE | 0.6 |
+| 462 | `/osc/2/modal/timbre` | MODAL2_TIMBRE | 0.6 |
+| 463 | `/osc/1/modal/contour` | MODAL1_CONTOUR | 0.5 |
+| 464 | `/osc/2/modal/contour` | MODAL2_CONTOUR | 0.5 |
+| 465 | `/osc/1/modal/meta` | MODAL1_META | 0.5 |
+| 466 | `/osc/2/modal/meta` | MODAL2_META | 0.5 |
 | 467 | `/osc/unison` | UNISON | 0 |
 | 468 | `/osc/unison/detune` | UNISON_DETUNE | 0.5 |
 | 469 | `/osc/1/level` | OSC1_LEVEL | 0.7336 |
@@ -779,5 +815,8 @@ oscRMS · oscVol · √2 (two uncorrelated oscs) · ampEnv · filter loss · (/a
 | 479 | `/osc/1/gran/even` | GRAN1_EVEN | 0 |
 | 480 | `/osc/2/gran/even` | GRAN2_EVEN | 0 |
 | 481 | `/osc/2/fm/osc1` | FM2_OSC1 | 0.5 |
+| 482 | `/osc/2/gran/source` | GRAN2_SOURCE | 0 |
+| 483 | `/osc/2/gran/feedback` | GRAN2_FEEDBACK | 0 |
+| 484 | `/osc/2/gran/reverse` | GRAN2_REVERSE | 0 |
 | 485 | `/fx/reverb/shimmer` | REVERB_SHIMMER | 0.5 |
 | 486 | `/fx/reverb/freeze` | REVERB_FREEZE | 0 |

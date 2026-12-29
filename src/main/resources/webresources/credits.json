@@ -18,6 +18,7 @@
   ]},
   {"title": "Inspired By", "warmup": true, "items": [
     {"name": "Don Buchla", "what": "The 259 complex oscillator, for the West engine"},
+    {"name": "Mutable Instruments Clouds", "what": "Grains from a live signal, for Granular from OSC 1"},
     {"name": "Yamaha", "what": "The OPL3's eight waves, for the FM engine"},
     {"name": "Kevin Karplus and Alex Strong", "what": "The plucked string, for the Exciter engine"},
     {"name": "Tom Whitwell, Music Thing Modular", "what": "The Turing Machine", "url": "https://www.musicthing.co.uk"}

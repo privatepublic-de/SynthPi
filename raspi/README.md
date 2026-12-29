@@ -34,7 +34,7 @@ For a HiFiBerry DAC+ and the official 7" DSI display, mounted upside down.
 
 The Pi now boots into the touch page. If it doesn't, see [Things to verify on first boot](#things-to-verify-on-first-boot).
 
-For another user or host name, set `SYNTHPI_HOST` (e.g. `SYNTHPI_HOST=me@mysynth.local raspi/deploy.sh`).
+`deploy.sh` looks for the Pi at `synthpi.local`, then at `synthpi.fritz.box`, the name a Fritz!Box gives it. For another user or host name, set `SYNTHPI_HOST` (e.g. `SYNTHPI_HOST=me@mysynth.local raspi/deploy.sh`).
 
 ### Display the right way up
 

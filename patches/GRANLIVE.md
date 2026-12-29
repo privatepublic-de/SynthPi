@@ -132,8 +132,8 @@ Not measured: the load on the Pi. Not tried: slowing down from ×1 in the middle
 1. DONE 2026-12-25. **Engine without UI**, `GrainCheck` and `GrainBench`, then the Pi. Go on if FM with live grains and feedback, eight voices at buffer 64 on one thread, stays under 40 % of a core (Granular's defaults are at about 30 %, its worst case at 48 %). Above that, slim it down first.
 2. DONE 2026-12-25. Matrix rows and targets, warm-up, a check for deoptimizations on the Pi.
 3. DONE 2026-12-25. The page: list entry, Buffer module, display, texts, marks. Judged with the note strip open.
-4. Random patches, tools, documentation.
-5. Factory patches, after playing it.
+4. Documentation DONE 2026-12-29 (`param-reference.md` §10d, README, credits). Open: random patches.
+5. DONE 2026-12-26. Factory patches: sixteen with OSC 1 in OSC 2's grains.
 
 ## Open decisions
 
